@@ -183,7 +183,7 @@ public class RoomService(ApplicationDbContext dbContext) : IRoomService
                 Bookings = dbContext.BookingRooms
                     .Where(br => !br.IsDeleted
                         && !br.Booking.IsDeleted
-                        && br.Booking.CancelledAt == null
+                        && br.CancelledAt == null
                         && br.Room.Id == r.Id)
                     .Select(br => new { br.Booking.CheckIn, br.Booking.CheckOut })
                     .ToList()
