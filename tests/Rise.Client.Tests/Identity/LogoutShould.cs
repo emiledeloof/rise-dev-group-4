@@ -33,6 +33,28 @@ public class LogoutShould : BunitContext
         cut.Markup.ShouldContain("You're logged out.");
     }
 
+    [Fact]
+    public void OfferToLogInAgainOrGoBackToTheSite()
+    {
+        this.AddAuthorization();
+
+        var cut = Render<Logout>();
+
+        cut.Find(".logout-login").GetAttribute("href").ShouldBe("/login");
+        cut.Find(".logout-site").GetAttribute("href").ShouldBe("/");
+    }
+
+    [Fact]
+    public void ShowAWaitingMessageWhileLoggingOut()
+    {
+        this.AddAuthorization().SetAuthorized("TEST ADMIN");
+        _accountManager.IsAuthenticated = true;
+
+        var cut = Render<Logout>();
+
+        cut.Find(".logout-waiting").TextContent.ShouldContain("Logging you out");
+    }
+
     // only counts the logout calls, the login is not used by the page
     private sealed class FakeAccountManager : IAccountManager
     {
