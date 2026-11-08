@@ -32,6 +32,9 @@
   "AvailableRooms": "Dostępne pokoje",
   "LoadingAvailableRooms": "Ładowanie dostępnych pokojów...",
   "NoRoomsAvailable": "Brak dostępnych pokojów w wybranym terminie.",
+  "AlternativeDatesTitle": "Alternatywne dostępne terminy",
+  "AlternativeDatesSubtitle": "Znaleźliśmy następujące najbliższe terminy dla wybranej długości pobytu i liczby gości:",
+  "SelectTheseDates": "Wybierz te terminy",
   "ChangeDates": "Zmień daty",
   "RecommendedCombination": "Zalecana kombinacja",
   "RecommendedCombinationDesc": "Sugerowana kombinacja najlepiej dopasowana do Państwa grupy w najlepszej cenie.",
@@ -200,3 +203,4 @@
   "EstateClosingTitle": "Zrób miejsce na spokojniejsze dni.",
   "EstateClosingText": "Znajdź pokój, który Ci odpowiada, i zacznij planować pobyt wśród winorośli."
 }
+

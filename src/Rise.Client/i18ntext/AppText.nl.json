@@ -32,6 +32,9 @@
   "AvailableRooms": "Beschikbare kamers",
   "LoadingAvailableRooms": "Beschikbare kamers laden...",
   "NoRoomsAvailable": "Er zijn geen kamers beschikbaar voor deze data.",
+  "AlternativeDatesTitle": "Alternatieve beschikbare data",
+  "AlternativeDatesSubtitle": "We hebben deze eerstvolgende periodes gevonden voor uw verblijfsduur en groepsgrootte:",
+  "SelectTheseDates": "Kies deze data",
   "ChangeDates": "Data wijzigen",
   "RecommendedCombination": "Aanbevolen combinatie",
   "RecommendedCombinationDesc": "Aanbevolen combinatie om uw groep comfortabel te ontvangen tegen het beste tarief.",
@@ -200,3 +203,4 @@
   "EstateClosingTitle": "Maak ruimte voor rustigere dagen.",
   "EstateClosingText": "Vind de kamer die bij u past en begin met het plannen van uw verblijf tussen de wijnranken."
 }
+
