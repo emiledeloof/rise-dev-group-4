@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Admins;
 using Rise.Domain.Bookings;
 using Rise.Domain.ExtraServices;
+using Rise.Domain.Common;
 using Rise.Domain.Guests;
 using Rise.Domain.Rooms;
 
@@ -79,7 +80,12 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         // deluxe non refundable price = "from" price of the current booking site
         // ! refundable prices are placeholders, a bit above the non refundable one
         // TODO: real standard room price and real refundable prices from the client, asked to the BAs
-        var standard = new Room("101", "Standard Room", 2,
+        // one type per room for now, the estate has 3 different rooms
+        var standardType = new RoomType("Standard Room", "Twin room with shower, breakfast included.");
+        var deluxeType = new RoomType("Deluxe Room", "Bright room with a California king bed and a shower.");
+        var deluxeBathtubType = new RoomType("Deluxe Room with bathtub", "Room with a California king bed and a bathtub.");
+
+        var standard = new Room("101", "Standard Room", 2, standardType,
             "Twin room with a private bathroom with shower, hairdryer and bidet. Air conditioning, Wi-Fi, flat-screen TV, fridge, coffee machine and tea-maker. Breakfast included, baby cot available, non-smoking.");
         // non-refundable policy to match the name, the default is refundable
         standard.AddRate("Non-refundable", 133m, "No refund after booking").CancellationPolicy = CancellationPolicy.NonRefundable;
@@ -88,25 +94,25 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         for (var i = 1; i <= 4; i++)
             standard.AddPhoto($"images/rooms/standard-room-{i}.jpg");
 
-        var deluxe = new Room("102", "Deluxe Room", 2,
+        var deluxe = new Room("102", "Deluxe Room", 2, deluxeType,
             "Bright room with a California king bed and a high ceiling. Private bathroom with shower, bathrobes, hairdryer and vanity mirror. Air conditioning, central heating, Wi-Fi, flat-screen TV, fridge, coffee machine and tea-maker. Non-smoking.");
         deluxe.AddRate("Non-refundable", 175m, "No refund after booking").CancellationPolicy = CancellationPolicy.NonRefundable;
         deluxe.AddRate("Refundable", 195m);
         for (var i = 1; i <= 5; i++)
             deluxe.AddPhoto($"images/rooms/deluxe-room-{i}.jpg");
 
-        var deluxeBathtub = new Room("103", "Deluxe Room with bathtub", 2,
+        var deluxeBathtub = new Room("103", "Deluxe Room with bathtub", 2, deluxeBathtubType,
             "Room with a California king bed, a high ceiling and sound-proofed windows. Private bathroom with bathtub, bathrobes, hairdryer and vanity mirror. Desk, iron, air conditioning, central heating, Wi-Fi, flat-screen TV, fridge, coffee machine and tea-maker. Non-smoking.");
         deluxeBathtub.AddRate("Non-refundable", 175m, "No refund after booking").CancellationPolicy = CancellationPolicy.NonRefundable;
         deluxeBathtub.AddRate("Refundable", 195m);
         for (var i = 1; i <= 4; i++)
             deluxeBathtub.AddPhoto($"images/rooms/deluxe-room-bathtub-{i}.jpg");
 
-        // characteristics and amenities taken from the texts above
+        // characteristics and amenities taken from the texts above, the beds belong to the room type
         // TODO: size and view from the client, left empty so the page shows no made up values
-        standard.BedType = "2 single beds";
-        deluxe.BedType = "California king bed";
-        deluxeBathtub.BedType = "California king bed";
+        SetBeds(standardType, "2 single beds", "2 eenpersoonsbedden", "2 lits simples", "2 Einzelbetten", "2 letti singoli", "2 łóżka pojedyncze");
+        foreach (var deluxeKind in new[] { deluxeType, deluxeBathtubType })
+            SetBeds(deluxeKind, "California king bed", "Californian kingsize bed", "Lit California King", "California-King-Bett", "Letto California King", "Łóżko California King");
 
         // pet and cot rules, only what the texts above say, the page already shows the max nb of guests
         // TODO: pet policy and cots for the deluxe rooms from the client
@@ -114,35 +120,45 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         deluxe.Policies = "Non-smoking room.";
         deluxeBathtub.Policies = "Non-smoking room.";
 
-        // shared amenities, icons from Font Awesome (see css/app.css)
-        var wifi = new Amenity("Wi-Fi", "fa-wifi");
-        var airConditioning = new Amenity("Air conditioning", "fa-snowflake");
-        var heating = new Amenity("Central heating", "fa-temperature-high");
-        var tv = new Amenity("Flat-screen TV", "fa-tv");
-        var fridge = new Amenity("Fridge", "fa-temperature-low");
-        var coffeeMachine = new Amenity("Coffee machine", "fa-mug-hot");
-        var teaMaker = new Amenity("Tea maker", "fa-mug-saucer");
-        var shower = new Amenity("Shower", "fa-shower");
-        var bathtub = new Amenity("Bathtub", "fa-bath");
-        var hairdryer = new Amenity("Hairdryer", "fa-wind");
-        var bathrobes = new Amenity("Bathrobes", "fa-shirt");
-        var iron = new Amenity("Iron", "fa-shirt");
-        var nonSmoking = new Amenity("Non-smoking", "fa-ban-smoking");
+        // shared amenities, icons from Font Awesome (see css/app.css), names in en, nl, fr, de, it, pl
+        var wifi = CreateAmenity("fa-wifi", "Wi-Fi", "Wifi", "Wi-Fi", "WLAN", "Wi-Fi", "Wi-Fi");
+        var airConditioning = CreateAmenity("fa-snowflake", "Air conditioning", "Airconditioning", "Climatisation", "Klimaanlage", "Aria condizionata", "Klimatyzacja");
+        var heating = CreateAmenity("fa-temperature-high", "Central heating", "Centrale verwarming", "Chauffage central", "Zentralheizung", "Riscaldamento centralizzato", "Centralne ogrzewanie");
+        var tv = CreateAmenity("fa-tv", "Flat-screen TV", "Flatscreen-tv", "Télévision à écran plat", "Flachbild-TV", "TV a schermo piatto", "Telewizor z płaskim ekranem");
+        var fridge = CreateAmenity("fa-temperature-low", "Fridge", "Koelkast", "Réfrigérateur", "Kühlschrank", "Frigorifero", "Lodówka");
+        var coffeeMachine = CreateAmenity("fa-mug-hot", "Coffee machine", "Koffiezetapparaat", "Machine à café", "Kaffeemaschine", "Macchina da caffè", "Ekspres do kawy");
+        var teaMaker = CreateAmenity("fa-mug-saucer", "Tea maker", "Waterkoker", "Bouilloire", "Wasserkocher", "Bollitore", "Czajnik");
+        var shower = CreateAmenity("fa-shower", "Shower", "Douche", "Douche", "Dusche", "Doccia", "Prysznic");
+        var bathtub = CreateAmenity("fa-bath", "Bathtub", "Bad", "Baignoire", "Badewanne", "Vasca da bagno", "Wanna");
+        var hairdryer = CreateAmenity("fa-wind", "Hairdryer", "Haardroger", "Sèche-cheveux", "Haartrockner", "Asciugacapelli", "Suszarka do włosów");
+        var bathrobes = CreateAmenity("fa-shirt", "Bathrobes", "Badjassen", "Peignoirs", "Bademäntel", "Accappatoi", "Szlafroki");
+        var iron = CreateAmenity("fa-shirt", "Iron", "Strijkijzer", "Fer à repasser", "Bügeleisen", "Ferro da stiro", "Żelazko");
+        var nonSmoking = CreateAmenity("fa-ban-smoking", "Non-smoking", "Rookvrij", "Non-fumeur", "Nichtraucher", "Non fumatori", "Dla niepalących");
 
         foreach (var amenity in new[] { wifi, airConditioning, tv, fridge, coffeeMachine, teaMaker, shower, hairdryer, nonSmoking })
-            standard.AddAmenity(amenity);
+            standardType.AddAmenity(amenity);
         foreach (var amenity in new[] { wifi, airConditioning, heating, tv, fridge, coffeeMachine, teaMaker, shower, hairdryer, bathrobes, nonSmoking })
-            deluxe.AddAmenity(amenity);
+            deluxeType.AddAmenity(amenity);
         foreach (var amenity in new[] { wifi, airConditioning, heating, tv, fridge, coffeeMachine, teaMaker, bathtub, hairdryer, bathrobes, iron, nonSmoking })
-            deluxeBathtub.AddAmenity(amenity);
-
-        // one type per room for now, the estate has 3 different rooms
-        standard.ChangeType(new RoomType("Standard Room", "Twin room with shower, breakfast included."));
-        deluxe.ChangeType(new RoomType("Deluxe Room", "Bright room with a California king bed and a shower."));
-        deluxeBathtub.ChangeType(new RoomType("Deluxe Room with bathtub", "Room with a California king bed and a bathtub."));
+            deluxeBathtubType.AddAmenity(amenity);
 
         dbContext.Rooms.AddRange(standard, deluxe, deluxeBathtub);
         await dbContext.SaveChangesAsync();
+    }
+
+    // the texts are given in the order of Language.Supported: en, nl, fr, de, it, pl
+    private static Amenity CreateAmenity(string icon, params string[] names)
+    {
+        var amenity = new Amenity(names[0], icon);
+        for (var i = 1; i < names.Length; i++)
+            amenity.SetName(Language.Supported[i], names[i]);
+        return amenity;
+    }
+
+    private static void SetBeds(RoomType roomType, params string[] bedConfigurations)
+    {
+        for (var i = 0; i < bedConfigurations.Length; i++)
+            roomType.SetBedConfiguration(Language.Supported[i], bedConfigurations[i]);
     }
 
     private async Task GuestsAsync()
@@ -192,6 +208,8 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         // VAT is off in the seeded settings, so the rooms have 0 % VAT and only these lines carry VAT
         familyBooking.AddBillLine("Minibar", 3, 6.50m, 22m);
         familyBooking.AddBillLine("Guided vineyard tour", 2, 45m, 22m);
+        // the minibar was paid in cash at the desk, the tour is still open
+        familyBooking.RecordPayment(19.50m, PaymentMethod.Cash, new DateTime(2026, 10, 18, 19, 45, 0, DateTimeKind.Utc), "Receipt 0042");
 
         // Deposit is paid, the remaining amount is still open.
         var suiteBooking = new Booking("20261005-0004", guests[0], new DateOnly(2026, 12, 23), new DateOnly(2026, 12, 27), 2);
@@ -210,9 +228,30 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         cancelledBooking.AddRoom(rooms[1], rooms[1].Rates[1]);
         var cancelledPayment = cancelledBooking.AddPayment(3 * rooms[1].Rates[1].PricePerNight, "cs_test_seed_0007");
         cancelledPayment.MarkAsPaid(new DateTime(2026, 10, 7, 10, 20, 0, DateTimeKind.Utc), "in_test_seed_0007", "INV-2026-0005");
-        cancelledBooking.Cancel(new DateTime(2026, 10, 12, 16, 5, 0, DateTimeKind.Utc), "Guest asked to cancel by phone, flight was cancelled", cancelledBooking.PaidAmount);
+        cancelledBooking.CancelRooms(
+            [new RoomCancellation(cancelledBooking.Rooms[0], cancelledBooking.PaidAmount)],
+            new DateTime(2026, 10, 12, 16, 5, 0, DateTimeKind.Utc),
+            "Guest asked to cancel by phone, flight was cancelled");
+        // the admin already paid the refund back, so this booking shows as refunded
+        cancelledBooking.RecordRefundPayment(
+            cancelledBooking.Rooms[0],
+            new DateOnly(2026, 10, 13),
+            cancelledBooking.PaidAmount,
+            "Refunded in the Stripe dashboard");
 
-        dbContext.Bookings.AddRange(paidBooking, openBooking, familyBooking, suiteBooking, shortBooking, cancelledBooking);
+        // Paid for 2 rooms with different policies, the refundable room is cancelled and the other one stays booked.
+        // its refund isn't paid back yet, so this booking shows as refund pending
+        var partlyCancelledBooking = new Booking("20261008-0007", guests[0], new DateOnly(2027, 2, 12), new DateOnly(2027, 2, 15), 2);
+        partlyCancelledBooking.AddRoom(rooms[0], rooms[0].Rates[0]);
+        var cancelledRoom = partlyCancelledBooking.AddRoom(rooms[2], rooms[2].Rates[1]);
+        var partlyCancelledPayment = partlyCancelledBooking.AddPayment(3 * (rooms[0].Rates[0].PricePerNight + rooms[2].Rates[1].PricePerNight), "cs_test_seed_0008");
+        partlyCancelledPayment.MarkAsPaid(new DateTime(2026, 10, 8, 12, 0, 0, DateTimeKind.Utc), "in_test_seed_0008", "INV-2026-0006");
+        partlyCancelledBooking.CancelRooms(
+            [new RoomCancellation(cancelledRoom, cancelledRoom.TotalPrice)],
+            new DateTime(2026, 10, 20, 9, 30, 0, DateTimeKind.Utc),
+            "One of the two couples can no longer travel");
+
+        dbContext.Bookings.AddRange(paidBooking, openBooking, familyBooking, suiteBooking, shortBooking, cancelledBooking, partlyCancelledBooking);
         await dbContext.SaveChangesAsync();
     }
 

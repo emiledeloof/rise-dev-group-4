@@ -29,6 +29,38 @@ public class BookingListShould : BunitContext
         cut.FindAll("li.booking-row").Count.ShouldBe(3);
     }
 
+    /// <summary>
+    /// the payment status stays visible next to the nb of cancelled rooms
+    /// </summary>
+    [Fact]
+    public void ShowThePartialTagNextToTheStatusOfAPartlyCancelledBooking()
+    {
+        var first = _bookingService.IndexAnswer.Value.Bookings.First();
+        first.RoomCount = 2;
+        first.CancelledRoomCount = 1;
+
+        var cut = Render<BookingList>();
+
+        var row = cut.FindAll("li.booking-row")[0];
+        row.QuerySelector(".booking-list-status")!.TextContent.ShouldContain("Paid");
+        row.QuerySelector(".booking-list-partial")!.TextContent.ShouldBe("1 of 2 rooms cancelled");
+        cut.FindAll(".booking-list-partial").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void NotShowThePartialTagWhenAllRoomsAreCancelled()
+    {
+        var booking = _bookingService.IndexAnswer.Value.Bookings.First();
+        booking.Status = "Cancelled";
+        booking.RoomCount = 2;
+        booking.CancelledRoomCount = 2;
+
+        var cut = Render<BookingList>();
+
+        cut.FindAll(".booking-list-partial").ShouldBeEmpty();
+        cut.FindAll("li.booking-row")[0].QuerySelector(".booking-list-status")!.TextContent.Trim().ShouldBe("Cancelled");
+    }
+
     [Fact]
     public void ShowGuestNameRoomsDateAndStatusInEachRow()
     {
@@ -104,6 +136,9 @@ public class BookingListShould : BunitContext
                 TotalAmount = 100m,
                 RoomNumbers = ["101"],
                 Status = "Pending",
+                RoomCount = 1,
+                CancelledRoomCount = 0,
+                RefundStatus = BookingRefundStatus.None,
             }).ToList(),
             TotalCount = 25,
         });
@@ -144,25 +179,40 @@ public class BookingListShould : BunitContext
     }
 
     [Fact]
+    public void ShowSettledTagForSettledBooking()
+    {
+        _bookingService.IndexAnswer = Result.Success(AnswerWith(Booking(1, BookingStatus.Settled)));
+
+        var cut = Render<BookingList>();
+
+        cut.Find("li.booking-row .tag.is-primary").TextContent.Trim().ShouldBe("Settled");
+    }
+
+    [Fact]
     public void AskForAllBookingsByDefault()
     {
         var cut = Render<BookingList>();
 
-        _bookingService.IndexRequests.Single().CancellationFilter.ShouldBe(BookingCancellationFilters.All);
+        _bookingService.IndexRequests.Single().Status.ShouldBe(BookingStatusFilters.All);
         cut.Find(".booking-list-title").TextContent.ShouldBe("All bookings");
     }
 
     [Theory]
-    [InlineData(BookingCancellationFilters.OnlyCancelled, "Cancelled bookings")]
-    [InlineData(BookingCancellationFilters.NotCancelled, "Not cancelled bookings")]
-    [InlineData(BookingCancellationFilters.All, "All bookings")]
+    [InlineData(BookingStatusFilters.Cancelled, "Cancelled bookings")]
+    [InlineData(BookingStatusFilters.NotCancelled, "Not cancelled bookings")]
+    [InlineData(BookingStatusFilters.All, "All bookings")]
+    [InlineData(BookingStatusFilters.Pending, "Pending bookings")]
+    [InlineData(BookingStatusFilters.Paid, "Paid bookings")]
+    [InlineData(BookingStatusFilters.PartiallyCancelled, "Partially cancelled bookings")]
+    [InlineData(BookingStatusFilters.RefundPending, "Refund pending bookings")]
+    [InlineData(BookingStatusFilters.Refunded, "Refunded bookings")]
     public async Task SendSelectedFilterToService(string filter, string title)
     {
         var cut = Render<BookingList>();
 
-        await cut.Find(".select-field select").ChangeAsync(filter);
+        await ChooseFilterAsync(cut, filter);
 
-        _bookingService.IndexRequests[^1].CancellationFilter.ShouldBe(filter);
+        _bookingService.IndexRequests[^1].Status.ShouldBe(filter);
         cut.Find(".booking-list-title").TextContent.ShouldBe(title);
     }
 
@@ -177,9 +227,87 @@ public class BookingListShould : BunitContext
         await cut.Find(".pagination-next").ClickAsync();
         _bookingService.IndexRequests[^1].Skip.ShouldBe(10);
 
-        await cut.Find(".select-field select").ChangeAsync(BookingCancellationFilters.OnlyCancelled);
+        await ChooseFilterAsync(cut, BookingStatusFilters.Cancelled);
 
         _bookingService.IndexRequests[^1].Skip.ShouldBe(0);
+    }
+
+    [Fact]
+    public void OfferOnlyTheMainChoicesFirst()
+    {
+        var cut = Render<BookingList>();
+
+        cut.FindAll(".booking-filter-category option").Select(x => x.TextContent)
+            .ShouldBe(["All bookings", "Payment status", "Cancellation status"]);
+        cut.FindAll(".booking-filter-status").ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Payment")]
+    [InlineData("Cancellation")]
+    public async Task ShowTheDetailedStatusesOfTheChosenCategoryWithNothingChosen(string category)
+    {
+        var cut = Render<BookingList>();
+
+        await cut.Find(".booking-filter-category").ChangeAsync(category);
+
+        var statuses = category == "Payment" ? BookingStatusFilters.PaymentValues : BookingStatusFilters.CancellationValues;
+        cut.FindAll(".booking-filter-status option").Select(x => x.GetAttribute("value"))
+            .ShouldBe([BookingStatusFilters.All, .. statuses]);
+        cut.Find(".booking-filter-status option").TextContent.ShouldBe("Any status");
+        _bookingService.IndexRequests[^1].Status.ShouldBe(BookingStatusFilters.All);
+    }
+
+    [Fact]
+    public async Task ShowAllBookingsWhenAnyStatusIsChosenAgain()
+    {
+        var cut = Render<BookingList>();
+        await ChooseFilterAsync(cut, BookingStatusFilters.Paid);
+
+        await cut.Find(".booking-filter-status").ChangeAsync(BookingStatusFilters.All);
+
+        _bookingService.IndexRequests[^1].Status.ShouldBe(BookingStatusFilters.All);
+        cut.Find(".booking-list-title").TextContent.ShouldBe("All bookings");
+    }
+
+    [Fact]
+    public async Task HideTheDetailedStatusesAndShowAllWhenAllBookingsIsChosenAgain()
+    {
+        var cut = Render<BookingList>();
+        await ChooseFilterAsync(cut, BookingStatusFilters.Refunded);
+
+        await cut.Find(".booking-filter-category").ChangeAsync("All");
+
+        cut.FindAll(".booking-filter-status").ShouldBeEmpty();
+        _bookingService.IndexRequests[^1].Status.ShouldBe(BookingStatusFilters.All);
+    }
+
+    [Fact]
+    public void ShowTheRefundStatusNextToTheBookingStatus()
+    {
+        var booking = Booking(1, "Paid");
+        booking.RoomCount = 2;
+        booking.CancelledRoomCount = 1;
+        booking.RefundStatus = BookingRefundStatus.RefundPending;
+        _bookingService.IndexAnswer = Result.Success(AnswerWith(booking));
+
+        var cut = Render<BookingList>();
+
+        var status = cut.Find(".booking-list-status");
+        status.QuerySelector(".tag.is-primary")!.TextContent.ShouldBe("Paid");
+        status.QuerySelector(".booking-list-partial")!.TextContent.ShouldBe("1 of 2 rooms cancelled");
+        status.QuerySelector(".refund-tag-pending")!.TextContent.Trim().ShouldBe("Refund pending");
+    }
+
+    [Fact]
+    public async Task ShowTheEmptyMessageOfTheRefundPendingFilter()
+    {
+        var cut = Render<BookingList>();
+        _bookingService.IndexAnswer = Result.Success(AnswerWith());
+
+        await ChooseFilterAsync(cut, BookingStatusFilters.RefundPending);
+
+        cut.Find(".booking-empty").TextContent.ShouldBe("No refund pending bookings.");
     }
 
     [Fact]
@@ -188,29 +316,44 @@ public class BookingListShould : BunitContext
         var cut = Render<BookingList>();
         _bookingService.IndexAnswer = Result.Success(AnswerWith());
 
-        await cut.Find(".select-field select").ChangeAsync(BookingCancellationFilters.OnlyCancelled);
+        await ChooseFilterAsync(cut, BookingStatusFilters.Cancelled);
 
         cut.Find(".booking-empty").TextContent.ShouldBe("No cancelled bookings.");
-        cut.Find(".select-field select").ShouldNotBeNull();
+        cut.Find(".booking-filter-status").ShouldNotBeNull();
     }
 
     [Fact]
     public async Task KeepNewestAnswerWhenAnOlderOneArrivesLate()
     {
         var cut = Render<BookingList>();
+        await cut.Find(".booking-filter-category").ChangeAsync("Cancellation");
         var slowAnswer = new TaskCompletionSource<Result<BookingResponse.Index>>();
         _bookingService.PendingIndexAnswers.Enqueue(slowAnswer.Task);
         _bookingService.IndexAnswer = Result.Success(AnswerWith(Booking(2, "Pending")));
 
         // act: the first filter is still loading when the admin picks the second
-        var slowChange = cut.Find(".select-field select").ChangeAsync(BookingCancellationFilters.OnlyCancelled);
-        await cut.Find(".select-field select").ChangeAsync(BookingCancellationFilters.NotCancelled);
+        var slowChange = cut.Find(".booking-filter-status").ChangeAsync(BookingStatusFilters.Cancelled);
+        await cut.Find(".booking-filter-status").ChangeAsync(BookingStatusFilters.NotCancelled);
         slowAnswer.SetResult(Result.Success(AnswerWith(Booking(1, "Cancelled"))));
         await slowChange;
 
         // assert
         cut.WaitForAssertion(() => cut.Find(".booking-list-number").TextContent.ShouldEndWith("2"));
         cut.FindAll(".tag.is-danger").ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// picks the category of the filter in the first select, then the filter itself in the second one
+    /// </summary>
+    private static async Task ChooseFilterAsync(IRenderedComponent<BookingList> cut, string filter)
+    {
+        var category = BookingStatusFilters.PaymentValues.Contains(filter) ? "Payment"
+            : BookingStatusFilters.CancellationValues.Contains(filter) ? "Cancellation"
+            : "All";
+
+        await cut.Find(".booking-filter-category").ChangeAsync(category);
+        if (category != "All")
+            await cut.Find(".booking-filter-status").ChangeAsync(filter);
     }
 
     private static BookingResponse.Index AnswerWith(params BookingDto.Index[] bookings) => new()
@@ -230,5 +373,8 @@ public class BookingListShould : BunitContext
         TotalAmount = 100m,
         RoomNumbers = ["101"],
         Status = status,
+        RoomCount = 1,
+        CancelledRoomCount = status == "Cancelled" ? 1 : 0,
+        RefundStatus = status == "Cancelled" ? BookingRefundStatus.NoRefund : BookingRefundStatus.None,
     };
 }

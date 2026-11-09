@@ -58,6 +58,8 @@ public class ExtraServicesPageShould : BunitContext
         await cut.InvokeAsync(() => toggle.Change(false));
 
         _service.Services.First(s => s.Name == "Breakfast").IsActive.ShouldBeFalse();
+        cut.Find(".rate-success").TextContent.ShouldContain("Extra service 'Breakfast' was successfully deactivated.");
+        cut.Find(".service-table tbody tr:first-child").ClassList.ShouldContain("rate-inactive-row");
     }
 
     [Fact]

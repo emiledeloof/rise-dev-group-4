@@ -20,11 +20,6 @@
     }
     else
     {
-        @if (_message is not null)
-        {
-            <p class="notification @(_messageIsError ? "is-danger" : "is-success") is-light">@_message</p>
-        }
-
         <div class="box rate-list">
             @if (_services.Count == 0 && !_loadFailed)
             {
@@ -82,6 +77,14 @@
                 </div>
             }
         </div>
+
+        @if (_message is not null)
+        {
+            <div class="notification @(_messageIsError ? "is-danger" : "is-success") is-light rate-success" role="status">
+                <button class="delete" aria-label="close" @onclick="() => _message = null"></button>
+                @_message
+            </div>
+        }
 
         @if (_formModel is not null)
         {

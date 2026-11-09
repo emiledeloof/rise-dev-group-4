@@ -41,5 +41,9 @@
         <DependentUpon>Confirmation.razor</DependentUpon>
       </None>
     </ItemGroup>
+    
+    <ItemGroup>
+      <Folder Include="wwwroot\images\estate\" />
+    </ItemGroup>
 
 </Project>

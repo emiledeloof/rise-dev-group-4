@@ -109,6 +109,7 @@ public partial class ExtraServices : ComponentBase
 
     private async Task ToggleActiveAsync(ExtraServiceDto.Index service)
     {
+        var targetActive = !service.IsActive;
         if (!_pendingActivations.Add(service.Id))
             return;
 
@@ -122,11 +123,14 @@ public partial class ExtraServices : ComponentBase
                 return;
             }
 
-            var wasActive = service.IsActive;
-            await LoadAsync();
-            ShowMessage(wasActive
-                ? $"Service '{service.Name}' was deactivated."
-                : $"Service '{service.Name}' was activated.");
+            service.IsActive = targetActive;
+            ShowMessage(targetActive
+                ? $"Extra service '{service.Name}' was successfully activated."
+                : $"Extra service '{service.Name}' was successfully deactivated.");
+        }
+        catch (Exception)
+        {
+            ShowMessage("Could not update the extra service status. Please try again.", isError: true);
         }
         finally
         {
