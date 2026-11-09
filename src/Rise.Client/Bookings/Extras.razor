@@ -1,0 +1,102 @@
+@inherits LocalizedComponentBase
+@page "/booking/extras"
+@using Rise.Shared.ExtraServices
+@* 2nd step of the booking, optional extras like breakfast, styles in Extras.razor.css *@
+
+<PageTitle>@Text["Extras"]</PageTitle>
+
+<div class="page">
+    <ol class="booking-steps" aria-label="@Text["BookingSteps"]">
+        <li class="booking-step is-done"><a href="@RoomsUrl">1 @Text["StepRoomAndRate"]</a></li>
+        <li class="booking-step is-current" aria-current="step">2 @Text["Extras"]</li>
+        <li class="booking-step">3 @Text["StepDetailsAndPayment"]</li>
+    </ol>
+
+    <h1>@Text["MakeItYours"]</h1>
+
+    @if (!Draft.HasRooms)
+    {
+        @* an extra can't be booked on its own, client decision 1/10 *@
+        <div class="extras-notice" role="alert">
+            <p>@Text["ExtrasNeedRoom"]</p>
+            <Button Href="/search" Class="mt-3">@Text["ChooseARoom"]</Button>
+        </div>
+    }
+    else
+    {
+        <p class="subtitle">@Text["ExtrasSubtitle"]</p>
+
+        <div class="extras-layout">
+            <div class="extras-main">
+                @if (_extras is null)
+                {
+                    <p>@Text["LoadingExtras"]</p>
+                }
+                else if (_loadFailed)
+                {
+                    <p class="extras-empty has-text-danger">@Text["ExtrasLoadError"]</p>
+                }
+                else if (_extras.Count == 0)
+                {
+                    <p class="extras-empty">@Text["NoExtrasAvailable"]</p>
+                }
+                else
+                {
+                    <ul class="extras-list">
+                        @foreach (var extra in _extras)
+                        {
+                            var quantity = QuantityOf(extra);
+                            var max = MaxOf(extra);
+                            <li class="extra-card @(quantity > 0 ? "is-selected" : "")">
+                                <div class="extra-info">
+                                    <h2 class="extra-name">@extra.Name</h2>
+                                    @if (!string.IsNullOrWhiteSpace(extra.Description))
+                                    {
+                                        <p class="extra-description">@extra.Description</p>
+                                    }
+                                    <p class="extra-price">@Format.Amount(extra.Price) @PriceUnitOf(extra)</p>
+                                </div>
+
+                                <div class="extra-choice">
+                                    <div class="extra-stepper" role="group" aria-label="@extra.Name">
+                                        <button type="button" class="extra-step-btn" aria-label="@($"{Text["Fewer"]}: {extra.Name}")"
+                                                disabled="@(quantity == 0)" @onclick="() => Change(extra, -1)">−</button>
+                                        <output class="extra-quantity" aria-live="polite">@quantity</output>
+                                        <button type="button" class="extra-step-btn" aria-label="@($"{Text["More"]}: {extra.Name}")"
+                                                disabled="@(quantity >= max)" @onclick="() => Change(extra, 1)">+</button>
+                                    </div>
+                                    <p class="extra-total">@(quantity > 0 ? Format.Amount(TotalOf(extra)) : "—")</p>
+                                    <p class="extra-limit">@LimitOf(extra)</p>
+                                    @if (extra.Cadence == ChargeCadence.PerNight)
+                                    {
+                                        <p class="extra-limit">@FirstDayOf()</p>
+                                    }
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+
+            @* rooms, extras and total, on the right on big screens, under the extras on phones *@
+            <aside class="extras-summary" aria-labelledby="extras-summary-title">
+                <h2 id="extras-summary-title" class="extras-summary-title">@Text["YourStay"]</h2>
+                <ul class="extras-summary-list">
+                    @foreach (var room in Draft.Rooms)
+                    {
+                        <li><span>@room.RoomName · @room.RateName</span><span>@Format.Amount(room.TotalPrice)</span></li>
+                    }
+                    @foreach (var extra in Picked)
+                    {
+                        <li><span>@extra.Label</span><span>@Format.Amount(extra.TotalPrice)</span></li>
+                    }
+                </ul>
+                <p class="extras-summary-total">
+                    <span class="extras-summary-total-label">@(Draft.IncludesVat ? Text["TotalInclVat"] : Text["Total"])</span>
+                    <span>@Format.Amount(Total)</span>
+                </p>
+                <Button IsFullWidth="true" OnClick="Continue">@Text["Continue"]</Button>
+            </aside>
+        </div>
+    }
+</div>
