@@ -16,7 +16,7 @@ public static class BillPdf
     static BillPdf() => QuestPDF.Settings.License = LicenseType.Community;
 
     /// <summary>creates the pdf of the bill, returns the bytes of the file</summary>
-    public static byte[] Create(BillingDto.Bill bill)
+    public static byte[] Create(BillingDto.Bill bill, bool isDuplicate = false)
     {
         return Document.Create(document => document.Page(page =>
         {
@@ -24,7 +24,7 @@ public static class BillPdf
             page.Margin(40);
             page.DefaultTextStyle(text => text.FontSize(10));
 
-            page.Header().Element(header => ComposeHeader(header, bill));
+            page.Header().Element(header => ComposeHeader(header, bill, isDuplicate));
             page.Content().PaddingVertical(20).Element(content => ComposeContent(content, bill));
             page.Footer().AlignCenter().Text(text =>
             {
@@ -35,7 +35,17 @@ public static class BillPdf
         })).GeneratePdf();
     }
 
-    private static void ComposeHeader(IContainer container, BillingDto.Bill bill)
+    /// <summary>creates a copy of a settled bill marked as a duplicate, no new settlement is made</summary>
+    public static Result<byte[]> CreateDuplicate(BillingDto.Bill bill)
+    {
+        // * only a settled bill has an original to copy
+        if (!bill.IsSettled)
+            return Result.Conflict($"Booking {bill.BookingNumber} is not settled yet, only a settled bill can be printed as a duplicate.");
+
+        return Result.Success(Create(bill, isDuplicate: true));
+    }
+
+    private static void ComposeHeader(IContainer container, BillingDto.Bill bill, bool isDuplicate)
     {
         container.Row(row =>
         {
@@ -43,6 +53,8 @@ public static class BillPdf
             {
                 column.Item().Text(EstateName).FontSize(18).SemiBold();
                 column.Item().Text("Final bill").FontSize(12);
+                if (isDuplicate)
+                    column.Item().PaddingTop(6).Text("DUPLICATE").FontSize(14).Bold().FontColor(Colors.Red.Darken2);
             });
 
             row.RelativeItem().AlignRight().Column(column =>
