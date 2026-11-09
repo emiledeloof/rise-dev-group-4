@@ -60,6 +60,12 @@ public class Booking : Entity
     public decimal ActiveAmount => ActiveRooms.Sum(x => x.TotalPrice);
 
     /// <summary>
+    /// What a new checkout charges: the rooms still part of the stay and the bill lines, eg the extras the guest booked with the rooms.
+    /// The rooms and the bill lines must be loaded.
+    /// </summary>
+    public decimal AmountDue => ActiveAmount + _billLines.Where(x => !x.IsDeleted).Sum(x => x.Total);
+
+    /// <summary>
     /// Sum of the refunds of the cancelled rooms, paid or still open, the rooms must be loaded.
     /// A paid refund counts with the amount actually paid back.
     /// </summary>

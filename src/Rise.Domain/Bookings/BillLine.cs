@@ -3,6 +3,7 @@ namespace Rise.Domain.Bookings;
 /// <summary>
 /// A free line on the bill of a <see cref="Booking"/> for something the guest used, eg minibar or an excursion,
 /// created via <see cref="Booking.AddBillLine"/>. Not linked to a service catalogue, the admin types it in.
+/// The extras a guest books with the rooms (eg breakfast) are copied in as lines too, with their price at booking time.
 /// </summary>
 public class BillLine : Entity
 {
