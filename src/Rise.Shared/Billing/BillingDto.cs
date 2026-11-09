@@ -68,6 +68,11 @@ public static class BillingDto
 
         public bool IsSettled => SettledAt is not null;
 
+        /// <summary>
+        /// VAT is switched on in the general settings, the bill is then printed with its VAT details by default.
+        /// </summary>
+        public bool IsVatEnabled { get; set; }
+
         /// <summary>a cancelled or settled bill can not be changed anymore</summary>
         public bool IsClosed => IsCancelled || IsSettled;
 
