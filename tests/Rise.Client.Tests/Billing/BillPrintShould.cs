@@ -54,13 +54,41 @@ public class BillPrintShould : BunitContext
     }
 
     [Fact]
-    public void LinkToThePdfWithVatDetailsAfterSwitchingOn()
+    public void LinkToThePdfWithVatDetailsAfterSwitchingBackOn()
     {
-        _billingService.BillAnswer = Result.Success(BillWithVatSetting(false));
+        _billingService.BillAnswer = Result.Success(BillWithVatSetting(true));
         var cut = RenderPage();
 
+        cut.Find(".bill-vat-toggle input").Change(false);
         cut.Find(".bill-vat-toggle input").Change(true);
 
         cut.Find(".bill-print").GetAttribute("href").ShouldBe("/api/bookings/7/bill/pdf?withVat=true");
+    }
+
+    // with VAT off in the settings a bill can't be printed with VAT
+    [Fact]
+    public void GreyOutTheVatSwitchWhenVatIsOff()
+    {
+        _billingService.BillAnswer = Result.Success(BillWithVatSetting(false));
+
+        var cut = RenderPage();
+
+        cut.Find(".bill-vat-field").ClassList.ShouldContain("is-disabled");
+        var input = cut.Find(".bill-vat-toggle input");
+        input.HasAttribute("disabled").ShouldBeTrue();
+        input.GetAttribute("aria-describedby").ShouldBe("bill-vat-off-hint");
+        cut.Find("#bill-vat-off-hint").TextContent.ShouldContain("VAT is not activated");
+        cut.Find(".bill-print").GetAttribute("href").ShouldBe("/api/bookings/7/bill/pdf?withVat=false");
+    }
+
+    [Fact]
+    public void ShowNoHovercardWhenVatIsOn()
+    {
+        _billingService.BillAnswer = Result.Success(BillWithVatSetting(true));
+
+        var cut = RenderPage();
+
+        cut.Find(".bill-vat-toggle input").HasAttribute("disabled").ShouldBeFalse();
+        cut.FindAll(".bill-hovercard").ShouldBeEmpty();
     }
 }
