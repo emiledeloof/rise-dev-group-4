@@ -26,4 +26,7 @@ public interface IBillingService
     /// Soft deletes an on-site payment recorded by mistake, Stripe payments stay.
     /// </summary>
     Task<Result<BillingDto.Bill>> DeletePaymentAsync(BillingRequest.DeletePayment request, CancellationToken ctx = default);
+
+    /// <summary>closes the bill and records the outstanding balance as paid on site, a bill is settled only once</summary>
+    Task<Result<BillingDto.Bill>> SettleAsync(BillingRequest.Settle request, CancellationToken ctx = default);
 }

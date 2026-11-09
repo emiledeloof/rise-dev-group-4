@@ -49,6 +49,11 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
             return CancelledConflict(booking);
         }
 
+        if (booking.IsSettled)
+        {
+            return SettledConflict(booking);
+        }
+
         booking.AddBillLine(request.Description, request.Quantity, request.UnitPrice, request.VatPercentage);
         await dbContext.SaveChangesAsync(ctx);
 
@@ -67,6 +72,11 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
         if (line.Booking.IsCancelled)
         {
             return CancelledConflict(line.Booking);
+        }
+
+        if (line.Booking.IsSettled)
+        {
+            return SettledConflict(line.Booking);
         }
 
         line.Update(request.Description, request.Quantity, request.UnitPrice, request.VatPercentage);
@@ -92,10 +102,45 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
             return CancelledConflict(line.Booking);
         }
 
+        if (line.Booking.IsSettled)
+        {
+            return SettledConflict(line.Booking);
+        }
+
         dbContext.BillLines.Remove(line);
         await dbContext.SaveChangesAsync(ctx);
 
         return await GetBillAsync(request.BookingId, ctx);
+    }
+
+    /// <summary>closes the bill, no payment is added, the balance stays as it is</summary>
+    public async Task<Result<BillingDto.Bill>> SettleAsync(BillingRequest.Settle request, CancellationToken ctx = default)
+    {
+        // tracked, the rooms are needed because a booking is cancelled when all its rooms are
+        var booking = await dbContext.Bookings
+            .Include(x => x.Rooms)
+            .SingleOrDefaultAsync(x => x.Id == request.BookingId && !x.IsDeleted, ctx);
+
+        if (booking is null)
+        {
+            return Result.NotFound($"Booking with ID '{request.BookingId}' was not found.");
+        }
+
+        if (booking.IsCancelled)
+        {
+            return Result.Conflict($"Booking {booking.BookingNumber} is cancelled, it can't be settled.");
+        }
+
+        // ! a booking is never settled twice
+        if (booking.IsSettled)
+        {
+            return Result.Conflict($"Booking {booking.BookingNumber} is already settled.");
+        }
+
+        booking.Settle(DateTime.UtcNow);
+        await dbContext.SaveChangesAsync(ctx);
+
+        return await GetBillAsync(booking.Id, ctx);
     }
 
     /// <summary>
@@ -199,6 +244,9 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
     private static Result<BillingDto.Bill> CancelledConflict(Booking booking)
         => Result.Conflict($"Booking {booking.BookingNumber} is cancelled, its bill can't be changed.");
 
+    private static Result<BillingDto.Bill> SettledConflict(Booking booking)
+        => Result.Conflict($"Booking {booking.BookingNumber} is settled, its bill can't be changed.");
+
     private static BillingDto.Bill ToBill(Booking booking)
     {
         var nights = booking.CheckOut.DayNumber - booking.CheckIn.DayNumber;
@@ -285,6 +333,7 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
             RefundedAmount = refundedAmount,
             // a fully cancelled booking owes nothing, the refund decision is shown instead
             OutstandingBalance = booking.IsCancelled ? 0m : total - (paidAmount - refundedAmount),
+            SettledAt = booking.SettledAt,
         };
     }
 
