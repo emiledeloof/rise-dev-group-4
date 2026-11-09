@@ -124,9 +124,7 @@ public partial class ExtraServices : ComponentBase
             }
 
             service.IsActive = targetActive;
-            ShowMessage(targetActive
-                ? $"Extra service '{service.Name}' was successfully activated."
-                : $"Extra service '{service.Name}' was successfully deactivated.");
+            _message = null;
         }
         catch (Exception)
         {
