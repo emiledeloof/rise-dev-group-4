@@ -295,6 +295,10 @@ public class Booking : Entity
         if (IsCancelled)
             throw new InvalidOperationException("No payment can be recorded on a cancelled booking.");
 
+        // a settled bill is closed, the admin records the payments before settling
+        if (IsSettled)
+            throw new InvalidOperationException("No payment can be recorded on a settled booking.");
+
         var payment = new Payment(this, amount, method, paidAt, reference);
         _payments.Add(payment);
         return payment;
