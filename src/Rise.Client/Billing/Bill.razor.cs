@@ -61,7 +61,8 @@ public partial class Bill
     /// <summary>print the bill with its VAT details, the VAT setting is the default</summary>
     private bool _withVatDetails;
 
-    private string PdfUrl => $"/api/bookings/{BookingId}/bill/pdf?withVat={(_withVatDetails ? "true" : "false")}";
+    // the server leaves the VAT details out anyway while VAT is off in the settings
+    private string PdfUrl => $"/api/bookings/{BookingId}/bill/pdf?withVat={(_withVatDetails && _bill!.IsVatEnabled ? "true" : "false")}";
 
     private bool IsNewLine => _lineForm is { LineId: 0 };
 

@@ -350,13 +350,23 @@
 
                             @* the pdf opens in a new tab, the admin prints or saves it from there *@
                             <div class="bill-print-row">
-                                <label class="bill-vat-toggle">
-                                    <span class="bill-switch">
-                                        <input type="checkbox" role="switch" @bind="_withVatDetails" aria-label="VAT details" />
-                                        <span aria-hidden="true"></span>
-                                    </span>
-                                    <span>VAT details</span>
-                                </label>
+                                @* with VAT off in the settings the switch is greyed out, a hovercard tells why, tapping it shows the card on phones *@
+                                <div class="bill-vat-field @(_bill.IsVatEnabled ? null : "is-disabled")" tabindex="@(_bill.IsVatEnabled ? null : "0")">
+                                    <label class="bill-vat-toggle">
+                                        <span class="bill-switch">
+                                            <input type="checkbox" role="switch" @bind="_withVatDetails" aria-label="VAT details"
+                                                   disabled="@(!_bill.IsVatEnabled)" aria-describedby="@(_bill.IsVatEnabled ? null : "bill-vat-off-hint")" />
+                                            <span aria-hidden="true"></span>
+                                        </span>
+                                        <span>VAT details</span>
+                                    </label>
+                                    @if (!_bill.IsVatEnabled)
+                                    {
+                                        <span class="bill-hovercard" id="bill-vat-off-hint" role="tooltip">
+                                            <i class="fas fa-circle-info" aria-hidden="true"></i> VAT is not activated in the settings
+                                        </span>
+                                    }
+                                </div>
                                 <Button Variant="ButtonVariant.Secondary" Href="@PdfUrl" target="_blank" Class="bill-print">
                                     <i class="fas fa-file-pdf" aria-hidden="true"></i> Print bill
                                 </Button>
