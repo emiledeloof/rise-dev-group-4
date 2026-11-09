@@ -90,4 +90,16 @@ public class BookingSettlementShould
 
         act.ShouldThrow<InvalidOperationException>();
     }
+
+    [Fact]
+    public void RefuseOnSitePaymentsOnceSettled()
+    {
+        var booking = CreateBooking();
+        booking.Settle(SettledAt);
+
+        Action act = () => booking.RecordPayment(10m, PaymentMethod.Cash, SettledAt.AddHours(1));
+
+        act.ShouldThrow<InvalidOperationException>();
+        booking.Payments.ShouldBeEmpty();
+    }
 }
