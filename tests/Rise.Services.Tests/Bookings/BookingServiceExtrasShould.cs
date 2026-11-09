@@ -144,4 +144,23 @@ public class BookingServiceExtrasShould
             Arg.Is<StripeCheckoutSessionRequest>(x => x.Amount == 379.50m),
             Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task ShowTheExtrasOnTheConfirmation()
+    {
+        // arrange, the checkout gives the session id Stripe sends back to the confirmation page
+        var seed = await SeedAsync(nameof(ShowTheExtrasOnTheConfirmation));
+        await using var _ = seed.DbContext;
+        var created = await seed.Service.CreateAsync(Request(seed, (seed.WineId, 1)));
+        await seed.Service.CreateCheckoutSessionAsync(new BookingRequest.CreateCheckoutSession { BookingId = created.Value.BookingId });
+
+        // act
+        var result = await seed.Service.GetDetailByCheckoutSessionAsync("cs_new");
+
+        // assert
+        var extra = result.Value.Extras.ShouldHaveSingleItem();
+        extra.Description.ShouldBe("Wine tasting · 1 guest");
+        extra.Total.ShouldBe(49.50m);
+        extra.IncludesVat.ShouldBeTrue();
+    }
 }

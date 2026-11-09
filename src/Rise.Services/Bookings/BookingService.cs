@@ -646,6 +646,7 @@ public sealed class BookingService(
             .Include(x => x.Rooms)
                 .ThenInclude(x => x.Room)
             .Include(x => x.Payments)
+            .Include(x => x.BillLines)
             .SingleOrDefaultAsync(
                 x => x.Payments.Any(payment => payment.StripeCheckoutSession == checkoutSessionId),
                 ctx);
@@ -696,6 +697,12 @@ public sealed class BookingService(
                 Id = x.Id,
                 Amount = x.Amount,
                 PaidAt = x.PaidAt,
+            }).ToList(),
+            Extras = booking.BillLines.Where(x => !x.IsDeleted).OrderBy(x => x.Id).Select(x => new BookingDto.ExtraDto
+            {
+                Description = x.Description,
+                Total = x.Total,
+                IncludesVat = x.VatPercentage > 0m,
             }).ToList(),
         };
     }
