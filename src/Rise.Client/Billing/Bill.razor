@@ -270,7 +270,7 @@
                                             {
                                                 <span class="tag is-warning is-light">Open</span>
                                             }
-                                            @if (payment.IsOnSite && !_bill.IsCancelled)
+                                            @if (payment.IsOnSite && CanDeletePayments)
                                             {
                                                 <button type="button" class="bill-icon-btn bill-delete-payment" @onclick="() => AskDeletePayment(payment.Id)"
                                                         aria-label="Delete the payment of @Format.Amount(payment.Amount)">

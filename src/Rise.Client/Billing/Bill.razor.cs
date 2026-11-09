@@ -75,8 +75,11 @@ public partial class Bill
 
     private bool IsNewLine => _lineForm is { LineId: 0 };
 
-    // a payment only makes sense while something is still open
-    private bool CanRecordPayment => _bill is { IsCancelled: false, OutstandingBalance: > 0 };
+    // a payment only makes sense while something is still open and the bill isn't closed yet
+    private bool CanRecordPayment => _bill is { IsClosed: false, OutstandingBalance: > 0 };
+
+    // a settled bill is closed, its payments stay as they are
+    private bool CanDeletePayments => _bill is { IsClosed: false };
 
     private decimal BalanceAfterPayment => _bill!.OutstandingBalance - (_paymentForm?.Amount ?? 0m);
 
@@ -272,9 +275,9 @@ public partial class Bill
         _ => "fa-globe",
     };
 
-    // tells the admin how much will be collected, a credit or a paid bill collects nothing
+    // settling records no payment, so the admin is warned when something is still open
     private string SettleQuestion => _bill!.OutstandingBalance > 0
-        ? $"Collect {Format.Amount(_bill.OutstandingBalance)} on site and close this bill? It can't be changed afterwards."
+        ? $"{Format.Amount(_bill.OutstandingBalance)} is still outstanding. Close this bill anyway? It can't be changed afterwards."
         : "Close this bill? It can't be changed afterwards.";
 
     private void AskSettle()
