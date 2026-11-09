@@ -120,6 +120,42 @@ public class BillingServiceSettleShould(PostgresFixture database) : IAsyncLifeti
     }
 
     [Fact]
+    public async Task RefuseOnSitePaymentsOnASettledBill()
+    {
+        var bookingId = await SeedAsync();
+        await SettleAsync(bookingId);
+
+        await using var dbContext = database.CreateDbContext();
+        var result = await new BillingService(dbContext).RecordPaymentAsync(new BillingRequest.RecordPayment
+        {
+            BookingId = bookingId,
+            Amount = 20m,
+            Method = PaymentMethods.Cash,
+        });
+
+        result.Status.ShouldBe(ResultStatus.Conflict);
+        (await ReadBookingAsync(bookingId)).Payments.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task KeepOnSitePaymentsOfASettledBill()
+    {
+        var bookingId = await SeedAsync(booking => booking.RecordPayment(20m, PaymentMethod.Cash, DateTime.UtcNow));
+        await SettleAsync(bookingId);
+        var paymentId = (await ReadBookingAsync(bookingId)).Payments.Single(x => x.IsOnSite).Id;
+
+        await using var dbContext = database.CreateDbContext();
+        var result = await new BillingService(dbContext).DeletePaymentAsync(new BillingRequest.DeletePayment
+        {
+            BookingId = bookingId,
+            PaymentId = paymentId,
+        });
+
+        result.Status.ShouldBe(ResultStatus.Conflict);
+        (await ReadBookingAsync(bookingId)).Payments.ShouldAllBe(x => !x.IsDeleted);
+    }
+
+    [Fact]
     public async Task RefuseToCancelASettledBooking()
     {
         var bookingId = await SeedAsync();

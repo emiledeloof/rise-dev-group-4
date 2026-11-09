@@ -22,13 +22,13 @@ public class BillSettleShould : BunitContext
         => Render<Bill>(p => p.Add(x => x.BookingId, 7));
 
     [Fact]
-    public void AskBeforeSettlingWithTheAmountToCollect()
+    public void WarnAboutTheOpenBalanceBeforeSettling()
     {
         var cut = RenderPage();
 
         cut.Find(".bill-settle").Click();
 
-        cut.Find(".bill-settle-confirm").TextContent.ShouldContain("Collect €146.00 on site");
+        cut.Find(".bill-settle-confirm").TextContent.ShouldContain("€146.00 is still outstanding");
         _billingService.SettleRequests.ShouldBeEmpty();
     }
 
@@ -45,6 +45,20 @@ public class BillSettleShould : BunitContext
         cut.Find(".bill-settled-banner").TextContent.ShouldContain("this bill is closed");
         cut.FindAll(".bill-settle").ShouldBeEmpty();
         cut.FindAll(".bill-line-actions").ShouldBeEmpty();
+    }
+
+    // a settled bill is closed, payments are recorded before settling
+    [Fact]
+    public void HideThePaymentActionsOfASettledBill()
+    {
+        var bill = TestBills.WithCashPayment();
+        bill.SettledAt = new DateTime(2026, 10, 20, 10, 0, 0, DateTimeKind.Utc);
+        _billingService.BillAnswer = Result.Success(bill);
+
+        var cut = RenderPage();
+
+        cut.FindAll(".bill-record-payment").ShouldBeEmpty();
+        cut.FindAll(".bill-delete-payment").ShouldBeEmpty();
     }
 
     [Fact]
