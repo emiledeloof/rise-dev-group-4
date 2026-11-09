@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Admins;
 using Rise.Domain.Bookings;
+using Rise.Domain.ExtraServices;
 using Rise.Domain.Guests;
 using Rise.Domain.Rooms;
 
@@ -23,6 +24,7 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         await RoomsAsync();
         await GuestsAsync();
         await BookingsAsync();
+        await ExtraServicesAsync();
     }
 
     private async Task RolesAsync()
@@ -232,6 +234,36 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
             "One of the two couples can no longer travel");
 
         dbContext.Bookings.AddRange(paidBooking, openBooking, familyBooking, suiteBooking, shortBooking, cancelledBooking, partlyCancelledBooking);
+        await dbContext.SaveChangesAsync();
+    }
+
+    private async Task ExtraServicesAsync()
+    {
+        if (dbContext.ExtraServices.Any())
+            return;
+
+        var breakfast = new ExtraService(
+            "Breakfast",
+            15m,
+            ChargeCadence.PerNight,
+            isPerPerson: true,
+            "Fresh buffet breakfast with local pastries, juices, coffee, and cooked options.");
+
+        var extraCleaning = new ExtraService(
+            "Extra Cleaning",
+            45m,
+            ChargeCadence.Once,
+            isPerPerson: false,
+            "Deep cleaning service requested during the stay.");
+
+        var bikeRental = new ExtraService(
+            "Bicycle Rental",
+            12m,
+            ChargeCadence.PerNight,
+            isPerPerson: true,
+            "City bicycle rental per day.");
+
+        dbContext.ExtraServices.AddRange(breakfast, extraCleaning, bikeRental);
         await dbContext.SaveChangesAsync();
     }
 }
