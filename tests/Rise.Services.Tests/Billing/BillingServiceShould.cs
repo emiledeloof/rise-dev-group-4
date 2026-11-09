@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Bookings;
 using Rise.Domain.Guests;
 using Rise.Domain.Rooms;
+using Rise.Domain.Settings;
 using Rise.Persistence;
 using Rise.Persistence.Triggers;
 using Rise.Services.Billing;
@@ -106,6 +107,30 @@ public class BillingServiceShould
         bill.AccommodationTotal.ShouldBe(464m);
         bill.OtherServicesTotal.ShouldBe(0m);
         bill.Total.ShouldBe(464m);
+    }
+
+    [Fact]
+    public async Task TellThatVatIsEnabledInTheSettings()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(TellThatVatIsEnabledInTheSettings));
+        await using var _db = dbContext;
+        dbContext.GeneralSettings.Add(new GeneralSettings(isVatEnabled: true, vatPercentage: 22m));
+        await dbContext.SaveChangesAsync();
+
+        var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
+
+        bill.IsVatEnabled.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task TellThatVatIsDisabledWithoutSettings()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(TellThatVatIsDisabledWithoutSettings));
+        await using var _db = dbContext;
+
+        var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
+
+        bill.IsVatEnabled.ShouldBeFalse();
     }
 
     [Fact]
