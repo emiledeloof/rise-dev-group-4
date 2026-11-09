@@ -48,7 +48,7 @@ public class RoomServiceShould(PostgresFixture database) : IAsyncLifetime
     private async Task<List<string>> FreeRoomNamesAsync(int checkInDay, int checkOutDay)
     {
         await using var dbContext = database.CreateDbContext();
-        var result = await new RoomService(dbContext).GetAvailableAsync(Stay(checkInDay, checkOutDay));
+        var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(Stay(checkInDay, checkOutDay));
 
         result.IsSuccess.ShouldBeTrue();
         return result.Value.Rooms.Select(r => r.Name).ToList();
@@ -88,7 +88,7 @@ public class RoomServiceShould(PostgresFixture database) : IAsyncLifetime
         await ArrangeTwoRoomsWithABookingAsync(isVatEnabled: true, vatPercentage: 10m);
 
         await using var dbContext = database.CreateDbContext();
-        var result = await new RoomService(dbContext).GetAvailableAsync(Stay(20, 22));
+        var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(Stay(20, 22));
 
         var doubleRoom = result.Value.Rooms.Single(r => r.Name == DoubleRoom);
         // 109 and 139 with 10 % vat, for 2 nights
