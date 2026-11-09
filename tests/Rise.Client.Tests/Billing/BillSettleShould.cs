@@ -66,7 +66,7 @@ public class BillSettleShould : BunitContext
 
         var link = cut.Find(".bill-print");
 
-        link.GetAttribute("href").ShouldBe("/api/bookings/7/bill/pdf");
+        link.GetAttribute("href").ShouldBe("/api/bookings/7/bill/pdf?withVat=true");
         link.GetAttribute("target").ShouldBe("_blank");
     }
 

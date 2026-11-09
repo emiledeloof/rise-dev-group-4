@@ -67,6 +67,8 @@ public static class TestBills
         CheckIn = new DateOnly(2026, 10, 17),
         CheckOut = new DateOnly(2026, 10, 20),
         Nights = 3,
+        // the bill has VAT groups, so VAT is switched on in the settings
+        IsVatEnabled = true,
         Accommodation =
         [
             new BillingDto.AccommodationLine
