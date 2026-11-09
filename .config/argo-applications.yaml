@@ -1,3 +1,6 @@
+# This is here for disaster recovery. It does not serve a purpose by default.
+
+---
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
