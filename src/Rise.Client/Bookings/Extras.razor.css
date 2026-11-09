@@ -92,6 +92,10 @@
     font-size: 0.875rem;
 }
 
+.extra-vat {
+    color: var(--color-text-muted);
+}
+
 .extra-choice {
     display: flex;
     flex-direction: column;

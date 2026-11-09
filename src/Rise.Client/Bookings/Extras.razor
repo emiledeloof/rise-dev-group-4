@@ -54,7 +54,14 @@
                                     {
                                         <p class="extra-description">@extra.Description</p>
                                     }
-                                    <p class="extra-price">@Format.Amount(extra.Price) @PriceUnitOf(extra)</p>
+                                    @* the server only adds VAT when it is enabled, same flag as the room prices *@
+                                    <p class="extra-price">
+                                        @Format.Amount(extra.Price) @PriceUnitOf(extra)
+                                        @if (Draft.IncludesVat)
+                                        {
+                                            <span class="extra-vat">· @Text["InclVat"]</span>
+                                        }
+                                    </p>
                                 </div>
 
                                 <div class="extra-choice">
@@ -66,6 +73,10 @@
                                                 disabled="@(quantity >= max)" @onclick="() => Change(extra, 1)">+</button>
                                     </div>
                                     <p class="extra-total">@(quantity > 0 ? Format.Amount(TotalOf(extra)) : "—")</p>
+                                    @if (quantity > 0 && Draft.IncludesVat)
+                                    {
+                                        <p class="extra-limit">@Text["InclVat"]</p>
+                                    }
                                     <p class="extra-limit">@LimitOf(extra)</p>
                                     @if (extra.Cadence == ChargeCadence.PerNight)
                                     {

@@ -61,6 +61,21 @@ public class ExtrasShould : BunitContext
         card.TextContent.ShouldContain("Nights (max 3) · 2 guests");
     }
 
+    [Theory]
+    [InlineData(true, 2)]
+    [InlineData(false, 0)]
+    public void SayThePricesIncludeVatOnlyWhenVatApplies(bool withVat, int expected)
+    {
+        // arrange, the room prices of the draft tell whether VAT is on
+        var cut = RenderWith(TestDrafts.WithRooms(withVat: withVat));
+
+        // act, a picked extra also shows the label under its total
+        cut.FindAll(".extra-step-btn")[1].Click();
+
+        // assert, on the price line and under the total
+        cut.Find(".extra-card").TextContent.Split("incl. VAT").Length.ShouldBe(expected + 1);
+    }
+
     /// <summary>
     /// client decision 15/10: no breakfast on the arrival day, the guest sees it starts the day after
     /// </summary>

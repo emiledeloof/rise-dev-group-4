@@ -94,7 +94,13 @@
                             {
                                 <li class="overview-room">
                                     <p class="overview-room-name">@extra.Label</p>
-                                    <span class="overview-room-price">@Format.Amount(extra.TotalPrice)</span>
+                                    <div class="overview-room-pricing">
+                                        <span class="overview-room-price">@Format.Amount(extra.TotalPrice)</span>
+                                        @if (Draft.IncludesVat)
+                                        {
+                                            <span class="overview-room-price-label">@Text["InclVat"]</span>
+                                        }
+                                    </div>
                                 </li>
                             }
                         </ul>
