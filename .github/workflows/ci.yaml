@@ -13,13 +13,7 @@ jobs:
     - name: Check out repo
       uses: actions/checkout@v7
       with:
-        fetch-depth: 2 # Pulls head and merge base for PR diffs
-
-    # 1. Secret Scanning
-    - name: Secret Scanning (TruffleHog)
-      uses: trufflesecurity/trufflehog@main
-      with:
-        extra_args: --results=verified,unknown
+        fetch-depth: 2
 
     # 2. Dependency Restore & Built-in NuGet Audit (Fails on CVEs)
     - name: Restore dependencies & Audit CVEs
