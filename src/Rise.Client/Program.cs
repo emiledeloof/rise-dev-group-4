@@ -108,11 +108,11 @@ try
         client.BaseAddress = backendUrl;
     }).AddHttpMessageHandler<CookieHandler>();
 
-    // the extra service endpoints need the admin role, so send the auth cookie along
+    // the extras of the booking flow are public, no auth cookie needed
     builder.Services.AddHttpClient<IExtraServiceService, ExtraServiceService>(client =>
     {
         client.BaseAddress = backendUrl;
-    }).AddHttpMessageHandler<CookieHandler>();
+    });
 
     // the room type endpoints need the admin role, so send the auth cookie along
     builder.Services.AddHttpClient<IRoomTypeService, RoomTypeService>(client =>
