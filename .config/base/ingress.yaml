@@ -5,8 +5,9 @@ metadata:
   annotations:
     kubernetes.io/ingress.class: "traefik"
 spec:
+  ingressClassName: traefik
   rules:
-  - host: kubernetes.bnb1-gent01.vichogent.be
+  - host: placeholder.local
     http:
       paths:
       - path: /
