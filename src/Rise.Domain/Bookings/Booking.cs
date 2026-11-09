@@ -208,6 +208,15 @@ public class Booking : Entity
         SettledAt = settledAt;
     }
 
+    /// <summary>reopens a settled bill so a mistake can be corrected, it can be settled again afterwards</summary>
+    public void UndoSettlement()
+    {
+        if (!IsSettled)
+            throw new InvalidOperationException("The booking is not settled.");
+
+        SettledAt = null;
+    }
+
     /// <summary>
     /// Max length of <see cref="BookingRoom.RefundNote"/>.
     /// </summary>

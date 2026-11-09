@@ -143,6 +143,28 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
         return await GetBillAsync(booking.Id, ctx);
     }
 
+    public async Task<Result<BillingDto.Bill>> UndoSettlementAsync(BillingRequest.UndoSettlement request, CancellationToken ctx = default)
+    {
+        var booking = await dbContext.Bookings
+            .SingleOrDefaultAsync(x => x.Id == request.BookingId && !x.IsDeleted, ctx);
+
+        if (booking is null)
+        {
+            return Result.NotFound($"Booking with ID '{request.BookingId}' was not found.");
+        }
+
+        if (!booking.IsSettled)
+        {
+            return Result.Conflict($"Booking {booking.BookingNumber} is not settled, there is no settlement to undo.");
+        }
+
+        // * the payments stay as they are, only the bill is open again
+        booking.UndoSettlement();
+        await dbContext.SaveChangesAsync(ctx);
+
+        return await GetBillAsync(booking.Id, ctx);
+    }
+
     /// <summary>
     /// The payment is checked against the bill as it is now, so the outstanding balance can't go below 0 by a typo.
     /// </summary>

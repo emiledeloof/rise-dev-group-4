@@ -43,6 +43,12 @@ public class BillingServiceSettleShould(PostgresFixture database) : IAsyncLifeti
         return await new BillingService(dbContext).SettleAsync(new BillingRequest.Settle { BookingId = bookingId });
     }
 
+    private async Task<Result<BillingDto.Bill>> UndoSettlementAsync(int bookingId)
+    {
+        await using var dbContext = database.CreateDbContext();
+        return await new BillingService(dbContext).UndoSettlementAsync(new BillingRequest.UndoSettlement { BookingId = bookingId });
+    }
+
     private async Task<Booking> ReadBookingAsync(int bookingId)
     {
         await using var dbContext = database.CreateDbContext();
@@ -97,6 +103,57 @@ public class BillingServiceSettleShould(PostgresFixture database) : IAsyncLifeti
     public async Task ReturnNotFoundForAnUnknownBooking()
     {
         var result = await SettleAsync(42);
+
+        result.Status.ShouldBe(ResultStatus.NotFound);
+    }
+
+    // ! undoing reopens the bill but keeps every payment
+    [Fact]
+    public async Task ReopenASettledBillAndKeepItsPayments()
+    {
+        var bookingId = await SeedAsync();
+        await SettleAsync(bookingId);
+
+        var result = await UndoSettlementAsync(bookingId);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.IsSettled.ShouldBeFalse();
+        result.Value.Status.ShouldNotBe(BookingStatus.Settled);
+        result.Value.PaidAmount.ShouldBe(50m);
+
+        var saved = await ReadBookingAsync(bookingId);
+        saved.SettledAt.ShouldBeNull();
+        saved.Payments.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task SettleAgainAfterUndoingTheSettlement()
+    {
+        var bookingId = await SeedAsync();
+        await SettleAsync(bookingId);
+        await UndoSettlementAsync(bookingId);
+
+        var result = await SettleAsync(bookingId);
+
+        result.IsSuccess.ShouldBeTrue();
+        (await ReadBookingAsync(bookingId)).IsSettled.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task RefuseToUndoABillThatIsNotSettled()
+    {
+        var bookingId = await SeedAsync();
+
+        var result = await UndoSettlementAsync(bookingId);
+
+        result.Status.ShouldBe(ResultStatus.Conflict);
+        (await ReadBookingAsync(bookingId)).IsSettled.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task ReturnNotFoundWhenUndoingTheSettlementOfAnUnknownBooking()
+    {
+        var result = await UndoSettlementAsync(42);
 
         result.Status.ShouldBe(ResultStatus.NotFound);
     }

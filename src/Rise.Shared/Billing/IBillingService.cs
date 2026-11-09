@@ -29,4 +29,7 @@ public interface IBillingService
 
     /// <summary>closes the bill without recording a payment, a bill is settled only once and can't be changed afterwards</summary>
     Task<Result<BillingDto.Bill>> SettleAsync(BillingRequest.Settle request, CancellationToken ctx = default);
+
+    /// <summary>reopens a settled bill so a mistake can be corrected, only a settled bill can be reopened</summary>
+    Task<Result<BillingDto.Bill>> UndoSettlementAsync(BillingRequest.UndoSettlement request, CancellationToken ctx = default);
 }

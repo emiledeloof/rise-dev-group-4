@@ -73,6 +73,14 @@ public partial class Bill
     // why the server refused the settlement, shown under the buttons
     private string? _settleError;
 
+    // undoing a settlement asks for a confirmation first, the bill can be changed again afterwards
+    private bool _confirmUndoSettlement;
+
+    private bool _isUndoingSettlement;
+
+    // why the server refused to undo the settlement, shown under the buttons
+    private string? _undoSettlementError;
+
     private bool IsNewLine => _lineForm is { LineId: 0 };
 
     // a payment only makes sense while something is still open and the bill isn't closed yet
@@ -102,6 +110,8 @@ public partial class Bill
         _confirmDeletePaymentId = null;
         _confirmSettle = false;
         _settleError = null;
+        _confirmUndoSettlement = false;
+        _undoSettlementError = null;
 
         var result = await BillingService.GetBillAsync(BookingId);
 
@@ -305,6 +315,37 @@ public partial class Bill
         if (!result.IsSuccess)
         {
             _settleError = ErrorOf(result, "Sorry, the bill could not be settled. Please try again later.");
+            return;
+        }
+
+        _bill = result.Value;
+    }
+
+    private void AskUndoSettlement()
+    {
+        _undoSettlementError = null;
+        _confirmUndoSettlement = true;
+    }
+
+    private void KeepSettled()
+    {
+        if (!_isUndoingSettlement)
+            _confirmUndoSettlement = false;
+    }
+
+    private async Task UndoSettlementAsync()
+    {
+        _isUndoingSettlement = true;
+        _undoSettlementError = null;
+
+        var result = await BillingService.UndoSettlementAsync(new BillingRequest.UndoSettlement { BookingId = BookingId });
+
+        _isUndoingSettlement = false;
+        _confirmUndoSettlement = false;
+
+        if (!result.IsSuccess)
+        {
+            _undoSettlementError = ErrorOf(result, "Sorry, the settlement could not be undone. Please try again later.");
             return;
         }
 
