@@ -26,6 +26,7 @@ public sealed class Pdf(IBillingService billingService) : EndpointWithoutRequest
         }
 
         // ?withVat=true|false is picked on the bill page, without it the VAT setting decides
+        // ! while VAT is off BillPdf leaves the VAT details out, whatever was asked
         var withVatDetails = Query<bool?>("withVat", isRequired: false) ?? result.Value.IsVatEnabled;
 
         // no file name, so the browser shows the pdf instead of downloading it
