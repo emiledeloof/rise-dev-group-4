@@ -172,4 +172,35 @@ public class ExtraServiceServiceShould
         result2.IsSuccess.ShouldBeTrue();
         (await dbContext.ExtraServices.FindAsync(entity.Id))!.IsActive.ShouldBeTrue();
     }
+
+    [Fact]
+    public async Task OnlyOfferActiveExtrasToGuestsWithVat()
+    {
+        await using var dbContext = NewDbContext(nameof(OnlyOfferActiveExtrasToGuestsWithVat));
+        dbContext.GeneralSettings.Add(new Rise.Domain.Settings.GeneralSettings(true, 10m));
+        var spa = new DomainExtraService("Spa", 30m);
+        spa.Deactivate();
+        dbContext.ExtraServices.AddRange(new DomainExtraService("Breakfast", 15m, DomainCadence.PerNight, isPerPerson: true), spa);
+        await dbContext.SaveChangesAsync();
+
+        var result = await new ExtraServiceService(dbContext).GetAvailableAsync();
+
+        result.IsSuccess.ShouldBeTrue();
+        var extra = result.Value.Services.ShouldHaveSingleItem();
+        extra.Name.ShouldBe("Breakfast");
+        extra.Price.ShouldBe(16.50m);
+    }
+
+    [Fact]
+    public async Task ShowAnEmptyListWhenNoExtraIsActive()
+    {
+        await using var dbContext = NewDbContext(nameof(ShowAnEmptyListWhenNoExtraIsActive));
+        dbContext.GeneralSettings.Add(new Rise.Domain.Settings.GeneralSettings(false, 0m));
+        await dbContext.SaveChangesAsync();
+
+        var result = await new ExtraServiceService(dbContext).GetAvailableAsync();
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Services.ShouldBeEmpty();
+    }
 }
