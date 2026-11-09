@@ -128,6 +128,10 @@ public static class BookingDto
         /// </summary>
         public required decimal ActiveAmount { get; set; }
         /// <summary>
+        /// Total of the bill lines, eg the extras booked with the rooms, they are charged on top of the rooms.
+        /// </summary>
+        public decimal OtherServicesAmount { get; set; }
+        /// <summary>
         /// Sum of the settled payments.
         /// </summary>
         public required decimal PaidAmount { get; set; }
