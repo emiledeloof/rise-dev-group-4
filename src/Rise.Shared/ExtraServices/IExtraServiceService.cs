@@ -12,6 +12,11 @@ public interface IExtraServiceService
     Task<Result<ExtraServiceResponse.Index>> GetIndexAsync(bool onlyActive = false, CancellationToken ctx = default);
 
     /// <summary>
+    /// Gets the active extra services a guest can add to a booking, prices include VAT when it is enabled.
+    /// </summary>
+    Task<Result<ExtraServiceResponse.Index>> GetAvailableAsync(CancellationToken ctx = default);
+
+    /// <summary>
     /// Gets a single extra service by its ID.
     /// </summary>
     Task<Result<ExtraServiceDto.Index>> GetByIdAsync(int id, CancellationToken ctx = default);
