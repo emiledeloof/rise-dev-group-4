@@ -349,9 +349,18 @@
                             }
 
                             @* the pdf opens in a new tab, the admin prints or saves it from there *@
-                            <Button Variant="ButtonVariant.Secondary" Href="@($"/api/bookings/{BookingId}/bill/pdf")" target="_blank" Class="bill-print">
-                                <i class="fas fa-file-pdf" aria-hidden="true"></i> Print bill
-                            </Button>
+                            <div class="bill-print-row">
+                                <label class="bill-vat-toggle">
+                                    <span class="bill-switch">
+                                        <input type="checkbox" role="switch" @bind="_withVatDetails" aria-label="VAT details" />
+                                        <span aria-hidden="true"></span>
+                                    </span>
+                                    <span>VAT details</span>
+                                </label>
+                                <Button Variant="ButtonVariant.Secondary" Href="@PdfUrl" target="_blank" Class="bill-print">
+                                    <i class="fas fa-file-pdf" aria-hidden="true"></i> Print bill
+                                </Button>
+                            </div>
 
                             @if (_settleError is not null)
                             {
