@@ -18,7 +18,7 @@ public interface IBillingService
     Task<Result<BillingDto.Bill>> DeleteLineAsync(BillingRequest.DeleteLine request, CancellationToken ctx = default);
 
     /// <summary>
-    /// Records a payment taken on site, at most the outstanding balance, not on a cancelled booking.
+    /// Records a payment taken on site, at most the outstanding balance, not on a cancelled or settled booking.
     /// </summary>
     Task<Result<BillingDto.Bill>> RecordPaymentAsync(BillingRequest.RecordPayment request, CancellationToken ctx = default);
 
@@ -27,6 +27,6 @@ public interface IBillingService
     /// </summary>
     Task<Result<BillingDto.Bill>> DeletePaymentAsync(BillingRequest.DeletePayment request, CancellationToken ctx = default);
 
-    /// <summary>closes the bill and records the outstanding balance as paid on site, a bill is settled only once</summary>
+    /// <summary>closes the bill without recording a payment, a bill is settled only once and can't be changed afterwards</summary>
     Task<Result<BillingDto.Bill>> SettleAsync(BillingRequest.Settle request, CancellationToken ctx = default);
 }
