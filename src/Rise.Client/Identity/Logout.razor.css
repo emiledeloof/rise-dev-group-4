@@ -1,0 +1,31 @@
+/* same height as the login page, the card sits in the middle of the screen */
+.logout-row {
+    min-height: 70vh;
+}
+
+/* same green line under the title as the login page */
+.logout-divider {
+    border: none;
+    height: 2px;
+    background-color: var(--color-primary);
+    margin: 0.75rem 0 1.5rem;
+}
+
+.logout-message {
+    margin-bottom: var(--space-lg);
+}
+
+.logout-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-sm);
+    flex-wrap: wrap;
+}
+
+.logout-waiting {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-sm);
+    color: var(--color-text-muted);
+}
