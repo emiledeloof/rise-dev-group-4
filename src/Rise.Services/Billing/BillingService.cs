@@ -20,14 +20,8 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
     /// </summary>
     public async Task<Result<BillingDto.Bill>> GetBillAsync(int bookingId, CancellationToken ctx = default)
     {
-        var booking = await dbContext.Bookings
+        var booking = await BookingsWithBill()
             .AsNoTracking()
-            .AsSplitQuery()
-            .Include(x => x.Guest)
-            .Include(x => x.Rooms)
-                .ThenInclude(x => x.Room)
-            .Include(x => x.Payments)
-            .Include(x => x.BillLines)
             .SingleOrDefaultAsync(x => x.Id == bookingId && !x.IsDeleted, ctx);
 
         if (booking is null)
@@ -110,13 +104,7 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
     public async Task<Result<BillingDto.Bill>> RecordPaymentAsync(BillingRequest.RecordPayment request, CancellationToken ctx = default)
     {
         // ! the whole bill is needed to know the outstanding balance
-        var booking = await dbContext.Bookings
-            .AsSplitQuery()
-            .Include(x => x.Guest)
-            .Include(x => x.Rooms)
-                .ThenInclude(x => x.Room)
-            .Include(x => x.Payments)
-            .Include(x => x.BillLines)
+        var booking = await BookingsWithBill()
             .SingleOrDefaultAsync(x => x.Id == request.BookingId && !x.IsDeleted, ctx);
 
         if (booking is null)
@@ -181,6 +169,19 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
 
         return await GetBillAsync(request.BookingId, ctx);
     }
+
+    /// <summary>
+    /// Everything ToBill reads. Tracked, so a caller that changes the booking can save it;
+    /// a read-only caller adds AsNoTracking.
+    /// </summary>
+    private IQueryable<Booking> BookingsWithBill()
+        => dbContext.Bookings
+            .AsSplitQuery()
+            .Include(x => x.Guest)
+            .Include(x => x.Rooms)
+                .ThenInclude(x => x.Room)
+            .Include(x => x.Payments)
+            .Include(x => x.BillLines);
 
     /// <summary>
     /// The line only counts when it belongs to the booking from the route, a line of another booking is not found.
