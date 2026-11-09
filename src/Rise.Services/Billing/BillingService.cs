@@ -162,6 +162,11 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
             return CancelledConflict(booking);
         }
 
+        if (booking.IsSettled)
+        {
+            return SettledConflict(booking);
+        }
+
         var outstanding = ToBill(booking).OutstandingBalance;
         if (outstanding <= 0)
         {
@@ -207,6 +212,11 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
         if (payment.Booking.IsCancelled)
         {
             return CancelledConflict(payment.Booking);
+        }
+
+        if (payment.Booking.IsSettled)
+        {
+            return SettledConflict(payment.Booking);
         }
 
         dbContext.Payments.Remove(payment);
