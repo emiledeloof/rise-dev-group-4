@@ -36,6 +36,7 @@ public class BillPdfShould
         CancellationFeesTotal = 0m,
         OutstandingBalance = 158m,
         SettledAt = new DateTime(2026, 10, 12, 10, 0, 0, DateTimeKind.Utc),
+        IsVatEnabled = true,
     };
 
     [Fact]
@@ -61,6 +62,30 @@ public class BillPdfShould
     public void CreateAPdfWithoutVatDetails()
     {
         var bytes = BillPdf.Create(Bill(), withVatDetails: false);
+
+        bytes.Take(4).ShouldBe("%PDF"u8.ToArray());
+    }
+
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, false)]
+    public void ShowVatDetailsOnlyWhenVatIsEnabled(bool isVatEnabled, bool withVatDetails, bool expected)
+    {
+        var bill = Bill();
+        bill.IsVatEnabled = isVatEnabled;
+
+        BillPdf.ShowsVatDetails(bill, withVatDetails).ShouldBe(expected);
+    }
+
+    [Fact]
+    public void CreateAPdfWhenVatDetailsAreAskedButVatIsOff()
+    {
+        var bill = Bill();
+        bill.IsVatEnabled = false;
+
+        var bytes = BillPdf.Create(bill, withVatDetails: true);
 
         bytes.Take(4).ShouldBe("%PDF"u8.ToArray());
     }

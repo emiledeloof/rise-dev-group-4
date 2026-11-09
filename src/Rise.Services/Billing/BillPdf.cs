@@ -20,10 +20,13 @@ public static class BillPdf
     /// <param name="bill">the bill to print</param>
     /// <param name="withVatDetails">
     /// true shows the VAT pct of each line and the VAT per pct,
-    /// false shows every price without VAT and no VAT at all
+    /// false shows every price without VAT and no VAT at all,
+    /// ignored while VAT is switched off in the settings
     /// </param>
     public static byte[] Create(BillingDto.Bill bill, bool withVatDetails)
     {
+        withVatDetails = ShowsVatDetails(bill, withVatDetails);
+
         return Document.Create(document => document.Page(page =>
         {
             page.Size(PageSizes.A4);
@@ -151,6 +154,12 @@ public static class BillPdf
             TotalLine(column, "Balance due", bill.OutstandingBalance, isBold: true);
         });
     }
+
+    /// <summary>
+    /// whether the pdf shows the VAT details, never while VAT is switched off in the settings
+    /// </summary>
+    public static bool ShowsVatDetails(BillingDto.Bill bill, bool withVatDetails)
+        => withVatDetails && bill.IsVatEnabled;
 
     /// <summary>the price as on the bill page, or without its VAT when the VAT details are left out</summary>
     private static decimal Amount(decimal grossAmount, decimal vatPercentage, bool withVatDetails)
