@@ -41,7 +41,7 @@ public class BillPdfShould
     [Fact]
     public void CreateAPdfFile()
     {
-        var bytes = BillPdf.Create(Bill());
+        var bytes = BillPdf.Create(Bill(), withVatDetails: true);
 
         // every pdf file starts with %PDF
         bytes.Take(4).ShouldBe("%PDF"u8.ToArray());
@@ -54,6 +54,14 @@ public class BillPdfShould
         bill.SettledAt = null;
         bill.OtherServices = [];
 
-        BillPdf.Create(bill).Length.ShouldBeGreaterThan(0);
+        BillPdf.Create(bill, withVatDetails: true).Length.ShouldBeGreaterThan(0);
+    }
+
+    [Fact]
+    public void CreateAPdfWithoutVatDetails()
+    {
+        var bytes = BillPdf.Create(Bill(), withVatDetails: false);
+
+        bytes.Take(4).ShouldBe("%PDF"u8.ToArray());
     }
 }
