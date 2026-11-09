@@ -60,14 +60,35 @@ public class Booking : Entity
     public decimal ActiveAmount => ActiveRooms.Sum(x => x.TotalPrice);
 
     /// <summary>
-    /// Sum of the refunds recorded on the cancelled rooms, the rooms must be loaded.
+    /// Sum of the refunds of the cancelled rooms, paid or still open, the rooms must be loaded.
+    /// A paid refund counts with the amount actually paid back.
     /// </summary>
-    public decimal RefundedAmount => _rooms.Where(x => !x.IsDeleted).Sum(x => x.RefundAmount ?? 0m);
+    public decimal RefundedAmount => _rooms.Where(x => !x.IsDeleted).Sum(x => x.EffectiveRefund);
+
+    /// <summary>
+    /// Sum of the refunds already paid back, the rooms must be loaded.
+    /// </summary>
+    public decimal RefundPaidTotal => _rooms.Where(x => !x.IsDeleted && x.IsRefundPaid).Sum(x => x.RefundPaidAmount ?? 0m);
+
+    /// <summary>
+    /// Sum of the refunds decided but not paid back yet, what the admin still has to pay, the rooms must be loaded.
+    /// </summary>
+    public decimal RefundOpenAmount => _rooms.Where(x => !x.IsDeleted && x.HasOpenRefund).Sum(x => x.RefundAmount ?? 0m);
+
+    /// <summary>set by settle, a settled bill is closed and can not be changed anymore</summary>
+    public DateTime? SettledAt { get; private set; }
+
+    public bool IsSettled => SettledAt is not null;
 
     /// <summary>
     /// Sum of the settled payments, the most that can be refunded.
     /// </summary>
     public decimal PaidAmount => _payments.Where(x => x.IsPaid && !x.IsDeleted).Sum(x => x.Amount);
+
+    /// <summary>
+    /// The part of <see cref="PaidAmount"/> the admin recorded on site, eg cash for the minibar.
+    /// </summary>
+    public decimal OnSitePaidAmount => _payments.Where(x => x.IsPaid && !x.IsDeleted && x.IsOnSite).Sum(x => x.Amount);
 
     /// <summary>
     /// Entity Framework Core Constructor
@@ -126,6 +147,11 @@ public class Booking : Entity
     public void CancelRooms(IReadOnlyCollection<RoomCancellation> rooms, DateTime cancelledAt, string reason, int? adults = null)
     {
         Guard.Against.Null(rooms);
+
+        // a settled bill is final, cancelling would make it wrong
+        if (IsSettled)
+            throw new InvalidOperationException("A settled booking can't be cancelled.");
+
         Guard.Against.NullOrWhiteSpace(reason);
 
         if (rooms.Count == 0)
@@ -169,9 +195,111 @@ public class Booking : Entity
             room.Cancel(cancelledAt, trimmedReason, refund);
     }
 
+    /// <summary>closes the bill, it can be settled before everything is paid and payments stay recorded by the admin</summary>
+    public void Settle(DateTime settledAt)
+    {
+        if (IsCancelled)
+            throw new InvalidOperationException("A cancelled booking can't be settled.");
+
+        // ! a settled bill is final, settling it again would change its date
+        if (IsSettled)
+            throw new InvalidOperationException("The booking is already settled.");
+
+        SettledAt = settledAt;
+    }
+
+    /// <summary>
+    /// Max length of <see cref="BookingRoom.RefundNote"/>.
+    /// </summary>
+    public const int RefundNoteMaxLength = 500;
+
+    /// <summary>
+    /// Records that the refund of a cancelled room was paid back by hand.
+    /// The amount defaults to the decided refund in the UI but can differ, eg when the admin agreed on another amount with the guest.
+    /// The rooms and the payments must be loaded.
+    /// BookingService.RecordRefundAsync checks the same rules first to return a Result, keep both in sync.
+    /// </summary>
+    /// <param name="room">cancelled room of this booking with an open refund</param>
+    /// <param name="paidOn">day the refund was paid</param>
+    /// <param name="amount">what was actually paid back</param>
+    /// <param name="note">optional, eg the Stripe refund id</param>
+    public void RecordRefundPayment(BookingRoom room, DateOnly paidOn, decimal amount, string? note = null)
+    {
+        Guard.Against.Null(room);
+
+        if (!_rooms.Contains(room) || room.IsDeleted)
+            throw new ArgumentException("The room is not part of this booking.", nameof(room));
+
+        if (!room.IsCancelled)
+            throw new InvalidOperationException("Only the refund of a cancelled room can be paid.");
+
+        if (!(room.RefundAmount > 0))
+            throw new InvalidOperationException("No refund was decided for this room.");
+
+        if (room.IsRefundPaid)
+            throw new InvalidOperationException("The refund of this room is already paid.");
+
+        Guard.Against.NegativeOrZero(amount);
+
+        if (amount > room.TotalPrice)
+            throw new ArgumentException("The refund can't be more than the price of the room.", nameof(amount));
+
+        // ! the decided amount of this room is replaced by the paid amount
+        if (RefundedAmount - room.EffectiveRefund + amount > PaidAmount)
+            throw new ArgumentException("The refunds can't be more than the amount paid.", nameof(amount));
+
+        var trimmedNote = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        if (trimmedNote?.Length > RefundNoteMaxLength)
+            throw new ArgumentException($"The note can't be longer than {RefundNoteMaxLength} characters.", nameof(note));
+
+        room.MarkRefundPaid(paidOn, amount, trimmedNote);
+    }
+
+    /// <summary>
+    /// Undoes a refund payment recorded by mistake, the refund of the room is open again with its decided amount.
+    /// Refused when the decided amount no longer fits in what was paid, eg when another room got the rest in the meantime.
+    /// The rooms and the payments must be loaded.
+    /// BookingService.UndoRefundAsync checks the same rules first to return a Result, keep both in sync.
+    /// </summary>
+    public void UndoRefundPayment(BookingRoom room)
+    {
+        Guard.Against.Null(room);
+
+        if (!_rooms.Contains(room) || room.IsDeleted)
+            throw new ArgumentException("The room is not part of this booking.", nameof(room));
+
+        if (!room.IsRefundPaid)
+            throw new InvalidOperationException("The refund of this room is not paid.");
+
+        // ! the paid amount of this room is replaced by its decided amount again
+        if (RefundedAmount - room.EffectiveRefund + (room.RefundAmount ?? 0m) > PaidAmount)
+            throw new InvalidOperationException("Undoing would make the refunds more than the amount paid.");
+
+        room.UndoRefundPaid();
+    }
+
     public Payment AddPayment(decimal amount, string? stripeCheckoutSession = null)
     {
         var payment = new Payment(this, amount, stripeCheckoutSession);
+        _payments.Add(payment);
+        return payment;
+    }
+
+    /// <summary>
+    /// Records a payment the guest made on site, eg cash at the desk, it counts as paid right away.
+    /// Whether it fits the open balance is checked by the BillingService, the booking doesn't know its bill lines' fees.
+    /// The rooms must be loaded, <see cref="IsCancelled"/> is derived from them.
+    /// </summary>
+    public Payment RecordPayment(decimal amount, PaymentMethod method, DateTime paidAt, string? reference = null)
+    {
+        if (IsCancelled)
+            throw new InvalidOperationException("No payment can be recorded on a cancelled booking.");
+
+        // a settled bill is closed, the admin records the payments before settling
+        if (IsSettled)
+            throw new InvalidOperationException("No payment can be recorded on a settled booking.");
+
+        var payment = new Payment(this, amount, method, paidAt, reference);
         _payments.Add(payment);
         return payment;
     }
@@ -184,6 +312,9 @@ public class Booking : Entity
     {
         if (IsCancelled)
             throw new InvalidOperationException("The bill of a cancelled booking can't be changed.");
+
+        if (IsSettled)
+            throw new InvalidOperationException("The bill of a settled booking can't be changed.");
 
         var line = new BillLine(this, description, quantity, unitPrice, vatPercentage);
         _billLines.Add(line);
