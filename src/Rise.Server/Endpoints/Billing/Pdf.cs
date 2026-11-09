@@ -4,7 +4,10 @@ using Rise.Shared.Identity;
 
 namespace Rise.Server.Endpoints.Billing;
 
-/// <summary>returns the final bill of a booking as a pdf, opened in the browser to print or save it</summary>
+/// <summary>
+/// returns the final bill of a booking as a pdf, opened in the browser to print or save it,
+/// with or without its VAT details
+/// </summary>
 public sealed class Pdf(IBillingService billingService) : EndpointWithoutRequest
 {
     public override void Configure()
@@ -22,7 +25,10 @@ public sealed class Pdf(IBillingService billingService) : EndpointWithoutRequest
             return;
         }
 
+        // ?withVat=true|false is picked on the bill page, without it the VAT setting decides
+        var withVatDetails = Query<bool?>("withVat", isRequired: false) ?? result.Value.IsVatEnabled;
+
         // no file name, so the browser shows the pdf instead of downloading it
-        await Send.BytesAsync(BillPdf.Create(result.Value), contentType: "application/pdf", cancellation: ct);
+        await Send.BytesAsync(BillPdf.Create(result.Value, withVatDetails), contentType: "application/pdf", cancellation: ct);
     }
 }
