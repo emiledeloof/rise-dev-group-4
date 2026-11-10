@@ -7,5 +7,11 @@ resources:
 - namespace.yaml
 
 patches:
-- path: patch-image.yaml
 - path: patch-ingress.yaml
+
+# The release pipeline (.github/workflows/uat.yaml, job "Update production manifest")
+# sets newTag to the released version and commits it to `release`; Argo CD then rolls
+# it out. Roll back by reverting that commit. Don't use `latest` here.
+images:
+- name: emiledeloofhg/devops
+  newTag: "1.0.1"
