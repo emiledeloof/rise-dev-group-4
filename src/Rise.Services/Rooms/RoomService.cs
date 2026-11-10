@@ -47,13 +47,10 @@ public class RoomService(ApplicationDbContext dbContext) : IRoomService
             });
         }
 
-        // rooms with a booking during the stay, EF turns this into a subquery
-        var bookedRoomIds = dbContext.BookingRooms
-            .Overlapping(checkIn, checkOut)
-            .Select(br => br.Room.Id);
+        var unavailableRoomIds = UnavailableRoomIdsQuery(checkIn, checkOut);
 
         var rows = await ActiveRooms
-            .Where(r => !bookedRoomIds.Contains(r.Id))
+            .Where(r => !unavailableRoomIds.Contains(r.Id))
             .OrderBy(r => r.Name)
             .Select(r => new
             {
@@ -152,6 +149,15 @@ public class RoomService(ApplicationDbContext dbContext) : IRoomService
     }
 
     /// <summary>
+    /// rooms with an active booking that overlaps [checkIn, checkOut), used by both the main search and the alternative suggestion
+    /// add other unavailability sources here (e.g. room closures) so every caller picks them up automatically
+    /// </summary>
+    private IQueryable<int> UnavailableRoomIdsQuery(DateOnly checkIn, DateOnly checkOut)
+        => dbContext.BookingRooms
+            .Overlapping(checkIn, checkOut)
+            .Select(br => br.Room.Id);
+
+    /// <summary>
     /// finds the next 2 available stay periods of the same length that satisfy the requested room count and capacity,
     /// searching forward from the day after the requested check-in date regardless of distance
     /// </summary>
@@ -164,7 +170,7 @@ public class RoomService(ApplicationDbContext dbContext) : IRoomService
         var reqRooms = request.Rooms;
         var reqAdults = request.Adults;
 
-        // load all active rooms with their active rates and existing non-cancelled bookings
+        // load all active rooms with their active rates upfront; availability per period is checked via UnavailableRoomIdsQuery
         var activeRooms = await ActiveRooms
             .Select(r => new
             {
@@ -174,19 +180,11 @@ public class RoomService(ApplicationDbContext dbContext) : IRoomService
                     .Where(x => !x.IsDeleted && x.IsActive)
                     .Select(x => new
                     {
-                        x.Id,
                         x.MinNights,
                         x.PricePerNight,
                         x.StartDate,
                         x.EndDate
-                    }).ToList(),
-                Bookings = dbContext.BookingRooms
-                    .Where(br => !br.IsDeleted
-                        && !br.Booking.IsDeleted
-                        && br.CancelledAt == null
-                        && br.Room.Id == r.Id)
-                    .Select(br => new { br.Booking.CheckIn, br.Booking.CheckOut })
-                    .ToList()
+                    }).ToList()
             })
             .ToListAsync(ctx);
 
@@ -208,13 +206,16 @@ public class RoomService(ApplicationDbContext dbContext) : IRoomService
             var curCheckOut = curCheckIn.AddDays(nights);
             var lastNight = curCheckOut.AddDays(-1);
 
+            // reuse the same unavailability query as the main search so closures and bookings are always in sync
+            var unavailableIds = await UnavailableRoomIdsQuery(curCheckIn, curCheckOut).ToListAsync(ctx);
+            var unavailableSet = unavailableIds.ToHashSet();
+
             // check each room's availability and bookable rates for this period
             var availableRoomsForCandidate = new List<(int MaxGuests, decimal MinTotalPrice)>();
 
             foreach (var r in activeRooms)
             {
-                var isBooked = r.Bookings.Any(b => b.CheckIn < curCheckOut && b.CheckOut > curCheckIn);
-                if (isBooked)
+                if (unavailableSet.Contains(r.Id))
                     continue;
 
                 // check if the room has at least one rate valid for this period
