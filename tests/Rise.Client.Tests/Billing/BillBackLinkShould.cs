@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Components;
+using Rise.Client.Tests.ExtraServices;
 using Rise.Shared.Billing;
+using Rise.Shared.ExtraServices;
 using Rise.Shared.Identity;
 using Shouldly;
 using Xunit.Abstractions;
@@ -13,6 +15,7 @@ public class BillBackLinkShould : BunitContext
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IBillingService>(new FakeBillingService());
+        Services.AddSingleton<IExtraServiceService>(new FakeExtraServiceService());
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
     }
 
