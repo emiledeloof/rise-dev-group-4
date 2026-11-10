@@ -32,6 +32,10 @@ template:
     # image (classic PAT with read:packages). See README.md, step 3.
     imagePullSecrets:
       - name: ghcr-pull
+    # Only schedule runner pods on nodes labelled for CI (see README.md, "Choosing the
+    # nodes"). Without a labelled node the pods stay Pending and jobs keep waiting.
+    nodeSelector:
+      rise.dev/ci-runner: "true"
     initContainers:
       # Copies the runner's externals (node, etc.) to a volume the dind sidecar can see,
       # so container actions started through Docker can use them.

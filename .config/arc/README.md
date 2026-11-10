@@ -124,7 +124,40 @@ Keep at least one VM runner (`build-server`). If the cluster is down, CI can't b
 - **Chart version**: bump `targetRevision` of both Applications together and read the
   [ARC release notes](https://github.com/actions/actions-runner-controller/releases) first.
 - **Capacity**: each runner pod requests 750m CPU / 2 Gi memory and can use up to 8 Gi (4 Gi runner, 4 Gi dind) plus up to 15 Gi disk for Docker.
-  `maxRunners: 3` caps the total. Lower it if the cluster is small.
+  `maxRunners: 2` caps the total. Lower it if the cluster is small.
+
+## Choosing the nodes
+
+Runner pods only run on nodes with the label `rise.dev/ci-runner=true`
+(`template.spec.nodeSelector` in `values-rise-build.yaml`). Label the node(s) **before**
+deploying this, otherwise runner pods stay `Pending`:
+
+```bash
+kubectl get nodes --show-labels
+kubectl label node <node name> rise.dev/ci-runner=true
+```
+
+Move the runners by removing the label from one node (`kubectl label node <node> rise.dev/ci-runner-`)
+and adding it to another. Running pods are not moved; the next job uses the new node.
+
+To keep the app pods **off** the CI node as well, also taint it and give the runner pods
+a matching toleration:
+
+```bash
+kubectl taint node <node name> rise.dev/ci-runner=true:NoSchedule
+```
+
+```yaml
+# values-rise-build.yaml, under template.spec
+tolerations:
+  - key: rise.dev/ci-runner
+    operator: Equal
+    value: "true"
+    effect: NoSchedule
+```
+
+The taint only affects new pods (`NoSchedule`); Rise pods already on that node stay until
+they are rescheduled.
 - **Caches**: every job starts empty (no NuGet or Docker layer cache). If builds get slow,
   add `actions/cache` for `~/.nuget/packages`, or `cache-from/cache-to: type=registry` to
   docker/build-push-action.
