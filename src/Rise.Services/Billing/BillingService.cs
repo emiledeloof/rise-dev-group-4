@@ -1,16 +1,19 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Bookings;
+using Rise.Domain.ExtraServices;
 using Rise.Domain.Settings;
 using Rise.Persistence;
 using Rise.Services.Bookings;
 using Rise.Services.Pricing;
 using Rise.Shared.Billing;
+using ExtraServicePricing = Rise.Shared.ExtraServices.ExtraServicePricing;
+using SharedCadence = Rise.Shared.ExtraServices.ChargeCadence;
 
 namespace Rise.Services.Billing;
 
 /// <summary>
-/// The final bill of a booking: the rooms and free lines the guest used, the payments and the open balance.
+/// The final bill of a booking: the rooms, extra services and free lines the guest used, the payments and the open balance.
 /// Nothing is stored on the bill itself, it is worked out from the booking every time,
 /// the VAT comes from the pct saved on each line.
 /// </summary>
@@ -67,6 +70,95 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
         await dbContext.SaveChangesAsync(ctx);
 
         return await GetBillAsync(booking.Id, ctx);
+    }
+
+    /// <summary>
+    /// The extra is saved as a bill line with its name and price of today, like the guest extras of the booking flow,
+    /// so a later price change in the catalogue doesn't change this bill.
+    /// </summary>
+    public async Task<Result<BillingDto.Bill>> AddExtraServiceAsync(BillingRequest.AddExtraService request, CancellationToken ctx = default)
+    {
+        // ! the rooms are needed, IsCancelled is derived from them, the lines to see if the extra is already on the bill
+        var booking = await dbContext.Bookings
+            .Include(x => x.Rooms)
+            .Include(x => x.BillLines)
+            .SingleOrDefaultAsync(x => x.Id == request.BookingId && !x.IsDeleted, ctx);
+
+        if (booking is null)
+        {
+            return Result.NotFound($"Booking with ID '{request.BookingId}' was not found.");
+        }
+
+        if (booking.IsCancelled)
+        {
+            return CancelledConflict(booking);
+        }
+
+        if (booking.IsSettled)
+        {
+            return SettledConflict(booking);
+        }
+
+        var extra = await dbContext.ExtraServices
+            .AsNoTracking()
+            .SingleOrDefaultAsync(x => x.Id == request.ExtraServiceId && !x.IsDeleted && x.IsActive, ctx);
+
+        if (extra is null)
+        {
+            return Result.Invalid(new ValidationError(nameof(request.ExtraServiceId),
+                "This extra service doesn't exist or is not active anymore."));
+        }
+
+        // same rule as the booking flow, an extra is added once, delete it to change the quantity
+        if (booking.BillLines.Any(x => !x.IsDeleted && x.ExtraServiceId == extra.Id))
+        {
+            return Result.Invalid(new ValidationError(nameof(request.ExtraServiceId),
+                $"{extra.Name} is already on this bill, delete it first to change the quantity."));
+        }
+
+        var nights = booking.CheckOut.DayNumber - booking.CheckIn.DayNumber;
+        var cadence = (SharedCadence)extra.Cadence;
+        var max = ExtraServicePricing.MaxQuantity(cadence, extra.IsPerPerson, nights, booking.Adults);
+        if (request.Quantity > max)
+        {
+            return Result.Invalid(new ValidationError(nameof(request.Quantity),
+                $"{extra.Name} can be added at most {max} times for this stay."));
+        }
+
+        // the catalogue price is without VAT, like the rates, the bill lines hold the price incl. VAT
+        var settings = await dbContext.GeneralSettings
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == GeneralSettings.SingletonId, ctx);
+        var unitPrice = PriceCalculator.InclusiveOfVat(extra.Price, settings.IsVatEnabled, settings.VatPercentage);
+        if (unitPrice <= 0m)
+        {
+            return Result.Invalid(new ValidationError(nameof(request.ExtraServiceId),
+                $"{extra.Name} is free, a free extra service can't go on the bill."));
+        }
+
+        booking.AddBillLine(
+            DescribeExtra(extra, request.Quantity, booking.Adults),
+            ExtraServicePricing.Units(cadence, extra.IsPerPerson, request.Quantity, booking.Adults),
+            unitPrice,
+            settings.IsVatEnabled ? settings.VatPercentage : 0m,
+            extra.Id);
+        await dbContext.SaveChangesAsync(ctx);
+
+        return await GetBillAsync(booking.Id, ctx);
+    }
+
+    // eg "Breakfast · 3 nights × 2 guests", same text as the guest extras of the booking flow
+    private static string DescribeExtra(ExtraService extra, int quantity, int adults)
+    {
+        static string Count(int n, string word) => $"{n} {word}{(n == 1 ? "" : "s")}";
+
+        return (extra.Cadence, extra.IsPerPerson) switch
+        {
+            (ChargeCadence.PerNight, true) => $"{extra.Name} · {Count(quantity, "night")} × {Count(adults, "guest")}",
+            (ChargeCadence.PerNight, false) => $"{extra.Name} · {Count(quantity, "night")}",
+            (_, true) => $"{extra.Name} · {Count(quantity, "guest")}",
+            _ => extra.Name,
+        };
     }
 
     public async Task<Result<BillingDto.Bill>> EditLineAsync(BillingRequest.EditLine request, CancellationToken ctx = default)
@@ -272,10 +364,11 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
 
         var accommodation = ToAccommodationLines(booking, nights);
 
-        var otherServices = booking.BillLines
+        // the extra services of the catalogue and the free lines are both bill lines, the catalogue id tells them apart
+        var lines = booking.BillLines
             .Where(x => !x.IsDeleted)
             .OrderBy(x => x.Id)
-            .Select(x => new BillingDto.OtherServiceLine
+            .Select(x => (x.ExtraServiceId, Line: new BillingDto.OtherServiceLine
             {
                 Id = x.Id,
                 Description = x.Description,
@@ -283,13 +376,15 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
                 UnitPrice = x.UnitPrice,
                 VatPercentage = x.VatPercentage,
                 Total = x.Total,
-            })
+            }))
             .ToList();
+        var extraServices = lines.Where(x => x.ExtraServiceId is not null).Select(x => x.Line).ToList();
+        var otherServices = lines.Where(x => x.ExtraServiceId is null).Select(x => x.Line).ToList();
 
         // VAT per pct on the sum of its lines, so rounding happens once per group and not once per line
         // a cancelled room only carries VAT on its fee, one without a fee adds nothing
         var vatGroups = accommodation.Where(x => x.ChargedAmount > 0).Select(x => (x.VatPercentage, Total: x.ChargedAmount))
-            .Concat(otherServices.Select(x => (x.VatPercentage, x.Total)))
+            .Concat(lines.Select(x => (x.Line.VatPercentage, x.Line.Total)))
             .GroupBy(x => x.VatPercentage)
             .OrderBy(x => x.Key)
             .Select(group =>
@@ -310,7 +405,8 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
         var accommodationTotal = accommodation.Where(x => !x.IsCancelled).Sum(x => x.Total);
         var cancellationFeesTotal = accommodation.Sum(x => x.CancellationFee);
         var otherServicesTotal = otherServices.Sum(x => x.Total);
-        var total = accommodationTotal + cancellationFeesTotal + otherServicesTotal;
+        var extraServicesTotal = extraServices.Sum(x => x.Total);
+        var total = accommodationTotal + cancellationFeesTotal + extraServicesTotal + otherServicesTotal;
         var vatAmount = vatGroups.Sum(x => x.VatAmount);
         var paidAmount = booking.PaidAmount;
         var refundedAmount = booking.RefundedAmount;
@@ -324,10 +420,13 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
             CheckIn = booking.CheckIn,
             CheckOut = booking.CheckOut,
             Nights = nights,
+            Adults = booking.Adults,
             Accommodation = accommodation,
+            ExtraServices = extraServices,
             OtherServices = otherServices,
             AccommodationTotal = accommodationTotal,
             CancellationFeesTotal = cancellationFeesTotal,
+            ExtraServicesTotal = extraServicesTotal,
             OtherServicesTotal = otherServicesTotal,
             VatGroups = vatGroups,
             NetAmount = total - vatAmount,
