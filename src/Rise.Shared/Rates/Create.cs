@@ -25,6 +25,11 @@ public static partial class RateRequest
         public int PartialRefundDays { get; set; } = 7;
         public int PartialRefundPercent { get; set; } = 50;
 
+        /// <summary>
+        /// IDs of extra services included in this rate package.
+        /// </summary>
+        public IEnumerable<int> IncludedServiceIds { get; set; } = [];
+
         public class Validator : AbstractValidator<Create>
         {
             public Validator()
@@ -95,5 +100,6 @@ public static partial class RateResponse
         public required string RoomName { get; set; }
         public DateOnly? StartDate { get; set; }
         public DateOnly? EndDate { get; set; }
+        public IEnumerable<Rise.Shared.Rooms.RateDto.IncludedService> IncludedServices { get; set; } = [];
     }
 }
