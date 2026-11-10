@@ -10,6 +10,14 @@ githubConfigSecret: arc-github-app
 # Workflows use `runs-on: rise-build`.
 runnerScaleSetName: rise-build
 
+# The chart normally finds the controller with Helm `lookup`, which never works under
+# Argo CD (it renders with `helm template`, without cluster access). The controller chart
+# names its ServiceAccount `<release name>-gha-rs-controller`, and the release name is the
+# Argo CD Application name `arc-controller`. Check with: kubectl get sa -n arc-systems
+controllerServiceAccount:
+  namespace: arc-systems
+  name: arc-controller-gha-rs-controller
+
 # Scale to zero when idle, never run more than 3 jobs at once.
 minRunners: 0
 maxRunners: 3
