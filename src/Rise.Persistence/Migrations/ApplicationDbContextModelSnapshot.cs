@@ -241,6 +241,21 @@ namespace Rise.Persistence.Migrations
                     b.ToTable("UserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("RateIncludedServices", b =>
+                {
+                    b.Property<int>("IncludedServicesId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RateId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("IncludedServicesId", "RateId");
+
+                    b.HasIndex("RateId");
+
+                    b.ToTable("RateIncludedServices");
+                });
+
             modelBuilder.Entity("Rise.Domain.Admins.Admin", b =>
                 {
                     b.Property<int>("Id")
@@ -1020,6 +1035,21 @@ namespace Rise.Persistence.Migrations
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("RateIncludedServices", b =>
+                {
+                    b.HasOne("Rise.Domain.ExtraServices.ExtraService", null)
+                        .WithMany()
+                        .HasForeignKey("IncludedServicesId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Rise.Domain.Rooms.Rate", null)
+                        .WithMany()
+                        .HasForeignKey("RateId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
