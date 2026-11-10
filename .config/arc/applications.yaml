@@ -1,0 +1,81 @@
+# Actions Runner Controller (runner scale sets) managed by Argo CD.
+# Apply once with `kubectl apply -f .config/arc/applications.yaml`; after that Argo CD
+# keeps everything in sync with git. Setup steps: .config/arc/README.md.
+
+---
+# Registers GitHub's OCI Helm registry with Argo CD (public, no credentials).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: arc-helm-charts
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: repository
+stringData:
+  name: actions-runner-controller-charts
+  type: helm
+  url: ghcr.io/actions/actions-runner-controller-charts
+  enableOCI: "true"
+---
+# The controller: CRDs + controller manager. Installed once for all scale sets.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: arc-controller
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: ghcr.io/actions/actions-runner-controller-charts  # no oci:// prefix in Argo CD
+    chart: gha-runner-scale-set-controller
+    targetRevision: 0.15.1  # keep equal to the scale set chart version below
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: arc-systems
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true  # ARC's CRDs are too large for client-side apply
+---
+# Scale set `rise-build`: ephemeral runner pods for emiledeloof/rise-dev-group-4.
+# Chart from the OCI registry, values from this repo (multi-source Application).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: arc-rise-build
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: ghcr.io/actions/actions-runner-controller-charts
+      chart: gha-runner-scale-set
+      targetRevision: 0.15.1
+      helm:
+        releaseName: rise-build
+        valueFiles:
+          - $values/.config/arc/values-rise-build.yaml
+    - repoURL: https://github.com/emiledeloof/rise-dev-group-4.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: arc-runners
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+      # The AutoscalingRunnerSet CRD comes from arc-controller and may not exist yet
+      # on the very first sync.
+      - SkipDryRunOnMissingResource=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m
