@@ -18,7 +18,7 @@ concurrency:
 jobs:
   build:
     name: Build image
-    runs-on: [self-hosted, build-server]
+    runs-on: rise-build
     if: startsWith(github.ref, 'refs/tags/v')
 
     outputs:
@@ -55,14 +55,21 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
+      # Run BuildKit and its RUN steps on the runner pod's own network. BuildKit's default
+      # build network uses MTU 1500, above the cluster's 1450, which makes downloads such
+      # as `dotnet restore` hang on ARC runners.
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
+        with:
+          driver-opts: network=host
+          buildkitd-flags: --allow-insecure-entitlement network.host
 
       - name: Build and push image
         uses: docker/build-push-action@v7
         with:
           context: .
           file: ./Dockerfile
+          network: host
           push: true
           tags: |
             ${{ env.IMAGE_NAME }}:${{ steps.vars.outputs.version }}
@@ -85,7 +92,53 @@ jobs:
           LABEL=$(printf '%s' "pre-deploy-${VERSION}" | tr -c 'A-Za-z0-9._-' '-' | cut -c1-40)
           ssh -i "$KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new backup@10.11.2.113 "$LABEL"
 
+  # Kubernetes production: pin the released image in the production overlay on `release`.
+  # Argo CD (application rise-production) syncs `release` and rolls the new version out.
+  # Roll back by reverting this commit on `release`.
+  update-manifest:
+    name: Update production manifest
+    needs: [build, backup]
+    runs-on: [self-hosted, build-server]
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
 
+    steps:
+      - name: Check out release branch
+        uses: actions/checkout@v7
+        with:
+          ref: release
+          fetch-depth: 0
+
+      - name: Set production image tag
+        env:
+          TAG: ${{ needs.build.outputs.image_tag }}
+          FILE: .config/overlays/production/kustomization.yaml
+        run: |
+          if [ "$(git rev-parse HEAD)" != "${{ github.sha }}" ]; then
+            echo "::warning::release has moved past ${{ github.ref_name }}; the manifests on release HEAD are deployed with image $TAG."
+          fi
+
+          sed -i -E "s/^([[:space:]]*newTag:).*/\1 \"$TAG\"/" "$FILE"
+          if ! grep -Eq "^[[:space:]]*newTag: \"$TAG\"$" "$FILE"; then
+            echo "::error::Could not set newTag in $FILE"
+            exit 1
+          fi
+
+          if git diff --quiet -- "$FILE"; then
+            echo "Production already runs $TAG, nothing to commit."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$FILE"
+          git commit -m "ci: deploy $TAG to production"
+          git push origin HEAD:release
+          echo "Committed production image tag $TAG; Argo CD will roll it out."
+
+  # Docker deployment on the prod VM. Kept while production runs on both the VM and
+  # Kubernetes; remove this job (and the prod-server runner) after the cutover.
   deploy:
     name: Deploy to Production
     needs: [build, backup]
@@ -133,7 +186,7 @@ jobs:
 
   notify:
     name: Notify team
-    needs: [build, backup, deploy]
+    needs: [build, backup, update-manifest, deploy]
     if: always()
     uses: ./.github/workflows/notify.yaml
     with:
