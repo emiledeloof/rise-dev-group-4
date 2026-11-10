@@ -13,7 +13,7 @@ env:
 jobs: 
   build-test-env:
     name: Build image for test environment
-    runs-on: [self-hosted, build-server]
+    runs-on: rise-build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
 
     outputs:

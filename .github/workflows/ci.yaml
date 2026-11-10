@@ -8,7 +8,7 @@ on:
 
 jobs:
   ci:
-    runs-on: [self-hosted, build-server]
+    runs-on: rise-build
     steps:
     - name: Check out repo
       uses: actions/checkout@v7
