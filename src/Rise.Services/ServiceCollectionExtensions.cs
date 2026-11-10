@@ -20,6 +20,8 @@ using Rise.Services.RatePricing;
 using Rise.Shared.RatePricing;
 using Rise.Services.RoomTypes;
 using Rise.Shared.RoomTypes;
+using Rise.Services.Amenities;
+using Rise.Shared.Amenities;
 
 namespace Rise.Services;
 
@@ -39,6 +41,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRoomTypeService, RoomTypeService>();
         services.AddScoped<IRoomAdminService, RoomAdminService>();
         services.AddScoped<IExtraServiceService, ExtraServiceService>();
+        services.AddScoped<IAmenityService, AmenityService>();
         services.AddTransient<DbSeeder>();
 
         // Add other application services here.
