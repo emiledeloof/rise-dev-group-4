@@ -126,6 +126,12 @@ try
         client.BaseAddress = backendUrl;
     }).AddHttpMessageHandler<CookieHandler>();
 
+    // room closure endpoints need the admin role, so send the auth cookie along
+    builder.Services.AddHttpClient<IRoomClosureService, RoomClosureService>(client =>
+    {
+        client.BaseAddress = backendUrl;
+    }).AddHttpMessageHandler<CookieHandler>();
+
     await builder.Build().RunAsync();
 }
 catch (Exception ex)

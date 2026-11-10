@@ -18,6 +18,9 @@ public enum CellStatus
 
     /// <summary>the final bill of the booking is closed</summary>
     Settled,
+
+    /// <summary>The room is blocked by an active closure.</summary>
+    Closed,
 }
 
 public static class BookingDto
@@ -271,6 +274,14 @@ public static class BookingDto
         public string? Reference { get; set; }
     }
 
+    public class MatrixClosure
+    {
+        public required int Id { get; set; }
+        public required DateOnly From { get; set; }
+        public required DateOnly To { get; set; }
+        public string? Reason { get; set; }
+    }
+
     /// <summary>
     /// One room row in the admin booking matrix, with all bookings that overlap the requested window.
     /// </summary>
@@ -280,6 +291,7 @@ public static class BookingDto
         public required string RoomNumber { get; set; }
         public required string RoomName { get; set; }
         public required List<MatrixBooking> Bookings { get; set; }
+        public required List<MatrixClosure> Closures { get; set; }
     }
 
     /// <summary>
