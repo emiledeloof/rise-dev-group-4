@@ -19,7 +19,7 @@ controllerServiceAccount:
   name: arc-controller-gha-rs-controller
 
 # Scale to zero when idle, never run more than 2 jobs at once.
-minRunners: 0
+minRunners: 1
 maxRunners: 2
 
 # containerMode is deliberately left empty: we need a custom runner image, and the chart
