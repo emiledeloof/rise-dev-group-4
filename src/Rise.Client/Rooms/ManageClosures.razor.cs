@@ -39,6 +39,7 @@ public partial class ManageClosures : ComponentBase
 
     private async Task LoadClosuresAsync()
     {
+        _loadError = null;
         var result = await RoomClosureService.GetIndexAsync();
         if (!result.IsSuccess)
         {
