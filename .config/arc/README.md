@@ -123,7 +123,7 @@ Keep at least one VM runner (`build-server`). If the cluster is down, CI can't b
   both image tags in `values-rise-build.yaml`. GitHub stops accepting runners that are too old.
 - **Chart version**: bump `targetRevision` of both Applications together and read the
   [ARC release notes](https://github.com/actions/actions-runner-controller/releases) first.
-- **Capacity**: each runner pod requests 750m CPU / 1.25 Gi memory and can use up to 6 Gi.
+- **Capacity**: each runner pod requests 750m CPU / 2 Gi memory and can use up to 8 Gi (4 Gi runner, 4 Gi dind) plus up to 15 Gi disk for Docker.
   `maxRunners: 3` caps the total. Lower it if the cluster is small.
 - **Caches**: every job starts empty (no NuGet or Docker layer cache). If builds get slow,
   add `actions/cache` for `~/.nuget/packages`, or `cache-from/cache-to: type=registry` to
