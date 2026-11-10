@@ -26,7 +26,7 @@ public class RoomServiceShould
     /// fresh db with 2 rooms and 1 booking of the double room from oct 10 to oct 12
     /// each test gives its own db name so the tests don't share data
     /// </summary>
-    private static async Task<ApplicationDbContext> CreateSeededDbContextAsync(string databaseName, Action<Room, Booking>? tweak = null)
+    private static async Task<ApplicationDbContext> CreateSeededDbContextAsync(string databaseName, Action<Room, Booking>? tweak = null, Action<Room, Room, Booking>? tweakRooms = null)
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseInMemoryDatabase(databaseName: databaseName)
@@ -66,6 +66,7 @@ public class RoomServiceShould
 
         // lets a test change the data before saving, eg mark the booking as deleted
         tweak?.Invoke(doubleRoom, booking);
+        tweakRooms?.Invoke(doubleRoom, singleRoom, booking);
 
         dbContext.Rooms.AddRange(doubleRoom, singleRoom);
         dbContext.Guests.Add(guest);
@@ -800,5 +801,40 @@ public class RoomServiceShould
         // assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.TotalCapacity.ShouldBe(3);
+    }
+
+    [Fact]
+    public async Task ExcludeRoomsBlockedByActiveClosure()
+    {
+        // arrange: close SingleRoom during Oct 15-18
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(ExcludeRoomsBlockedByActiveClosure),
+            tweakRooms: (doubleRoom, singleRoom, _) =>
+            {
+                singleRoom.AddClosure(new DateOnly(2026, 10, 14), new DateOnly(2026, 10, 19), "Maintenance");
+            });
+
+        // act: search for Oct 15-18
+        var names = await FreeRoomNamesAsync(dbContext, Stay(15, 18));
+
+        // assert: SingleRoom should be excluded due to active closure
+        names.ShouldBe(new[] { DoubleRoom });
+    }
+
+    [Fact]
+    public async Task IncludeRoomsBlockedByInactiveOrDeletedClosure()
+    {
+        // arrange: add inactive and deleted closures
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(IncludeRoomsBlockedByInactiveOrDeletedClosure),
+            tweakRooms: (doubleRoom, singleRoom, _) =>
+            {
+                var d1 = singleRoom.AddClosure(new DateOnly(2026, 10, 14), new DateOnly(2026, 10, 19), "Inactive");
+                d1.IsActive = false;
+            });
+
+        // act
+        var names = await FreeRoomNamesAsync(dbContext, Stay(15, 18));
+
+        // assert: SingleRoom remains available
+        names.ShouldBe(new[] { DoubleRoom, SingleRoom });
     }
 }

@@ -53,8 +53,15 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
             .Overlapping(checkIn, checkOut)
             .Select(br => br.Room.Id);
 
+        // rooms blocked by an active closure that overlaps the stay
+        var closedRoomIds = dbContext.RoomClosures
+            .Where(d => !d.IsDeleted && d.IsActive
+                     && d.From <= checkOut && d.To >= checkIn)
+            .Select(d => d.Room.Id);
+
         var rows = await ActiveRooms
             .Where(r => !bookedRoomIds.Contains(r.Id))
+            .Where(r => !closedRoomIds.Contains(r.Id))
             .OrderBy(r => r.Name)
             .Select(r => new
             {
