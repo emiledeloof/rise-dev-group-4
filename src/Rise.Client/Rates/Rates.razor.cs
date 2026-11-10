@@ -3,6 +3,7 @@ using System.Net.Http;
 using System.Text.Json;
 using Microsoft.AspNetCore.Components;
 using Rise.Shared.Common;
+using Rise.Shared.ExtraServices;
 using Rise.Shared.RatePricing;
 using Rise.Shared.Settings;
 using Rise.Shared.Rooms;
@@ -33,9 +34,14 @@ public partial class Rates : ComponentBase
     private string? _createErrorMessage;
     private IEnumerable<string> _createRoomNames = [];
     private RateRequest.Create _createModel = NewRateModel();
+    private readonly HashSet<int> _createSelectedServiceIds = [];
 
     // edit a rate, values of the open form, null when no rate is being edited
     private RatePricingRequest.Edit? _editModel;
+    private readonly HashSet<int> _editSelectedServiceIds = [];
+
+    // extra services available for packages
+    private IEnumerable<ExtraServiceDto.Index> _availableExtraServices = [];
 
     // the rate as it was when edit was clicked, compared on save to know what changed
     private RateDto.Index? _originalRate;
@@ -68,10 +74,28 @@ public partial class Rates : ComponentBase
     /// </summary>
     [Inject] public required IRatePricingService RatePricingService { get; set; }
 
+    [Inject] public required IExtraServiceService ExtraServiceService { get; set; }
+
     [Inject] public required ILogger<Rates> Logger { get; set; }
 
     protected override async Task OnInitializedAsync()
-        => await Task.WhenAll(LoadPageAsync(), LoadGeneralSettingsAsync());
+        => await Task.WhenAll(LoadPageAsync(), LoadGeneralSettingsAsync(), LoadExtraServicesAsync());
+
+    private async Task LoadExtraServicesAsync()
+    {
+        try
+        {
+            var result = await ExtraServiceService.GetIndexAsync(onlyActive: true);
+            if (result.IsSuccess && result.Value?.Services is not null)
+            {
+                _availableExtraServices = result.Value.Services;
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Could not load extra services for rate packages.");
+        }
+    }
 
     private async Task LoadGeneralSettingsAsync()
     {
@@ -265,8 +289,14 @@ public partial class Rates : ComponentBase
         _isSettingsOpen = false;
         _successMessage = null;
         _createModel = NewRateModel();
+        _createSelectedServiceIds.Clear();
         _createErrorMessage = null;
         _isCreateOpen = true;
+
+        if (!_availableExtraServices.Any())
+        {
+            await LoadExtraServicesAsync();
+        }
 
         try
         {
@@ -306,6 +336,7 @@ public partial class Rates : ComponentBase
     {
         _isCreating = true;
         _createErrorMessage = null;
+        _createModel.IncludedServiceIds = _createSelectedServiceIds.ToList();
 
         try
         {
@@ -352,6 +383,20 @@ public partial class Rates : ComponentBase
         // kept to compare with the form on save
         _originalRate = rate;
 
+        _editSelectedServiceIds.Clear();
+        if (rate.IncludedServices is not null)
+        {
+            foreach (var service in rate.IncludedServices)
+            {
+                _editSelectedServiceIds.Add(service.Id);
+            }
+        }
+
+        if (!_availableExtraServices.Any())
+        {
+            _ = LoadExtraServicesAsync();
+        }
+
         // * a copy, typing in the form doesnt change the table before the save
         _editModel = new RatePricingRequest.Edit
         {
@@ -364,7 +409,8 @@ public partial class Rates : ComponentBase
             PartialRefundDays = rate.PartialRefundDays,
             PartialRefundPercent = rate.PartialRefundPercent,
             StartDate = rate.StartDate,
-            EndDate = rate.EndDate
+            EndDate = rate.EndDate,
+            IncludedServiceIds = _editSelectedServiceIds.ToList()
         };
     }
 
@@ -397,6 +443,7 @@ public partial class Rates : ComponentBase
     private async Task SaveEditAsync()
     {
         _editModel!.IsActive = _originalRate!.IsActive;
+        _editModel!.IncludedServiceIds = _editSelectedServiceIds.ToList();
         var result = await RatePricingService.EditAsync(_editModel!);
 
         // form stays open so the admin can retry without typing again
@@ -425,6 +472,9 @@ public partial class Rates : ComponentBase
             && (edit.PartialRefundDays != original.PartialRefundDays
                 || edit.PartialRefundPercent != original.PartialRefundPercent);
 
+        var originalServiceIds = original.IncludedServices?.Select(s => s.Id).ToHashSet() ?? [];
+        var servicesChanged = !_editSelectedServiceIds.SetEquals(originalServiceIds);
+
         // * one msg for every combination, eg saved price and partial refund
         var changes = new List<string>();
         if (priceChanged) changes.Add("price");
@@ -434,6 +484,7 @@ public partial class Rates : ComponentBase
         if (refundableChanged) changes.Add(edit.IsRefundable ? "cancellation policy (refundable)" : "cancellation policy (non-refundable)");
         if (fullRefundChanged) changes.Add("full refund period");
         if (partialRefundChanged) changes.Add("partial refund");
+        if (servicesChanged) changes.Add("included services");
 
         // close the form and reload so the table shows the saved values, the page and filters stay
         _editModel = null;
@@ -442,6 +493,26 @@ public partial class Rates : ComponentBase
         _successMessage = changes.Count == 0
             ? "Nothing was changed."
             : $"Saved: {JoinWithAnd(changes)}.";
+    }
+
+    private bool IsCreateServiceSelected(int serviceId) => _createSelectedServiceIds.Contains(serviceId);
+
+    private void ToggleCreateService(int serviceId, ChangeEventArgs args)
+    {
+        if (args.Value is true or "true")
+            _createSelectedServiceIds.Add(serviceId);
+        else
+            _createSelectedServiceIds.Remove(serviceId);
+    }
+
+    private bool IsEditServiceSelected(int serviceId) => _editSelectedServiceIds.Contains(serviceId);
+
+    private void ToggleEditService(int serviceId, ChangeEventArgs args)
+    {
+        if (args.Value is true or "true")
+            _editSelectedServiceIds.Add(serviceId);
+        else
+            _editSelectedServiceIds.Remove(serviceId);
     }
 
     private async Task SetRateActiveAsync(RateDto.Index rate, ChangeEventArgs args)

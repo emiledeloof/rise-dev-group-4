@@ -1,5 +1,7 @@
 using Ardalis.Result;
 using Rise.Client.Search;
+using Rise.Client.Tests.ExtraServices;
+using Rise.Shared.ExtraServices;
 using Rise.Shared.Identity;
 using Rise.Shared.RatePricing;
 using Rise.Shared.Rates;
@@ -14,6 +16,7 @@ public class RatesPageShould : BunitContext
 {
     private readonly FakeRateService _rateService = new();
     private readonly FakeRatePricingService _ratePricingService = new();
+    private readonly FakeExtraServiceService _extraServiceService = new();
 
     public RatesPageShould(ITestOutputHelper outputHelper)
     {
@@ -21,6 +24,7 @@ public class RatesPageShould : BunitContext
         Services.AddSingleton<IRateService>(_rateService);
         Services.AddSingleton<IRoomService>(new FakeRoomService());
         Services.AddSingleton<IRatePricingService>(_ratePricingService);
+        Services.AddSingleton<IExtraServiceService>(_extraServiceService);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
     }
 
@@ -483,6 +487,36 @@ public class RatesPageShould : BunitContext
         });
         cut.Find(".rate-vat-status").TextContent.ShouldBe("VAT active · 21%");
         cut.FindAll(".rate-settings-panel").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void DisplayIncludedServicesAndAllowSelectionInCreateForm()
+    {
+        var cut = Render<Rates>();
+
+        // Open create form
+        cut.Find(".rate-page-heading button").Click();
+
+        // Verify extra services are rendered as checkboxes
+        var checkboxes = cut.FindAll(".rate-included-services .rate-service-checkbox input[type='checkbox']");
+        checkboxes.Count.ShouldBeGreaterThan(0);
+
+        // Check the first service (Breakfast, Id = 1 in FakeExtraServiceService)
+        checkboxes[0].Change(true);
+
+        // Fill remaining required fields
+        cut.FindAll(".rate-create-fields input")[0].Change("Bed & Breakfast");
+        cut.Find("input[type='number']").Change("99");
+        cut.FindAll(".rate-create-fields")[0].QuerySelectorAll("input")[2].Change("Breakfast included");
+        cut.Find(".rate-create-fields select").Change("Double Room");
+
+        cut.Find(".rate-create-panel form").Submit();
+
+        _rateService.CreateRequests.ShouldHaveSingleItem().ShouldSatisfyAllConditions(req =>
+        {
+            req.Name.ShouldBe("Bed & Breakfast");
+            req.IncludedServiceIds.ShouldContain(1);
+        });
     }
 
     private static void OpenAndFillCreateForm(IRenderedComponent<Rates> cut)

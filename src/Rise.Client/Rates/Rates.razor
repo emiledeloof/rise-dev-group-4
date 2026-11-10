@@ -90,6 +90,7 @@
                         <tr>
                             <th scope="col">Name</th>
                             <th scope="col">Room type</th>
+                            <th scope="col">Included services</th>
                             <th scope="col">From–to</th>
                             <th scope="col">Min nights</th>
                             <th scope="col">Policy</th>
@@ -104,6 +105,21 @@
                             <tr @key="rate.Id" class="@(rate.IsActive ? null : "rate-inactive-row")">
                                 <td>@rate.Name</td>
                                 <td>@rate.RoomName</td>
+                                <td>
+                                    @if (rate.IncludedServices?.Any() == true)
+                                    {
+                                        <div class="rate-package-tags">
+                                            @foreach (var service in rate.IncludedServices)
+                                            {
+                                                <span class="rate-package-tag">@service.Name</span>
+                                            }
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <span class="rate-muted">—</span>
+                                    }
+                                </td>
                                 <td>@FormatDateRange(rate.StartDate, rate.EndDate)</td>
                                 <td>@rate.MinNights</td>
                                 @* real cancellation policy, green pill when refundable, red when not *@
@@ -293,6 +309,29 @@
                         </div>
                     }
 
+                    <div class="rate-included-services">
+                        <span class="rate-field-label">Included extra services (packages)</span>
+                        @if (_availableExtraServices.Any())
+                        {
+                            <div class="rate-services-checkbox-group">
+                                @foreach (var service in _availableExtraServices)
+                                {
+                                    <label class="rate-service-checkbox">
+                                        <input type="checkbox"
+                                               checked="@IsEditServiceSelected(service.Id)"
+                                               @onchange="args => ToggleEditService(service.Id, args)" />
+                                        <span>@service.Name</span>
+                                        <span class="rate-service-price">(@FormatPrice(service.Price))</span>
+                                    </label>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            <p class="rate-muted">No extra services configured yet.</p>
+                        }
+                    </div>
+
                     @* the api refused or failed the save *@
                     @if (_saveErrorMessage is not null)
                     {
@@ -406,6 +445,29 @@
                             </label>
                         </div>
                     }
+
+                    <div class="rate-included-services">
+                        <span class="rate-field-label">Included extra services (packages)</span>
+                        @if (_availableExtraServices.Any())
+                        {
+                            <div class="rate-services-checkbox-group">
+                                @foreach (var service in _availableExtraServices)
+                                {
+                                    <label class="rate-service-checkbox">
+                                        <input type="checkbox"
+                                               checked="@IsCreateServiceSelected(service.Id)"
+                                               @onchange="args => ToggleCreateService(service.Id, args)" />
+                                        <span>@service.Name</span>
+                                        <span class="rate-service-price">(@FormatPrice(service.Price))</span>
+                                    </label>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            <p class="rate-muted">No extra services configured yet.</p>
+                        }
+                    </div>
 
                     @if (_createErrorMessage is not null)
                     {
