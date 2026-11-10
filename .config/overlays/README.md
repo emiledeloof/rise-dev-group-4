@@ -1,0 +1,131 @@
+# Overlays
+
+One directory per environment. Each overlay takes `../base` and changes only what differs
+between environments. Argo CD deploys one Application per overlay.
+
+| | `staging/` | `production/` |
+| --- | --- | --- |
+| Argo CD Application | `rise-staging` | `rise-production` |
+| Git branch | `main` | `release` |
+| Namespace | `staging` | `production` |
+| Image | `gussderuss/rise-staging:latest` | `emiledeloofhg/devops:<version>` |
+| Image pull policy | `Always` | `IfNotPresent` (from base) |
+| How the image is set | strategic-merge patch `patch-image.yaml` | Kustomize `images:` transformer |
+| Ingress host | `staging.bnb1-gent01.vichogent.be` | `kubernetes.bnb1-gent01.vichogent.be` |
+| Database (via `rise-secrets`) | `devops-test` | `devops` |
+
+Render an overlay:
+
+```bash
+kubectl kustomize .config/overlays/production
+```
+
+## What each overlay contains
+
+### `staging/`
+
+| File | Purpose |
+| --- | --- |
+| `kustomization.yaml` | sets `namespace: staging` on every resource, includes the base and the two patches |
+| `namespace.yaml` | creates the `staging` Namespace |
+| `patch-image.yaml` | replaces the container image with `gussderuss/rise-staging:latest` and sets `imagePullPolicy: Always` |
+| `patch-ingress.yaml` | replaces the ingress rules with host `staging.bnb1-gent01.vichogent.be` |
+
+Staging always runs `:latest`. The manifests never change when a new build is pushed, so the
+pipeline (`staging.yaml`, job `deploy-test-env`) runs
+`kubectl rollout restart deployment/rise-server -n staging`. The new pods pull `:latest` again
+because of `imagePullPolicy: Always`. Details and drawbacks: `../README.md`,
+"How a change reaches the cluster".
+
+### `production/`
+
+| File | Purpose |
+| --- | --- |
+| `kustomization.yaml` | sets `namespace: production`, includes the base and the ingress patch, pins the image tag |
+| `namespace.yaml` | creates the `production` Namespace |
+| `patch-ingress.yaml` | replaces the ingress rules with host `kubernetes.bnb1-gent01.vichogent.be` |
+
+The image tag is pinned:
+
+```yaml
+images:
+- name: emiledeloofhg/devops
+  newTag: "1.0.1"
+```
+
+Kustomize replaces the tag of every container whose image is `emiledeloofhg/devops`, so the
+base's `emiledeloofhg/devops:placeholder` becomes `emiledeloofhg/devops:1.0.1`.
+
+**Don't edit `newTag` by hand for normal releases.** The release pipeline (`uat.yaml`, job
+`update-manifest`) does it:
+
+1. A tag `vX.Y.Z` is pushed on `release`.
+2. After the image is built and the database backup succeeded, the job checks out `release`
+   and runs
+   ```bash
+   sed -i -E "s/^([[:space:]]*newTag:).*/\1 \"X.Y.Z\"/" .config/overlays/production/kustomization.yaml
+   ```
+3. It commits `ci: deploy X.Y.Z to production` to `release` and pushes it.
+4. Argo CD syncs `release` and rolls out the new image.
+
+The `sed` command expects exactly one `newTag:` line in this file. Keep it that way, or the
+job changes the wrong line. The job fails if the result doesn't contain the new tag.
+
+Because this commit only exists on `release`, run `git pull` before working on `release`
+locally. It doesn't cause conflicts when `main` is merged into `release` later, as long as
+nobody edits the `newTag` line on `main`.
+
+## Rolling back production
+
+Revert the deploy commit on `release`:
+
+```bash
+git switch release && git pull
+git log --oneline -- .config/overlays/production/kustomization.yaml
+git revert <sha of "ci: deploy X.Y.Z to production">
+```
+
+Push it through a PR to `release` (or directly if branch protection allows). Argo CD then
+rolls back to the previous image.
+
+- The rollback only changes the image. Database migrations of the newer version stay applied.
+  If a migration broke data, restore the `pre-deploy-X.Y.Z` backup made by the pipeline.
+- Re-running the pipeline of an older tag also works: `update-manifest` then sets the older
+  version again.
+- `kubectl rollout undo` and `kubectl set image` don't work for long: Argo CD's self-heal puts
+  the version from git back within minutes.
+
+## Patches: how they work
+
+Both `patch-ingress.yaml` files are strategic-merge patches. A patch is matched to its target
+by `apiVersion`, `kind` and `metadata.name`, so the name must be exactly `rise-server-ingress`
+(or `rise-server` for the Deployment). Lists are handled differently:
+
+- `containers` is merged **by name**: `patch-image.yaml` only needs `name: rise-server` and the
+  fields it changes.
+- Ingress `rules` has no merge key, so the patch **replaces the whole list**. That's why
+  `patch-ingress.yaml` repeats the complete rule including the backend, not only the host.
+
+## Adding an environment
+
+For example a `uat` environment:
+
+1. Copy `staging/` to `uat/` and change `namespace:` in `kustomization.yaml`, the Namespace
+   name in `namespace.yaml`, and the host in `patch-ingress.yaml`.
+2. Set the image, either with a patch (like staging) or with `images:` (like production).
+3. Add a DNS record for the host pointing to the cluster.
+4. Create `rise-secrets` and `regcred` in the new namespace, with a database of its own.
+5. Add an Argo CD Application (copy one from `../argo-applications.yaml`, use the SSH
+   `repoURL`), apply it with `kubectl apply -f`, and add it to `argo-applications.yaml` so it
+   can be recreated.
+6. Check that the nodes can reach the database (`db_k8s_node_ips` in the ops repo covers the
+   existing databases only if you reuse `devops`/`devops-test`; a new database needs a
+   `pg_hba.conf` rule too).
+
+## Differences that are easy to miss
+
+- Staging and production run the **same** probes, limits and replica count (from the base).
+  Staging is a real test of the production setup, but it also uses the same capacity.
+- Both environments use the same database **server**; only the database name differs.
+- Production's `imagePullPolicy` is `IfNotPresent`. Never push a different image under an
+  existing version tag: nodes that already have the tag keep the old image.

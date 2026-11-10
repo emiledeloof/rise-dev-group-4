@@ -100,6 +100,7 @@ jobs:
     needs: [build, backup]
     runs-on: [self-hosted, build-server]
     if: startsWith(github.ref, 'refs/tags/v')
+    environment: uat
     permissions:
       contents: write
 
@@ -109,6 +110,7 @@ jobs:
         with:
           ref: release
           fetch-depth: 0
+          ssh-key: ${{ secrets.RELEASE_DEPLOY }}
 
       - name: Set production image tag
         env:
