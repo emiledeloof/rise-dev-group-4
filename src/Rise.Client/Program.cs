@@ -117,6 +117,10 @@ try
     }).AddHttpMessageHandler<CookieHandler>();
 
     builder.Services.AddHttpClient<IPromotionCodeService, PromotionCodeService>(client =>
+    {
+        client.BaseAddress = backendUrl;
+    }).AddHttpMessageHandler<CookieHandler>();
+
     // the amenity endpoints need the admin role, so send the auth cookie along
     builder.Services.AddHttpClient<IAmenityService, AmenityService>(client =>
     {
