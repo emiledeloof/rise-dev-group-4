@@ -165,7 +165,7 @@ public sealed class BookingService(
         var closedRoomIds = await dbContext.RoomClosures
             .Where(d => !d.IsDeleted && d.IsActive
                      && roomIds.Contains(d.Room.Id)
-                     && d.From <= request.CheckOut && d.To >= request.CheckIn)
+                     && d.From < request.CheckOut && d.To >= request.CheckIn)
             .Select(d => d.Room.Id)
             .Distinct()
             .ToListAsync(ctx);

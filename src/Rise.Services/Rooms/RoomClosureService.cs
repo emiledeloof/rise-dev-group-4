@@ -2,6 +2,7 @@ using Ardalis.Result;
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Rooms;
 using Rise.Persistence;
+using Rise.Services.Bookings;
 using Rise.Shared.Rooms;
 
 namespace Rise.Services.Rooms;
@@ -50,6 +51,13 @@ public class RoomClosureService(ApplicationDbContext dbContext) : IRoomClosureSe
         if (hasOverlap)
             return Result.Conflict("An active closure already covers part or all of these dates for this room.");
 
+        var hasBookingOverlap = await dbContext.BookingRooms
+            .Overlapping(request.From, request.To.AddDays(1))
+            .AnyAsync(br => br.Room.Id == request.RoomId, ctx);
+
+        if (hasBookingOverlap)
+            return Result.Conflict("An active booking already exists for this room during the selected closure dates.");
+
         var closure = room.AddClosure(request.From, request.To, request.Reason);
         await dbContext.SaveChangesAsync(ctx);
 
@@ -87,6 +95,13 @@ public class RoomClosureService(ApplicationDbContext dbContext) : IRoomClosureSe
 
         if (hasOverlap)
             return Result.Conflict("Activating this closure overlaps with another active closure for the same room.");
+
+        var hasBookingOverlap = await dbContext.BookingRooms
+            .Overlapping(closure.From, closure.To.AddDays(1))
+            .AnyAsync(br => br.Room.Id == closure.Room.Id, ctx);
+
+        if (hasBookingOverlap)
+            return Result.Conflict("An active booking already exists for this room during the selected closure dates.");
 
         closure.IsActive = true;
         await dbContext.SaveChangesAsync(ctx);

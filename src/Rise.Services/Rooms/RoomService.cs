@@ -56,7 +56,7 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
         // rooms blocked by an active closure that overlaps the stay
         var closedRoomIds = dbContext.RoomClosures
             .Where(d => !d.IsDeleted && d.IsActive
-                     && d.From <= checkOut && d.To >= checkIn)
+                     && d.From < checkOut && d.To >= checkIn)
             .Select(d => d.Room.Id);
 
         var rows = await ActiveRooms

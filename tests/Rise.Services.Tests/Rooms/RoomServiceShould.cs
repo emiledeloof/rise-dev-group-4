@@ -837,4 +837,21 @@ public class RoomServiceShould
         // assert: SingleRoom remains available
         names.ShouldBe(new[] { DoubleRoom, SingleRoom });
     }
+
+    [Fact]
+    public async Task AllowStayEndingOnSameDayClosureBegins()
+    {
+        // arrange: closure starts on Oct 18; guest checks out on Oct 18 (stay Oct 15-18)
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(AllowStayEndingOnSameDayClosureBegins),
+            tweakRooms: (doubleRoom, singleRoom, _) =>
+            {
+                singleRoom.AddClosure(new DateOnly(2026, 10, 18), new DateOnly(2026, 10, 20), "Maintenance");
+            });
+
+        // act: search Oct 15-18
+        var names = await FreeRoomNamesAsync(dbContext, Stay(15, 18));
+
+        // assert: guest checks out the morning closure begins, so room should still be available for that stay
+        names.ShouldBe(new[] { DoubleRoom, SingleRoom });
+    }
 }
