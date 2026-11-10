@@ -57,7 +57,8 @@ spec:
         releaseName: rise-build
         valueFiles:
           - $values/.config/arc/values-rise-build.yaml
-    - repoURL: https://github.com/emiledeloof/rise-dev-group-4.git
+    # Must match the URL the repo is registered with in Argo CD (SSH, private repo).
+    - repoURL: git@github.com:emiledeloof/rise-dev-group-4.git
       targetRevision: main
       ref: values
   destination:
