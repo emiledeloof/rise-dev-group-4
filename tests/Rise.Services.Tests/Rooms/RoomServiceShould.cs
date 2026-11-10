@@ -827,7 +827,7 @@ public class RoomServiceShould
             Adults = 1,
         };
 
-        var result = await new RoomService(dbContext).GetAvailableAsync(stay);
+        var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(stay);
 
         result.IsSuccess.ShouldBeTrue();
         // the single free room is returned so the guest sees what's available, but no combo of 2 fits
@@ -872,7 +872,7 @@ public class RoomServiceShould
             Adults = 1,
         };
 
-        var result = await new RoomService(dbContext).GetAvailableAsync(stay);
+        var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(stay);
 
         result.IsSuccess.ShouldBeTrue();
         var alts = result.Value.AlternativePeriods.ToList();
