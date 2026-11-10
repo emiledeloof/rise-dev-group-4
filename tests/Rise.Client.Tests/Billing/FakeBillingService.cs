@@ -1,5 +1,6 @@
 using Ardalis.Result;
 using Rise.Shared.Billing;
+using Rise.Shared.Bookings;
 
 namespace Rise.Client.Billing;
 
@@ -19,6 +20,7 @@ public class FakeBillingService : IBillingService
     public List<BillingRequest.AddLine> AddRequests { get; } = [];
     public List<BillingRequest.EditLine> EditRequests { get; } = [];
     public List<BillingRequest.DeleteLine> DeleteRequests { get; } = [];
+    public List<BillingRequest.Settle> SettleRequests { get; } = [];
 
     public Task<Result<BillingDto.Bill>> GetBillAsync(int bookingId, CancellationToken ctx = default)
         => Task.FromResult(BillAnswer);
@@ -40,6 +42,27 @@ public class FakeBillingService : IBillingService
         DeleteRequests.Add(request);
         return Task.FromResult(ChangeAnswer);
     }
+
+    public List<BillingRequest.RecordPayment> RecordPaymentRequests { get; } = [];
+    public List<BillingRequest.DeletePayment> DeletePaymentRequests { get; } = [];
+
+    public Task<Result<BillingDto.Bill>> RecordPaymentAsync(BillingRequest.RecordPayment request, CancellationToken ctx = default)
+    {
+        RecordPaymentRequests.Add(request);
+        return Task.FromResult(ChangeAnswer);
+    }
+
+    public Task<Result<BillingDto.Bill>> DeletePaymentAsync(BillingRequest.DeletePayment request, CancellationToken ctx = default)
+    {
+        DeletePaymentRequests.Add(request);
+        return Task.FromResult(ChangeAnswer);
+    }
+
+    public Task<Result<BillingDto.Bill>> SettleAsync(BillingRequest.Settle request, CancellationToken ctx = default)
+    {
+        SettleRequests.Add(request);
+        return Task.FromResult(ChangeAnswer);
+    }
 }
 
 /// <summary>
@@ -59,6 +82,8 @@ public static class TestBills
         CheckIn = new DateOnly(2026, 10, 17),
         CheckOut = new DateOnly(2026, 10, 20),
         Nights = 3,
+        // the bill has VAT groups, so VAT is switched on in the settings
+        IsVatEnabled = true,
         Accommodation =
         [
             new BillingDto.AccommodationLine
@@ -104,6 +129,34 @@ public static class TestBills
         RefundedAmount = 0m,
         OutstandingBalance = 130m + otherServicesTotal,
     };
+
+    /// <summary>
+    /// <see cref="Open"/> with the minibar paid in cash at the desk, €130 still open
+    /// </summary>
+    public static BillingDto.Bill WithCashPayment()
+    {
+        var bill = Open();
+        bill.Payments.Add(new BillingDto.Payment
+        {
+            Id = 3,
+            Amount = 16m,
+            PaidAt = new DateTime(2026, 10, 18, 19, 45, 0, DateTimeKind.Utc),
+            Method = PaymentMethods.Cash,
+            Reference = "Receipt 0042",
+        });
+        bill.PaidAmount += 16m;
+        bill.OutstandingBalance -= 16m;
+        return bill;
+    }
+
+    /// <summary>the open bill once settled, settling records no payment so the balance stays open</summary>
+    public static BillingDto.Bill Settled()
+    {
+        var bill = Open();
+        bill.Status = BookingStatus.Settled;
+        bill.SettledAt = new DateTime(2026, 10, 20, 10, 0, 0, DateTimeKind.Utc);
+        return bill;
+    }
 
     public static BillingDto.Bill Cancelled()
     {
