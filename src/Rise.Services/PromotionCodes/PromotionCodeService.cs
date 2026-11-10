@@ -28,11 +28,9 @@ public class PromotionCodeService(ApplicationDbContext dbContext) : IPromotionCo
                 _ => throw new ArgumentOutOfRangeException(nameof(request.DiscountType)),
             },
             request.Value,
-            request.ValidFrom,
-            request.ValidTo,
-            string.IsNullOrWhiteSpace(request.EmailRestriction)
-                ? null
-                : request.EmailRestriction.Trim(),
+            request.ValidFrom!.Value,
+            request.ValidTo!.Value,
+            request.EmailRestriction,
             request.AppliesTo switch
             {
                 PromotionCodeAppliesTo.NonRefundable => PromotionAppliesTo.NonRefundable,

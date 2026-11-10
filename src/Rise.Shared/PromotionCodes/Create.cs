@@ -32,12 +32,25 @@ public static class PromotionCodeRequest
 
     public class Create
     {
-        public string Code { get; set; } = string.Empty;
+        private string _code = string.Empty;
+        public string Code
+        {
+            get => _code;
+            set => _code = value?.Trim() ?? string.Empty;
+        }
+
         public PromotionCodeDiscountType DiscountType { get; set; } = PromotionCodeDiscountType.Percentage;
         public decimal Value { get; set; } = 10;
-        public DateOnly ValidFrom { get; set; } = GetCurrentDate();
-        public DateOnly ValidTo { get; set; } = GetCurrentDate().AddMonths(1);
-        public string? EmailRestriction { get; set; }
+        public DateOnly? ValidFrom { get; set; } = GetCurrentDate();
+        public DateOnly? ValidTo { get; set; } = GetCurrentDate().AddMonths(1);
+
+        private string? _emailRestriction;
+        public string? EmailRestriction
+        {
+            get => _emailRestriction;
+            set => _emailRestriction = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        }
+
         public PromotionCodeAppliesTo AppliesTo { get; set; } = PromotionCodeAppliesTo.NonRefundable;
         public bool IsActive { get; set; } = true;
 
@@ -59,13 +72,24 @@ public static class PromotionCodeRequest
                     .LessThanOrEqualTo(100_000)
                     .WithMessage("Value cannot exceed 100,000.");
 
+                RuleFor(x => x.Value)
+                    .LessThanOrEqualTo(100)
+                    .When(x => x.DiscountType == PromotionCodeDiscountType.Percentage)
+                    .WithMessage("A percentage discount cannot exceed 100.");
+
                 RuleFor(x => x.ValidFrom)
-                    .NotEmpty()
+                    .NotNull()
+                    .WithMessage("A start date is required.")
                     .GreaterThanOrEqualTo(_ => GetCurrentDate())
                     .WithMessage("Start date cannot be in the past.");
 
                 RuleFor(x => x.ValidTo)
-                    .GreaterThanOrEqualTo(x => x.ValidFrom)
+                    .NotNull()
+                    .WithMessage("An end date is required.");
+
+                RuleFor(x => x.ValidTo)
+                    .GreaterThanOrEqualTo(x => x.ValidFrom!.Value)
+                    .When(x => x.ValidFrom.HasValue && x.ValidTo.HasValue)
                     .WithMessage("End date must be on or after the start date.");
 
                 RuleFor(x => x.EmailRestriction)
@@ -73,10 +97,6 @@ public static class PromotionCodeRequest
                     .WithMessage("Email restriction cannot exceed 320 characters.")
                     .EmailAddress()
                     .When(x => !string.IsNullOrWhiteSpace(x.EmailRestriction));
-
-                RuleFor(x => x)
-                    .Must(x => x.DiscountType != PromotionCodeDiscountType.Percentage || x.Value <= 100)
-                    .WithMessage("A percentage discount cannot exceed 100.");
 
                 RuleFor(x => x.DiscountType)
                     .IsInEnum();

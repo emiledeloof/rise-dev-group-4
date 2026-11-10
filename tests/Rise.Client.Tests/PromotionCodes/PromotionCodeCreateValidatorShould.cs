@@ -90,6 +90,17 @@ public class PromotionCodeCreateValidatorShould
     }
 
     [Fact]
+    public void AutomaticallyTrimCodeAndPassValidation()
+    {
+        var request = ValidRequest();
+        request.Code = " SPRING26 ";
+
+        request.Code.ShouldBe("SPRING26");
+        var result = _validator.Validate(request);
+        result.IsValid.ShouldBeTrue();
+    }
+
+    [Fact]
     public void RefusePercentageDiscountGreaterThan100()
     {
         var request = ValidRequest();
@@ -98,6 +109,30 @@ public class PromotionCodeCreateValidatorShould
 
         var result = _validator.Validate(request);
         result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == nameof(PromotionCodeRequest.Create.Value)
+            && e.ErrorMessage == "A percentage discount cannot exceed 100.");
+    }
+
+    [Fact]
+    public void RefuseNullStartDate()
+    {
+        var request = ValidRequest();
+        request.ValidFrom = null;
+
+        var result = _validator.Validate(request);
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == nameof(PromotionCodeRequest.Create.ValidFrom));
+    }
+
+    [Fact]
+    public void RefuseNullEndDate()
+    {
+        var request = ValidRequest();
+        request.ValidTo = null;
+
+        var result = _validator.Validate(request);
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == nameof(PromotionCodeRequest.Create.ValidTo));
     }
 
     [Fact]

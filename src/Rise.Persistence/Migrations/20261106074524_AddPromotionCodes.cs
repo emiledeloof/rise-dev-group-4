@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
@@ -39,7 +39,8 @@ namespace Rise.Persistence.Migrations
                 name: "IX_PromotionCode_Code",
                 table: "PromotionCode",
                 column: "Code",
-                unique: true);
+                unique: true,
+                filter: "\"IsDeleted\" = false");
         }
 
         /// <inheritdoc />

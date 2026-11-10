@@ -14,6 +14,11 @@
         </Button>
     </div>
 
+    @if (_successMessage is not null)
+    {
+        <p class="notification is-success is-light">@_successMessage</p>
+    }
+
     @if (IsCreateFormOpen)
     {
         <EditForm EditContext="_editContext" OnValidSubmit="SavePromotionCode">
@@ -44,11 +49,14 @@
                     </div>
 
                     <div class="promotion-code-field">
-                        <label for="valid-from">Valid from–to</label>
-                        <div class="promotion-code-date-range">
-                            <InputDate id="valid-from" @bind-Value="_model.ValidFrom" />
-                            <span aria-hidden="true">–</span>
-                            <InputDate id="valid-to" @bind-Value="_model.ValidTo" />
+                        <label>Valid from–to</label>
+                        <div class="promotion-code-date-picker">
+                            <DateRangePicker @bind-CheckIn="_model.ValidFrom"
+                                             @bind-CheckOut="_model.ValidTo"
+                                             FieldLabel=""
+                                             ShowDuration="false"
+                                             AllowPastDates="false"
+                                             MonthsShown="1" />
                         </div>
                         <ValidationMessage For="() => _model.ValidFrom" />
                         <ValidationMessage For="() => _model.ValidTo" />

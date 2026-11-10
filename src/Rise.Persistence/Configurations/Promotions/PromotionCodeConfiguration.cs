@@ -13,7 +13,9 @@ internal class PromotionCodeConfiguration : EntityConfiguration<PromotionCode>
         builder.Property(x => x.Code)
             .IsRequired()
             .HasMaxLength(50);
-        builder.HasIndex(x => x.Code).IsUnique();
+        builder.HasIndex(x => x.Code)
+            .IsUnique()
+            .HasFilter("\"IsDeleted\" = false");
 
         builder.Property(x => x.DiscountType)
             .IsRequired()
