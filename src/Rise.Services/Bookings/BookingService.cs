@@ -329,6 +329,8 @@ public sealed class BookingService(
                     CardBrand = x.CardBrand,
                     CardLast4 = x.CardLast4,
                     StripeReceiptUrl = x.StripeReceiptUrl,
+                    Method = x.Method.ToString(),
+                    Reference = x.Reference,
                 })
                 .ToList(),
         };
@@ -357,6 +359,11 @@ public sealed class BookingService(
         if (booking.IsCancelled)
         {
             return Result.Conflict($"Booking {booking.BookingNumber} is already cancelled.");
+        }
+
+        if (booking.IsSettled)
+        {
+            return Result.Conflict($"Booking {booking.BookingNumber} is settled, it can't be cancelled.");
         }
 
         // ! the validator checks the request, these checks repeat the rules of Booking.CancelRooms that need the loaded booking,
@@ -714,6 +721,7 @@ public sealed class BookingService(
                         IsRefundPaid = r.RefundPaidOn != null,
                     })
                     .ToList(),
+                IsBillSettled = b.SettledAt != null,
                 HasSettledPayment = b.Payments.AsQueryable().Any(BookingStatusRule.IsSettled),
             })
             .ToListAsync(ctx);
@@ -736,7 +744,7 @@ public sealed class BookingService(
                 GuestEmail = x.GuestEmail,
                 TotalAmount = shownRooms.Sum(r => PriceCalculator.Total(r.PricePerNight, nights)),
                 RoomNumbers = shownRooms.Select(r => r.RoomNumber).ToList(),
-                Status = BookingStatusRule.For(isCancelled, x.HasSettledPayment),
+                Status = BookingStatusRule.For(isCancelled, x.IsBillSettled, x.HasSettledPayment),
                 RoomCount = x.Rooms.Count,
                 CancelledRoomCount = cancelledRoomCount,
                 RefundStatus = BookingStatusRule.RefundStatusFor(
@@ -787,6 +795,7 @@ public sealed class BookingService(
                 br.Booking.CheckIn,
                 br.Booking.CheckOut,
                 IsPaid = br.Booking.Payments.Any(p => p.PaidAt != null),
+                IsBillSettled = br.Booking.SettledAt != null,
             })
             .ToListAsync(ctx);
 
@@ -810,7 +819,9 @@ public sealed class BookingService(
                     GuestName = b.GuestName,
                     CheckIn = b.CheckIn,
                     CheckOut = b.CheckOut,
-                    Status = b.IsPaid ? CellStatus.Occupied : CellStatus.Temporary,
+                    Status = b.IsBillSettled ? CellStatus.Settled
+                        : b.IsPaid ? CellStatus.Occupied
+                        : CellStatus.Temporary,
                 }).ToList(),
             };
         }).ToList();
