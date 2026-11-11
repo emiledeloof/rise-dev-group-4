@@ -4,17 +4,20 @@ GitHub Actions runners that run as pods in the Kubernetes cluster, managed by Ar
 Every job gets a fresh pod that is deleted when the job ends: nothing piles up between jobs
 (workspaces, Docker images, NuGet caches), and when nothing is queued no runner pods exist.
 
-Workflows use these runners with:
+There are two scale sets. Workflows choose one with `runs-on`:
 
-```yaml
-runs-on: rise-build
-```
+| Scale set | `runs-on` | For | Docker | Cluster permissions |
+| --- | --- | --- | --- | --- |
+| `rise-build` | `rise-build` | CI, image builds, smoke test | yes (dind sidecar) | none |
+| `rise-deploy` | `rise-deploy` | staging rollout, release manifest, notifications | no | restart the staging deployment only |
 
 | File | Purpose |
 | --- | --- |
-| `applications.yaml` | Argo CD: the OCI chart repository and the Applications `arc-controller` and `arc-rise-build` |
+| `applications.yaml` | Argo CD: the OCI chart repository and the Applications `arc-controller`, `arc-rise-build` and `arc-rise-deploy` |
 | `values-rise-build.yaml` | Helm values of the `rise-build` scale set: GitHub repo, scaling, node, pod template |
-| `runner/Dockerfile` | runner image: official `actions-runner` + .NET 10 SDK + python3 |
+| `values-rise-deploy.yaml` | Helm values of the `rise-deploy` scale set: small pod without Docker, ServiceAccount `rise-deployer` |
+| `rise-deploy-rbac/rbac.yaml` | ServiceAccount `rise-deployer` and its Role/RoleBinding in `staging` |
+| `runner/Dockerfile` | runner image for both: official `actions-runner` + .NET 10 SDK + python3 + openssh-client + kubectl |
 | `../../.github/workflows/runner-image.yaml` | builds and pushes the runner image to GHCR (on the VM runner) |
 | `../../.github/workflows/arc-smoke.yaml` | manual test job on `rise-build` |
 
@@ -43,7 +46,7 @@ daemon runs as a native sidecar container.
 
 1. A workflow job with `runs-on: rise-build` is queued.
 2. The listener sees it and asks the controller for a runner (as long as fewer than
-   `maxRunners: 2` exist).
+   `maxRunners` exist).
 3. The controller creates an `EphemeralRunner` with a pod from the template in
    `values-rise-build.yaml`. The runner registers just-in-time with GitHub and gets the job.
 4. When the job ends, the runner exits and the controller deletes the pod with all its
@@ -135,27 +138,79 @@ dind sidecar inside the runner pod, not the Kubernetes node.
 | `staging.yaml` → `build-test-env` | `rise-build` | image build in dind |
 | `uat.yaml` → `build` | `rise-build` | image build in dind |
 | `arc-smoke.yaml` | `rise-build` | test job for these runners |
-| `staging.yaml` → `deploy-test-env` | VM `[self-hosted, kubectl]` | needs `kubectl` and cluster credentials, not in the runner image (see below) |
-| `uat.yaml` → `backup`, `update-manifest` | VM `[self-hosted, build-server]` | SSH key for the DB server / git push; can move later |
-| `uat.yaml` → `deploy` | VM `[self-hosted, prod-server]` | must run on the prod VM (Docker deployment) |
-| `notify.yaml` | VM `[self-hosted, build-server]` | could move (python3 is in the image) |
+| `staging.yaml` → `deploy-test-env` | `rise-deploy` | `kubectl rollout restart` + `rollout status` with the pod's ServiceAccount |
+| `uat.yaml` → `update-manifest` | `rise-deploy` | git push over SSH with the release deploy key |
+| `notify.yaml` | `rise-deploy` | python3 + curl |
+| `uat.yaml` → `backup` | VM `[self-hosted, build-server]` | the DB server only accepts the backup key from `10.11.2.114` (see below) |
+| `uat.yaml` → `deploy` | VM `[self-hosted, prod-server]` | must run on the prod VM (Docker deployment); goes away after the cutover |
 | `runner-image.yaml` | VM `[self-hosted, build-server]` | must work when ARC is down, and builds the image ARC needs |
 
 Keep at least one VM runner. If the cluster is down, CI on ARC is down too, and you can't use
 it to fix the cluster.
 
-### Moving the staging deploy job to ARC
+## The `rise-deploy` scale set
 
-`kubectl` talks to the Kubernetes API, so it works from a pod too, but three things are
-missing today:
+Deploy jobs need things build jobs shouldn't have: permissions in the cluster and the release
+deploy key. They get their own scale set so that a pull request build on `rise-build` can never
+use those.
 
-1. `kubectl` in the runner image (add it to `runner/Dockerfile`, or use `azure/setup-kubectl`).
-2. Permission: a Role in `staging` that may `get` and `patch` `deployments/rise-server`, and a
-   RoleBinding to a ServiceAccount in `arc-runners`.
-3. `template.spec.serviceAccountName` set to that ServiceAccount in `values-rise-build.yaml`.
+```
+job "deploy-test-env" (runs-on: rise-deploy)
+  └ runner pod, ServiceAccount rise-deployer (token mounted by Kubernetes)
+      └ kubectl rollout restart deployment/rise-server -n staging
+          └ https://kubernetes.default.svc (in-cluster API address, found automatically)
+              └ RBAC: RoleBinding rise-deployer-rollout → Role rise-rollout (staging)
+```
 
-Every job on `rise-build` (including PR builds) would then have that permission, so keep the
-Role that narrow, or create a separate scale set for deploy jobs.
+### How kubectl authenticates
+
+A pod with `automountServiceAccountToken: true` gets its ServiceAccount's token, the cluster's
+CA certificate and the API address (`KUBERNETES_SERVICE_HOST`). Without a kubeconfig, kubectl
+uses those automatically ("in-cluster config"). So the VM runner's kubeconfig, which usually
+has admin rights, isn't needed any more.
+
+### What it may do
+
+`rise-deploy-rbac/rbac.yaml`:
+
+| Object | Namespace | Contents |
+| --- | --- | --- |
+| ServiceAccount `rise-deployer` | `arc-runners` | identity of the runner pods |
+| Role `rise-rollout` | `staging` | `get`, `list`, `watch`, `patch` on `deployments` named `rise-server` |
+| RoleBinding `rise-deployer-rollout` | `staging` | grants that Role to `rise-deployer` |
+
+That's exactly what `kubectl rollout restart` (read, then patch the pod template) and
+`kubectl rollout status` (watch the Deployment) need. Nothing in `production`: production is
+deployed by Argo CD from git. Test the permissions:
+
+```bash
+kubectl auth can-i patch deployment/rise-server -n staging --as=system:serviceaccount:arc-runners:rise-deployer   # yes
+kubectl auth can-i patch deployment/rise-server -n production --as=system:serviceaccount:arc-runners:rise-deployer   # no
+kubectl auth can-i delete pods -n staging --as=system:serviceaccount:arc-runners:rise-deployer   # no
+```
+
+A new kubectl command in a deploy job may need another verb or resource. Add it to the Role,
+as narrowly as possible, rather than giving the ServiceAccount broad rights.
+
+### The pod
+
+Only the `runner` container: no Docker-in-Docker, no extra volumes. It requests 100m CPU and
+256 Mi memory (limit 1 Gi, 2 Gi disk). `minRunners: 0` and `maxRunners: 1`: no idle pod, and
+deploy jobs run one at a time. The first deploy job therefore waits for a pod to start. It
+uses the same node label as `rise-build`, where the runner image is already cached.
+
+### Moving the backup job too
+
+`backup` SSHs to the DB server with a key that `authorized_keys` only accepts from the build
+server (`from="10.11.2.114"`, role `postgres_backup` in the ops repo). From a pod, the
+connection comes from the IP of whichever node runs the pod. To move it:
+
+1. allow the k3s node IPs in `pg_backup_trigger_from` (ops repo), and
+2. change `runs-on` to `rise-deploy`.
+
+That widens where the key is accepted from, from one machine to every node, so it's a
+trade-off rather than a free move. The key can still only start a backup (`restrict`,
+`command=`).
 
 ## Setup from scratch
 
@@ -225,18 +280,37 @@ kubectl label node <node name> rise.dev/ci-runner=true
 kubectl apply -f .config/arc/applications.yaml
 ```
 
-Argo CD then installs the controller and the scale set. `arc-rise-build` reads
-`values-rise-build.yaml` from `main`, so that file must be on `main` first.
+Argo CD then installs the controller and both scale sets. `arc-rise-build` and
+`arc-rise-deploy` read their values (and `rise-deploy-rbac/`) from `main`, so those files must
+be on `main` first. `arc-rise-deploy` also needs the `staging` namespace to exist (created by
+`rise-staging`); until then its RBAC sync retries.
 
 Check:
 
 ```bash
-kubectl get applications -n argocd arc-controller arc-rise-build
-kubectl get pods -n arc-systems                    # controller + rise-build listener, both Running
-kubectl get autoscalingrunnerset -n arc-runners
+kubectl get applications -n argocd arc-controller arc-rise-build arc-rise-deploy
+kubectl get pods -n arc-systems                    # controller + one listener per scale set, all Running
+kubectl get autoscalingrunnerset -n arc-runners    # rise-build and rise-deploy
 ```
 
-The repo's **Settings → Actions → Runners** page lists the scale set `rise-build`.
+The repo's **Settings → Actions → Runners** page lists the scale sets `rise-build` and
+`rise-deploy`.
+
+### Rollout order when adding `rise-deploy` to an existing setup
+
+The workflows only work on `rise-deploy` once the scale set exists **and** the runner image
+contains kubectl and the SSH client. In order:
+
+1. Merge the `runner/Dockerfile` change; **Build ARC runner image** pushes the new image.
+2. Merge `values-rise-deploy.yaml`, `rise-deploy-rbac/` and the new Application in
+   `applications.yaml`, then `kubectl apply -f .config/arc/applications.yaml`.
+3. Check the scale set is listed in GitHub and the `auth can-i` tests pass
+   (see [The `rise-deploy` scale set](#the-rise-deploy-scale-set)).
+4. Only then merge the `runs-on: rise-deploy` changes in `staging.yaml`, `uat.yaml` and
+   `notify.yaml`.
+
+If everything is merged at once, the first staging deploy may wait for a runner, or fail with
+`kubectl: command not found` while the old image is still in use.
 
 ### 6. Smoke test
 
@@ -390,5 +464,15 @@ kubectl logs -n arc-systems <listener pod>
 - The GitHub App can only manage runners of this one repository.
 - `--allow-insecure-entitlement network.host` lets builds use the dind container's network.
   It gives them no access beyond what the job already has in the pod.
-- The runner pods use the namespace's default ServiceAccount, which has no permissions in the
-  cluster.
+- `rise-build` pods use a ServiceAccount without permissions in the cluster. Only
+  `rise-deploy` pods use `rise-deployer`, which may restart the staging deployment and nothing
+  else.
+- Any workflow in this repository can choose `runs-on: rise-deploy`, also on a feature
+  branch. Scale sets can't be limited to branches for a personal-account repository (runner
+  groups are an organisation feature). That's why the Role is this narrow: the worst such a
+  job can do is restart staging. Secrets like the release deploy key stay protected by the
+  `uat` environment's tag rule, not by the runner.
+- `rise-build` and `rise-deploy` pods share a node. A privileged dind job can in principle read
+  other pods' files on that node, including a running deploy pod's token. With the Role above
+  that still only allows a staging restart; keep it that way, or put `rise-deploy` on a
+  different node.

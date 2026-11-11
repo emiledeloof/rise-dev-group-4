@@ -15,7 +15,8 @@ on:
 jobs:
   notify:
     name: Send result to Discord
-    runs-on: [self-hosted, build-server]
+    # python3 and curl are in the runner image.
+    runs-on: rise-deploy
     steps:
       - name: Send pipeline result to Discord
         env:

@@ -80,3 +80,45 @@ spec:
         duration: 30s
         factor: 2
         maxDuration: 5m
+---
+# Scale set `rise-deploy`: runners for deploy jobs (kubectl, release manifest, notify).
+# Three sources: the chart, the values from this repo, and the RBAC manifests that give
+# these runners permission to restart the staging deployment.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: arc-rise-deploy
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: ghcr.io/actions/actions-runner-controller-charts
+      chart: gha-runner-scale-set
+      targetRevision: 0.15.1
+      helm:
+        releaseName: rise-deploy
+        valueFiles:
+          - $values/.config/arc/values-rise-deploy.yaml
+    - repoURL: git@github.com:emiledeloof/rise-dev-group-4.git
+      targetRevision: main
+      ref: values
+    - repoURL: git@github.com:emiledeloof/rise-dev-group-4.git
+      targetRevision: main
+      path: .config/arc/rise-deploy-rbac
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: arc-runners
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+      - SkipDryRunOnMissingResource=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m

@@ -98,7 +98,8 @@ jobs:
   update-manifest:
     name: Update production manifest
     needs: [build, backup]
-    runs-on: [self-hosted, build-server]
+    # Only needs git and SSH (deploy key from the `uat` environment), both in the runner image.
+    runs-on: rise-deploy
     if: startsWith(github.ref, 'refs/tags/v')
     environment: uat
     permissions:

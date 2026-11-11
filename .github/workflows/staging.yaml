@@ -56,7 +56,9 @@ jobs:
   deploy-test-env:
     name: Deploy to Test environment
     needs: build-test-env
-    runs-on: [self-hosted, kubectl]
+    # ARC runner with the ServiceAccount rise-deployer, which may restart (only) the staging
+    # deployment. kubectl uses the pod's in-cluster credentials, no kubeconfig needed.
+    runs-on: rise-deploy
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
 
     steps:
@@ -71,3 +73,5 @@ jobs:
           TAG: ${{ needs.build-test-env.outputs.images_tag }}
         run: |
           kubectl rollout restart deployment/rise-server -n staging
+          # Fail the job if the new pods don't become ready (old pods keep serving).
+          kubectl rollout status deployment/rise-server -n staging --timeout=10m

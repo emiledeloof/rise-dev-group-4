@@ -1,0 +1,53 @@
+# Helm values for the gha-runner-scale-set chart (scale set `rise-deploy`).
+# Used by the `arc-rise-deploy` Argo CD Application in applications.yaml.
+#
+# Runners for deploy jobs only: kubectl against the cluster, git pushes with the release
+# deploy key, notifications. Unlike `rise-build`, these pods use the ServiceAccount
+# `rise-deployer` (rise-deploy-rbac/rbac.yaml), which may restart the staging deployment.
+# Keeping that permission on a separate scale set means build and PR jobs on `rise-build`
+# can never use it.
+
+githubConfigUrl: https://github.com/emiledeloof/rise-dev-group-4
+
+# Same GitHub App credentials as rise-build (Secret in arc-runners).
+githubConfigSecret: arc-github-app
+
+# Workflows use `runs-on: rise-deploy`.
+runnerScaleSetName: rise-deploy
+
+# See values-rise-build.yaml: Argo CD renders with `helm template`, so the chart can't look
+# up the controller itself.
+controllerServiceAccount:
+  namespace: arc-systems
+  name: arc-controller-gha-rs-controller
+
+# Deploy jobs are short and rare: no idle runner, one job at a time.
+minRunners: 0
+maxRunners: 1
+
+# No Docker-in-Docker: deploy jobs don't build or run containers. The pod is just the
+# runner container, so the chart's default (empty) containerMode is used.
+template:
+  spec:
+    # Identity for kubectl inside the pod. kubectl finds the mounted token and the API
+    # server (kubernetes.default.svc) by itself; no kubeconfig is needed.
+    serviceAccountName: rise-deployer
+    automountServiceAccountToken: true
+    imagePullSecrets:
+      - name: ghcr-pull
+    # Same node as rise-build: the runner image (several GB) is already cached there.
+    nodeSelector:
+      rise.dev/ci-runner: "true"
+    containers:
+      - name: runner
+        image: ghcr.io/emiledeloof/rise-runner:2.338.2
+        imagePullPolicy: Always
+        command: ["/home/runner/run.sh"]
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+            ephemeral-storage: 256Mi
+          limits:
+            memory: 1Gi
+            ephemeral-storage: 2Gi
