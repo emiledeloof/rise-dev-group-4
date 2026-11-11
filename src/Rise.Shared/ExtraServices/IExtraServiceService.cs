@@ -1,13 +1,38 @@
 namespace Rise.Shared.ExtraServices;
 
 /// <summary>
-/// Service contract for the extra services a guest can add to a booking, eg breakfast.
-/// Implemented by ExtraServiceService on the server and on the client.
+/// Service contract for managing extra services.
+/// Implemented by ExtraServiceService on the server and ExtraServiceClient on the client.
 /// </summary>
 public interface IExtraServiceService
 {
     /// <summary>
+    /// Gets all extra services, optionally filtered by active status only.
+    /// </summary>
+    Task<Result<ExtraServiceResponse.Index>> GetIndexAsync(bool onlyActive = false, CancellationToken ctx = default);
+
+    /// <summary>
     /// Gets the active extra services a guest can add to a booking, prices include VAT when it is enabled.
     /// </summary>
     Task<Result<ExtraServiceResponse.Index>> GetAvailableAsync(CancellationToken ctx = default);
+
+    /// <summary>
+    /// Creates a new extra service. Returns conflict if a service with the same name already exists.
+    /// </summary>
+    Task<Result<ExtraServiceResponse.Create>> CreateAsync(ExtraServiceRequest.Create request, CancellationToken ctx = default);
+
+    /// <summary>
+    /// Edits an existing extra service.
+    /// </summary>
+    Task<Result> EditAsync(ExtraServiceRequest.Edit request, CancellationToken ctx = default);
+
+    /// <summary>
+    /// Activates an extra service.
+    /// </summary>
+    Task<Result> ActivateAsync(int id, CancellationToken ctx = default);
+
+    /// <summary>
+    /// Deactivates an extra service.
+    /// </summary>
+    Task<Result> DeactivateAsync(int id, CancellationToken ctx = default);
 }
