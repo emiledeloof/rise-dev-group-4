@@ -241,5 +241,18 @@
   "Fewer": "Fewer",
   "More": "More",
   "BackToExtras": "Back to extras",
-  "NoExtrasChosen": "No extras added"
+  "NoExtrasChosen": "No extras added",
+  "Select": "Select",
+  "Remove": "Remove",
+  "PlaceholderFirstName": "e.g. John",
+  "PlaceholderLastName": "e.g. Doe",
+  "PlaceholderEmail": "e.g. john.doe@example.com",
+  "PlaceholderPhone": "e.g. +32 123 456 789",
+  "PlaceholderAddressLine1": "Street and house number",
+  "PlaceholderAddressLine2": "Apartment, suite, unit, etc.",
+  "PlaceholderCountry": "e.g. Belgium",
+  "NoRoomDescription": "No description is available for this room yet.",
+  "NoRoomDetails": "No room details are available yet.",
+  "NoRoomPolicies": "No pet or cot information is available for this room yet.",
+  "NoRoomPhotos": "No photos are available for this room yet."
 }

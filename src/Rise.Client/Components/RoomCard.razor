@@ -38,7 +38,7 @@
         @* link to the room detail page, only when the page gives a url *@
         @if (!string.IsNullOrWhiteSpace(DetailsUrl))
         {
-            <a href="@DetailsUrl" class="room-card-details-link">View details</a>
+            <a href="@DetailsUrl" class="room-card-details-link">@Text["ViewDetails"]</a>
         }
 
         @* rates of the room for the stay, cheapest first, styles in RoomCard.razor.css *@
@@ -94,11 +94,11 @@
         @* already in the selection, remove takes it out *@
         @if ((SelectedRateId == null) && BookableRates.Any())
         {
-            <Button OnClick="SelectCheapestAsync" Class="select-btn">Select</Button>
+            <Button OnClick="SelectCheapestAsync" Class="select-btn">@Text["Select"]</Button>
         }
         else if ((SelectedRateId != null))
         {
-            <Button Variant="ButtonVariant.Secondary" OnClick="OnRemove" Class="select-btn">Remove</Button>
+            <Button Variant="ButtonVariant.Secondary" OnClick="OnRemove" Class="select-btn">@Text["Remove"]</Button>
         }
     </div>
 </article>

@@ -232,6 +232,18 @@
   "Fewer": "Weniger",
   "More": "Mehr",
   "BackToExtras": "Zurück zu den Extras",
-  "NoExtrasChosen": "Keine Extras hinzugefügt"
+  "NoExtrasChosen": "Keine Extras hinzugefügt",
+  "Select": "Auswählen",
+  "Remove": "Entfernen",
+  "PlaceholderFirstName": "z. B. Max",
+  "PlaceholderLastName": "z. B. Müller",
+  "PlaceholderEmail": "z. B. max.mueller@example.com",
+  "PlaceholderPhone": "z. B. +49 151 23456789",
+  "PlaceholderAddressLine1": "Straße und Hausnummer",
+  "PlaceholderAddressLine2": "Wohnung, Etage, Gebäude usw.",
+  "PlaceholderCountry": "z. B. Belgien",
+  "NoRoomDescription": "Für dieses Zimmer ist noch keine Beschreibung verfügbar.",
+  "NoRoomDetails": "Es sind noch keine Zimmerdetails verfügbar.",
+  "NoRoomPolicies": "Für dieses Zimmer gibt es noch keine Informationen zu Haustieren oder Kinderbetten.",
+  "NoRoomPhotos": "Für dieses Zimmer sind noch keine Fotos verfügbar."
 }
-

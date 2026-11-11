@@ -232,6 +232,18 @@
   "Fewer": "Minder",
   "More": "Meer",
   "BackToExtras": "Terug naar extra's",
-  "NoExtrasChosen": "Geen extra's toegevoegd"
+  "NoExtrasChosen": "Geen extra's toegevoegd",
+  "Select": "Selecteren",
+  "Remove": "Verwijderen",
+  "PlaceholderFirstName": "bv. Jan",
+  "PlaceholderLastName": "bv. Janssens",
+  "PlaceholderEmail": "bv. jan.janssens@example.com",
+  "PlaceholderPhone": "bv. +32 470 12 34 56",
+  "PlaceholderAddressLine1": "Straat en huisnummer",
+  "PlaceholderAddressLine2": "Appartement, bus, verdieping, enz.",
+  "PlaceholderCountry": "bv. België",
+  "NoRoomDescription": "Er is nog geen beschrijving beschikbaar voor deze kamer.",
+  "NoRoomDetails": "Er zijn nog geen kamerdetails beschikbaar.",
+  "NoRoomPolicies": "Er is nog geen informatie over huisdieren of babybedjes beschikbaar voor deze kamer.",
+  "NoRoomPhotos": "Er zijn nog geen foto's beschikbaar voor deze kamer."
 }
-
