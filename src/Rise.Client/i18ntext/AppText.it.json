@@ -245,5 +245,6 @@
   "NoRoomDescription": "Non è ancora disponibile una descrizione per questa camera.",
   "NoRoomDetails": "I dettagli della camera non sono ancora disponibili.",
   "NoRoomPolicies": "Non sono ancora disponibili informazioni su animali o culle per questa camera.",
-  "NoRoomPhotos": "Non sono ancora disponibili foto di questa camera."
+  "NoRoomPhotos": "Non sono ancora disponibili foto di questa camera.",
+  "NotEnoughRoomsForGroup": "Non ci sono abbastanza camere libere per il vostro gruppo in queste date."
 }

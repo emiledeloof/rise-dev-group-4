@@ -27,38 +27,11 @@
     }
     else if (_rooms.Count == 0)
     {
-        @* no free room for these dates, suggest alternatives if available *@
+        @* no free room for these dates, suggest alternatives if there are some *@
         <div class="no-availability-container">
             <p class="no-availability-msg">@Text["NoRoomsAvailable"]</p>
 
-            @if (_alternativePeriods.Count > 0)
-            {
-                <div class="alternative-periods-section">
-                    <h2 class="alternative-periods-title">@Text["AlternativeDatesTitle"]</h2>
-                    <p class="alternative-periods-desc">@Text["AlternativeDatesSubtitle"]</p>
-
-                    <div class="alternative-periods-grid">
-                        @foreach (var alt in _alternativePeriods)
-                        {
-                            <div class="alternative-period-card">
-                                <div class="alternative-period-dates">
-                                    <i class="fas fa-calendar-alt" aria-hidden="true"></i>
-                                    <strong>@alt.CheckIn.ToString("d MMM", DateDisplayCulture) – @alt.CheckOut.ToString("d MMM yyyy", DateDisplayCulture)</strong>
-                                    <span class="alternative-period-nights">· @alt.Nights @(alt.Nights == 1 ? Text["Night"] : Text["Nights"])</span>
-                                </div>
-                                <div class="alternative-period-price">
-                                    <span>@Text["From"] <strong>€@alt.PriceFrom.ToString("0")</strong></span>
-                                </div>
-                                <Button Variant="ButtonVariant.Primary"
-                                        Class="alternative-select-btn"
-                                        OnClick="() => SelectAlternativePeriod(alt)">
-                                    @Text["SelectTheseDates"]
-                                </Button>
-                            </div>
-                        }
-                    </div>
-                </div>
-            }
+            @AlternativePeriodsSection
 
             @* btn back to the search page to change the dates *@
             <Button Variant="ButtonVariant.Secondary" Href="search" Class="back-btn mt-4">@Text["ChangeDates"]</Button>
@@ -69,6 +42,13 @@
         @* cards on the left and the selection summary on the right, styles in Results.razor.css *@
         <div class="results-layout">
             <div class="results-main">
+                @* ! some rooms are free but they can't fit the group, the dates that fit come first *@
+                @if (_alternativePeriods.Count > 0)
+                {
+                    <p class="notification is-warning is-light not-enough-rooms">@Text["NotEnoughRoomsForGroup"]</p>
+                    @AlternativePeriodsSection
+                }
+
                 @if (Recommendation is not null)
                 {
                     <section class="recommendation-card" aria-label="@Text["RecommendedCombination"]">
@@ -147,3 +127,32 @@
         </div>
     }
 </div>
+
+@code {
+    // the suggested periods, shown when no room is free and when the free rooms can't fit the group
+    private RenderFragment AlternativePeriodsSection => @<div class="alternative-periods-section">
+            <h2 class="alternative-periods-title">@Text["AlternativeDatesTitle"]</h2>
+            <p class="alternative-periods-desc">@Text["AlternativeDatesSubtitle"]</p>
+
+            <div class="alternative-periods-grid">
+                @foreach (var alt in _alternativePeriods)
+                {
+                    <div class="alternative-period-card">
+                        <div class="alternative-period-dates">
+                            <i class="fas fa-calendar-alt" aria-hidden="true"></i>
+                            <strong>@alt.CheckIn.ToString("d MMM", DateDisplayCulture) – @alt.CheckOut.ToString("d MMM yyyy", DateDisplayCulture)</strong>
+                            <span class="alternative-period-nights">· @alt.Nights @(alt.Nights == 1 ? Text["Night"] : Text["Nights"])</span>
+                        </div>
+                        <div class="alternative-period-price">
+                            <span>@Text["From"] <strong>€@alt.PriceFrom.ToString("0")</strong></span>
+                        </div>
+                        <Button Variant="ButtonVariant.Primary"
+                                Class="alternative-select-btn"
+                                OnClick="() => SelectAlternativePeriod(alt)">
+                            @Text["SelectTheseDates"]
+                        </Button>
+                    </div>
+                }
+            </div>
+        </div>;
+}
