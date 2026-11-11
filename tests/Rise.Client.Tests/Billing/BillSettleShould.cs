@@ -80,8 +80,28 @@ public class BillSettleShould : BunitContext
 
         var link = cut.Find(".bill-print");
 
-        link.GetAttribute("href").ShouldBe("/api/bookings/7/bill/pdf");
+        link.GetAttribute("href").ShouldBe("/api/bookings/7/bill/pdf?withVat=true");
         link.GetAttribute("target").ShouldBe("_blank");
+    }
+
+    [Fact]
+    public void LinkToTheDuplicateOfASettledBill()
+    {
+        _billingService.BillAnswer = Result.Success(TestBills.Settled());
+
+        var cut = RenderPage();
+
+        var link = cut.Find(".bill-print-duplicate");
+        link.GetAttribute("href").ShouldBe("/api/bookings/7/bill/pdf/duplicate");
+        link.GetAttribute("target").ShouldBe("_blank");
+    }
+
+    [Fact]
+    public void ShowNoDuplicateForAnOpenBill()
+    {
+        var cut = RenderPage();
+
+        cut.FindAll(".bill-print-duplicate").ShouldBeEmpty();
     }
 
     [Fact]

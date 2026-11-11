@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Bookings;
+using Rise.Domain.Settings;
 using Rise.Persistence;
 using Rise.Services.Bookings;
 using Rise.Services.Pricing;
@@ -29,7 +30,15 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
             return Result.NotFound($"Booking with ID '{bookingId}' was not found.");
         }
 
-        return Result.Success(ToBill(booking));
+        var bill = ToBill(booking);
+        // the current setting, not the one at booking time, it only picks how the bill is printed by default
+        bill.IsVatEnabled = await dbContext.GeneralSettings
+            .AsNoTracking()
+            .Where(x => x.Id == GeneralSettings.SingletonId)
+            .Select(x => x.IsVatEnabled)
+            .SingleOrDefaultAsync(ctx);
+
+        return Result.Success(bill);
     }
 
     public async Task<Result<BillingDto.Bill>> AddLineAsync(BillingRequest.AddLine request, CancellationToken ctx = default)
