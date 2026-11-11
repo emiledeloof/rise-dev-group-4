@@ -311,10 +311,11 @@ public class Booking : Entity
     }
 
     /// <summary>
-    /// Adds a free line to the bill, the bill of a fully cancelled booking can't be changed.
+    /// Adds a line to the bill, a free one or an extra service of the catalogue when <paramref name="extraServiceId"/> is set.
+    /// The bill of a fully cancelled booking can't be changed.
     /// The rooms must be loaded, <see cref="IsCancelled"/> is derived from them.
     /// </summary>
-    public BillLine AddBillLine(string description, int quantity, decimal unitPrice, decimal vatPercentage)
+    public BillLine AddBillLine(string description, int quantity, decimal unitPrice, decimal vatPercentage, int? extraServiceId = null)
     {
         if (IsCancelled)
             throw new InvalidOperationException("The bill of a cancelled booking can't be changed.");
@@ -322,7 +323,7 @@ public class Booking : Entity
         if (IsSettled)
             throw new InvalidOperationException("The bill of a settled booking can't be changed.");
 
-        var line = new BillLine(this, description, quantity, unitPrice, vatPercentage);
+        var line = new BillLine(this, description, quantity, unitPrice, vatPercentage, extraServiceId);
         _billLines.Add(line);
         return line;
     }

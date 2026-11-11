@@ -114,36 +114,43 @@ public static class BillPdf
                 }
             });
 
-            if (bill.OtherServices.Count > 0)
-            {
-                column.Item().Text("Other services").SemiBold();
-                column.Item().Table(table =>
-                {
-                    table.ColumnsDefinition(columns =>
-                    {
-                        columns.RelativeColumn(5);
-                        columns.RelativeColumn();
-                        columns.RelativeColumn();
-                        if (withVatDetails)
-                            columns.RelativeColumn();
-                        columns.RelativeColumn();
-                    });
-
-                    HeaderRow(table, withVatDetails, "Description", "Qty", "Unit price", "Total");
-                    foreach (var line in bill.OtherServices)
-                    {
-                        Cell(table, line.Description);
-                        Cell(table, line.Quantity.ToString(CultureInfo.InvariantCulture), alignRight: true);
-                        Cell(table, Euro(Amount(line.UnitPrice, line.VatPercentage, withVatDetails)), alignRight: true);
-                        if (withVatDetails)
-                            Cell(table, Percent(line.VatPercentage), alignRight: true);
-                        Cell(table, Euro(Amount(line.Total, line.VatPercentage, withVatDetails)), alignRight: true);
-                    }
-                });
-            }
+            ComposeLines(column, "Extra services", bill.ExtraServices, withVatDetails);
+            ComposeLines(column, "Other services", bill.OtherServices, withVatDetails);
 
             column.Item().AlignRight().Width(250).Element(totals => ComposeTotals(totals, bill, withVatDetails));
         });
+    }
+
+    // a table of bill lines with a title, left out when there are none
+    private static void ComposeLines(ColumnDescriptor column, string title, List<BillingDto.OtherServiceLine> lines, bool withVatDetails)
+    {
+        if (lines.Count > 0)
+        {
+            column.Item().Text(title).SemiBold();
+            column.Item().Table(table =>
+            {
+                table.ColumnsDefinition(columns =>
+                {
+                    columns.RelativeColumn(5);
+                    columns.RelativeColumn();
+                    columns.RelativeColumn();
+                    if (withVatDetails)
+                        columns.RelativeColumn();
+                    columns.RelativeColumn();
+                });
+
+                HeaderRow(table, withVatDetails, "Description", "Qty", "Unit price", "Total");
+                foreach (var line in lines)
+                {
+                    Cell(table, line.Description);
+                    Cell(table, line.Quantity.ToString(CultureInfo.InvariantCulture), alignRight: true);
+                    Cell(table, Euro(Amount(line.UnitPrice, line.VatPercentage, withVatDetails)), alignRight: true);
+                    if (withVatDetails)
+                        Cell(table, Percent(line.VatPercentage), alignRight: true);
+                    Cell(table, Euro(Amount(line.Total, line.VatPercentage, withVatDetails)), alignRight: true);
+                }
+            });
+        }
     }
 
     private static void ComposeTotals(IContainer container, BillingDto.Bill bill, bool withVatDetails)

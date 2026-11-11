@@ -4,7 +4,6 @@ public static class BillingDto
 {
     /// <summary>
     /// The final bill of a booking. All amounts include VAT unless named net.
-    /// Catalogue services will be added as more lines later.
     /// </summary>
     public class Bill
     {
@@ -18,13 +17,21 @@ public static class BillingDto
         public required DateOnly CheckIn { get; set; }
         public required DateOnly CheckOut { get; set; }
         public required int Nights { get; set; }
+        /// <summary>
+        /// Nb of guests of the stay, a per person extra service is charged for each of them.
+        /// </summary>
+        public int Adults { get; set; }
 
         public required List<AccommodationLine> Accommodation { get; set; } = [];
         /// <summary>
         /// Free lines the admin typed in for what the guest used, eg minibar.
-        /// Not the extra services of the catalogue, those come later in their own list.
+        /// Not the extra services of the catalogue, those are in <see cref="ExtraServices"/>.
         /// </summary>
         public required List<OtherServiceLine> OtherServices { get; set; } = [];
+        /// <summary>
+        /// Extra services of the catalogue on this booking, eg breakfast, with the name and price copied when they were added.
+        /// </summary>
+        public List<OtherServiceLine> ExtraServices { get; set; } = [];
 
         /// <summary>
         /// The rooms still booked, a cancelled room only counts through its fee in <see cref="CancellationFeesTotal"/>.
@@ -35,6 +42,7 @@ public static class BillingDto
         /// </summary>
         public required decimal CancellationFeesTotal { get; set; }
         public required decimal OtherServicesTotal { get; set; }
+        public decimal ExtraServicesTotal { get; set; }
         /// <summary>
         /// The VAT included in <see cref="Total"/>, one group per VAT pct.
         /// </summary>
@@ -115,7 +123,7 @@ public static class BillingDto
     }
 
     /// <summary>
-    /// A free line on the bill, see <see cref="Bill.OtherServices"/>.
+    /// A line on the bill, a free one in <see cref="Bill.OtherServices"/> or an extra service in <see cref="Bill.ExtraServices"/>.
     /// </summary>
     public class OtherServiceLine
     {
