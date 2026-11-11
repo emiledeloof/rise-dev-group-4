@@ -13,6 +13,9 @@ public static class Combinatorics
         if (length == 0)
             return [[]];
 
+        if (length < 0 || length > list.Count)
+            return [];
+
         var result = new List<List<T>>();
         for (var i = 0; i <= list.Count - length; i++)
         {

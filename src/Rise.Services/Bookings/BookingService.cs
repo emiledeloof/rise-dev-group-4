@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using Microsoft.Extensions.Configuration;
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Bookings;
+using Rise.Domain.ExtraServices;
 using Rise.Domain.Guests;
 using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
@@ -12,6 +13,8 @@ using Rise.Services.Pricing;
 using Rise.Shared.Bookings;
 using Rise.Shared.Common;
 using Rise.Shared.Guests;
+using ExtraServicePricing = Rise.Shared.ExtraServices.ExtraServicePricing;
+using SharedCadence = Rise.Shared.ExtraServices.ChargeCadence;
 using System.Security.Cryptography.X509Certificates;
 
 namespace Rise.Services.Bookings;
@@ -34,6 +37,7 @@ public sealed class BookingService(
             .Include(x => x.Rooms)
             .ThenInclude(x => x.Rate)
             .Include(x => x.Payments)
+            .Include(x => x.BillLines)
             .SingleOrDefaultAsync(x => x.Id == request.BookingId, cancellationToken);
 
         if (booking is null)
@@ -48,8 +52,8 @@ public sealed class BookingService(
         if (booking.Payments.Any(x => x.IsPaid))
             return Result.Conflict("The booking has already been paid.");
 
-        // cancelled rooms are not charged
-        var amount = booking.ActiveRooms.Sum(x => PriceCalculator.Total(x.PricePerNight, booking.Nights));
+        // cancelled rooms are not charged, the extras booked with the rooms are
+        var amount = booking.AmountDue;
 
         if (amount <= 0)
             return Result.Invalid(new ValidationError("The booking amount must be greater than zero."));
@@ -153,6 +157,11 @@ public sealed class BookingService(
                 $"The selected rooms fit at most {capacity} guests."));
         }
 
+        var nights = request.CheckOut.DayNumber - request.CheckIn.DayNumber;
+        var extras = await LoadExtrasAsync(request, nights, ctx);
+        if (!extras.IsSuccess)
+            return Result.Invalid(extras.ValidationErrors);
+
         // TODO: two simultaneous requests can both pass this check, add a Postgres exclusion constraint
         // or a serializable transaction (InMemory tests don't support transactions)
         var takenRoomIds = await dbContext.BookingRooms
@@ -187,18 +196,80 @@ public sealed class BookingService(
             booking.AddRoom(room, rate, pricePerNight, settings.IsVatEnabled ? settings.VatPercentage : 0m);
         }
 
+        // the extras go on the bill with their price at booking time, so the checkout charges them and the admin sees them
+        var vatPercentage = settings.IsVatEnabled ? settings.VatPercentage : 0m;
+        foreach (var (extra, quantity) in extras.Value)
+        {
+            var unitPrice = PriceCalculator.InclusiveOfVat(extra.Price, settings.IsVatEnabled, settings.VatPercentage);
+            // ponytail: a free extra gets no line, a bill line needs a price, add a zero price line when the kitchen needs to see free extras
+            if (unitPrice == 0m)
+                continue;
+
+            var cadence = (SharedCadence)extra.Cadence;
+            booking.AddBillLine(
+                DescribeExtra(extra, quantity, request.Adults),
+                ExtraServicePricing.Units(cadence, extra.IsPerPerson, quantity, request.Adults),
+                unitPrice,
+                vatPercentage);
+        }
+
         // guest and booking are saved together, one SaveChanges is atomic
         dbContext.Bookings.Add(booking);
         await dbContext.SaveChangesAsync(ctx);
-
-        var nights = request.CheckOut.DayNumber - request.CheckIn.DayNumber;
 
         return Result.Created(new BookingResponse.Create
         {
             BookingId = booking.Id,
             BookingNumber = booking.BookingNumber,
-            TotalAmount = booking.Rooms.Sum(x => PriceCalculator.Total(x.PricePerNight, nights)),
+            TotalAmount = booking.AmountDue,
         });
+    }
+
+    /// <summary>
+    /// The extras of the request with their quantity, each one must be active and fit the stay,
+    /// eg breakfast for at most the nb of nights since it is never served on the arrival day.
+    /// </summary>
+    private async Task<Result<List<(ExtraService Extra, int Quantity)>>> LoadExtrasAsync(
+        BookingRequest.Create request, int nights, CancellationToken ctx)
+    {
+        if (request.Extras.Count == 0)
+            return Result.Success(new List<(ExtraService, int)>());
+
+        var ids = request.Extras.Select(x => x.ExtraServiceId).ToList();
+        var extras = await dbContext.ExtraServices
+            .AsNoTracking()
+            .Where(x => !x.IsDeleted && x.IsActive && ids.Contains(x.Id))
+            .ToListAsync(ctx);
+
+        var picked = new List<(ExtraService, int)>();
+        foreach (var selection in request.Extras)
+        {
+            var extra = extras.SingleOrDefault(x => x.Id == selection.ExtraServiceId);
+            if (extra is null)
+                return Result.Invalid(new ValidationError("One of the selected extras is no longer available."));
+
+            var max = ExtraServicePricing.MaxQuantity((SharedCadence)extra.Cadence, extra.IsPerPerson, nights, request.Adults);
+            if (selection.Quantity > max)
+                return Result.Invalid(new ValidationError($"{extra.Name} can be added at most {max} times for this stay."));
+
+            picked.Add((extra, selection.Quantity));
+        }
+
+        return Result.Success(picked);
+    }
+
+    // eg "Breakfast · 3 nights × 2 guests", english like the other bill lines the admin types in
+    private static string DescribeExtra(ExtraService extra, int quantity, int adults)
+    {
+        static string Count(int n, string word) => $"{n} {word}{(n == 1 ? "" : "s")}";
+
+        return (extra.Cadence, extra.IsPerPerson) switch
+        {
+            (ChargeCadence.PerNight, true) => $"{extra.Name} · {Count(quantity, "night")} × {Count(adults, "guest")}",
+            (ChargeCadence.PerNight, false) => $"{extra.Name} · {Count(quantity, "night")}",
+            (_, true) => $"{extra.Name} · {Count(quantity, "guest")}",
+            _ => extra.Name,
+        };
     }
 
     /// <summary>
@@ -237,6 +308,7 @@ public sealed class BookingService(
             .Include(x => x.Rooms)
                 .ThenInclude(x => x.Room)
             .Include(x => x.Payments)
+            .Include(x => x.BillLines)
             .SingleOrDefaultAsync(x => x.Id == bookingId && !x.IsDeleted, ctx);
 
         if (booking is null)
@@ -283,6 +355,9 @@ public sealed class BookingService(
                             CancelledAt = cancelledAt,
                             Reason = x.CancellationReason!,
                             RefundAmount = x.RefundAmount ?? 0,
+                            RefundPaidOn = x.RefundPaidOn,
+                            RefundPaidAmount = x.RefundPaidAmount,
+                            RefundNote = x.RefundNote,
                         }
                         : null,
                 };
@@ -299,14 +374,18 @@ public sealed class BookingService(
             BookingNumber = booking.BookingNumber,
             CreatedAt = booking.CreatedAt,
             Status = BookingStatusRule.For(booking),
+            RefundStatus = BookingStatusRule.RefundStatusFor(booking),
             CheckIn = booking.CheckIn,
             CheckOut = booking.CheckOut,
             Nights = nights,
             Adults = booking.Adults,
             TotalAmount = rooms.Sum(x => x.Total),
             ActiveAmount = rooms.Where(x => x.Cancellation is null).Sum(x => x.Total),
+            OtherServicesAmount = booking.BillLines.Where(x => !x.IsDeleted).Sum(x => x.Total),
             PaidAmount = paidAmount,
             RefundedAmount = refundedAmount,
+            RefundPaidAmount = booking.RefundPaidTotal,
+            RefundOpenAmount = booking.RefundOpenAmount,
             RefundableAmount = Math.Max(paidAmount - refundedAmount, 0m),
             Guest = new BookingDto.AdminGuestDto
             {
@@ -330,6 +409,8 @@ public sealed class BookingService(
                     CardBrand = x.CardBrand,
                     CardLast4 = x.CardLast4,
                     StripeReceiptUrl = x.StripeReceiptUrl,
+                    Method = x.Method.ToString(),
+                    Reference = x.Reference,
                 })
                 .ToList(),
         };
@@ -358,6 +439,11 @@ public sealed class BookingService(
         if (booking.IsCancelled)
         {
             return Result.Conflict($"Booking {booking.BookingNumber} is already cancelled.");
+        }
+
+        if (booking.IsSettled)
+        {
+            return Result.Conflict($"Booking {booking.BookingNumber} is settled, it can't be cancelled.");
         }
 
         // ! the validator checks the request, these checks repeat the rules of Booking.CancelRooms that need the loaded booking,
@@ -429,6 +515,136 @@ public sealed class BookingService(
         });
     }
 
+    /// <summary>
+    /// Records that the refund of a cancelled room was paid back by hand, so the booking no longer shows it as open.
+    /// ! nothing is paid here, the admin already paid it in Stripe or by bank transfer
+    /// </summary>
+    public async Task<Result<BookingResponse.Refund>> RecordRefundAsync(BookingRequest.RecordRefund request, CancellationToken ctx = default)
+    {
+        var booking = await LoadForRefundAsync(request.BookingId, ctx);
+        if (booking is null)
+        {
+            return Result.NotFound($"Booking with ID '{request.BookingId}' was not found.");
+        }
+
+        var bookingRoom = booking.Rooms.SingleOrDefault(x => x.Id == request.BookingRoomId && !x.IsDeleted);
+        if (bookingRoom is null)
+        {
+            return Result.NotFound($"Booking {booking.BookingNumber} has no room with ID '{request.BookingRoomId}'.");
+        }
+
+        // ! these checks repeat the rules of Booking.RecordRefundPayment so the admin gets a clear msg, the domain stays the backstop
+        // change a rule in both places
+        if (!bookingRoom.IsCancelled)
+        {
+            return Result.Conflict($"Room {bookingRoom.Room.RoomNumber} is not cancelled, there is no refund to pay.");
+        }
+
+        if (!(bookingRoom.RefundAmount > 0))
+        {
+            return Result.Conflict($"No refund was decided for room {bookingRoom.Room.RoomNumber}.");
+        }
+
+        if (bookingRoom.IsRefundPaid)
+        {
+            return Result.Conflict($"The refund of room {bookingRoom.Room.RoomNumber} is already paid.");
+        }
+
+        // the validator allows 1 day of slack for the time zone of the browser
+        if (request.PaidOn > DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1))
+        {
+            return Result.Invalid(new ValidationError("The payment date can't be in the future."));
+        }
+
+        if (request.Amount <= 0)
+        {
+            return Result.Invalid(new ValidationError("Please enter the amount that was paid back."));
+        }
+
+        if (request.Amount > bookingRoom.TotalPrice)
+        {
+            return Result.Invalid(new ValidationError(
+                $"The refund of room {bookingRoom.Room.RoomNumber} can't be more than its price ({Euro(bookingRoom.TotalPrice)})."));
+        }
+
+        var refundable = booking.PaidAmount - (booking.RefundedAmount - bookingRoom.EffectiveRefund);
+        if (request.Amount > refundable)
+        {
+            return Result.Invalid(new ValidationError(
+                $"The refunds can't be more than what was paid, at most {Euro(Math.Max(refundable, 0m))} can be paid back for this room."));
+        }
+
+        booking.RecordRefundPayment(bookingRoom, request.PaidOn, request.Amount, request.Note);
+
+        return await SaveRefundAsync(booking, bookingRoom, ctx);
+    }
+
+    /// <summary>
+    /// Undoes a refund payment recorded by mistake, the refund of the room is open again.
+    /// </summary>
+    public async Task<Result<BookingResponse.Refund>> UndoRefundAsync(BookingRequest.UndoRefund request, CancellationToken ctx = default)
+    {
+        var booking = await LoadForRefundAsync(request.BookingId, ctx);
+        if (booking is null)
+        {
+            return Result.NotFound($"Booking with ID '{request.BookingId}' was not found.");
+        }
+
+        var bookingRoom = booking.Rooms.SingleOrDefault(x => x.Id == request.BookingRoomId && !x.IsDeleted);
+        if (bookingRoom is null)
+        {
+            return Result.NotFound($"Booking {booking.BookingNumber} has no room with ID '{request.BookingRoomId}'.");
+        }
+
+        if (!bookingRoom.IsRefundPaid)
+        {
+            return Result.Conflict($"The refund of room {bookingRoom.Room.RoomNumber} is not paid.");
+        }
+
+        // ! repeats the rule of Booking.UndoRefundPayment so the admin gets a clear msg, change it in both places
+        // undoing puts the decided amount back, another room can have got the rest of the paid amount in the meantime
+        var refundsAfterUndo = booking.RefundedAmount - bookingRoom.EffectiveRefund + (bookingRoom.RefundAmount ?? 0m);
+        if (refundsAfterUndo > booking.PaidAmount)
+        {
+            return Result.Conflict(
+                $"The refund of room {bookingRoom.Room.RoomNumber} can't be opened again: the refunds would total "
+                + $"{Euro(refundsAfterUndo)}, more than the {Euro(booking.PaidAmount)} paid.");
+        }
+
+        booking.UndoRefundPayment(bookingRoom);
+
+        return await SaveRefundAsync(booking, bookingRoom, ctx);
+    }
+
+    private Task<Booking?> LoadForRefundAsync(int bookingId, CancellationToken ctx)
+        => dbContext.Bookings
+            .AsSplitQuery()
+            .Include(x => x.Rooms)
+                .ThenInclude(x => x.Room)
+            .Include(x => x.Payments)
+            .SingleOrDefaultAsync(x => x.Id == bookingId && !x.IsDeleted, ctx);
+
+    private async Task<Result<BookingResponse.Refund>> SaveRefundAsync(Booking booking, BookingRoom bookingRoom, CancellationToken ctx)
+    {
+        try
+        {
+            await dbContext.SaveChangesAsync(ctx);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // somebody else changed this refund between loading and saving, eg a double click
+            return Result.Conflict($"The refund of room {bookingRoom.Room.RoomNumber} was changed in the meantime, please reload the booking.");
+        }
+
+        return Result.Success(new BookingResponse.Refund
+        {
+            BookingId = booking.Id,
+            BookingRoomId = bookingRoom.Id,
+            RefundStatus = BookingStatusRule.RefundStatusFor(booking),
+            RefundOpenAmount = booking.RefundOpenAmount,
+        });
+    }
+
     public async Task<Result<BookingDto.Detail>> GetDetailByCheckoutSessionAsync(
         string checkoutSessionId,
         CancellationToken ctx = default)
@@ -444,6 +660,7 @@ public sealed class BookingService(
             .Include(x => x.Rooms)
                 .ThenInclude(x => x.Room)
             .Include(x => x.Payments)
+            .Include(x => x.BillLines)
             .SingleOrDefaultAsync(
                 x => x.Payments.Any(payment => payment.StripeCheckoutSession == checkoutSessionId),
                 ctx);
@@ -495,6 +712,12 @@ public sealed class BookingService(
                 Amount = x.Amount,
                 PaidAt = x.PaidAt,
             }).ToList(),
+            Extras = booking.BillLines.Where(x => !x.IsDeleted).OrderBy(x => x.Id).Select(x => new BookingDto.ExtraDto
+            {
+                Description = x.Description,
+                Total = x.Total,
+                IncludesVat = x.VatPercentage > 0m,
+            }).ToList(),
         };
     }
 
@@ -516,7 +739,7 @@ public sealed class BookingService(
     }
 
     /// <summary>
-    /// Returns a paginated list of the bookings for the admin overview, optionally filtered on cancellation.
+    /// Returns a paginated list of the bookings for the admin overview, optionally filtered on a status of <see cref="BookingStatusFilters"/>.
     /// Status is "Cancelled" when all rooms are cancelled, else "Paid" when at least one payment has been settled, otherwise "Pending".
     /// </summary>
     public async Task<Result<BookingResponse.Index>> GetIndexAsync(
@@ -525,13 +748,24 @@ public sealed class BookingService(
     {
         var query = dbContext.Bookings.Where(b => !b.IsDeleted);
 
-        // same rule as Booking.IsCancelled, a partly cancelled booking still has booked rooms so it counts as not cancelled
-        query = request.CancellationFilter switch
+        // same rules as Booking.IsCancelled and BookingStatusRule, a partly cancelled booking still has booked rooms so it counts as not cancelled
+        var notCancelled = query.Where(b =>
+            !b.Rooms.Any(r => !r.IsDeleted) || b.Rooms.Any(r => !r.IsDeleted && r.CancelledAt == null));
+        query = request.Status switch
         {
-            BookingCancellationFilters.NotCancelled => query.Where(b =>
-                !b.Rooms.Any(r => !r.IsDeleted) || b.Rooms.Any(r => !r.IsDeleted && r.CancelledAt == null)),
-            BookingCancellationFilters.OnlyCancelled => query.Where(b =>
+            BookingStatusFilters.NotCancelled => notCancelled,
+            BookingStatusFilters.Pending => notCancelled.Where(b => !b.Payments.AsQueryable().Any(BookingStatusRule.IsSettled)),
+            BookingStatusFilters.Paid => notCancelled.Where(b => b.Payments.AsQueryable().Any(BookingStatusRule.IsSettled)),
+            BookingStatusFilters.PartiallyCancelled => query.Where(b =>
+                b.Rooms.Any(r => !r.IsDeleted && r.CancelledAt != null) && b.Rooms.Any(r => !r.IsDeleted && r.CancelledAt == null)),
+            BookingStatusFilters.Cancelled => query.Where(b =>
                 b.Rooms.Any(r => !r.IsDeleted) && !b.Rooms.Any(r => !r.IsDeleted && r.CancelledAt == null)),
+            // an open refund wins, like BookingStatusRule.RefundStatusFor
+            BookingStatusFilters.RefundPending => query.Where(b =>
+                b.Rooms.Any(r => !r.IsDeleted && r.CancelledAt != null && r.RefundAmount > 0 && r.RefundPaidOn == null)),
+            BookingStatusFilters.Refunded => query.Where(b =>
+                b.Rooms.Any(r => !r.IsDeleted && r.CancelledAt != null && r.RefundAmount > 0)
+                && !b.Rooms.Any(r => !r.IsDeleted && r.CancelledAt != null && r.RefundAmount > 0 && r.RefundPaidOn == null)),
             _ => query,
         };
 
@@ -565,8 +799,16 @@ public sealed class BookingService(
                 GuestEmail = b.Guest.Email,
                 Rooms = b.Rooms
                     .Where(r => !r.IsDeleted)
-                    .Select(r => new { r.PricePerNight, r.Room.RoomNumber, IsCancelled = r.CancelledAt != null })
+                    .Select(r => new
+                    {
+                        r.PricePerNight,
+                        r.Room.RoomNumber,
+                        IsCancelled = r.CancelledAt != null,
+                        HasRefund = r.CancelledAt != null && r.RefundAmount > 0,
+                        IsRefundPaid = r.RefundPaidOn != null,
+                    })
                     .ToList(),
+                IsBillSettled = b.SettledAt != null,
                 HasSettledPayment = b.Payments.AsQueryable().Any(BookingStatusRule.IsSettled),
             })
             .ToListAsync(ctx);
@@ -589,9 +831,13 @@ public sealed class BookingService(
                 GuestEmail = x.GuestEmail,
                 TotalAmount = shownRooms.Sum(r => PriceCalculator.Total(r.PricePerNight, nights)),
                 RoomNumbers = shownRooms.Select(r => r.RoomNumber).ToList(),
-                Status = BookingStatusRule.For(isCancelled, x.HasSettledPayment),
+                Status = BookingStatusRule.For(isCancelled, x.IsBillSettled, x.HasSettledPayment),
                 RoomCount = x.Rooms.Count,
                 CancelledRoomCount = cancelledRoomCount,
+                RefundStatus = BookingStatusRule.RefundStatusFor(
+                    cancelledRoomCount,
+                    x.Rooms.Count(r => r.HasRefund),
+                    x.Rooms.Count(r => r.HasRefund && !r.IsRefundPaid)),
             };
         }).ToList();
 
@@ -636,6 +882,7 @@ public sealed class BookingService(
                 br.Booking.CheckIn,
                 br.Booking.CheckOut,
                 IsPaid = br.Booking.Payments.Any(p => p.PaidAt != null),
+                IsBillSettled = br.Booking.SettledAt != null,
             })
             .ToListAsync(ctx);
 
@@ -659,7 +906,9 @@ public sealed class BookingService(
                     GuestName = b.GuestName,
                     CheckIn = b.CheckIn,
                     CheckOut = b.CheckOut,
-                    Status = b.IsPaid ? CellStatus.Occupied : CellStatus.Temporary,
+                    Status = b.IsBillSettled ? CellStatus.Settled
+                        : b.IsPaid ? CellStatus.Occupied
+                        : CellStatus.Temporary,
                 }).ToList(),
             };
         }).ToList();

@@ -218,4 +218,27 @@
   "RetryPayment": "Réessayer le paiement",
   "ContactUs": "Nous contacter",
   "StartingPayment": "Initialisation du paiement..."
+  "StepRoomAndRate": "Chambre et tarif",
+  "StepDetailsAndPayment": "Coordonnées et paiement",
+  "BookingSteps": "Étapes de la réservation",
+  "Extras": "Extras",
+  "MakeItYours": "Personnalisez votre séjour",
+  "ExtrasSubtitle": "Les extras sont facultatifs. Choisissez pour combien de nuits ou de personnes chacun s'applique.",
+  "LoadingExtras": "Chargement des extras...",
+  "ExtrasLoadError": "Désolé, nous n'avons pas pu charger les extras. Vous pouvez continuer sans eux.",
+  "NoExtrasAvailable": "Aucun extra n'est disponible pour votre séjour pour le moment. Vous pouvez continuer sans eux.",
+  "ExtrasNeedRoom": "Les extras ne peuvent être réservés qu'avec une chambre. Choisissez d'abord une chambre.",
+  "ChooseARoom": "Choisir une chambre",
+  "PerPersonPerNight": "par personne, par nuit",
+  "PerPersonOnce": "par personne, une fois",
+  "PerStay": "par séjour",
+  "NightsMax": "Nuits (max {0})",
+  "GuestsMax": "Personnes (max {0})",
+  "QuantityMax": "Quantité (max {0})",
+  "FromDayAfterArrival": "À partir du {0}, pas le jour d'arrivée",
+  "Fewer": "Moins",
+  "More": "Plus",
+  "BackToExtras": "Retour aux extras",
+  "NoExtrasChosen": "Aucun extra ajouté"
 }
+

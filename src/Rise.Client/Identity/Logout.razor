@@ -1,12 +1,29 @@
 @page "/logout"
+@using Rise.Client.Components
 
 <PageTitle>Logout</PageTitle>
 
-<AuthorizeView>
-    <Authorized>
-        <div class="alert alert-info">Logging you out...</div>
-    </Authorized>
-    <NotAuthorized>
-        <div class="alert alert-success">You're logged out. <a href="/login">Log in.</a></div>
-    </NotAuthorized>
-</AuthorizeView>
+@* same centered card as the login page so both pages feel like one flow *@
+<div class="container">
+    <div class="columns is-centered is-vcentered logout-row">
+        <section class="column is-one-third">
+            <AuthorizeView>
+                <Authorized>
+                    <p class="logout-waiting" role="status">
+                        <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+                        Logging you out…
+                    </p>
+                </Authorized>
+                <NotAuthorized>
+                    <h2 class="title">Logged out</h2>
+                    <hr class="logout-divider"/>
+                    <p class="logout-message">You're logged out. See you soon!</p>
+                    <div class="logout-actions">
+                        <Button Variant="ButtonVariant.Secondary" Href="/" Class="logout-site">Back to the site</Button>
+                        <Button Variant="ButtonVariant.Primary" Href="/login" Class="logout-login">Log in again</Button>
+                    </div>
+                </NotAuthorized>
+            </AuthorizeView>
+        </section>
+    </div>
+</div>

@@ -4,7 +4,9 @@ using Rise.Shared.Common;
 using Rise.Shared.Rooms;
 using Rise.Shared.Search;
 using Rise.Services.Bookings;
+using Rise.Services.Common;
 using Rise.Services.Pricing;
+using Rise.Shared.Amenities;
 using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
 
@@ -13,7 +15,7 @@ namespace Rise.Services.Rooms;
 /// <summary>
 /// room features, reads the rooms and bookings from the db
 /// </summary>
-public class RoomService(ApplicationDbContext dbContext) : IRoomService
+public class RoomService(ApplicationDbContext dbContext, ILanguageProvider languageProvider) : IRoomService
 {
     // starting point of every query, the rooms that are not deleted, read only
     private IQueryable<Room> ActiveRooms => dbContext.Rooms.AsNoTracking().Where(r => !r.IsDeleted);
@@ -47,13 +49,10 @@ public class RoomService(ApplicationDbContext dbContext) : IRoomService
             });
         }
 
-        // rooms with a booking during the stay, EF turns this into a subquery
-        var bookedRoomIds = dbContext.BookingRooms
-            .Overlapping(checkIn, checkOut)
-            .Select(br => br.Room.Id);
+        var unavailableRoomIds = UnavailableRoomIdsQuery(checkIn, checkOut);
 
         var rows = await ActiveRooms
-            .Where(r => !bookedRoomIds.Contains(r.Id))
+            .Where(r => !unavailableRoomIds.Contains(r.Id))
             .OrderBy(r => r.Name)
             .Select(r => new
             {
@@ -152,6 +151,15 @@ public class RoomService(ApplicationDbContext dbContext) : IRoomService
     }
 
     /// <summary>
+    /// rooms with an active booking that overlaps [checkIn, checkOut), used by both the main search and the alternative suggestion
+    /// add other unavailability sources here (e.g. room closures) so every caller picks them up automatically
+    /// </summary>
+    private IQueryable<int> UnavailableRoomIdsQuery(DateOnly checkIn, DateOnly checkOut)
+        => dbContext.BookingRooms
+            .Overlapping(checkIn, checkOut)
+            .Select(br => br.Room.Id);
+
+    /// <summary>
     /// finds the next 2 available stay periods of the same length that satisfy the requested room count and capacity,
     /// searching forward from the day after the requested check-in date regardless of distance
     /// </summary>
@@ -165,6 +173,7 @@ public class RoomService(ApplicationDbContext dbContext) : IRoomService
         var reqAdults = request.Adults;
 
         // load all active rooms with their active rates and existing non-cancelled bookings
+        // load all active rooms with their active rates upfront; availability per period is checked via UnavailableRoomIdsQuery
         var activeRooms = await ActiveRooms
             .Select(r => new
             {
@@ -187,6 +196,7 @@ public class RoomService(ApplicationDbContext dbContext) : IRoomService
                         && br.Room.Id == r.Id)
                     .Select(br => new { br.Booking.CheckIn, br.Booking.CheckOut })
                     .ToList()
+                    }).ToList()
             })
             .ToListAsync(ctx);
 
@@ -208,6 +218,10 @@ public class RoomService(ApplicationDbContext dbContext) : IRoomService
             var curCheckOut = curCheckIn.AddDays(nights);
             var lastNight = curCheckOut.AddDays(-1);
 
+            // reuse the same unavailability query as the main search so closures and bookings are always in sync
+            var unavailableIds = await UnavailableRoomIdsQuery(curCheckIn, curCheckOut).ToListAsync(ctx);
+            var unavailableSet = unavailableIds.ToHashSet();
+
             // check each room's availability and bookable rates for this period
             var availableRoomsForCandidate = new List<(int MaxGuests, decimal MinTotalPrice)>();
 
@@ -215,6 +229,7 @@ public class RoomService(ApplicationDbContext dbContext) : IRoomService
             {
                 var isBooked = r.Bookings.Any(b => b.CheckIn < curCheckOut && b.CheckOut > curCheckIn);
                 if (isBooked)
+                if (unavailableSet.Contains(r.Id))
                     continue;
 
                 // check if the room has at least one rate valid for this period
@@ -264,34 +279,57 @@ public class RoomService(ApplicationDbContext dbContext) : IRoomService
     /// </summary>
     public async Task<Result<RoomDto.Detail>> GetDetailAsync(int roomId, CancellationToken ctx = default)
     {
-        var room = await ActiveRooms
+        var row = await ActiveRooms
             .Where(r => r.Id == roomId)
-            .Select(r => new RoomDto.Detail
+            .Select(r => new
             {
-                Id = r.Id,
-                Name = r.Name,
-                Description = r.Description,
-                MaxGuests = r.MaxGuests,
-                // RoomPhoto has no position yet, the photos are added in display order so the id keeps that order
-                PhotoUrls = r.Photos
-                    .Where(p => !p.IsDeleted)
-                    .OrderBy(p => p.Id)
-                    .Select(p => p.Url)
+                Detail = new RoomDto.Detail
+                {
+                    Id = r.Id,
+                    Name = r.Name,
+                    Description = r.Description,
+                    MaxGuests = r.MaxGuests,
+                    // RoomPhoto has no position yet, the photos are added in display order so the id keeps that order
+                    PhotoUrls = r.Photos
+                        .Where(p => !p.IsDeleted)
+                        .OrderBy(p => p.Id)
+                        .Select(p => p.Url)
+                        .ToList(),
+                    SizeInSquareMeters = r.SizeInSquareMeters,
+                    View = r.View,
+                    Policies = r.Policies,
+                },
+                // the beds and amenities belong to the room type, shared by all its rooms
+                // all languages are read, the one of the guest is picked below with the default language as fallback
+                Beds = r.RoomType.Translations
+                    .Select(t => new { t.Language, t.BedConfiguration })
                     .ToList(),
-                SizeInSquareMeters = r.SizeInSquareMeters,
-                BedType = r.BedType,
-                View = r.View,
-                Policies = r.Policies,
-                Amenities = r.Amenities
-                    .Where(a => !a.IsDeleted)
-                    .OrderBy(a => a.Name)
-                    .Select(a => new AmenityDto.Index { Name = a.Name, Icon = a.Icon })
-                    .ToList()
+                // an inactive amenity stays assigned to the type but is hidden from the guest
+                Amenities = r.RoomType.Amenities
+                    .Where(a => !a.IsDeleted && a.IsActive)
+                    .Select(a => new
+                    {
+                        a.Icon,
+                        Names = a.Translations.Select(t => new { t.Language, t.Name }).ToList(),
+                    })
+                    .ToList(),
             })
             .SingleOrDefaultAsync(ctx);
 
-        if (room is null)
+        if (row is null)
             return Result.NotFound($"Room with ID '{roomId}' was not found.");
+
+        var language = languageProvider.Language;
+        var room = row.Detail;
+        room.BedConfiguration = Translations.Pick(row.Beds, b => b.Language, b => b.BedConfiguration, language);
+        room.Amenities = row.Amenities
+            .Select(a => new AmenityDto.Index
+            {
+                Name = Translations.Pick(a.Names, n => n.Language, n => n.Name, language)!,
+                Icon = a.Icon,
+            })
+            .OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
 
         return Result.Success(room);
     }
@@ -338,3 +376,4 @@ public class RoomService(ApplicationDbContext dbContext) : IRoomService
         });
     }
 }
+

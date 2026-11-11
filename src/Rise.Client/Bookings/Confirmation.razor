@@ -74,6 +74,20 @@ else if (booking is not null)
                     </dd>
                 </div>
             }
+            @* the extras booked with the rooms, eg breakfast, same layout as the room lines *@
+            @foreach (var extra in booking.Extras)
+            {
+                <div class="booking-detail-row booking-room-row booking-extra-row">
+                    <dt class="booking-room-name">@extra.Description</dt>
+                    <dd class="booking-room-pricing">
+                        <span class="booking-room-price">@FormatAmount(extra.Total)</span>
+                        @if (extra.IncludesVat)
+                        {
+                            <span class="booking-room-price-label">@Text["InclVat"]</span>
+                        }
+                    </dd>
+                </div>
+            }
             <div class="booking-detail-row booking-total-row">
                 <dt class="booking-total-label">@(IncludesVat ? Text["TotalInclVat"] : Text["Total"])</dt>
                 <dd class="booking-total-amount">@FormatAmount(Total)</dd>

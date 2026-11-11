@@ -1,0 +1,94 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rise-server
+  labels:
+    app: rise
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: rise
+  # Start a new pod before an old one is removed, so a rollout never drops capacity.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: rise
+    spec:
+      imagePullSecrets:
+      - name: regcred
+      # Spread the replicas over the nodes, so one node going down doesn't take the site down.
+      topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels:
+            app: rise
+      containers:
+      - name: rise-server
+        image: emiledeloofhg/devops:placeholder
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: http
+          containerPort: 8080
+        envFrom:
+        - secretRef:
+            name: rise-secrets
+        env:
+        # Keep Serilog's file sink (WriteTo index 1 in appsettings.json) well under the
+        # emptyDir sizeLimit below: 10 files x 20 MB = 200 MB per pod.
+        - name: Serilog__WriteTo__1__Args__fileSizeLimitBytes
+          value: "20971520"
+        - name: Serilog__WriteTo__1__Args__retainedFileCountLimit
+          value: "10"
+        # The app has no health endpoint; `/` serves the Blazor index page from the app
+        # itself, so a 200 means Kestrel is up and serving.
+        # Startup allows up to 150 s for migrations on startup.
+        startupProbe:
+          httpGet:
+            path: /
+            port: http
+          periodSeconds: 5
+          failureThreshold: 30
+        readinessProbe:
+          httpGet:
+            path: /
+            port: http
+          periodSeconds: 10
+          failureThreshold: 3
+        livenessProbe:
+          httpGet:
+            path: /
+            port: http
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 3
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+            ephemeral-storage: 256Mi
+          limits:
+            memory: 1Gi
+            ephemeral-storage: 1Gi
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+        volumeMounts:
+        - mountPath: /app/Logs
+          name: rise-logs
+      volumes:
+      # Per-pod scratch space for the file logs. A single ReadWriteOnce PVC shared by
+      # 3 replicas pins every pod to one node and makes them write the same files.
+      # Logs that must outlive a pod go to the console / Loki.
+      - name: rise-logs
+        emptyDir:
+          sizeLimit: 512Mi

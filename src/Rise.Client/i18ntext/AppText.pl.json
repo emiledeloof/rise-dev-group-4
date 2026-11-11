@@ -211,4 +211,27 @@
   "RetryPayment": "Spróbuj ponownie zapłacić",
   "ContactUs": "Skontaktuj się z nami",
   "StartingPayment": "Rozpoczynanie płatności..."
+  "StepRoomAndRate": "Pokój i taryfa",
+  "StepDetailsAndPayment": "Dane i płatność",
+  "BookingSteps": "Etapy rezerwacji",
+  "Extras": "Dodatki",
+  "MakeItYours": "Dopasuj pobyt do siebie",
+  "ExtrasSubtitle": "Dodatki są opcjonalne. Wybierz, na ile nocy lub dla ilu gości obowiązuje każdy z nich.",
+  "LoadingExtras": "Ładowanie dodatków...",
+  "ExtrasLoadError": "Niestety nie udało się wczytać dodatków. Możesz kontynuować bez nich.",
+  "NoExtrasAvailable": "Obecnie nie ma dostępnych dodatków do Twojego pobytu. Możesz kontynuować bez nich.",
+  "ExtrasNeedRoom": "Dodatki można zarezerwować tylko razem z pokojem. Najpierw wybierz pokój.",
+  "ChooseARoom": "Wybierz pokój",
+  "PerPersonPerNight": "za osobę, za noc",
+  "PerPersonOnce": "za osobę, jednorazowo",
+  "PerStay": "za pobyt",
+  "NightsMax": "Noce (maks. {0})",
+  "GuestsMax": "Goście (maks. {0})",
+  "QuantityMax": "Ilość (maks. {0})",
+  "FromDayAfterArrival": "Od {0}, nie w dniu przyjazdu",
+  "Fewer": "Mniej",
+  "More": "Więcej",
+  "BackToExtras": "Powrót do dodatków",
+  "NoExtrasChosen": "Nie dodano dodatków"
 }
+

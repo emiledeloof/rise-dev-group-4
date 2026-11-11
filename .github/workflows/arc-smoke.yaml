@@ -1,0 +1,35 @@
+---
+name: ARC runner smoke test
+
+# Manual check that the ARC scale set `rise-build` picks up jobs and has the tools the
+# Rise pipelines need. Run it from the Actions tab after deploying ARC or changing the
+# runner image, before moving real workflows to `runs-on: rise-build`.
+on:
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    name: Check runner tools
+    runs-on: rise-build
+
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@v7
+
+      - name: Show runner info
+        run: |
+          echo "Runner: $RUNNER_NAME ($(hostname))"
+          dotnet --info
+          python3 --version
+          git --version
+
+      - name: Check Docker-in-Docker
+        run: |
+          docker info --format 'Docker {{.ServerVersion}}, storage driver {{.Driver}}'
+          docker buildx version
+          docker run --rm hello-world
+
+      - name: Build the solution
+        run: |
+          dotnet restore
+          dotnet build --no-restore --configuration Release
