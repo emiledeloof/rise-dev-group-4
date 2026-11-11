@@ -1,3 +1,4 @@
+using Ardalis.Result;
 using Rise.Services.Billing;
 using Rise.Shared.Billing;
 using Rise.Shared.Bookings;
@@ -88,5 +89,26 @@ public class BillPdfShould
         var bytes = BillPdf.Create(bill, withVatDetails: true);
 
         bytes.Take(4).ShouldBe("%PDF"u8.ToArray());
+    }
+
+    [Fact]
+    public void CreateADuplicateOfASettledBill()
+    {
+        var result = BillPdf.CreateDuplicate(Bill());
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Take(4).ShouldBe("%PDF"u8.ToArray());
+    }
+
+    [Fact]
+    public void RefuseADuplicateOfABillThatIsNotSettled()
+    {
+        var bill = Bill();
+        bill.SettledAt = null;
+
+        var result = BillPdf.CreateDuplicate(bill);
+
+        result.Status.ShouldBe(ResultStatus.Conflict);
+        result.Errors.ShouldHaveSingleItem().ShouldContain("only a settled bill can be printed as a duplicate");
     }
 }

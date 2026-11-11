@@ -1,44 +1,182 @@
 # Actions Runner Controller (ARC)
 
-Ephemeral GitHub Actions runners in the Kubernetes cluster, managed by Argo CD.
-Each job gets a fresh pod that is deleted afterwards. Nothing piles up between jobs,
-and the runners scale to zero when idle.
+GitHub Actions runners that run as pods in the Kubernetes cluster, managed by Argo CD.
+Every job gets a fresh pod that is deleted when the job ends: nothing piles up between jobs
+(workspaces, Docker images, NuGet caches), and when nothing is queued no runner pods exist.
+
+Workflows use these runners with:
+
+```yaml
+runs-on: rise-build
+```
 
 | File | Purpose |
 | --- | --- |
-| `applications.yaml` | Argo CD: OCI chart repository, `arc-controller` and `arc-rise-build` Applications |
-| `values-rise-build.yaml` | Helm values of the `rise-build` scale set (repo URL, scaling, pod template) |
-| `runner/Dockerfile` | Runner image: official `actions-runner` + .NET 10 SDK + python3 |
-| `../../.github/workflows/runner-image.yaml` | Builds and pushes the runner image to GHCR (runs on the VM runner) |
-| `../../.github/workflows/arc-smoke.yaml` | Manual test job on `runs-on: rise-build` |
+| `applications.yaml` | Argo CD: the OCI chart repository and the Applications `arc-controller` and `arc-rise-build` |
+| `values-rise-build.yaml` | Helm values of the `rise-build` scale set: GitHub repo, scaling, node, pod template |
+| `runner/Dockerfile` | runner image: official `actions-runner` + .NET 10 SDK + python3 |
+| `../../.github/workflows/runner-image.yaml` | builds and pushes the runner image to GHCR (on the VM runner) |
+| `../../.github/workflows/arc-smoke.yaml` | manual test job on `rise-build` |
 
-Chart version: **0.15.1** (controller and scale set must use the same version).
-Requires Kubernetes **1.29+**: the Docker daemon runs as a native sidecar container.
+Versions: chart **0.15.1** (controller and scale set must always use the same version),
+runner **2.338.2**, Docker-in-Docker **29**. Requires Kubernetes **1.29+**, because the Docker
+daemon runs as a native sidecar container.
 
 ## How it works
 
 ```
-GitHub ◀── long-poll ── listener pod (arc-systems)
-                              │ creates/deletes
-                              ▼
-               runner pod (arc-runners), 1 job, then deleted
-               ├─ runner   (rise-runner image, runs the job)
-               └─ dind     (privileged Docker daemon for image builds)
+                         GitHub Actions service
+                                ▲   │ "job queued for rise-build"
+                       long-poll│   ▼
+┌──────────────── arc-systems ──┴──────────────────────┐
+│ arc-controller-gha-rs-controller   (controller manager, one for all scale sets)
+│ rise-build-…-listener              (one per scale set, asks GitHub for jobs)
+└──────────────────────────────┬───────────────────────┘
+                               │ creates / deletes EphemeralRunner pods
+┌──────────────── arc-runners ─▼───────────────────────┐
+│ rise-build-xxxxx-runner-yyyyy   (only on nodes labelled rise.dev/ci-runner=true)
+│ ├─ init-dind-externals  copies the runner's externals to a shared volume, then exits
+│ ├─ dind                 Docker daemon (native sidecar, privileged)
+│ └─ runner               registers with GitHub, runs exactly one job, exits
+└──────────────────────────────────────────────────────┘
 ```
 
-## Setup (once)
+1. A workflow job with `runs-on: rise-build` is queued.
+2. The listener sees it and asks the controller for a runner (as long as fewer than
+   `maxRunners: 2` exist).
+3. The controller creates an `EphemeralRunner` with a pod from the template in
+   `values-rise-build.yaml`. The runner registers just-in-time with GitHub and gets the job.
+4. When the job ends, the runner exits and the controller deletes the pod with all its
+   volumes.
 
-### 1. Create a GitHub App
+Kubernetes objects ARC creates (useful with `kubectl get`):
 
-On the account that owns the repo: **Settings → Developer settings → GitHub Apps → New GitHub App**.
+| Kind | Namespace | Name |
+| --- | --- | --- |
+| `AutoscalingRunnerSet` | `arc-runners` | `rise-build` |
+| `AutoscalingListener` | `arc-systems` | `rise-build-…-listener` |
+| `EphemeralRunnerSet` | `arc-runners` | `rise-build-…` |
+| `EphemeralRunner` | `arc-runners` | one per running job |
 
-- Webhook: disabled (not needed).
-- Repository permissions: **Administration: Read and write**, **Metadata: Read-only**.
-- After creating it, note the **App ID**, generate a **private key** (`.pem`), and
-  **install** the app on `rise-dev-group-4` only. The installation ID is the number at the
-  end of the installation's URL.
+## The runner pod
 
-### 2. Create the credentials Secret
+### Containers
+
+| Container | Image | Role | Requests | Limits |
+| --- | --- | --- | --- | --- |
+| `init-dind-externals` | `ghcr.io/emiledeloof/rise-runner:2.338.2` | init container: copies `/home/runner/externals` so container actions can use them | none | none |
+| `dind` | `docker:29-dind` | Docker daemon; **image builds run here** | 250m CPU, 1 Gi | 4 Gi |
+| `runner` | `ghcr.io/emiledeloof/rise-runner:2.338.2` | the job's steps (`dotnet build/test`, scripts, actions) | 500m CPU, 1 Gi | 4 Gi |
+
+Per pod that's 750m CPU and 2 Gi memory reserved, up to 8 Gi memory used. With
+`maxRunners: 2` the scale set never uses more than 16 Gi.
+
+Which container needs the memory depends on the job:
+
+- `ci.yaml` runs `dotnet restore/build/test` directly in the **runner** container.
+- `docker/build-push-action` (staging and release image builds) sends the build to the
+  Docker daemon, so the `Dockerfile`'s `dotnet restore` and `dotnet publish` run in **dind**.
+
+### Volumes
+
+| Volume | Mounted in | Purpose |
+| --- | --- | --- |
+| `work` (emptyDir) | runner, dind at `/home/runner/_work` | checkout and workspace; the same path in both, so `docker build .` finds the files |
+| `dind-sock` (emptyDir) | runner, dind at `/var/run` | the Docker socket; `DOCKER_HOST=unix:///var/run/docker.sock` in the runner |
+| `dind-externals` (emptyDir) | init, dind | runner externals (node etc.) for container actions |
+| `dind-storage` (emptyDir, 15 Gi) | dind at `/var/lib/docker` | Docker images, layers and build cache |
+
+`dind-storage` matters: without it `/var/lib/docker` lives on the container's own overlay
+filesystem, where Docker can't use the `overlay2` driver and copies every layer in full.
+
+### Startup order
+
+1. `init-dind-externals` runs and exits.
+2. `dind` starts as a native sidecar (`restartPolicy: Always` in `initContainers`). Its
+   startup probe runs `docker info` every 5 s for up to 2 minutes.
+3. `runner` starts once dind is up, and additionally waits up to 120 s for the socket
+   (`RUNNER_WAIT_FOR_DOCKER_IN_SECONDS`).
+
+Because dind is a native sidecar, Kubernetes stops it automatically when the runner
+container exits, so the pod completes instead of hanging.
+
+### Why the pod template is written out
+
+`containerMode: dind` in the chart would generate the same pod, but then the chart's
+template can't be changed: no custom image, no resources, no extra volumes. So `containerMode`
+is left empty and the full dind template (copied from the chart's own `values.yaml`) is in
+`values-rise-build.yaml`. When upgrading the chart, compare it with the new chart's dind
+template.
+
+### Networking and MTU
+
+k3s' pod network (flannel VXLAN) has an MTU of **1450**. Anything inside the pod that uses
+1500 can send packets that are too large: small requests work, but large TLS transfers
+(NuGet, Docker Hub) hang without an error. Two places are configured for this:
+
+| Where | Setting | Covers |
+| --- | --- | --- |
+| `values-rise-build.yaml`, dind args | `--mtu=1400` | containers started with `docker run` in jobs |
+| `staging.yaml`, `uat.yaml` build steps | `driver-opts: network=host`, `buildkitd-flags: --allow-insecure-entitlement network.host`, `network: host` | `RUN` steps of image builds |
+
+The second one is needed because `docker/setup-buildx-action` starts its own BuildKit
+container, and BuildKit gives `RUN` steps a network of its own with MTU 1500, ignoring
+dockerd's `--mtu`. With `network=host`, BuildKit and its `RUN` steps use the dind
+container's network, which is the pod's network with the correct MTU. "Host" here means the
+dind sidecar inside the runner pod, not the Kubernetes node.
+
+**Any new workflow that builds images on `rise-build` needs the same three settings.**
+
+## Which workflows use which runner
+
+| Workflow / job | Runner | Why |
+| --- | --- | --- |
+| `ci.yaml` → `ci` | `rise-build` | .NET SDK in the runner image |
+| `staging.yaml` → `build-test-env` | `rise-build` | image build in dind |
+| `uat.yaml` → `build` | `rise-build` | image build in dind |
+| `arc-smoke.yaml` | `rise-build` | test job for these runners |
+| `staging.yaml` → `deploy-test-env` | VM `[self-hosted, kubectl]` | needs `kubectl` and cluster credentials, not in the runner image (see below) |
+| `uat.yaml` → `backup`, `update-manifest` | VM `[self-hosted, build-server]` | SSH key for the DB server / git push; can move later |
+| `uat.yaml` → `deploy` | VM `[self-hosted, prod-server]` | must run on the prod VM (Docker deployment) |
+| `notify.yaml` | VM `[self-hosted, build-server]` | could move (python3 is in the image) |
+| `runner-image.yaml` | VM `[self-hosted, build-server]` | must work when ARC is down, and builds the image ARC needs |
+
+Keep at least one VM runner. If the cluster is down, CI on ARC is down too, and you can't use
+it to fix the cluster.
+
+### Moving the staging deploy job to ARC
+
+`kubectl` talks to the Kubernetes API, so it works from a pod too, but three things are
+missing today:
+
+1. `kubectl` in the runner image (add it to `runner/Dockerfile`, or use `azure/setup-kubectl`).
+2. Permission: a Role in `staging` that may `get` and `patch` `deployments/rise-server`, and a
+   RoleBinding to a ServiceAccount in `arc-runners`.
+3. `template.spec.serviceAccountName` set to that ServiceAccount in `values-rise-build.yaml`.
+
+Every job on `rise-build` (including PR builds) would then have that permission, so keep the
+Role that narrow, or create a separate scale set for deploy jobs.
+
+## Setup from scratch
+
+Needed once per cluster, or after a rebuild.
+
+### 1. GitHub App
+
+On the account that owns the repo: **Settings → Developer settings → GitHub Apps →
+New GitHub App**.
+
+| Field | Value |
+| --- | --- |
+| Homepage URL | `https://github.com/emiledeloof/rise-dev-group-4` (not used by ARC) |
+| Webhook | **Active** unticked |
+| Repository permissions | **Administration: Read and write**, **Metadata: Read-only** |
+| Where can it be installed | Only on this account |
+
+Then note the **App ID**, generate a **private key** (`.pem`), and **install** the app on
+`rise-dev-group-4` only. The installation ID is the number at the end of the installation's URL.
+
+### 2. Credentials Secret
 
 ```bash
 kubectl create namespace arc-runners
@@ -48,22 +186,19 @@ kubectl create secret generic arc-github-app -n arc-runners \
   --from-file=github_app_private_key=<path to .pem>
 ```
 
-Like `rise-secrets`, this Secret is not in git. Delete the `.pem` from your machine
-afterwards, or keep it in a password manager.
+Delete the `.pem` afterwards, or keep it in a password manager.
 
-### 3. Build the runner image
+### 3. Runner image and pull Secret
 
-Run **Build ARC runner image** from the Actions tab. It also runs automatically when
-`runner/Dockerfile` changes on `main`. It pushes `ghcr.io/emiledeloof/rise-runner:<runner version>`.
+Run **Build ARC runner image** from the Actions tab. It also runs on every push to `main`
+that changes `runner/Dockerfile`, and pushes
+`ghcr.io/emiledeloof/rise-runner:<runner version>` and `:<runner version>-<sha>`.
 
-The package is private, so the runner pods need a pull Secret (`ghcr-pull`, referenced in
-`template.spec.imagePullSecrets` in `values-rise-build.yaml`):
+The package is private, so the pods need a pull Secret:
 
-1. Create a **classic** personal access token (**Settings → Developer settings → Personal
-   access tokens → Tokens (classic)**) with only the **`read:packages`** scope and an
-   expiry date. The container registry doesn't accept fine-grained tokens.
-2. Create the Secret in the runner namespace:
-
+1. Create a **classic** personal access token with only the **`read:packages`** scope and an
+   expiry date. GitHub's container registry doesn't accept fine-grained tokens.
+2. Create the Secret:
    ```bash
    kubectl create secret docker-registry ghcr-pull -n arc-runners \
      --docker-server=ghcr.io \
@@ -72,67 +207,188 @@ The package is private, so the runner pods need a pull Secret (`ghcr-pull`, refe
    ```
 
 When the token expires, runner pods fail with `ImagePullBackOff`. Create a new token and
-replace the Secret (add `--dry-run=client -o yaml | kubectl apply -f -` to the command above).
+replace the Secret (append `--dry-run=client -o yaml | kubectl apply -f -`).
 
-### 4. Deploy ARC
+### 4. Label the runner node
+
+Runner pods only run on nodes with `rise.dev/ci-runner=true`. Pick a node with enough free
+memory (see [Capacity](#capacity)):
+
+```bash
+kubectl get nodes --show-labels
+kubectl label node <node name> rise.dev/ci-runner=true
+```
+
+### 5. Deploy
 
 ```bash
 kubectl apply -f .config/arc/applications.yaml
 ```
 
-Check it:
+Argo CD then installs the controller and the scale set. `arc-rise-build` reads
+`values-rise-build.yaml` from `main`, so that file must be on `main` first.
+
+Check:
 
 ```bash
 kubectl get applications -n argocd arc-controller arc-rise-build
-kubectl get pods -n arc-systems        # controller + rise-build listener
+kubectl get pods -n arc-systems                    # controller + rise-build listener, both Running
 kubectl get autoscalingrunnerset -n arc-runners
 ```
 
-The repo's **Settings → Actions → Runners** page now lists the scale set `rise-build`.
+The repo's **Settings → Actions → Runners** page lists the scale set `rise-build`.
 
-### 5. Smoke test
+### 6. Smoke test
 
-Run **ARC runner smoke test** from the Actions tab. A runner pod should appear
-(`kubectl get pods -n arc-runners -w`), print the .NET/Docker versions, build the
-solution and disappear.
+Run **ARC runner smoke test** from the Actions tab and watch the pod:
 
-## Moving workflows to ARC
-
-Change `runs-on` to the scale set name. Scale sets don't use the `[self-hosted, label]` arrays:
-
-```yaml
-runs-on: rise-build      # was: [self-hosted, build-server]
+```bash
+kubectl get pods -n arc-runners -w
 ```
 
-| Workflow / job | Move? |
-| --- | --- |
-| `ci.yaml` | Yes |
-| `staging.yaml` → `build-test-env` | Yes |
-| `uat.yaml` → `build` | Yes |
-| `notify.yaml` | Yes (python3 is in the image) |
-| `runner-image.yaml` | No: it must work when ARC is down |
-| `staging.yaml` → `deploy-test-env` (`kubectl`) | Later: needs a ServiceAccount with RBAC on the `staging` namespace instead of a kubeconfig |
-| `uat.yaml` → `backup`, `deploy` | No: they need SSH keys or must run on the prod VM |
+It prints the .NET, Python, Git and Docker versions, runs `hello-world` in Docker and builds
+the solution.
 
-Keep at least one VM runner (`build-server`). If the cluster is down, CI can't be used to fix it.
+## Argo CD details
+
+`applications.yaml` contains three objects:
+
+1. **Secret `arc-helm-charts`** in `argocd`: registers `ghcr.io/actions/actions-runner-controller-charts`
+   as a Helm repository with `enableOCI: "true"`. It's public, so there are no credentials.
+2. **Application `arc-controller`**: chart `gha-runner-scale-set-controller` into `arc-systems`.
+   `ServerSideApply=true` is required because ARC's CRDs are too large for the
+   `last-applied-configuration` annotation of client-side apply.
+3. **Application `arc-rise-build`**: a multi-source Application. Source 1 is the chart
+   `gha-runner-scale-set`; source 2 is this git repository (`ref: values`), so source 1 can
+   read `$values/.config/arc/values-rise-build.yaml`.
+   - The git source must use the SSH URL `git@github.com:emiledeloof/rise-dev-group-4.git`,
+     because that's how the private repo is registered in Argo CD. With the HTTPS URL Argo CD
+     finds no credentials ("Repository not found").
+   - `SkipDryRunOnMissingResource=true` and the `retry` block cover the first sync, when the
+     `AutoscalingRunnerSet` CRD from `arc-controller` may not exist yet.
+
+In Argo CD's repoURL the OCI registry is written **without** `oci://`.
+
+### `controllerServiceAccount`
+
+The scale set chart normally finds the controller with Helm's `lookup` function. Argo CD
+renders charts with `helm template`, which has no cluster access, so `lookup` returns nothing
+and rendering fails with *No gha-rs-controller deployment found*. The values therefore name
+the controller's ServiceAccount explicitly:
+
+```yaml
+controllerServiceAccount:
+  namespace: arc-systems
+  name: arc-controller-gha-rs-controller   # <release name>-gha-rs-controller
+```
+
+The release name is the Argo CD Application name. If you rename `arc-controller`, change this
+too. Check with `kubectl get sa -n arc-systems`.
+
+## Choosing the nodes
+
+`template.spec.nodeSelector` limits runner pods to nodes labelled `rise.dev/ci-runner=true`.
+Without such a node the pods stay `Pending` and jobs wait.
+
+Move the runners by moving the label:
+
+```bash
+kubectl label node <old node> rise.dev/ci-runner-
+kubectl label node <new node> rise.dev/ci-runner=true
+```
+
+Running pods aren't moved; the next job uses the new node.
+
+To also keep the app pods **off** the CI node, taint it and let only the runners tolerate it:
+
+```bash
+kubectl taint node <node name> rise.dev/ci-runner=true:NoSchedule
+```
+
+```yaml
+# values-rise-build.yaml, under template.spec
+tolerations:
+  - key: rise.dev/ci-runner
+    operator: Equal
+    value: "true"
+    effect: NoSchedule
+```
+
+`NoSchedule` only affects new pods. Rise pods already on that node stay until they're
+rescheduled. The Rise deployment spreads its replicas over nodes, so with fewer nodes left
+for the app, more replicas share a node.
+
+## Capacity
+
+- One runner pod reserves 750m CPU and 2 Gi memory and may use up to 8 Gi memory and 15 Gi disk
+  for Docker, plus the workspace.
+- `maxRunners: 2`: at most two jobs run at once across CI, staging, release and smoke tests.
+  Others wait in the queue ("Waiting for a runner").
+- `minRunners: 0`: no pods while idle, so the first job waits for a pod to start (image pull
+  plus Docker startup, usually under a minute).
+- Every job starts with empty caches: no NuGet packages and no Docker layers. If builds get
+  too slow, add `actions/cache` for `~/.nuget/packages`, or
+  `cache-from`/`cache-to: type=registry` to `docker/build-push-action`.
 
 ## Maintenance
 
 - **Runner version**: when a new [actions/runner release](https://github.com/actions/runner/releases)
-  is out, bump `ARG RUNNER_VERSION` in `runner/Dockerfile`, let the image build, then update
-  both image tags in `values-rise-build.yaml`. GitHub stops accepting runners that are too old.
-- **Chart version**: bump `targetRevision` of both Applications together and read the
-  [ARC release notes](https://github.com/actions/actions-runner-controller/releases) first.
-- **Capacity**: each runner pod requests 750m CPU / 1.25 Gi memory and can use up to 6 Gi.
-  `maxRunners: 3` caps the total. Lower it if the cluster is small.
-- **Caches**: every job starts empty (no NuGet or Docker layer cache). If builds get slow,
-  add `actions/cache` for `~/.nuget/packages`, or `cache-from/cache-to: type=registry` to
-  docker/build-push-action.
+  is out, bump `ARG RUNNER_VERSION` in `runner/Dockerfile`, let the image build, then change
+  **both** image tags in `values-rise-build.yaml` (init container and runner). GitHub stops
+  accepting runners that are too old.
+- **Chart version**: bump `targetRevision` of both Applications together, read the
+  [ARC release notes](https://github.com/actions/actions-runner-controller/releases), and
+  compare the dind template with the new chart's `values.yaml`. Then `kubectl apply -f
+  .config/arc/applications.yaml` (this file isn't synced by Argo CD itself).
+- **Values changes** (`values-rise-build.yaml`) are synced by Argo CD from `main`. Running jobs
+  keep their pod; new jobs get the new template.
+- **Tokens**: the `ghcr-pull` token expires. Put the expiry date in your calendar.
+
+## Troubleshooting
+
+| Symptom | Cause | Check / fix |
+| --- | --- | --- |
+| Job stays "Waiting for a runner" | no listener, `maxRunners` reached, or pods `Pending` | `kubectl get pods -n arc-systems`, `kubectl get pods -n arc-runners` |
+| Runner pods `Pending` | no node with `rise.dev/ci-runner=true`, or not enough free memory there | `kubectl describe pod -n arc-runners <pod>` (Events) |
+| Runner pods `ImagePullBackOff` | `ghcr-pull` missing or token expired | `kubectl describe pod`, recreate the Secret |
+| `arc-rise-build` "Repository not found" | git source uses HTTPS instead of the registered SSH URL | `repoURL` in `applications.yaml` |
+| `arc-rise-build` "No gha-rs-controller deployment found" | `controllerServiceAccount` missing or wrong name | `kubectl get sa -n arc-systems` |
+| Build hangs at `dotnet restore` or another download | MTU: the build doesn't use the pod network | the three `network=host` settings in the workflow, see [Networking and MTU](#networking-and-mtu) |
+| Pod `Error`, container `OOMKilled` | dind or runner over 4 Gi | `kubectl describe pod` → Last State; raise the limit of that container |
+| Pod `Evicted` (disk) | Docker data over 15 Gi or node disk full | `kubectl describe pod`; raise `sizeLimit` of `dind-storage` |
+| `Cannot connect to the Docker daemon` | dind didn't start in time | `kubectl logs -n arc-runners <pod> -c dind` |
+
+Runner pods are deleted when a job fails, so run these commands while the job is still
+running. Useful during a hanging job:
+
+```bash
+kubectl logs -n arc-runners <pod> -c runner
+kubectl logs -n arc-runners <pod> -c dind
+kubectl exec -n arc-runners <pod> -c dind -- docker ps
+kubectl exec -n arc-runners <pod> -c dind -- docker run --rm alpine wget -qO- https://api.nuget.org/v3/index.json
+```
+
+The last command tests the network from a container: if it returns JSON, the pod's network
+works and the problem is inside the build.
+
+Controller and listener logs:
+
+```bash
+kubectl get pods -n arc-systems                 # controller pod and the rise-build-…-listener pod
+kubectl logs -n arc-systems <controller pod>
+kubectl logs -n arc-systems <listener pod>
+```
 
 ## Security
 
-- The `dind` sidecar runs **privileged**. A job can escape to the node through it. That is
-  acceptable here because only workflows from this repo run on it.
-- If the repo is public, set **Settings → Actions → General → Fork pull request workflows**
-  to require approval, so pull requests from forks can't run code in the cluster.
+- The `dind` sidecar runs **privileged**. A job can take over the node through it. That's
+  acceptable because only workflows from this repository run on `rise-build`, but it's a
+  reason to keep the runners on a dedicated node (taint above).
+- If the repository is ever made public, set **Settings → Actions → General → Fork pull
+  request workflows** to require approval, so pull requests from forks can't run code in the
+  cluster.
 - The GitHub App can only manage runners of this one repository.
+- `--allow-insecure-entitlement network.host` lets builds use the dind container's network.
+  It gives them no access beyond what the job already has in the pod.
+- The runner pods use the namespace's default ServiceAccount, which has no permissions in the
+  cluster.
