@@ -393,6 +393,14 @@
                                 </Button>
                             </div>
 
+                            @* a settled bill can be printed again as a copy, without settling it again *@
+                            @if (_bill.IsSettled)
+                            {
+                                <Button Variant="ButtonVariant.Secondary" Href="@($"/api/bookings/{BookingId}/bill/pdf/duplicate")" target="_blank" Class="bill-print-duplicate">
+                                    <i class="fas fa-copy" aria-hidden="true"></i> Print duplicate
+                                </Button>
+                            }
+
                             @if (_settleError is not null)
                             {
                                 <p class="bill-error bill-settle-error">@_settleError</p>
