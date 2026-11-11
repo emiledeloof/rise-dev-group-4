@@ -35,6 +35,16 @@ public class FakeExtraServiceService : IExtraServiceService
         return Task.FromResult(Result.Success(new ExtraServiceResponse.Index { Services = list.ToList() }));
     }
 
+    /// <summary>
+    /// set to make <see cref="GetAvailableAsync"/> fail, eg to test the error message of the extras page
+    /// </summary>
+    public bool FailAvailable { get; set; }
+
+    public Task<Result<ExtraServiceResponse.Index>> GetAvailableAsync(CancellationToken ctx = default)
+        => FailAvailable
+            ? Task.FromResult(Result<ExtraServiceResponse.Index>.Error("down"))
+            : GetIndexAsync(onlyActive: true, ctx);
+
     public Task<Result<ExtraServiceResponse.Create>> CreateAsync(ExtraServiceRequest.Create request, CancellationToken ctx = default)
     {
         var id = Services.Count + 1;

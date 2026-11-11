@@ -55,9 +55,10 @@ public partial class AdminDetail
 
     // ! an open checkout created before a cancellation still charges the old amount, a new one only the remaining rooms,
     // so compare each payment with the rooms not yet cancelled when it was paid, rooms cancelled later were rightly charged
+    // the bill lines (eg extras booked with the rooms) are charged on top, so they don't count as overpaid
     private decimal OverpaidAmount => _booking!.Payments
         .Where(x => x.PaidAt is not null)
-        .Sum(payment => Math.Max(payment.Amount - _booking.Rooms
+        .Sum(payment => Math.Max(payment.Amount - _booking.OtherServicesAmount - _booking.Rooms
             .Where(room => room.Cancellation is null || room.Cancellation.CancelledAt >= payment.PaidAt)
             .Sum(room => room.Total), 0m));
 

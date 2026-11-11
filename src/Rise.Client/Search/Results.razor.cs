@@ -164,7 +164,7 @@ public partial class Results : LocalizedComponentBase
         }
     }
 
-    // called by the continue btn of the summary, stores the stay and the picked rooms then goes to the guest details
+    // called by the continue btn of the summary, stores the stay and the picked rooms then goes to the extras
     private void Continue()
     {
         if (_rooms is null || _selection.Count == 0)
@@ -178,7 +178,7 @@ public partial class Results : LocalizedComponentBase
         });
 
         Draft.SetRooms(CheckIn!.Value, CheckOut!.Value, Stay.Adults, rooms);
-        Navigation.NavigateTo("/guests/create");
+        Navigation.NavigateTo("/booking/extras");
     }
 
     // called by a card when the guest picks a rate, adds the room or changes its rate

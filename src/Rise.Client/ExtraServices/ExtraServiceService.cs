@@ -17,6 +17,12 @@ public class ExtraServiceService(HttpClient httpClient) : IExtraServiceService
         return await ReadAsync<Result<ExtraServiceResponse.Index>>(response, ctx) ?? FailedRequest<ExtraServiceResponse.Index>(response);
     }
 
+    public async Task<Result<ExtraServiceResponse.Index>> GetAvailableAsync(CancellationToken ctx = default)
+    {
+        var response = await httpClient.GetAsync($"{Url}/available", ctx);
+        return await ReadAsync<Result<ExtraServiceResponse.Index>>(response, ctx) ?? FailedRequest<ExtraServiceResponse.Index>(response);
+    }
+
     public async Task<Result<ExtraServiceResponse.Create>> CreateAsync(ExtraServiceRequest.Create request, CancellationToken ctx = default)
     {
         var response = await httpClient.PostAsJsonAsync(Url, request, ctx);
