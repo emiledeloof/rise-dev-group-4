@@ -133,6 +133,26 @@ public class BillSettleShould : BunitContext
     }
 
     [Fact]
+    public void LinkToTheDuplicateOfASettledBill()
+    {
+        _billingService.BillAnswer = Result.Success(TestBills.Settled());
+
+        var cut = RenderPage();
+
+        var link = cut.Find(".bill-print-duplicate");
+        link.GetAttribute("href").ShouldBe("/api/bookings/7/bill/pdf/duplicate");
+        link.GetAttribute("target").ShouldBe("_blank");
+    }
+
+    [Fact]
+    public void ShowNoDuplicateForAnOpenBill()
+    {
+        var cut = RenderPage();
+
+        cut.FindAll(".bill-print-duplicate").ShouldBeEmpty();
+    }
+
+    [Fact]
     public void ShowNoSettleOrPrintForACancelledBooking()
     {
         _billingService.BillAnswer = Result.Success(TestBills.Cancelled());
