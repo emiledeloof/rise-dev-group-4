@@ -118,7 +118,7 @@ For example a `uat` environment:
 5. Add an Argo CD Application (copy one from `../argo-applications.yaml`, use the SSH
    `repoURL`), apply it with `kubectl apply -f`, and add it to `argo-applications.yaml` so it
    can be recreated.
-6. Check that the nodes can reach the database (`db_k8s_node_ips` in the ops repo covers the
+6. Check that the nodes can reach the database (the ops repo's `db_allowed_clients`, generated from the inventory group `k3s_cluster`, covers the
    existing databases only if you reuse `devops`/`devops-test`; a new database needs a
    `pg_hba.conf` rule too).
 

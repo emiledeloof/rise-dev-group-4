@@ -68,7 +68,8 @@ Key points:
   only change the namespace, the image and the ingress host.
 - **The database is outside the cluster.** Both environments use the PostgreSQL server
   managed by Ansible in the ops repo. Pods reach it from their node's IP, which is why the
-  node IPs are listed in that repo's `db` role (`db_k8s_node_ips`).
+  nodes are listed in that repo's Ansible inventory (group `k3s_cluster`), from which the DB server's
+  `pg_hba.conf` and firewall rules are generated.
 - **Secrets are not in git.** `rise-secrets` and `regcred` are created by hand in each namespace
   (see [Secrets](#secrets)).
 
@@ -305,7 +306,7 @@ undone by Argo CD; change the file instead (or add a `replicas` patch in an over
 | Pods `CreateContainerConfigError` | `rise-secrets` missing | `kubectl get secret rise-secrets -n <ns>` |
 | Pods restart, `Startup probe failed` | app needs more than 150 s to start (migrations), or crashes at startup | `kubectl logs --previous`; raise `failureThreshold` of the startup probe |
 | Pods `Running` but `0/1` ready | app answers `/` with an error | `kubectl logs`, `kubectl describe pod` (readiness probe events) |
-| App logs `no pg_hba.conf entry for host "10.11.x.x"` | the node's IP isn't allowed on the DB server | add it to `db_k8s_node_ips` in the ops repo and run Ansible |
+| App logs `no pg_hba.conf entry for host "10.11.x.x"` | the node's IP isn't allowed on the DB server | add the node to the `k3s_cluster` group in the ops repo's `ansible/inventory.yaml` and run Ansible |
 | App logs connection timeouts to `10.11.2.113` | DB server firewall or network | `nc -zv 10.11.2.113 5432` from the node |
 | Pod `OOMKilled` | uses more than 1 Gi | `kubectl describe pod` (Last State), raise `limits.memory` |
 | Pod `Evicted` (ephemeral storage) | logs or temp files over 1 Gi | `kubectl describe pod`, check `/app/Logs` |
@@ -322,7 +323,7 @@ cluster. Done:
 - Base deployment hardened (probes, limits, rolling updates without capacity loss, PDB,
   per-pod log volume).
 - Production image pinned in git and updated by the release pipeline.
-- Kubernetes nodes allowed on the DB server (`db_k8s_node_ips` in the ops repo).
+- Kubernetes nodes allowed on the DB server (inventory group `k3s_cluster` in the ops repo).
 
 Still open before the VM deployment can be switched off:
 
