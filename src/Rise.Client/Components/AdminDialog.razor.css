@@ -1,0 +1,27 @@
+/* wider than the bulma default so the forms keep their 2 columns */
+.admin-dialog-content {
+    width: min(48rem, calc(100vw - 2rem));
+    max-height: calc(100vh - 4rem);
+    overflow-y: auto;
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+}
+
+/* the form keeps its own padding, no extra gap at the top of the popup */
+.admin-dialog-content ::deep > section {
+    margin-top: 0;
+}
+
+/* bottom sheet on phones, like the forms of the bill */
+@media (max-width: 640px) {
+    .admin-dialog {
+        justify-content: flex-end;
+    }
+
+    .admin-dialog-content {
+        width: 100%;
+        max-height: 90vh;
+        margin: 0;
+        border-radius: var(--radius-card) var(--radius-card) 0 0;
+    }
+}

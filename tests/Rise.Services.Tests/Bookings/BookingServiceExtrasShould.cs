@@ -183,4 +183,20 @@ public class BookingServiceExtrasShould
         result.ValidationErrors.ShouldHaveSingleItem().ErrorMessage.ShouldBe("Breakfast is already included in the selected rate.");
         (await seed.DbContext.BillLines.CountAsync()).ShouldBe(0);
     }
+
+    // the admin bill shows the booked extras as extra services, not as free lines, and refuses to add them a 2nd time
+    [Fact]
+    public async Task LinkTheBookedExtrasToTheCatalogue()
+    {
+        // arrange
+        var seed = await SeedAsync(nameof(LinkTheBookedExtrasToTheCatalogue));
+        await using var _ = seed.DbContext;
+
+        // act
+        await seed.Service.CreateAsync(Request(seed, (seed.BreakfastId, 3), (seed.WineId, 2)));
+
+        // assert
+        var lines = await seed.DbContext.BillLines.OrderBy(x => x.Id).ToListAsync();
+        lines.Select(x => x.ExtraServiceId).ShouldBe([seed.BreakfastId, seed.WineId]);
+    }
 }

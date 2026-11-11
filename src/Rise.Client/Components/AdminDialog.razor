@@ -1,0 +1,7 @@
+@* centered popup around an admin form, a bottom sheet on phones, the page stays behind it *@
+<div class="modal is-active admin-dialog" role="dialog" aria-modal="true" aria-labelledby="@LabelledBy">
+    <div class="modal-background" @onclick="OnClose"></div>
+    <div class="modal-content admin-dialog-content">
+        @ChildContent
+    </div>
+</div>

@@ -228,7 +228,8 @@ public sealed class BookingService(
                 DescribeExtra(extra, quantity, request.Adults),
                 ExtraServicePricing.Units(cadence, extra.IsPerPerson, quantity, request.Adults),
                 unitPrice,
-                vatPercentage);
+                vatPercentage,
+                extra.Id);
         }
 
         // guest and booking are saved together, one SaveChanges is atomic

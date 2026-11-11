@@ -354,3 +354,25 @@
     color: #1e40af;
     font-weight: 500;
 }
+
+/* ! one text size in the rate forms, labels and help texts only differ by their grey color */
+.rate-create-panel {
+    font-size: 0.875rem;
+}
+
+.rate-create-field,
+.rate-included-services .rate-field-label {
+    color: var(--color-text-muted);
+    font-size: inherit;
+    font-weight: 500;
+}
+
+.rate-refundable,
+.rate-service-checkbox,
+.rate-service-price,
+.rate-create-panel .rate-muted,
+.rate-create-panel ::deep .drp-value,
+.rate-create-panel ::deep .drp-label,
+.rate-create-panel ::deep .button {
+    font-size: inherit;
+}
