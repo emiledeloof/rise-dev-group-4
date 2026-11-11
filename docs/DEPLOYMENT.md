@@ -68,12 +68,20 @@ docker compose -f docker-compose.local.yml down -v   # stop and delete the test 
 
 ## How the pipeline works
 
-Production is deployed by the GitHub Actions workflow `.github/workflows/deploy.yaml`. **Only a version tag deploys**; merging into a branch never does.
+Production is deployed by the GitHub Actions workflow `.github/workflows/uat.yaml`. **Only a version tag deploys**; merging into a branch never does.
 
 | Event | What runs |
 | --- | --- |
-| PR to `main`, push to `main` or `release` | `ci`: restore + CVE audit, `dotnet format --verify-no-changes`, Release build with `--warnaserror`, tests |
-| Push of a tag `vX.Y.Z` | `ci` → `build` (Docker image `emiledeloofhg/devops:X.Y.Z` + `:latest`, pushed to Docker Hub) → `deploy` (prod server pulls the image and restarts the `rise-server-prod` container) |
+| PR to `main` | `ci`: restore + CVE audit, `dotnet format --verify-no-changes`, Release build with `--warnaserror`, tests |
+| Push to `main` | `staging`: image `gussderuss/rise-staging`, rollout in the `staging` namespace |
+| Push of a tag `vX.Y.Z` | `build` (image `emiledeloofhg/devops:X.Y.Z` + `:latest` to Docker Hub) → `backup` (database backup on the DB server) → `update-manifest` and `deploy` (see below) |
+
+Production is moving from the prod VM to Kubernetes. During the migration a release goes to both:
+
+- **Kubernetes** (`update-manifest`): the pipeline sets `newTag: "X.Y.Z"` in `.config/overlays/production/kustomization.yaml` and commits it to `release` as `ci: deploy X.Y.Z to production`. Argo CD (application `rise-production`) syncs `release` and does a rolling update: new pods must pass their readiness check before old ones are removed.
+- **Prod VM** (`deploy`): the prod server pulls the image and restarts the `rise-server-prod` container. This job is removed after the cutover.
+
+Because `update-manifest` commits to `release`, run `git pull` before working on `release` locally.
 
 The workflow file of the **tagged commit** is used, so pipeline changes must be on `main` before you release.
 
@@ -109,5 +117,6 @@ In the repository's **Actions** tab, open the run for the tag. `ci`, `Build imag
 ## B.4 When something goes wrong
 
 - **Don't move or reuse a published tag.** Fix the problem on `main`, test it again with Part A, then release with the next patch version (e.g. `v1.0.2`).
-- **Roll back**: in the Actions tab, open the run of the last working tag and click **Re-run all jobs**. This builds and deploys that version again.
+- **Roll back (Kubernetes)**: revert the `ci: deploy X.Y.Z to production` commit on `release` (`git revert <sha>` in a PR to `release`). Argo CD rolls back to the previous image. Database migrations are not rolled back; restore the pre-deploy backup if a migration broke the data.
+- **Roll back (prod VM, until the cutover)**: in the Actions tab, open the run of the last working tag and click **Re-run all jobs**. This builds and deploys that version again.
 - **Pipeline or server problems** (runners, Docker Hub, `/opt/rise/.env` on the prod server): contact the ops team.

@@ -2,6 +2,7 @@ using System.Globalization;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
+using Rise.Services.Pricing;
 using Rise.Shared.Billing;
 
 namespace Rise.Services.Billing;
@@ -16,8 +17,17 @@ public static class BillPdf
     static BillPdf() => QuestPDF.Settings.License = LicenseType.Community;
 
     /// <summary>creates the pdf of the bill, returns the bytes of the file</summary>
-    public static byte[] Create(BillingDto.Bill bill, bool isDuplicate = false)
+    /// <param name="bill">the bill to print</param>
+    /// <param name="withVatDetails">
+    /// true shows the VAT pct of each line and the VAT per pct,
+    /// false shows every price without VAT and no VAT at all,
+    /// ignored while VAT is switched off in the settings
+    /// </param>
+    /// <param name="isDuplicate">true adds the duplicate mark in the header</param>
+    public static byte[] Create(BillingDto.Bill bill, bool withVatDetails, bool isDuplicate = false)
     {
+        withVatDetails = ShowsVatDetails(bill, withVatDetails);
+
         return Document.Create(document => document.Page(page =>
         {
             page.Size(PageSizes.A4);
@@ -25,7 +35,7 @@ public static class BillPdf
             page.DefaultTextStyle(text => text.FontSize(10));
 
             page.Header().Element(header => ComposeHeader(header, bill, isDuplicate));
-            page.Content().PaddingVertical(20).Element(content => ComposeContent(content, bill));
+            page.Content().PaddingVertical(20).Element(content => ComposeContent(content, bill, withVatDetails));
             page.Footer().AlignCenter().Text(text =>
             {
                 text.CurrentPageNumber();
@@ -42,7 +52,8 @@ public static class BillPdf
         if (!bill.IsSettled)
             return Result.Conflict($"Booking {bill.BookingNumber} is not settled yet, only a settled bill can be printed as a duplicate.");
 
-        return Result.Success(Create(bill, isDuplicate: true));
+        // * same default as the pdf endpoint without ?withVat, the vat setting decides
+        return Result.Success(Create(bill, bill.IsVatEnabled, isDuplicate: true));
     }
 
     private static void ComposeHeader(IContainer container, BillingDto.Bill bill, bool isDuplicate)
@@ -70,7 +81,7 @@ public static class BillPdf
         });
     }
 
-    private static void ComposeContent(IContainer container, BillingDto.Bill bill)
+    private static void ComposeContent(IContainer container, BillingDto.Bill bill, bool withVatDetails)
     {
         container.Column(column =>
         {
@@ -85,19 +96,21 @@ public static class BillPdf
                     columns.RelativeColumn(2);
                     columns.RelativeColumn();
                     columns.RelativeColumn();
-                    columns.RelativeColumn();
+                    if (withVatDetails)
+                        columns.RelativeColumn();
                     columns.RelativeColumn();
                 });
 
-                HeaderRow(table, "Room", "Rate", "Nights", "Per night", "VAT", "Total");
+                HeaderRow(table, withVatDetails, "Room", "Rate", "Nights", "Per night", "Total");
                 foreach (var line in bill.Accommodation)
                 {
                     Cell(table, $"{line.RoomNumber} {line.RoomName}");
                     Cell(table, line.RateName);
                     Cell(table, line.Nights.ToString(CultureInfo.InvariantCulture), alignRight: true);
-                    Cell(table, Euro(line.PricePerNight), alignRight: true);
-                    Cell(table, Percent(line.VatPercentage), alignRight: true);
-                    Cell(table, Euro(line.Total), alignRight: true);
+                    Cell(table, Euro(Amount(line.PricePerNight, line.VatPercentage, withVatDetails)), alignRight: true);
+                    if (withVatDetails)
+                        Cell(table, Percent(line.VatPercentage), alignRight: true);
+                    Cell(table, Euro(Amount(line.Total, line.VatPercentage, withVatDetails)), alignRight: true);
                 }
             });
 
@@ -111,38 +124,66 @@ public static class BillPdf
                         columns.RelativeColumn(5);
                         columns.RelativeColumn();
                         columns.RelativeColumn();
-                        columns.RelativeColumn();
+                        if (withVatDetails)
+                            columns.RelativeColumn();
                         columns.RelativeColumn();
                     });
 
-                    HeaderRow(table, "Description", "Qty", "Unit price", "VAT", "Total");
+                    HeaderRow(table, withVatDetails, "Description", "Qty", "Unit price", "Total");
                     foreach (var line in bill.OtherServices)
                     {
                         Cell(table, line.Description);
                         Cell(table, line.Quantity.ToString(CultureInfo.InvariantCulture), alignRight: true);
-                        Cell(table, Euro(line.UnitPrice), alignRight: true);
-                        Cell(table, Percent(line.VatPercentage), alignRight: true);
-                        Cell(table, Euro(line.Total), alignRight: true);
+                        Cell(table, Euro(Amount(line.UnitPrice, line.VatPercentage, withVatDetails)), alignRight: true);
+                        if (withVatDetails)
+                            Cell(table, Percent(line.VatPercentage), alignRight: true);
+                        Cell(table, Euro(Amount(line.Total, line.VatPercentage, withVatDetails)), alignRight: true);
                     }
                 });
             }
 
-            column.Item().AlignRight().Width(250).Element(totals => ComposeTotals(totals, bill));
+            column.Item().AlignRight().Width(250).Element(totals => ComposeTotals(totals, bill, withVatDetails));
         });
     }
 
-    private static void ComposeTotals(IContainer container, BillingDto.Bill bill)
+    private static void ComposeTotals(IContainer container, BillingDto.Bill bill, bool withVatDetails)
     {
         container.Column(column =>
         {
-            TotalLine(column, "Net amount", bill.NetAmount);
-            // * one line per vat pct, same groups as the bill page
-            foreach (var group in bill.VatGroups.Where(g => g.VatAmount != 0))
-                TotalLine(column, $"VAT {Percent(group.VatPercentage)}", group.VatAmount);
-            TotalLine(column, "Total", bill.Total, isBold: true);
+            if (withVatDetails)
+            {
+                TotalLine(column, "Net amount", bill.NetAmount);
+                // * one line per vat pct, same groups as the bill page
+                foreach (var group in bill.VatGroups.Where(g => g.VatAmount != 0))
+                    TotalLine(column, $"VAT {Percent(group.VatPercentage)}", group.VatAmount);
+                TotalLine(column, "Total", bill.Total, isBold: true);
+            }
+            else
+            {
+                TotalLine(column, "Total (excl. VAT)", bill.NetAmount, isBold: true);
+            }
+
+            // ! paid and balance due are the real money, they never leave the VAT out
             TotalLine(column, "Paid", bill.PaidAmount);
             TotalLine(column, "Balance due", bill.OutstandingBalance, isBold: true);
         });
+    }
+
+    /// <summary>
+    /// whether the pdf shows the VAT details, never while VAT is switched off in the settings
+    /// </summary>
+    public static bool ShowsVatDetails(BillingDto.Bill bill, bool withVatDetails)
+        => withVatDetails && bill.IsVatEnabled;
+
+    /// <summary>the price as on the bill page, or without its VAT when the VAT details are left out</summary>
+    private static decimal Amount(decimal grossAmount, decimal vatPercentage, bool withVatDetails)
+        => withVatDetails ? grossAmount : PriceCalculator.ExclusiveOfVat(grossAmount, vatPercentage);
+
+    /// <summary>the titles of a table, the VAT column goes just before the last one (the total)</summary>
+    private static void HeaderRow(TableDescriptor table, bool withVatDetails, params string[] titles)
+    {
+        string[] columns = withVatDetails ? [.. titles[..^1], "VAT", titles[^1]] : titles;
+        HeaderRow(table, columns);
     }
 
     private static void HeaderRow(TableDescriptor table, params string[] titles)
