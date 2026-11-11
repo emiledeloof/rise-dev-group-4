@@ -78,10 +78,8 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
     /// </summary>
     public async Task<Result<BillingDto.Bill>> AddExtraServiceAsync(BillingRequest.AddExtraService request, CancellationToken ctx = default)
     {
-        // ! the rooms are needed, IsCancelled is derived from them, the lines to see if the extra is already on the bill
-        var booking = await dbContext.Bookings
-            .Include(x => x.Rooms)
-            .Include(x => x.BillLines)
+        // ! the whole bill is loaded: the lines to see if the extra is already on it, the rest to return the bill without a second query
+        var booking = await BookingsWithBill()
             .SingleOrDefaultAsync(x => x.Id == request.BookingId && !x.IsDeleted, ctx);
 
         if (booking is null)
@@ -144,7 +142,10 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
             extra.Id);
         await dbContext.SaveChangesAsync(ctx);
 
-        return await GetBillAsync(booking.Id, ctx);
+        // the booking already holds the new line, so the bill is built from it instead of loading it again
+        var bill = ToBill(booking);
+        bill.IsVatEnabled = settings.IsVatEnabled;
+        return Result.Success(bill);
     }
 
     // eg "Breakfast · 3 nights × 2 guests", same text as the guest extras of the booking flow
