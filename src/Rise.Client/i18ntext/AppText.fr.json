@@ -217,7 +217,7 @@
   "PaymentFailedStep3": "Si le problème persiste, contactez votre banque ou notre équipe pour obtenir de l'aide.",
   "RetryPayment": "Réessayer le paiement",
   "ContactUs": "Nous contacter",
-  "StartingPayment": "Initialisation du paiement..."
+  "StartingPayment": "Initialisation du paiement...",
   "StepRoomAndRate": "Chambre et tarif",
   "StepDetailsAndPayment": "Coordonnées et paiement",
   "BookingSteps": "Étapes de la réservation",
