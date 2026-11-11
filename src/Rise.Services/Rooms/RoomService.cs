@@ -90,7 +90,15 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
                         PartialRefundPercent = x.PartialRefundPercent,
                         MinNights = x.MinNights,
                         StartDate = x.StartDate,
-                        EndDate = x.EndDate
+                        EndDate = x.EndDate,
+                        IncludedServices = x.IncludedServices
+                            .Where(s => !s.IsDeleted && s.IsActive)
+                            .Select(s => new RateDto.IncludedService
+                            {
+                                Id = s.Id,
+                                Name = s.Name,
+                                Price = s.Price
+                            }).ToList()
                     }).ToList()
             })
             .ToListAsync(ctx);
