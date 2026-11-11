@@ -2,8 +2,7 @@ namespace Rise.Domain.Bookings;
 
 /// <summary>
 /// A free line on the bill of a <see cref="Booking"/> for something the guest used, eg minibar or an excursion,
-/// created via <see cref="Booking.AddBillLine"/>. A free line the admin types in, or an extra service of the catalogue
-/// with its name and price copied at the time it was added, see <see cref="ExtraServiceId"/>.
+/// created via <see cref="Booking.AddBillLine"/>. Not linked to a service catalogue, the admin types it in.
 /// </summary>
 public class BillLine : Entity
 {
@@ -26,22 +25,15 @@ public class BillLine : Entity
     public decimal Total => Quantity * UnitPrice;
 
     /// <summary>
-    /// The extra service of the catalogue this line was made from, null for a free line like minibar.
-    /// Only tells them apart on the bill, the line keeps its own copy of the description and price.
-    /// </summary>
-    public int? ExtraServiceId { get; private set; }
-
-    /// <summary>
     /// Entity Framework Core Constructor
     /// </summary>
     private BillLine()
     {
     }
 
-    internal BillLine(Booking booking, string description, int quantity, decimal unitPrice, decimal vatPercentage, int? extraServiceId = null)
+    internal BillLine(Booking booking, string description, int quantity, decimal unitPrice, decimal vatPercentage)
     {
         Booking = Guard.Against.Null(booking);
-        ExtraServiceId = extraServiceId;
         Update(description, quantity, unitPrice, vatPercentage);
     }
 
