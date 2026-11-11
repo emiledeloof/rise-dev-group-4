@@ -1,5 +1,7 @@
 using Ardalis.Result;
+using Rise.Client.Tests.ExtraServices;
 using Rise.Shared.Billing;
+using Rise.Shared.ExtraServices;
 using Rise.Shared.Identity;
 using Shouldly;
 using Xunit.Abstractions;
@@ -15,6 +17,7 @@ public class BillPrintShould : BunitContext
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IBillingService>(_billingService);
+        Services.AddSingleton<IExtraServiceService>(new FakeExtraServiceService());
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
     }
 
