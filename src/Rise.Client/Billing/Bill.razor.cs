@@ -340,7 +340,11 @@ public partial class Bill
     private void KeepSettled()
     {
         if (!_isUndoingSettlement)
+        {
             _confirmUndoSettlement = false;
+            // the error of a failed undo no longer matches anything once the question is closed
+            _undoSettlementError = null;
+        }
     }
 
     private async Task UndoSettlementAsync()
