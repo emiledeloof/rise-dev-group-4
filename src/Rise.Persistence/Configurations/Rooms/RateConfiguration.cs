@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Rise.Domain.ExtraServices;
 using Rise.Domain.Rooms;
 
 namespace Rise.Persistence.Configurations.Rooms;
@@ -19,5 +20,9 @@ internal class RateConfiguration : EntityConfiguration<Rate>
         builder.Property(x => x.PricePerNight).IsRequired();
         builder.Property(x => x.IsActive).IsRequired().HasDefaultValue(true);
         builder.Property(x => x.Description).HasMaxLength(500);
+
+        builder.HasMany(x => x.IncludedServices)
+            .WithMany()
+            .UsingEntity("RateIncludedServices");
     }
 }

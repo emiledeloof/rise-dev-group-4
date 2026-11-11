@@ -178,6 +178,23 @@ public sealed class BookingService(
                 $"{string.Join(", ", takenNames)} is no longer available for these dates.");
         }
 
+        var closedRoomIds = await dbContext.RoomClosures
+            .Where(d => !d.IsDeleted && d.IsActive
+                     && roomIds.Contains(d.Room.Id)
+                     && d.From < request.CheckOut && d.To >= request.CheckIn)
+            .Select(d => d.Room.Id)
+            .Distinct()
+            .ToListAsync(ctx);
+
+        if (closedRoomIds.Count > 0)
+        {
+            var closedNames = rooms
+                .Where(x => closedRoomIds.Contains(x.Id))
+                .Select(x => x.Name);
+            return Result.Conflict(
+                $"{string.Join(", ", closedNames)} is not available for these dates.");
+        }
+
         var guest = await UpsertGuestAsync(request.Guest, ctx);
         var settings = await dbContext.GeneralSettings
             .AsNoTracking()
@@ -891,9 +908,21 @@ public sealed class BookingService(
             .GroupBy(br => br.RoomId)
             .ToDictionary(g => g.Key, g => g.ToList());
 
+        var closures = await dbContext.RoomClosures
+            .AsNoTracking()
+            .Where(d => !d.IsDeleted && d.IsActive
+                     && d.From < windowEnd && d.To >= request.WindowStart)
+            .Select(d => new { RoomId = d.Room.Id, d.Id, d.From, d.To, d.Reason })
+            .ToListAsync(ctx);
+
+        var closuresByRoom = closures
+            .GroupBy(d => d.RoomId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
         var rows = rooms.Select(r =>
         {
             var roomBookings = bookingsByRoom.TryGetValue(r.Id, out var brs) ? brs : [];
+            var roomClosures = closuresByRoom.TryGetValue(r.Id, out var ds) ? ds : [];
             return new BookingDto.MatrixRow
             {
                 RoomId = r.Id,
@@ -909,6 +938,13 @@ public sealed class BookingService(
                     Status = b.IsBillSettled ? CellStatus.Settled
                         : b.IsPaid ? CellStatus.Occupied
                         : CellStatus.Temporary,
+                }).ToList(),
+                Closures = roomClosures.Select(d => new BookingDto.MatrixClosure
+                {
+                    Id = d.Id,
+                    From = d.From,
+                    To = d.To,
+                    Reason = d.Reason,
                 }).ToList(),
             };
         }).ToList();

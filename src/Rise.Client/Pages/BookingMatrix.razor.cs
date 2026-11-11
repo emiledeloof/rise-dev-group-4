@@ -78,7 +78,8 @@ public partial class BookingMatrix
     public record MatrixCellItem(
         int ColSpan,
         CellStatus Status,
-        BookingDto.MatrixBooking? Booking
+        BookingDto.MatrixBooking? Booking,
+        BookingDto.MatrixClosure? Closure = null
     );
 
     private List<MatrixCellItem> GetRowCells(BookingDto.MatrixRow row)
@@ -95,23 +96,7 @@ public partial class BookingMatrix
                 row.Bookings.FirstOrDefault(b => b.Status is CellStatus.Settled or CellStatus.Occupied && b.CheckIn <= day && b.CheckOut > day)
                 ?? row.Bookings.FirstOrDefault(b => b.Status == CellStatus.Temporary && b.CheckIn <= day && b.CheckOut > day);
 
-            if (booking is null)
-            {
-                // Accumulate consecutive available days (stopping at the next booking)
-                var freeStart = dayIndex;
-                while (dayIndex < WindowDays)
-                {
-                    var nextDay = _windowStart.AddDays(dayIndex);
-                    var hitsBooking = row.Bookings.Any(b =>
-                        b.Status != CellStatus.Available
-                        && b.CheckIn <= nextDay && b.CheckOut > nextDay);
-                    if (hitsBooking)
-                        break;
-                    dayIndex++;
-                }
-                items.Add(new MatrixCellItem(dayIndex - freeStart, CellStatus.Available, null));
-            }
-            else
+            if (booking is not null)
             {
                 // Span until the booking's checkout (clamped to the window)
                 var bookingStart = dayIndex;
@@ -123,6 +108,44 @@ public partial class BookingMatrix
                     dayIndex++;
                 }
                 items.Add(new MatrixCellItem(dayIndex - bookingStart, booking.Status, booking));
+            }
+            else
+            {
+                var closure = row.Closures
+                    .FirstOrDefault(d => d.From <= day && d.To >= day);
+
+                if (closure is not null)
+                {
+                    // Span until closure end (clamped to the window)
+                    var closureStart = dayIndex;
+                    while (dayIndex < WindowDays)
+                    {
+                        var nextDay = _windowStart.AddDays(dayIndex);
+                        if (nextDay > closure.To)
+                            break;
+                        dayIndex++;
+                    }
+                    items.Add(new MatrixCellItem(dayIndex - closureStart, CellStatus.Closed, null, closure));
+                }
+                else
+                {
+                    // Accumulate consecutive available days (stopping at the next booking or closure)
+                    var freeStart = dayIndex;
+                    while (dayIndex < WindowDays)
+                    {
+                        var nextDay = _windowStart.AddDays(dayIndex);
+                        var hitsBooking = row.Bookings.Any(b =>
+                            b.Status != CellStatus.Available
+                            && b.CheckIn <= nextDay && b.CheckOut > nextDay);
+                        var hitsClosure = row.Closures.Any(d =>
+                            d.From <= nextDay && d.To >= nextDay);
+
+                        if (hitsBooking || hitsClosure)
+                            break;
+                        dayIndex++;
+                    }
+                    items.Add(new MatrixCellItem(dayIndex - freeStart, CellStatus.Available, null));
+                }
             }
         }
 

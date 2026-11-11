@@ -261,9 +261,9 @@ public class GuestPickerShould : BunitContext
     }
 
     [Fact]
-    public void KeepRoomsWhenIncreasingAdultsWithinEstateCapacity()
+    public void AutoIncreaseRoomsWhenIncreasingAdultsAboveRoomCapacity()
     {
-        // Arrange: 2 adults and 1 room with Max = 6. Increasing adults to 3 does not force an extra room.
+        // Arrange: 2 adults and 1 room. Increasing adults to 3 smoothly raises rooms to 2 (max 2 guests per room).
         var changedAdults = 0;
         var changedRooms = 0;
         var cut = Render<GuestPicker>(p => p
@@ -281,8 +281,8 @@ public class GuestPickerShould : BunitContext
 
         // Assert
         changedAdults.ShouldBe(3);
-        changedRooms.ShouldBe(0); // room count unchanged
-        cut.FindAll(".gp-notice").ShouldBeEmpty();
+        changedRooms.ShouldBe(2);
+        cut.Find(".gp-notice").TextContent.ShouldContain("Room added (max 2 guests/room)");
     }
 
     [Fact]
@@ -310,9 +310,9 @@ public class GuestPickerShould : BunitContext
     }
 
     [Fact]
-    public void KeepAdultsWhenDecreasingRoomsAboveGuestCount()
+    public void AutoDecreaseAdultsWhenDecreasingRoomsBelowCapacity()
     {
-        // Arrange: 4 adults and 2 rooms. Decreasing rooms to 1 does not force adults down because 4 adults >= 1 room.
+        // Arrange: 4 adults and 2 rooms. Decreasing rooms to 1 smoothly reduces adults to 2 (max 2 guests per room).
         var changedAdults = 0;
         var changedRooms = 0;
         var cut = Render<GuestPicker>(p => p
@@ -330,7 +330,7 @@ public class GuestPickerShould : BunitContext
 
         // Assert
         changedRooms.ShouldBe(1);
-        changedAdults.ShouldBe(0); // adults unchanged
-        cut.FindAll(".gp-notice").ShouldBeEmpty();
+        changedAdults.ShouldBe(2);
+        cut.Find(".gp-notice").TextContent.ShouldContain("Guests adjusted (max 2 guests/room)");
     }
 }

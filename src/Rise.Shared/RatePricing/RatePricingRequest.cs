@@ -38,6 +38,12 @@ public static partial class RatePricingRequest
         public int PartialRefundPercent { get; set; }
 
         /// <summary>
+        /// IDs of extra services included in this rate package.
+        /// null means "don't touch included services", empty means "clear them".
+        /// </summary>
+        public IEnumerable<int>? IncludedServiceIds { get; set; }
+
+        /// <summary>
         /// rules checked on the client for feedback, then again on the server by fastendpoints
         /// </summary>
         public class Validator : AbstractValidator<Edit>

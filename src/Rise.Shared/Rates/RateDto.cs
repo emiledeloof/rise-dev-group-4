@@ -6,6 +6,16 @@ namespace Rise.Shared.Rooms;
 public static class RateDto
 {
     /// <summary>
+    /// An extra service included in a rate package.
+    /// </summary>
+    public class IncludedService
+    {
+        public required int Id { get; set; }
+        public required string Name { get; set; }
+        public decimal Price { get; set; }
+    }
+
+    /// <summary>
     /// one rate of a free room, eg non-refundable, with its price for the searched stay
     /// </summary>
     public class Available
@@ -47,6 +57,11 @@ public static class RateDto
         // Null start/end dates mean the rate has no lower/upper availability bound.
         public DateOnly? StartDate { get; set; }
         public DateOnly? EndDate { get; set; }
+
+        /// <summary>
+        /// Extra services included in this rate package.
+        /// </summary>
+        public IEnumerable<IncludedService> IncludedServices { get; set; } = [];
     }
 
     /// <summary>
@@ -78,5 +93,10 @@ public static class RateDto
         // Null start/end dates mean the rate has no lower/upper availability bound.
         public DateOnly? StartDate { get; set; }
         public DateOnly? EndDate { get; set; }
+
+        /// <summary>
+        /// Extra services included in this rate package.
+        /// </summary>
+        public IEnumerable<IncludedService> IncludedServices { get; set; } = [];
     }
 }

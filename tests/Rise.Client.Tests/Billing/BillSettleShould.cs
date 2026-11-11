@@ -88,6 +88,56 @@ public class BillSettleShould : BunitContext
     }
 
     [Fact]
+    public void ReopenASettledBillAfterConfirming()
+    {
+        _billingService.BillAnswer = Result.Success(TestBills.Settled());
+        var cut = RenderPage();
+
+        cut.Find(".bill-undo-settlement").Click();
+        cut.FindAll(".bill-undo-settlement-confirm button").Last().Click();
+
+        _billingService.UndoSettlementRequests.ShouldHaveSingleItem().BookingId.ShouldBe(7);
+        cut.FindAll(".bill-settled-banner").ShouldBeEmpty();
+        cut.Find(".bill-settle").ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void KeepTheBillSettledWhenTheAdminChangesTheirMind()
+    {
+        _billingService.BillAnswer = Result.Success(TestBills.Settled());
+        var cut = RenderPage();
+
+        cut.Find(".bill-undo-settlement").Click();
+        cut.FindAll(".bill-undo-settlement-confirm button").First().Click();
+
+        _billingService.UndoSettlementRequests.ShouldBeEmpty();
+        cut.Find(".bill-settled-banner").ShouldNotBeNull();
+        cut.FindAll(".bill-undo-settlement-confirm").ShouldBeEmpty();
+        cut.Find(".bill-undo-settlement").ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void ShowWhyTheServerRefusedToUndoTheSettlement()
+    {
+        _billingService.BillAnswer = Result.Success(TestBills.Settled());
+        _billingService.ChangeAnswer = Result.Conflict("Booking 20261004-SVM-000007 is not settled, there is no settlement to undo.");
+        var cut = RenderPage();
+
+        cut.Find(".bill-undo-settlement").Click();
+        cut.FindAll(".bill-undo-settlement-confirm button").Last().Click();
+
+        cut.Find(".bill-undo-settlement-error").TextContent.ShouldContain("there is no settlement to undo");
+    }
+
+    [Fact]
+    public void ShowNoUndoForAnOpenBill()
+    {
+        var cut = RenderPage();
+
+        cut.FindAll(".bill-undo-settlement").ShouldBeEmpty();
+    }
+
+    [Fact]
     public void LinkToTheDuplicateOfASettledBill()
     {
         _billingService.BillAnswer = Result.Success(TestBills.Settled());
