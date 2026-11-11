@@ -23,6 +23,8 @@ using Toolbelt.Blazor.I18nText;
 using Toolbelt.Blazor.Extensions.DependencyInjection;
 using Rise.Client.RoomTypes;
 using Rise.Shared.RoomTypes;
+using Rise.Client.ExtraServices;
+using Rise.Shared.ExtraServices;
 using Rise.Client.PromotionCodes;
 using Rise.Shared.PromotionCodes;
 using Rise.Shared.Amenities;
@@ -106,6 +108,12 @@ try
 
     // the rate pricing endpoints need the admin role, so send the auth cookie along
     builder.Services.AddHttpClient<IRatePricingService, RatePricingService>(client =>
+    {
+        client.BaseAddress = backendUrl;
+    }).AddHttpMessageHandler<CookieHandler>();
+
+    // the extra service endpoints need the admin role, so send the auth cookie along
+    builder.Services.AddHttpClient<IExtraServiceService, ExtraServiceService>(client =>
     {
         client.BaseAddress = backendUrl;
     }).AddHttpMessageHandler<CookieHandler>();
