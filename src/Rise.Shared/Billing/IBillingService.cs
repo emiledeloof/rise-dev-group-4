@@ -13,11 +13,6 @@ public interface IBillingService
     /// </summary>
     Task<Result<BillingDto.Bill>> AddLineAsync(BillingRequest.AddLine request, CancellationToken ctx = default);
 
-    /// <summary>
-    /// Adds an extra service of the catalogue, it must be active, fit the stay and not be on the bill yet.
-    /// </summary>
-    Task<Result<BillingDto.Bill>> AddExtraServiceAsync(BillingRequest.AddExtraService request, CancellationToken ctx = default);
-
     Task<Result<BillingDto.Bill>> EditLineAsync(BillingRequest.EditLine request, CancellationToken ctx = default);
 
     Task<Result<BillingDto.Bill>> DeleteLineAsync(BillingRequest.DeleteLine request, CancellationToken ctx = default);

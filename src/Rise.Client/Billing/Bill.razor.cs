@@ -1,13 +1,12 @@
 using Microsoft.AspNetCore.Components;
 using Rise.Client.Common;
 using Rise.Shared.Billing;
-using Rise.Shared.ExtraServices;
 
 namespace Rise.Client.Billing;
 
 /// <summary>
 /// admin final bill of a booking, what the guest used, what is paid and what is still open
-/// the admin can add, change and delete free lines like minibar here, and add extra services of the catalogue like breakfast
+/// the admin can add, change and delete free lines like minibar here
 /// </summary>
 public partial class Bill
 {
@@ -26,8 +25,6 @@ public partial class Bill
     private string BackLabel => CameFromInvoices ? "Invoices" : "Booking";
 
     [Inject] public required IBillingService BillingService { get; set; }
-
-    [Inject] public required IExtraServiceService ExtraServiceService { get; set; }
 
     // bill from the api, null while loading or when it could not be loaded
     private BillingDto.Bill? _bill;
@@ -52,31 +49,6 @@ public partial class Bill
 
     // why the server refused the delete, shown under the line
     private string? _deleteError;
-
-    // form of the extra service sheet, the sheet is open while it is set
-    private BillingRequest.AddExtraService? _extraForm;
-
-    // the active extra services of the catalogue, loaded the 1st time the sheet opens, null while loading or when it failed
-    private List<ExtraServiceDto.Index>? _catalogue;
-
-    private bool _isSavingExtra;
-
-    // why the catalogue could not be loaded or the server refused the extra, shown in the sheet
-    private string? _extraError;
-
-    private ExtraServiceDto.Index? SelectedExtra => _catalogue?.FirstOrDefault(x => x.Id == _extraForm?.ExtraServiceId);
-
-    // same rule as the server and the booking flow, eg breakfast at most once per night
-    private int MaxQuantity => SelectedExtra is { } extra
-        ? ExtraServicePricing.MaxQuantity(extra.Cadence, extra.IsPerPerson, _bill!.Nights, _bill.Adults)
-        : 1;
-
-    private string QuantityLabel => SelectedExtra switch
-    {
-        { Cadence: ChargeCadence.PerNight } => "Nights",
-        { IsPerPerson: true } => "Guests",
-        _ => "Quantity",
-    };
 
     // form of the payment sheet, the sheet is open while it is set
     private BillingRequest.RecordPayment? _paymentForm;
@@ -132,7 +104,6 @@ public partial class Bill
         _errorMessage = null;
         _lineForm = null;
         _confirmDeleteId = null;
-        _extraForm = null;
         _paymentForm = null;
         _confirmDeletePaymentId = null;
         _confirmSettle = false;
@@ -204,58 +175,6 @@ public partial class Bill
         _bill = result.Value;
         _lineForm = null;
     }
-
-    private async Task OpenAddExtraAsync()
-    {
-        _extraError = null;
-        _confirmDeleteId = null;
-        _extraForm = new BillingRequest.AddExtraService { BookingId = BookingId };
-
-        if (_catalogue is not null)
-            return;
-
-        var result = await ExtraServiceService.GetIndexAsync(onlyActive: true);
-        if (result.IsSuccess)
-            _catalogue = result.Value.Services.OrderBy(x => x.Name).ToList();
-        else
-            _extraError = "Sorry, the extra services could not be loaded. Please try again later.";
-    }
-
-    private void CloseExtraSheet()
-    {
-        if (!_isSavingExtra)
-            _extraForm = null;
-    }
-
-    // a new pick can have a lower max, eg a per stay extra after breakfast for 3 nights
-    private void ClampQuantity() => _extraForm!.Quantity = Math.Clamp(_extraForm.Quantity, 1, MaxQuantity);
-
-    private async Task SaveExtraAsync()
-    {
-        _isSavingExtra = true;
-        _extraError = null;
-
-        var result = await BillingService.AddExtraServiceAsync(_extraForm!);
-
-        _isSavingExtra = false;
-
-        if (!result.IsSuccess)
-        {
-            _extraError = ErrorOf(result, "Sorry, the extra service could not be added. Please try again later.");
-            return;
-        }
-
-        _bill = result.Value;
-        _extraForm = null;
-    }
-
-    private static string CadenceText(ExtraServiceDto.Index extra) => (extra.Cadence, extra.IsPerPerson) switch
-    {
-        (ChargeCadence.PerNight, true) => "per person per night",
-        (ChargeCadence.PerNight, false) => "per night",
-        (_, true) => "per person",
-        _ => "per stay",
-    };
 
     private void AskDelete(int lineId)
     {

@@ -25,12 +25,6 @@ public class BillingService(HttpClient httpClient) : IBillingService
         return await ReadAsync(response, ctx);
     }
 
-    public async Task<Result<BillingDto.Bill>> AddExtraServiceAsync(BillingRequest.AddExtraService request, CancellationToken ctx = default)
-    {
-        var response = await httpClient.PostAsJsonAsync($"/api/bookings/{request.BookingId}/bill/extra-services", request, ctx);
-        return await ReadAsync(response, ctx);
-    }
-
     public async Task<Result<BillingDto.Bill>> DeleteLineAsync(BillingRequest.DeleteLine request, CancellationToken ctx = default)
     {
         var response = await httpClient.DeleteAsync($"/api/bookings/{request.BookingId}/bill/lines/{request.LineId}", ctx);
