@@ -77,6 +77,10 @@ public class BookingDraft
         Rooms = rooms.ToList();
     }
 
+    /// <summary>true when the extra is already in the rate of every picked room, the guest would pay it twice</summary>
+    public bool IsIncludedInEveryRoom(int extraServiceId)
+        => Rooms.Count > 0 && Rooms.All(r => r.IncludedServiceIds?.Contains(extraServiceId) == true);
+
     /// <summary>
     /// stores the picked extras, called by the continue btn of the extras page
     /// </summary>
@@ -139,6 +143,7 @@ public record DraftExtra(int ExtraServiceId, string Label, int Quantity, decimal
 /// one picked room of the draft with the rate the guest chose
 /// TotalPrice is what the guest pays (incl. VAT when enabled)
 /// TotalPriceExclVat comes from the server for information only, null when VAT is disabled or 0
+/// IncludedServiceIds are the extras already in the rate, eg breakfast in a bed and breakfast package
 /// </summary>
 public record DraftRoom(
     int RoomId,
@@ -149,4 +154,5 @@ public record DraftRoom(
     decimal PricePerNight,
     decimal TotalPrice,
     string CancellationText,
-    decimal? TotalPriceExclVat = null);
+    decimal? TotalPriceExclVat = null,
+    IReadOnlyList<int>? IncludedServiceIds = null);

@@ -629,4 +629,26 @@ public class RatesPageShould : BunitContext
         cut.FindAll(".rate-create-fields")[0].QuerySelectorAll("input")[2].Change("Flexible cancellation");
         cut.Find(".rate-create-fields select").Change("Deluxe Room");
     }
+
+    // the form opens in a popup in the middle of the screen, a long list of rates no longer hides it
+    [Fact]
+    public void OpenTheCreateFormInAPopup()
+    {
+        var cut = Render<Rates>();
+
+        cut.Find("button").Click();
+
+        cut.Find(".admin-dialog .rate-create-panel").ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void CloseThePopupWhenClickingNextToIt()
+    {
+        var cut = Render<Rates>();
+        cut.Find("button").Click();
+
+        cut.Find(".admin-dialog .modal-background").Click();
+
+        cut.FindAll(".admin-dialog").ShouldBeEmpty();
+    }
 }

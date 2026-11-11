@@ -76,6 +76,45 @@
     gap: 0.15rem;
 }
 
+/* small muted title above each group of links, a button that folds the group */
+.admin-nav-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    margin: 0.9rem 0 0.2rem;
+    padding: 0.2rem 0.6rem;
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+
+.admin-nav-title:hover {
+    background: var(--color-bg);
+    color: var(--color-primary-dark);
+}
+
+/* the arrow points down when open, right when folded */
+.admin-nav-chevron {
+    font-size: 0.6rem;
+    transition: transform 0.15s ease;
+}
+
+.admin-nav-title[aria-expanded="false"] .admin-nav-chevron {
+    transform: rotate(-90deg);
+}
+
+.admin-nav-title:first-child {
+    margin-top: 0;
+}
+
 ::deep .admin-sidebar nav a {
     padding: 0.5rem 0.6rem;
     border-radius: var(--radius);
@@ -114,6 +153,11 @@
     .admin-sidebar nav {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    /* the titles take the full row, the links of the group stay 2 by 2 under it */
+    .admin-nav-title {
+        grid-column: 1 / -1;
     }
 
     /* no empty space to push it down on phones, just under the menu */

@@ -232,5 +232,18 @@
   "Fewer": "Meno",
   "More": "Più",
   "BackToExtras": "Torna agli extra",
-  "NoExtrasChosen": "Nessun extra aggiunto"
+  "NoExtrasChosen": "Nessun extra aggiunto",
+  "Select": "Seleziona",
+  "Remove": "Rimuovi",
+  "PlaceholderFirstName": "es. Marco",
+  "PlaceholderLastName": "es. Rossi",
+  "PlaceholderEmail": "es. marco.rossi@example.com",
+  "PlaceholderPhone": "es. +39 312 345 6789",
+  "PlaceholderAddressLine1": "Via e numero civico",
+  "PlaceholderAddressLine2": "Appartamento, scala, interno, ecc.",
+  "PlaceholderCountry": "es. Belgio",
+  "NoRoomDescription": "Non è ancora disponibile una descrizione per questa camera.",
+  "NoRoomDetails": "I dettagli della camera non sono ancora disponibili.",
+  "NoRoomPolicies": "Non sono ancora disponibili informazioni su animali o culle per questa camera.",
+  "NoRoomPhotos": "Non sono ancora disponibili foto di questa camera."
 }

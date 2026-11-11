@@ -163,4 +163,40 @@ public class BookingServiceExtrasShould
         extra.Total.ShouldBe(49.50m);
         extra.IncludesVat.ShouldBeTrue();
     }
+
+    [Fact]
+    public async Task RefuseAnExtraAlreadyIncludedInTheRate()
+    {
+        // arrange, the rate becomes a bed and breakfast package
+        var seed = await SeedAsync(nameof(RefuseAnExtraAlreadyIncludedInTheRate));
+        await using var _ = seed.DbContext;
+        var room = await seed.DbContext.Rooms.Include(x => x.Rates).ThenInclude(x => x.IncludedServices).SingleAsync(x => x.Id == seed.RoomId);
+        var breakfast = await seed.DbContext.ExtraServices.SingleAsync(x => x.Id == seed.BreakfastId);
+        room.Rates.Single(x => x.Id == seed.RateId).AddIncludedService(breakfast);
+        await seed.DbContext.SaveChangesAsync();
+
+        // act
+        var result = await seed.Service.CreateAsync(Request(seed, (seed.BreakfastId, 3)));
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        result.ValidationErrors.ShouldHaveSingleItem().ErrorMessage.ShouldBe("Breakfast is already included in the selected rate.");
+        (await seed.DbContext.BillLines.CountAsync()).ShouldBe(0);
+    }
+
+    // the admin bill shows the booked extras as extra services, not as free lines, and refuses to add them a 2nd time
+    [Fact]
+    public async Task LinkTheBookedExtrasToTheCatalogue()
+    {
+        // arrange
+        var seed = await SeedAsync(nameof(LinkTheBookedExtrasToTheCatalogue));
+        await using var _ = seed.DbContext;
+
+        // act
+        await seed.Service.CreateAsync(Request(seed, (seed.BreakfastId, 3), (seed.WineId, 2)));
+
+        // assert
+        var lines = await seed.DbContext.BillLines.OrderBy(x => x.Id).ToListAsync();
+        lines.Select(x => x.ExtraServiceId).ShouldBe([seed.BreakfastId, seed.WineId]);
+    }
 }

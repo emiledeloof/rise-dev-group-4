@@ -207,7 +207,13 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
             })
             .ToListAsync(ctx);
 
-        if (activeRooms.Count < reqRooms)
+        // ! when even the biggest rooms together can't fit the guests, no period will ever work, skip the day by day scan
+        var bestCapacity = activeRooms
+            .Select(r => r.MaxGuests)
+            .OrderDescending()
+            .Take(reqRooms)
+            .Sum();
+        if (activeRooms.Count < reqRooms || bestCapacity < reqAdults)
             return [];
 
         // start searching forward from the day after the requested checkIn, or tomorrow if requested was in the past

@@ -7,18 +7,42 @@
             <img class="admin-brand-emblem" src="images/logo/emblem.png" alt="" />
             <img class="admin-brand-name" src="images/logo/la-vigna-di-maria.png" alt="Stazzu La Vigna di Maria" />
         </a>
+        @* the links are grouped by theme, each group folds with a click on its title *@
         <nav aria-label="Admin navigation">
-            <NavLink href="/admin" Match="NavLinkMatch.All">Booking matrix</NavLink>
-            @* also active on a booking detail, eg /admin/bookings/3, the layout re-renders on every navigation *@
-            <NavLink href="/admin/booking-list" class="@(IsBookingDetail ? "active" : null)">Bookings</NavLink>
-            <NavLink href="/admin/invoice-list">Invoices</NavLink>
-            <NavLink href="/admin/room-types">Room types</NavLink>
-            <NavLink href="/admin/amenities">Amenities</NavLink>
-            <NavLink href="/admin/rooms">Rooms</NavLink>
-            <NavLink href="/admin/room-closures">Closures</NavLink>
-            <NavLink href="/admin/rates">Rates</NavLink>
-            <NavLink href="/admin/extra-services">Extra services</NavLink>
-            <NavLink href="/admin/promotion-codes">Promotion codes</NavLink>
+            <button type="button" class="admin-nav-title" aria-expanded="@(IsCollapsed("reservations") ? "false" : "true")" @onclick='() => Toggle("reservations")'>
+                Reservations
+                <i class="fas fa-chevron-down admin-nav-chevron" aria-hidden="true"></i>
+            </button>
+            @if (!IsCollapsed("reservations"))
+            {
+                <NavLink href="/admin" Match="NavLinkMatch.All">Booking matrix</NavLink>
+                @* also active on a booking detail, eg /admin/bookings/3, the layout re-renders on every navigation *@
+                <NavLink href="/admin/booking-list" class="@(IsBookingDetail ? "active" : null)">Bookings</NavLink>
+                <NavLink href="/admin/invoice-list">Invoices</NavLink>
+            }
+
+            <button type="button" class="admin-nav-title" aria-expanded="@(IsCollapsed("accommodation") ? "false" : "true")" @onclick='() => Toggle("accommodation")'>
+                Accommodation
+                <i class="fas fa-chevron-down admin-nav-chevron" aria-hidden="true"></i>
+            </button>
+            @if (!IsCollapsed("accommodation"))
+            {
+                <NavLink href="/admin/rooms">Rooms</NavLink>
+                <NavLink href="/admin/room-types">Room types</NavLink>
+                <NavLink href="/admin/amenities">Amenities</NavLink>
+                <NavLink href="/admin/room-closures">Closures</NavLink>
+            }
+
+            <button type="button" class="admin-nav-title" aria-expanded="@(IsCollapsed("pricing") ? "false" : "true")" @onclick='() => Toggle("pricing")'>
+                Pricing
+                <i class="fas fa-chevron-down admin-nav-chevron" aria-hidden="true"></i>
+            </button>
+            @if (!IsCollapsed("pricing"))
+            {
+                <NavLink href="/admin/rates">Rates</NavLink>
+                <NavLink href="/admin/extra-services">Extra services</NavLink>
+                <NavLink href="/admin/promotion-codes">Promotion codes</NavLink>
+            }
         </nav>
 
         @* back to the guest side of the site, at the bottom of the sidebar *@
@@ -39,6 +63,17 @@
 </div>
 
 @code {
+    // groups folded by the admin, the layout stays alive between admin pages so the choice is kept while browsing
+    private readonly HashSet<string> _collapsedGroups = [];
+
+    private bool IsCollapsed(string group) => _collapsedGroups.Contains(group);
+
+    private void Toggle(string group)
+    {
+        if (!_collapsedGroups.Remove(group))
+            _collapsedGroups.Add(group);
+    }
+
     private bool IsBookingDetail =>
         Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("admin/bookings/", StringComparison.OrdinalIgnoreCase);
 }

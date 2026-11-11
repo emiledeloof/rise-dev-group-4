@@ -16,6 +16,14 @@
                 <div class="matrix-window-box">@WindowLabel</div>
                 <button class="matrix-nav-btn" @onclick="NextWindowAsync">›</button>
             </div>
+
+            @* jump straight to a date instead of clicking the arrows week after week *@
+            <div class="matrix-jump">
+                <label class="matrix-jump-label" for="matrix-jump-date">Go to</label>
+                <input id="matrix-jump-date" class="matrix-jump-date" type="date"
+                       value="@_windowStart.AddDays(1).ToString("yyyy-MM-dd")" @onchange="JumpToAsync" />
+                <button class="matrix-today-btn" type="button" @onclick="TodayAsync">Today</button>
+            </div>
             
             @*<div class="matrix-top-actions">
                 <button class="action-btn outline-btn" type="button">Open or close rooms</button>

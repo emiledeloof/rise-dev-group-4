@@ -1,0 +1,9 @@
+@* centered popup around an admin form, a bottom sheet on phones, the page stays behind it *@
+@* tabindex -1 lets the popup take the focus, so escape works at once without clicking in it first *@
+<div class="modal is-active admin-dialog" role="dialog" aria-modal="true" aria-labelledby="@LabelledBy"
+     tabindex="-1" @ref="_dialog" @onkeydown="CloseOnEscapeAsync">
+    <div class="modal-background" @onclick="OnClose"></div>
+    <div class="modal-content admin-dialog-content">
+        @ChildContent
+    </div>
+</div>

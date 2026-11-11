@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Rise.Shared.Bookings;
 
@@ -57,6 +58,22 @@ public partial class BookingMatrix
     private async Task NextWindowAsync()
     {
         _windowStart = _windowStart.AddDays(WindowDays);
+        await LoadAsync();
+    }
+
+    // the picked day comes 2nd like today on the first load, so the day before stays visible
+    private async Task JumpToAsync(ChangeEventArgs e)
+    {
+        if (!DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
+            return;
+
+        _windowStart = day.AddDays(-1);
+        await LoadAsync();
+    }
+
+    private async Task TodayAsync()
+    {
+        _windowStart = DateOnly.FromDateTime(DateTime.Today).AddDays(-1);
         await LoadAsync();
     }
 
