@@ -78,6 +78,35 @@
                     </ul>
                 </section>
 
+                <section class="overview-section overview-extras" aria-labelledby="overview-extras-title">
+                    <header class="overview-section-header">
+                        <h2 id="overview-extras-title" class="overview-section-title">@Text["Extras"]</h2>
+                        <a class="overview-edit" href="/booking/extras">@Text["Edit"]</a>
+                    </header>
+                    @if (Draft.Extras.Count == 0)
+                    {
+                        <p class="overview-muted">@Text["NoExtrasChosen"]</p>
+                    }
+                    else
+                    {
+                        <ul class="overview-room-list">
+                            @foreach (var extra in Draft.Extras)
+                            {
+                                <li class="overview-room">
+                                    <p class="overview-room-name">@extra.Label</p>
+                                    <div class="overview-room-pricing">
+                                        <span class="overview-room-price">@Format.Amount(extra.TotalPrice)</span>
+                                        @if (Draft.IncludesVat)
+                                        {
+                                            <span class="overview-room-price-label">@Text["InclVat"]</span>
+                                        }
+                                    </div>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </section>
+
                 <section class="overview-section overview-guest" aria-labelledby="overview-guest-title">
                     <header class="overview-section-header">
                         <h2 id="overview-guest-title" class="overview-section-title">@Text["GuestDetails"]</h2>

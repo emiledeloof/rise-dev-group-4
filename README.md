@@ -221,7 +221,7 @@ The commands below use PowerShell on Windows. On macOS, install the CLI with `br
    dotnet user-secrets set "Stripe:SecretKey"  "sk_test_..." --project .\src\Rise.Server
    dotnet user-secrets set "Stripe:Currency"   "eur" --project .\src\Rise.Server
    dotnet user-secrets set "Stripe:SuccessUrl" "https://localhost:5001/booking/confirmation?session_id={CHECKOUT_SESSION_ID}" --project .\src\Rise.Server
-   dotnet user-secrets set "Stripe:CancelUrl"  "https://localhost:5001/payment/cancel" --project .\src\Rise.Server
+   dotnet user-secrets set "Stripe:CancelUrl"  "https://localhost:5001/payment/cancel?session_id={CHECKOUT_SESSION_ID}" --project .\src\Rise.Server
    ```
 
 3. Store the webhook signing secret. `stripe listen` prints it, and it stays the same for your machine and Stripe account:

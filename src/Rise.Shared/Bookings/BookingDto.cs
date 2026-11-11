@@ -15,6 +15,12 @@ public enum CellStatus
 
     /// <summary>A booking exists but payment has not yet been settled.</summary>
     Temporary,
+
+    /// <summary>the final bill of the booking is closed</summary>
+    Settled,
+
+    /// <summary>The room is blocked by an active closure.</summary>
+    Closed,
 }
 
 public static class BookingDto
@@ -44,6 +50,10 @@ public static class BookingDto
         /// Nb of cancelled rooms.
         /// </summary>
         public required int CancelledRoomCount { get; set; }
+        /// <summary>
+        /// One of <see cref="BookingRefundStatus"/>, status of the cancelled part.
+        /// </summary>
+        public required string RefundStatus { get; set; }
     }
 
     public class Detail
@@ -56,6 +66,29 @@ public static class BookingDto
         public required GuestDto Guest { get; set; }
         public required List<BookingRoomDto> Rooms { get; set; } = [];
         public required List<PaymentDto> Payments { get; set; } = [];
+
+        /// <summary>
+        /// The bill lines, eg the extras booked with the rooms, empty when there are none.
+        /// </summary>
+        public List<ExtraDto> Extras { get; set; } = [];
+    }
+
+    /// <summary>
+    /// A line of the bill shown to the guest, eg "Breakfast · 3 nights × 2 guests".
+    /// </summary>
+    public class ExtraDto
+    {
+        public required string Description { get; set; }
+
+        /// <summary>
+        /// Price of the line, VAT included when VAT applied at booking time.
+        /// </summary>
+        public required decimal Total { get; set; }
+
+        /// <summary>
+        /// True when <see cref="Total"/> includes VAT.
+        /// </summary>
+        public bool IncludesVat { get; set; }
     }
 
     public class GuestDto
@@ -104,6 +137,10 @@ public static class BookingDto
         /// "Cancelled" when all rooms are cancelled, else "Paid" when at least one payment is settled, otherwise "Pending".
         /// </summary>
         public required string Status { get; set; }
+        /// <summary>
+        /// One of <see cref="BookingRefundStatus"/>, status of the cancelled part.
+        /// </summary>
+        public required string RefundStatus { get; set; }
         public required DateOnly CheckIn { get; set; }
         public required DateOnly CheckOut { get; set; }
         public required int Nights { get; set; }
@@ -120,13 +157,25 @@ public static class BookingDto
         /// </summary>
         public required decimal ActiveAmount { get; set; }
         /// <summary>
+        /// Total of the bill lines, eg the extras booked with the rooms, they are charged on top of the rooms.
+        /// </summary>
+        public decimal OtherServicesAmount { get; set; }
+        /// <summary>
         /// Sum of the settled payments.
         /// </summary>
         public required decimal PaidAmount { get; set; }
         /// <summary>
-        /// Sum of the refunds recorded on the cancelled rooms.
+        /// Sum of the refunds of the cancelled rooms, paid or open, a paid refund counts with the amount paid back.
         /// </summary>
         public required decimal RefundedAmount { get; set; }
+        /// <summary>
+        /// Sum of the refunds already paid back.
+        /// </summary>
+        public required decimal RefundPaidAmount { get; set; }
+        /// <summary>
+        /// Sum of the refunds decided but not paid back yet.
+        /// </summary>
+        public required decimal RefundOpenAmount { get; set; }
         /// <summary>
         /// What can still be refunded: paid minus already refunded, never below 0.
         /// </summary>
@@ -215,13 +264,25 @@ public static class BookingDto
     }
 
     /// <summary>
-    /// When and why the room was cancelled and the refund that was recorded.
+    /// When and why the room was cancelled, the refund that was decided and whether it was paid back.
     /// </summary>
     public class AdminRoomCancellationDto
     {
         public required DateTime CancelledAt { get; set; }
         public required string Reason { get; set; }
+        /// <summary>
+        /// Refund decided when cancelling, 0 means no refund.
+        /// </summary>
         public required decimal RefundAmount { get; set; }
+        /// <summary>
+        /// Day the refund was paid back, null while it is open.
+        /// </summary>
+        public DateOnly? RefundPaidOn { get; set; }
+        /// <summary>
+        /// What was actually paid back, null while it is open.
+        /// </summary>
+        public decimal? RefundPaidAmount { get; set; }
+        public string? RefundNote { get; set; }
     }
 
     public class AdminPaymentDto
@@ -233,6 +294,19 @@ public static class BookingDto
         public string? CardBrand { get; set; }
         public string? CardLast4 { get; set; }
         public string? StripeReceiptUrl { get; set; }
+        /// <summary>
+        /// One of <see cref="Billing.PaymentMethods"/>.
+        /// </summary>
+        public string Method { get; set; } = Billing.PaymentMethods.Online;
+        public string? Reference { get; set; }
+    }
+
+    public class MatrixClosure
+    {
+        public required int Id { get; set; }
+        public required DateOnly From { get; set; }
+        public required DateOnly To { get; set; }
+        public string? Reason { get; set; }
     }
 
     /// <summary>
@@ -244,6 +318,7 @@ public static class BookingDto
         public required string RoomNumber { get; set; }
         public required string RoomName { get; set; }
         public required List<MatrixBooking> Bookings { get; set; }
+        public required List<MatrixClosure> Closures { get; set; }
     }
 
     /// <summary>

@@ -338,7 +338,7 @@ public class ResultsPageShould : BunitContext
         room.TotalPriceExclVat.ShouldBeNull();
         // * the policy text is kept for the overview
         room.CancellationText.ShouldBe("Free cancellation up to 30 days before arrival, 50% refund up to 7 days before");
-        Navigation.Uri.ShouldEndWith("/guests/create");
+        Navigation.Uri.ShouldEndWith("/booking/extras");
     }
 
     /// <summary>
@@ -476,4 +476,26 @@ public class ResultsPageShould : BunitContext
         // assert: only 1 room available with rates, so cannot satisfy 2 rooms
         cut.FindAll(".recommendation-card").ShouldBeEmpty();
     }
+
+    /// <summary>
+    /// some rooms are free but they can't fit the group, the page still suggests the dates that fit
+    /// </summary>
+    [Fact]
+    public void SuggestOtherDatesWhenTheFreeRoomsCantFitTheGroup()
+    {
+        // arrange, the fake keeps its 2 free rooms and adds a period that fits
+        _roomService.Answer.Value.AlternativePeriods =
+        [
+            new RoomResponse.AlternativeStayPeriodDto { CheckIn = Today.AddDays(10), CheckOut = Today.AddDays(13), Nights = 3, PriceFrom = 600m },
+        ];
+
+        // act
+        var cut = RenderWithDates(2, 5);
+
+        // assert, the rooms and the suggestion are both shown
+        cut.FindAll(".room-card").Count.ShouldBe(2);
+        cut.Find(".not-enough-rooms").ShouldNotBeNull();
+        cut.FindAll(".alternative-period-card").Count.ShouldBe(1);
+    }
 }
+

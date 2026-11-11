@@ -1,3 +1,4 @@
+using Rise.Domain.ExtraServices;
 using Rise.Domain.Rooms;
 
 namespace Rise.Domain.Tests.Rates;
@@ -92,4 +93,60 @@ public class RateShould
         Should.Throw<ArgumentOutOfRangeException>(() => rate.PartialRefundPercent = percent);
     }
 
+    [Fact]
+    public void HaveEmptyIncludedServicesByDefault()
+    {
+        var rate = new Room("101", "Single Room", 1, new RoomType("Standard")).AddRate("Standard", 79m);
+
+        rate.IncludedServices.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void AddIncludedServicesAndPreventDuplicates()
+    {
+        var rate = new Room("101", "Single Room", 1, new RoomType("Standard")).AddRate("Package", 120m);
+        var breakfast = new ExtraService("Breakfast", 15m, ChargeCadence.PerNight, isPerPerson: true);
+        var parking = new ExtraService("Parking", 10m, ChargeCadence.PerNight, isPerPerson: false);
+
+        rate.AddIncludedService(breakfast);
+        rate.AddIncludedService(parking);
+        rate.AddIncludedService(breakfast); // duplicate check
+
+        rate.IncludedServices.Count.ShouldBe(2);
+        rate.IncludedServices.ShouldContain(breakfast);
+        rate.IncludedServices.ShouldContain(parking);
+    }
+
+    [Fact]
+    public void RemoveIncludedService()
+    {
+        var rate = new Room("101", "Single Room", 1, new RoomType("Standard")).AddRate("Package", 120m);
+        var breakfast = new ExtraService("Breakfast", 15m, ChargeCadence.PerNight, isPerPerson: true);
+        var parking = new ExtraService("Parking", 10m, ChargeCadence.PerNight, isPerPerson: false);
+
+        rate.AddIncludedService(breakfast);
+        rate.AddIncludedService(parking);
+        rate.RemoveIncludedService(breakfast);
+
+        rate.IncludedServices.Count.ShouldBe(1);
+        rate.IncludedServices.ShouldNotContain(breakfast);
+        rate.IncludedServices.ShouldContain(parking);
+    }
+
+    [Fact]
+    public void SetIncludedServicesReplacesExisting()
+    {
+        var rate = new Room("101", "Single Room", 1, new RoomType("Standard")).AddRate("Package", 120m);
+        var breakfast = new ExtraService("Breakfast", 15m, ChargeCadence.PerNight, isPerPerson: true);
+        var spa = new ExtraService("Spa Access", 25m, ChargeCadence.Once, isPerPerson: true);
+        var parking = new ExtraService("Parking", 10m, ChargeCadence.PerNight, isPerPerson: false);
+
+        rate.AddIncludedService(breakfast);
+        rate.SetIncludedServices([spa, parking]);
+
+        rate.IncludedServices.Count.ShouldBe(2);
+        rate.IncludedServices.ShouldNotContain(breakfast);
+        rate.IncludedServices.ShouldContain(spa);
+        rate.IncludedServices.ShouldContain(parking);
+    }
 }

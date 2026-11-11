@@ -33,12 +33,12 @@
         }
 
         @* capacity, eg up to 2 guests *@
-        <p class="room-card-meta">Up to @MaxGuests @(MaxGuests == 1 ? "guest" : "guests")</p>
+        <p class="room-card-meta">@Text["UpTo"] @MaxGuests @(MaxGuests == 1 ? Text["Guest"] : Text["Guests"])</p>
 
         @* link to the room detail page, only when the page gives a url *@
         @if (!string.IsNullOrWhiteSpace(DetailsUrl))
         {
-            <a href="@DetailsUrl" class="room-card-details-link">View details</a>
+            <a href="@DetailsUrl" class="room-card-details-link">@Text["ViewDetails"]</a>
         }
 
         @* rates of the room for the stay, cheapest first, styles in RoomCard.razor.css *@
@@ -76,7 +76,7 @@
                         <span class="room-card-rate-name">@rate.Name</span>
                         @* detail eg €109 × 3 nights in room-card-rate-detail, total on the right in room-card-total *@
                         <span class="room-card-total">@Format.Amount(rate.TotalPrice)</span>
-                        <span class="room-card-rate-detail">@Format.Amount(rate.PricePerNight) × @Nights @(Nights == 1 ? "night" : "nights")</span>
+                        <span class="room-card-rate-detail">@Format.Amount(rate.PricePerNight) × @Nights @(Nights == 1 ? Text["Night"] : Text["Nights"])</span>
                         @* cancellation policy of the rate under the price, on a 2nd row of the grid *@
                         <span class="room-card-rate-policy">@CancellationPolicyText.Of(rate)</span>
                         @* min nb of nights of the rate, no line when the rate has no minimum *@
@@ -94,11 +94,11 @@
         @* already in the selection, remove takes it out *@
         @if ((SelectedRateId == null) && BookableRates.Any())
         {
-            <Button OnClick="SelectCheapestAsync" Class="select-btn">Select</Button>
+            <Button OnClick="SelectCheapestAsync" Class="select-btn">@Text["Select"]</Button>
         }
         else if ((SelectedRateId != null))
         {
-            <Button Variant="ButtonVariant.Secondary" OnClick="OnRemove" Class="select-btn">Remove</Button>
+            <Button Variant="ButtonVariant.Secondary" OnClick="OnRemove" Class="select-btn">@Text["Remove"]</Button>
         }
     </div>
 </article>

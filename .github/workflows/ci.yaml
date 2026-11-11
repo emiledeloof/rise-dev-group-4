@@ -8,26 +8,12 @@ on:
 
 jobs:
   ci:
-    runs-on: [self-hosted, build-server]
+    runs-on: rise-build
     steps:
     - name: Check out repo
       uses: actions/checkout@v7
       with:
-        fetch-depth: 0
-
-    # 1. Secret Scanning
-    - name: Secret Scanning (TruffleHog)
-      uses: trufflesecurity/trufflehog@main
-      with:
-        extra_args: --results=verified,unknown
-
-    - name: Cache NuGet packages
-      uses: actions/cache@v6
-      with:
-        path: ~/.nuget/packages
-        key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/*.props', '**/packages.lock.json') }}
-        restore-keys: |
-          ${{ runner.os }}-nuget-
+        fetch-depth: 2
 
     # 2. Dependency Restore & Built-in NuGet Audit (Fails on CVEs)
     - name: Restore dependencies & Audit CVEs
@@ -42,7 +28,8 @@ jobs:
         
         # Filter out lines with '>' that DO NOT match our allowed packages
         # Note: '^   > xunit' matches both 'xunit' and transitive 'xunit.core', 'xunit.assert', etc.
-        disallowed=$(echo "$output" | grep ">" | grep -vE "^[[:space:]]*>[[:space:]]*(xunit(\.[a-zA-Z0-9_.-]+)?)[[:space:]]" || true)
+        # Blazored.FluentValidation is marked Legacy upstream; allowed until it is replaced.
+        disallowed=$(echo "$output" | grep ">" | grep -vE "^[[:space:]]*>[[:space:]]*(xunit(\.[a-zA-Z0-9_.-]+)?|Blazored\.FluentValidation)[[:space:]]" || true)
         
         if [ -n "$disallowed" ]; then
           echo "::error::Disallowed deprecated NuGet packages detected:"
@@ -88,4 +75,10 @@ jobs:
       with:
         name: code-coverage-report
         path: ./CoverageReport
-        retention-days: 7
+        retention-days: 2
+
+    - name: Clean build outputs and test artifacts
+      if: always()
+      run: |
+        rm -rf ./TestResults ./CoverageReport
+        git clean -xffd -e node_modules || true

@@ -49,6 +49,7 @@ public class FakeRateService : IRateService
                         PartialRefundPercent = 50,
                         StartDate = createdRate.StartDate,
                         EndDate = createdRate.EndDate,
+                        IncludedServices = createdRate.IncludedServices ?? [],
                     },
                     .. index.Rates,
                 ],

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Rise.Domain.ExtraServices;
 using Rise.Domain.Rooms;
 using Rise.Persistence;
 using Rise.Services.Rates;
@@ -214,5 +215,31 @@ public class RateServiceIndexShould
         flexible.PartialRefundDays.ShouldBe(7);
         flexible.PartialRefundPercent.ShouldBe(50);
         flexible.IsActive.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ReturnIncludedServicesForEachRate()
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseInMemoryDatabase(nameof(ReturnIncludedServicesForEachRate))
+            .Options;
+        await using var dbContext = new ApplicationDbContext(options);
+
+        var room = new Room("101", "Deluxe", 2, new RoomType("Deluxe"));
+        var rate = room.AddRate("Package Deal", 150m);
+        var breakfast = new ExtraService("Breakfast Buffet", 18m, ChargeCadence.PerNight, isPerPerson: true);
+        rate.AddIncludedService(breakfast);
+
+        dbContext.Rooms.Add(room);
+        dbContext.ExtraServices.Add(breakfast);
+        await dbContext.SaveChangesAsync();
+
+        var result = await new RateService(dbContext).GetIndexAsync(new RateRequest.Index());
+
+        result.IsSuccess.ShouldBeTrue();
+        var packageRate = result.Value.Rates.Single(r => r.Name == "Package Deal");
+        packageRate.IncludedServices.Count().ShouldBe(1);
+        packageRate.IncludedServices.Single().Name.ShouldBe("Breakfast Buffet");
+        packageRate.IncludedServices.Single().Price.ShouldBe(18m);
     }
 }
