@@ -254,5 +254,6 @@
   "NoRoomDescription": "No description is available for this room yet.",
   "NoRoomDetails": "No room details are available yet.",
   "NoRoomPolicies": "No pet or cot information is available for this room yet.",
-  "NoRoomPhotos": "No photos are available for this room yet."
+  "NoRoomPhotos": "No photos are available for this room yet.",
+  "NotEnoughRoomsForGroup": "Not enough rooms are free for your group on these dates."
 }

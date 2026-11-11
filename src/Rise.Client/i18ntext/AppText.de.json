@@ -245,5 +245,6 @@
   "NoRoomDescription": "Für dieses Zimmer ist noch keine Beschreibung verfügbar.",
   "NoRoomDetails": "Es sind noch keine Zimmerdetails verfügbar.",
   "NoRoomPolicies": "Für dieses Zimmer gibt es noch keine Informationen zu Haustieren oder Kinderbetten.",
-  "NoRoomPhotos": "Für dieses Zimmer sind noch keine Fotos verfügbar."
+  "NoRoomPhotos": "Für dieses Zimmer sind noch keine Fotos verfügbar.",
+  "NotEnoughRoomsForGroup": "Für Ihre Gruppe sind an diesen Daten nicht genügend Zimmer frei."
 }
