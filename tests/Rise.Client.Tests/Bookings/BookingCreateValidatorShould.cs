@@ -37,6 +37,41 @@ public class BookingCreateValidatorShould
         _validator.Validate(request).IsValid.ShouldBeFalse();
     }
 
+    /// <summary>
+    /// client decision 1/10: an extra can't be booked on its own
+    /// </summary>
+    [Fact]
+    public void RejectExtrasWithoutARoom()
+    {
+        var request = ValidRequest();
+        request.Rooms = [];
+        request.Extras = [new() { ExtraServiceId = 1, Quantity = 1 }];
+
+        var result = _validator.Validate(request);
+
+        result.Errors.ShouldContain(e => e.ErrorMessage == "Extras can only be added together with a room.");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void RejectAnExtraWithoutQuantity(int quantity)
+    {
+        var request = ValidRequest();
+        request.Extras = [new() { ExtraServiceId = 1, Quantity = quantity }];
+
+        _validator.Validate(request).IsValid.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void RejectTheSameExtraTwice()
+    {
+        var request = ValidRequest();
+        request.Extras = [new() { ExtraServiceId = 1, Quantity = 1 }, new() { ExtraServiceId = 1, Quantity = 2 }];
+
+        _validator.Validate(request).IsValid.ShouldBeFalse();
+    }
+
     [Fact]
     public void TakeTheNbOfGuestsOfTheDraft()
     {
