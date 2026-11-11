@@ -40,29 +40,6 @@ public class ExtraServiceService(ApplicationDbContext dbContext) : IExtraService
         return Result.Success(new ExtraServiceResponse.Index { Services = services });
     }
 
-    public async Task<Result<ExtraServiceDto.Index>> GetByIdAsync(int id, CancellationToken ctx = default)
-    {
-        var service = await dbContext.ExtraServices
-            .AsNoTracking()
-            .Where(s => s.Id == id && !s.IsDeleted)
-            .Select(s => new ExtraServiceDto.Index
-            {
-                Id = s.Id,
-                Name = s.Name,
-                Description = s.Description,
-                Price = s.Price,
-                Cadence = (SharedCadence)s.Cadence,
-                IsPerPerson = s.IsPerPerson,
-                IsActive = s.IsActive
-            })
-            .FirstOrDefaultAsync(ctx);
-
-        if (service is null)
-            return Result.NotFound($"Extra service with ID '{id}' was not found.");
-
-        return Result.Success(service);
-    }
-
     public async Task<Result<ExtraServiceResponse.Create>> CreateAsync(ExtraServiceRequest.Create request, CancellationToken ctx = default)
     {
         if (await NameIsTakenAsync(request.Name, null, ctx))
@@ -114,7 +91,13 @@ public class ExtraServiceService(ApplicationDbContext dbContext) : IExtraService
         return Result.Success();
     }
 
-    public async Task<Result> ToggleActiveAsync(int id, CancellationToken ctx = default)
+    public Task<Result> ActivateAsync(int id, CancellationToken ctx = default)
+        => ChangeActiveAsync(id, true, ctx);
+
+    public Task<Result> DeactivateAsync(int id, CancellationToken ctx = default)
+        => ChangeActiveAsync(id, false, ctx);
+
+    private async Task<Result> ChangeActiveAsync(int id, bool isActive, CancellationToken ctx)
     {
         var service = await dbContext.ExtraServices
             .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted, ctx);
@@ -122,10 +105,10 @@ public class ExtraServiceService(ApplicationDbContext dbContext) : IExtraService
         if (service is null)
             return Result.NotFound($"Extra service with ID '{id}' was not found.");
 
-        if (service.IsActive)
-            service.Deactivate();
-        else
+        if (isActive)
             service.Activate();
+        else
+            service.Deactivate();
 
         await dbContext.SaveChangesAsync(ctx);
 

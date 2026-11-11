@@ -35,14 +35,6 @@ public class FakeExtraServiceService : IExtraServiceService
         return Task.FromResult(Result.Success(new ExtraServiceResponse.Index { Services = list.ToList() }));
     }
 
-    public Task<Result<ExtraServiceDto.Index>> GetByIdAsync(int id, CancellationToken ctx = default)
-    {
-        var item = Services.FirstOrDefault(s => s.Id == id);
-        return Task.FromResult(item != null
-            ? Result.Success(item)
-            : Result<ExtraServiceDto.Index>.NotFound());
-    }
-
     public Task<Result<ExtraServiceResponse.Create>> CreateAsync(ExtraServiceRequest.Create request, CancellationToken ctx = default)
     {
         var id = Services.Count + 1;
@@ -77,13 +69,23 @@ public class FakeExtraServiceService : IExtraServiceService
         return Task.FromResult(Result.Success());
     }
 
-    public Task<Result> ToggleActiveAsync(int id, CancellationToken ctx = default)
+    public Task<Result> ActivateAsync(int id, CancellationToken ctx = default)
     {
         var item = Services.FirstOrDefault(s => s.Id == id);
         if (item is null)
             return Task.FromResult(Result.NotFound());
 
-        item.IsActive = !item.IsActive;
+        item.IsActive = true;
+        return Task.FromResult(Result.Success());
+    }
+
+    public Task<Result> DeactivateAsync(int id, CancellationToken ctx = default)
+    {
+        var item = Services.FirstOrDefault(s => s.Id == id);
+        if (item is null)
+            return Task.FromResult(Result.NotFound());
+
+        item.IsActive = false;
         return Task.FromResult(Result.Success());
     }
 }

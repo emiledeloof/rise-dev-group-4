@@ -20,6 +20,8 @@ using Rise.Services.RatePricing;
 using Rise.Shared.RatePricing;
 using Rise.Services.RoomTypes;
 using Rise.Shared.RoomTypes;
+using Rise.Services.PromotionCodes;
+using Rise.Shared.PromotionCodes;
 using Rise.Services.Amenities;
 using Rise.Shared.Amenities;
 
@@ -40,6 +42,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRatePricingService, RatePricingService>();
         services.AddScoped<IRoomTypeService, RoomTypeService>();
         services.AddScoped<IExtraServiceService, ExtraServiceService>();
+        services.AddScoped<IPromotionCodeService, PromotionCodeService>();
         services.AddScoped<IRoomAdminService, RoomAdminService>();
         services.AddScoped<IAmenityService, AmenityService>();
         services.AddTransient<DbSeeder>();

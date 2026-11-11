@@ -48,7 +48,7 @@
                                     <strong>@service.Name</strong>
                                 </td>
                                 <td class="service-description">@(service.Description ?? "—")</td>
-                                <td class="rate-price">@FormatPrice(service.Price)</td>
+                                <td class="rate-price">@Format.Amount(service.Price)</td>
                                 <td>@(service.Cadence == ChargeCadence.PerNight ? "Per night" : "Once")</td>
                                 <td>@(service.IsPerPerson ? "Per person" : "Per booking")</td>
                                 <td>

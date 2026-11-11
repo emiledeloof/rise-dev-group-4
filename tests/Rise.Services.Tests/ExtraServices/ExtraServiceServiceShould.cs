@@ -104,24 +104,6 @@ public class ExtraServiceServiceShould
     }
 
     [Fact]
-    public async Task GetByIdReturnsServiceOrNotFound()
-    {
-        await using var dbContext = NewDbContext(nameof(GetByIdReturnsServiceOrNotFound));
-        var entity = new DomainExtraService("Sauna", 20m);
-        dbContext.ExtraServices.Add(entity);
-        await dbContext.SaveChangesAsync();
-
-        var service = new ExtraServiceService(dbContext);
-
-        var found = await service.GetByIdAsync(entity.Id);
-        found.IsSuccess.ShouldBeTrue();
-        found.Value.Name.ShouldBe("Sauna");
-
-        var notFound = await service.GetByIdAsync(9999);
-        notFound.Status.ShouldBe(ResultStatus.NotFound);
-    }
-
-    [Fact]
     public async Task EditExtraServiceSuccessfully()
     {
         await using var dbContext = NewDbContext(nameof(EditExtraServiceSuccessfully));
@@ -153,9 +135,9 @@ public class ExtraServiceServiceShould
     }
 
     [Fact]
-    public async Task ToggleActiveStatus()
+    public async Task ActivateAndDeactivateService()
     {
-        await using var dbContext = NewDbContext(nameof(ToggleActiveStatus));
+        await using var dbContext = NewDbContext(nameof(ActivateAndDeactivateService));
         var entity = new DomainExtraService("Airport Shuttle", 50m);
         dbContext.ExtraServices.Add(entity);
         await dbContext.SaveChangesAsync();
@@ -163,13 +145,17 @@ public class ExtraServiceServiceShould
         var service = new ExtraServiceService(dbContext);
 
         // Active -> Inactive
-        var result1 = await service.ToggleActiveAsync(entity.Id);
+        var result1 = await service.DeactivateAsync(entity.Id);
         result1.IsSuccess.ShouldBeTrue();
         (await dbContext.ExtraServices.FindAsync(entity.Id))!.IsActive.ShouldBeFalse();
 
         // Inactive -> Active
-        var result2 = await service.ToggleActiveAsync(entity.Id);
+        var result2 = await service.ActivateAsync(entity.Id);
         result2.IsSuccess.ShouldBeTrue();
         (await dbContext.ExtraServices.FindAsync(entity.Id))!.IsActive.ShouldBeTrue();
+
+        // Not found
+        var notFound = await service.ActivateAsync(9999);
+        notFound.Status.ShouldBe(ResultStatus.NotFound);
     }
 }

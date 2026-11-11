@@ -39,6 +39,8 @@ public static partial class ExtraServiceRequest
             RuleFor(x => x.Price)
                 .GreaterThanOrEqualTo(0)
                 .WithMessage("Price must be 0 or greater.");
+
+            RuleFor(x => x.Cadence).IsInEnum();
         }
     }
 

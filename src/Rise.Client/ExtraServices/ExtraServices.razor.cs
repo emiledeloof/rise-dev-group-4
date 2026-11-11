@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Rise.Shared.ExtraServices;
 
@@ -107,15 +106,19 @@ public partial class ExtraServices : ComponentBase
         }
     }
 
-    private async Task ToggleActiveAsync(ExtraServiceDto.Index service)
+    private async Task SetServiceActiveAsync(ExtraServiceDto.Index service, ChangeEventArgs args)
     {
-        var targetActive = !service.IsActive;
+        if (args.Value is not bool targetActive || targetActive == service.IsActive)
+            return;
+
         if (!_pendingActivations.Add(service.Id))
             return;
 
         try
         {
-            var result = await ExtraServiceService.ToggleActiveAsync(service.Id);
+            var result = targetActive
+                ? await ExtraServiceService.ActivateAsync(service.Id)
+                : await ExtraServiceService.DeactivateAsync(service.Id);
 
             if (!result.IsSuccess)
             {
@@ -136,14 +139,6 @@ public partial class ExtraServices : ComponentBase
         }
     }
 
-    private Task SetServiceActiveAsync(ExtraServiceDto.Index service, ChangeEventArgs args)
-    {
-        if (args.Value is not bool isActive || isActive == service.IsActive)
-            return Task.CompletedTask;
-
-        return ToggleActiveAsync(service);
-    }
-
     private void ShowMessage(string message, bool isError = false)
     {
         _message = message;
@@ -160,7 +155,4 @@ public partial class ExtraServices : ComponentBase
 
         return fallback;
     }
-
-    private static string FormatPrice(decimal price)
-        => price.ToString("C2", CultureInfo.GetCultureInfo("nl-BE"));
 }

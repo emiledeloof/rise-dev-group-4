@@ -73,6 +73,12 @@ public partial class Bill
     // why the server refused the settlement, shown under the buttons
     private string? _settleError;
 
+    /// <summary>print the bill with its VAT details, the VAT setting is the default</summary>
+    private bool _withVatDetails;
+
+    // the server leaves the VAT details out anyway while VAT is off in the settings
+    private string PdfUrl => $"/api/bookings/{BookingId}/bill/pdf?withVat={(_withVatDetails && _bill!.IsVatEnabled ? "true" : "false")}";
+
     private bool IsNewLine => _lineForm is { LineId: 0 };
 
     // a payment only makes sense while something is still open and the bill isn't closed yet
@@ -106,7 +112,11 @@ public partial class Bill
         var result = await BillingService.GetBillAsync(BookingId);
 
         if (result.IsSuccess)
+        {
             _bill = result.Value;
+            // only set when the bill opens, changing a line keeps what the admin picked
+            _withVatDetails = _bill.IsVatEnabled;
+        }
         else if (result.Status == ResultStatus.NotFound)
             _errorMessage = "This booking could not be found.";
         else

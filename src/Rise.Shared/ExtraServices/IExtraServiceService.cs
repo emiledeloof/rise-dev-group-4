@@ -12,11 +12,6 @@ public interface IExtraServiceService
     Task<Result<ExtraServiceResponse.Index>> GetIndexAsync(bool onlyActive = false, CancellationToken ctx = default);
 
     /// <summary>
-    /// Gets a single extra service by its ID.
-    /// </summary>
-    Task<Result<ExtraServiceDto.Index>> GetByIdAsync(int id, CancellationToken ctx = default);
-
-    /// <summary>
     /// Creates a new extra service. Returns conflict if a service with the same name already exists.
     /// </summary>
     Task<Result<ExtraServiceResponse.Create>> CreateAsync(ExtraServiceRequest.Create request, CancellationToken ctx = default);
@@ -27,7 +22,12 @@ public interface IExtraServiceService
     Task<Result> EditAsync(ExtraServiceRequest.Edit request, CancellationToken ctx = default);
 
     /// <summary>
-    /// Toggles the active status of an extra service.
+    /// Activates an extra service.
     /// </summary>
-    Task<Result> ToggleActiveAsync(int id, CancellationToken ctx = default);
+    Task<Result> ActivateAsync(int id, CancellationToken ctx = default);
+
+    /// <summary>
+    /// Deactivates an extra service.
+    /// </summary>
+    Task<Result> DeactivateAsync(int id, CancellationToken ctx = default);
 }
