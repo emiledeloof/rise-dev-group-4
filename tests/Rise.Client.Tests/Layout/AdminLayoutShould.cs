@@ -25,4 +25,13 @@ public class AdminLayoutShould : BunitContext
 
         cut.FindAll(".admin-back").Select(a => a.GetAttribute("href")).ShouldBe(["/", "/logout"]);
     }
+
+    [Fact]
+    public void GroupTheMenuByTheme()
+    {
+        var cut = RenderLayout();
+
+        cut.FindAll(".admin-nav-title").Select(x => x.TextContent).ShouldBe(["Reservations", "Accommodation", "Pricing"]);
+        cut.FindAll(".admin-sidebar nav a").Count.ShouldBe(10);
+    }
 }

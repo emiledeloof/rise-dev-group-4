@@ -76,6 +76,21 @@
     gap: 0.15rem;
 }
 
+/* small muted title above each group of links */
+.admin-nav-title {
+    margin: 0.9rem 0 0.2rem;
+    padding: 0 0.6rem;
+    color: var(--color-text-muted);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.admin-nav-title:first-child {
+    margin-top: 0;
+}
+
 ::deep .admin-sidebar nav a {
     padding: 0.5rem 0.6rem;
     border-radius: var(--radius);
@@ -114,6 +129,11 @@
     .admin-sidebar nav {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    /* the titles take the full row, the links of the group stay 2 by 2 under it */
+    .admin-nav-title {
+        grid-column: 1 / -1;
     }
 
     /* no empty space to push it down on phones, just under the menu */
