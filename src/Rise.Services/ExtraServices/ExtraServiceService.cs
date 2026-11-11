@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Rise.Domain.Settings;
 using Rise.Persistence;
+using Rise.Services.Pricing;
 using Rise.Shared.ExtraServices;
 using DomainCadence = Rise.Domain.ExtraServices.ChargeCadence;
 using DomainExtraService = Rise.Domain.ExtraServices.ExtraService;
@@ -38,6 +40,21 @@ public class ExtraServiceService(ApplicationDbContext dbContext) : IExtraService
             .ToListAsync(ctx);
 
         return Result.Success(new ExtraServiceResponse.Index { Services = services });
+    }
+
+    public async Task<Result<ExtraServiceResponse.Index>> GetAvailableAsync(CancellationToken ctx = default)
+    {
+        var settings = await dbContext.GeneralSettings
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == GeneralSettings.SingletonId, ctx);
+
+        var result = await GetIndexAsync(onlyActive: true, ctx);
+
+        // the admin enters the price without VAT like the rates, the guest sees what they pay
+        foreach (var service in result.Value.Services)
+            service.Price = PriceCalculator.InclusiveOfVat(service.Price, settings.IsVatEnabled, settings.VatPercentage);
+
+        return result;
     }
 
     public async Task<Result<ExtraServiceResponse.Create>> CreateAsync(ExtraServiceRequest.Create request, CancellationToken ctx = default)
