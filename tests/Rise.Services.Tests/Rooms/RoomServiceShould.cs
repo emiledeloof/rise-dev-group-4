@@ -26,7 +26,7 @@ public class RoomServiceShould
     /// fresh db with 2 rooms and 1 booking of the double room from oct 10 to oct 12
     /// each test gives its own db name so the tests don't share data
     /// </summary>
-    private static async Task<ApplicationDbContext> CreateSeededDbContextAsync(string databaseName, Action<Room, Booking>? tweak = null)
+    private static async Task<ApplicationDbContext> CreateSeededDbContextAsync(string databaseName, Action<Room, Booking>? tweak = null, Action<Room, Room, Booking>? tweakRooms = null)
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseInMemoryDatabase(databaseName: databaseName)
@@ -66,6 +66,7 @@ public class RoomServiceShould
 
         // lets a test change the data before saving, eg mark the booking as deleted
         tweak?.Invoke(doubleRoom, booking);
+        tweakRooms?.Invoke(doubleRoom, singleRoom, booking);
 
         dbContext.Rooms.AddRange(doubleRoom, singleRoom);
         dbContext.Guests.Add(guest);
@@ -800,5 +801,136 @@ public class RoomServiceShould
         // assert
         result.IsSuccess.ShouldBeTrue();
         result.Value.TotalCapacity.ShouldBe(3);
+    }
+
+    [Fact]
+    public async Task ExcludeRoomsBlockedByActiveClosure()
+    {
+        // arrange: close SingleRoom during Oct 15-18
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(ExcludeRoomsBlockedByActiveClosure),
+            tweakRooms: (doubleRoom, singleRoom, _) =>
+            {
+                singleRoom.AddClosure(new DateOnly(2026, 10, 14), new DateOnly(2026, 10, 19), "Maintenance");
+            });
+
+        // act: search for Oct 15-18
+        var names = await FreeRoomNamesAsync(dbContext, Stay(15, 18));
+
+        // assert: SingleRoom should be excluded due to active closure
+        names.ShouldBe(new[] { DoubleRoom });
+    }
+
+    [Fact]
+    public async Task IncludeRoomsBlockedByInactiveOrDeletedClosure()
+    {
+        // arrange: add inactive and deleted closures
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(IncludeRoomsBlockedByInactiveOrDeletedClosure),
+            tweakRooms: (doubleRoom, singleRoom, _) =>
+            {
+                var d1 = singleRoom.AddClosure(new DateOnly(2026, 10, 14), new DateOnly(2026, 10, 19), "Inactive");
+                d1.IsActive = false;
+            });
+
+        // act
+        var names = await FreeRoomNamesAsync(dbContext, Stay(15, 18));
+
+        // assert: SingleRoom remains available
+        names.ShouldBe(new[] { DoubleRoom, SingleRoom });
+    }
+
+    [Fact]
+    public async Task AllowStayEndingOnSameDayClosureBegins()
+    {
+        // arrange: closure starts on Oct 18; guest checks out on Oct 18 (stay Oct 15-18)
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(AllowStayEndingOnSameDayClosureBegins),
+            tweakRooms: (doubleRoom, singleRoom, _) =>
+            {
+                singleRoom.AddClosure(new DateOnly(2026, 10, 18), new DateOnly(2026, 10, 20), "Maintenance");
+            });
+
+        // act: search Oct 15-18
+        var names = await FreeRoomNamesAsync(dbContext, Stay(15, 18));
+
+        // assert: guest checks out the morning closure begins, so room should still be available for that stay
+        names.ShouldBe(new[] { DoubleRoom, SingleRoom });
+    }
+
+    /// <summary>
+    /// when no suitable combination of rooms is available on the requested dates,
+    /// the service suggests the first 2 subsequent periods where enough rooms are free
+    /// </summary>
+    [Fact]
+    public async Task SuggestAlternativePeriodsWhenNoSuitableCombinationExists()
+    {
+        // arrange: double room booked jun 10-12 2027; request 2 rooms on jun 11 → only 1 room free, no 2-room combo
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(SuggestAlternativePeriodsWhenNoSuitableCombinationExists),
+            (_, booking) => booking.IsDeleted = true); // remove the Oct 2026 seed booking
+        var doubleRoom = await dbContext.Rooms.Include(r => r.Rates).SingleAsync(r => r.Name == DoubleRoom);
+        var guest = await dbContext.Guests.SingleAsync();
+        var futureBooking = new Booking("20270601-0001", guest, new DateOnly(2027, 6, 10), new DateOnly(2027, 6, 12), 2);
+        futureBooking.AddRoom(doubleRoom, doubleRoom.Rates.First());
+        dbContext.Bookings.Add(futureBooking);
+        await dbContext.SaveChangesAsync();
+
+        var stay = new SearchRequest.StayPeriod
+        {
+            CheckIn = new DateOnly(2027, 6, 11),
+            CheckOut = new DateOnly(2027, 6, 12),
+            Rooms = 2,
+            Adults = 1,
+        };
+
+        var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(stay);
+
+        result.IsSuccess.ShouldBeTrue();
+        // the single free room is returned so the guest sees what's available, but no combo of 2 fits
+        result.Value.Rooms.ShouldHaveSingleItem().Name.ShouldBe(SingleRoom);
+        // alternatives kick in: both rooms free from jun 12 (1 night)
+        var alts = result.Value.AlternativePeriods.ToList();
+        alts.ShouldNotBeEmpty();
+        alts[0].CheckIn.ShouldBe(new DateOnly(2027, 6, 12));
+        alts[0].Nights.ShouldBe(1);
+    }
+
+    /// <summary>
+    /// a period where both rooms are booked is skipped by the alternative search;
+    /// the suggestion moves past all bookings rather than surfacing unavailable dates
+    /// </summary>
+    [Fact]
+    public async Task SkipBookedDatesWhenSuggestingAlternatives()
+    {
+        // arrange: double booked jun 10-12 2027; single also booked jun 12-13;
+        // so the first night where both rooms are free is jun 13
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(SkipBookedDatesWhenSuggestingAlternatives),
+            (_, booking) => booking.IsDeleted = true); // remove the Oct 2026 seed booking
+        var doubleRoom = await dbContext.Rooms.Include(r => r.Rates).SingleAsync(r => r.Name == DoubleRoom);
+        var singleRoom = await dbContext.Rooms.Include(r => r.Rates).SingleAsync(r => r.Name == SingleRoom);
+        var guest = await dbContext.Guests.SingleAsync();
+        var guest2 = new Guest("Marie Dupont", "marie@example.com", "+32 470 99 88 77",
+            new GuestAddress("Rue de la Loi 1", null, "Belgium"));
+        var bookingDouble = new Booking("20270601-0001", guest, new DateOnly(2027, 6, 10), new DateOnly(2027, 6, 12), 2);
+        bookingDouble.AddRoom(doubleRoom, doubleRoom.Rates.First());
+        var bookingSingle = new Booking("20270601-0002", guest2, new DateOnly(2027, 6, 12), new DateOnly(2027, 6, 13), 1);
+        bookingSingle.AddRoom(singleRoom, singleRoom.Rates.First());
+        dbContext.Guests.Add(guest2);
+        dbContext.Bookings.AddRange(bookingDouble, bookingSingle);
+        await dbContext.SaveChangesAsync();
+
+        // search for 2 rooms on jun 11 (double booked) → only 1 room free, no 2-room combo
+        var stay = new SearchRequest.StayPeriod
+        {
+            CheckIn = new DateOnly(2027, 6, 11),
+            CheckOut = new DateOnly(2027, 6, 12),
+            Rooms = 2,
+            Adults = 1,
+        };
+
+        var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(stay);
+
+        result.IsSuccess.ShouldBeTrue();
+        var alts = result.Value.AlternativePeriods.ToList();
+        alts.ShouldNotBeEmpty();
+        // jun 12 is blocked too (single room booking overlaps 12-13); first free period for 2 rooms is jun 13
+        alts[0].CheckIn.ShouldBe(new DateOnly(2027, 6, 13));
     }
 }

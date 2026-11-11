@@ -31,6 +31,19 @@ public class FakeBillingService : IBillingService
         return Task.FromResult(ChangeAnswer);
     }
 
+    public List<BillingRequest.AddExtraService> AddExtraServiceRequests { get; } = [];
+
+    /// <summary>
+    /// what adding an extra service sends back, the bill with the change by default
+    /// </summary>
+    public Result<BillingDto.Bill>? ExtraServiceAnswer { get; set; }
+
+    public Task<Result<BillingDto.Bill>> AddExtraServiceAsync(BillingRequest.AddExtraService request, CancellationToken ctx = default)
+    {
+        AddExtraServiceRequests.Add(request);
+        return Task.FromResult(ExtraServiceAnswer ?? ChangeAnswer);
+    }
+
     public Task<Result<BillingDto.Bill>> EditLineAsync(BillingRequest.EditLine request, CancellationToken ctx = default)
     {
         EditRequests.Add(request);
@@ -92,6 +105,7 @@ public static class TestBills
         Nights = 3,
         // the bill has VAT groups, so VAT is switched on in the settings
         IsVatEnabled = true,
+        Adults = 2,
         Accommodation =
         [
             new BillingDto.AccommodationLine

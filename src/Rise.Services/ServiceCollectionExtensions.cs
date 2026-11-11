@@ -44,6 +44,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IExtraServiceService, ExtraServiceService>();
         services.AddScoped<IPromotionCodeService, PromotionCodeService>();
         services.AddScoped<IRoomAdminService, RoomAdminService>();
+        services.AddScoped<IRoomClosureService, RoomClosureService>();
         services.AddScoped<IAmenityService, AmenityService>();
         services.AddTransient<DbSeeder>();
 

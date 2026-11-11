@@ -119,6 +119,7 @@
 .legend-chip.occupied  { background: var(--color-warning-bg); color: var(--color-text); }
 .legend-chip.settled   { background: var(--color-primary); color: var(--color-surface); }
 .legend-chip.temporary { background: color-mix(in srgb, var(--color-gold) 20%, var(--color-surface)); color: var(--color-gold); border: 1px dashed var(--color-gold); }
+.legend-chip.closed    { background: var(--color-danger-bg, #fde8e8); color: var(--color-danger, #e02424); border: 1px solid var(--color-danger, #e02424); }
 
 /* ──────────────────────────────────────────────
    Scroll container (horizontal on smaller screens)
@@ -308,6 +309,27 @@
 .matrix-cell-settled:hover {
     text-decoration: none;
     filter: brightness(0.96);
+}
+
+/* Closed — blocked room dates */
+.matrix-cell-closed {
+    background-color: var(--color-danger-bg, #fde8e8);
+    border-right: 1px solid var(--color-border);
+    display: flex;
+    align-items: center;
+    padding: 0 0.75rem;
+    overflow: hidden;
+    position: relative;
+    color: var(--color-danger, #e02424);
+}
+
+.cell-closure-reason {
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--color-danger, #e02424);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 /* Guest name label — shared by Occupied and Temporary cells */

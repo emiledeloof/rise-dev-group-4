@@ -41,6 +41,7 @@ public class RatePricingService(ApplicationDbContext dbContext) : IRatePricingSe
     {
         // ! tracked on purpose, EF must follow the rate to save the changes
         var rate = await dbContext.Rates
+            .Include(r => r.IncludedServices)
             .FirstOrDefaultAsync(r => r.Id == request.RateId && !r.IsDeleted, ctx);
 
         if (rate is null)
@@ -70,6 +71,17 @@ public class RatePricingService(ApplicationDbContext dbContext) : IRatePricingSe
             rate.FullRefundDays = request.FullRefundDays;
             rate.PartialRefundDays = request.PartialRefundDays;
             rate.PartialRefundPercent = request.PartialRefundPercent;
+        }
+
+        if (request.IncludedServiceIds is not null)
+        {
+            var ids = request.IncludedServiceIds.ToList();
+            var services = ids.Count == 0
+                ? []
+                : await dbContext.ExtraServices
+                    .Where(s => ids.Contains(s.Id) && !s.IsDeleted)
+                    .ToListAsync(ctx);
+            rate.SetIncludedServices(services);
         }
 
         await dbContext.SaveChangesAsync(ctx);

@@ -99,11 +99,16 @@ public partial class GuestPicker : LocalizedComponentBase
     // Dynamic short notice displayed underneath the rooms row when an auto-adjustment occurs
     private string? _notice;
 
+    // Maximum number of adult guests per room
+    private const int MaxGuestsPerRoom = 2;
+
     // True when rooms row is enabled
     private bool HasRooms => Rooms.HasValue;
 
-    // Disables increment on adults only when reaching total estate capacity
-    private bool CanIncreaseAdults => Max <= 0 || Value < Max;
+    // Disables increment on adults when reaching total estate capacity or max room capacity
+    private bool CanIncreaseAdults =>
+        (Max <= 0 || Value < Max) &&
+        (!HasRooms || MaxRooms <= 0 || Value < MaxRooms * MaxGuestsPerRoom);
 
     // Disables decrement on adults only when reaching minimum
     private bool CanDecreaseAdults => Value > Min;
@@ -147,14 +152,27 @@ public partial class GuestPicker : LocalizedComponentBase
         _notice = null;
     }
 
-    // Increments adults
+    // Increments adults and smoothly auto-increases rooms if capacity requires it
     private async Task IncreaseAdults()
     {
         if (CanIncreaseAdults)
         {
             Value++;
             await ValueChanged.InvokeAsync(Value);
-            _notice = null;
+
+            // Auto-increase rooms if more guests than room capacity allows (max 2 per room)
+            if (HasRooms && Value > Rooms!.Value * MaxGuestsPerRoom)
+            {
+                var newRooms = (int)Math.Ceiling(Value / (double)MaxGuestsPerRoom);
+                var cappedRooms = MaxRooms > 0 ? Math.Min(MaxRooms, newRooms) : newRooms;
+                Rooms = cappedRooms;
+                await RoomsChanged.InvokeAsync(cappedRooms);
+                _notice = "Room added (max 2 guests/room)";
+            }
+            else
+            {
+                _notice = null;
+            }
         }
     }
 
@@ -203,7 +221,7 @@ public partial class GuestPicker : LocalizedComponentBase
         }
     }
 
-    // Decrements rooms
+    // Decrements rooms and smoothly auto-adjusts adults if they exceed the new room capacity
     private async Task DecreaseRooms()
     {
         if (CanDecreaseRooms)
@@ -211,7 +229,19 @@ public partial class GuestPicker : LocalizedComponentBase
             var newRooms = Rooms!.Value - 1;
             Rooms = newRooms;
             await RoomsChanged.InvokeAsync(newRooms);
-            _notice = null;
+
+            // Ensure adults do not exceed capacity of fewer rooms (max 2 per room)
+            var maxAllowed = newRooms * MaxGuestsPerRoom;
+            if (Value > maxAllowed)
+            {
+                Value = maxAllowed;
+                await ValueChanged.InvokeAsync(Value);
+                _notice = "Guests adjusted (max 2 guests/room)";
+            }
+            else
+            {
+                _notice = null;
+            }
         }
     }
 }

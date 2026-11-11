@@ -1,3 +1,5 @@
+using Rise.Domain.ExtraServices;
+
 namespace Rise.Domain.Rooms;
 
 /// <summary>
@@ -6,6 +8,13 @@ namespace Rise.Domain.Rooms;
 public class Rate : Entity
 {
     public Room Room { get; private set; } = default!;
+
+    private readonly List<ExtraService> _includedServices = [];
+
+    /// <summary>
+    /// Extra services included in this rate package (e.g. Breakfast, Parking).
+    /// </summary>
+    public IReadOnlyCollection<ExtraService> IncludedServices => _includedServices.AsReadOnly();
 
     private string _name = string.Empty;
     public string Name
@@ -90,5 +99,47 @@ public class Rate : Entity
         Description = description;
         StartDate = startDate;
         EndDate = endDate;
+    }
+
+    /// <summary>
+    /// Associates an extra service as included in this rate package.
+    /// </summary>
+    public void AddIncludedService(ExtraService service)
+    {
+        Guard.Against.Null(service);
+        if (!_includedServices.Any(s => ReferenceEquals(s, service) || (s.Id != 0 && s.Id == service.Id)))
+        {
+            _includedServices.Add(service);
+        }
+    }
+
+    /// <summary>
+    /// Removes an extra service from this rate package.
+    /// </summary>
+    public void RemoveIncludedService(ExtraService service)
+    {
+        Guard.Against.Null(service);
+        _includedServices.RemoveAll(s => ReferenceEquals(s, service) || (s.Id != 0 && s.Id == service.Id));
+    }
+
+    /// <summary>
+    /// Clears all included services from this rate package.
+    /// </summary>
+    public void ClearIncludedServices()
+    {
+        _includedServices.Clear();
+    }
+
+    /// <summary>
+    /// Replaces the included extra services with the given collection.
+    /// </summary>
+    public void SetIncludedServices(IEnumerable<ExtraService> services)
+    {
+        Guard.Against.Null(services);
+        _includedServices.Clear();
+        foreach (var service in services)
+        {
+            AddIncludedService(service);
+        }
     }
 }

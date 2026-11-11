@@ -40,6 +40,7 @@ public class BookingMatrixShould : BunitContext
                     RoomNumber = "101",
                     RoomName = roomName,
                     Bookings = [.. bookings ?? []],
+                    Closures = [],
                 },
             ],
         };

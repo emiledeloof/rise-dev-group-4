@@ -70,6 +70,39 @@ public static partial class BillingRequest
         }
     }
 
+    /// <summary>
+    /// Adds an extra service of the catalogue to the bill, eg breakfast after the guest asked for it at the desk.
+    /// The name, price and VAT come from the catalogue and the settings, the server checks the quantity against the stay.
+    /// </summary>
+    public class AddExtraService
+    {
+        /// <summary>
+        /// From the route, /api/bookings/{BookingId}/bill/extra-services
+        /// </summary>
+        public int BookingId { get; set; }
+
+        public int ExtraServiceId { get; set; }
+
+        /// <summary>
+        /// Nights for a per night extra, guests for a once per person extra, 1 otherwise,
+        /// see <see cref="ExtraServices.ExtraServicePricing.MaxQuantity"/>.
+        /// </summary>
+        public int Quantity { get; set; } = 1;
+
+        public class Validator : AbstractValidator<AddExtraService>
+        {
+            public Validator()
+            {
+                RuleFor(x => x.ExtraServiceId)
+                    .GreaterThan(0)
+                    .WithMessage("Please choose an extra service.");
+                RuleFor(x => x.Quantity)
+                    .GreaterThan(0)
+                    .WithMessage("The quantity must be at least 1.");
+            }
+        }
+    }
+
     public class DeleteLine
     {
         /// <summary>

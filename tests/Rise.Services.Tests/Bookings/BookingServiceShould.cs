@@ -1218,4 +1218,43 @@ public class BookingServiceShould
         room.RefundPercent.ShouldBe(50);
         room.RefundAmount.ShouldBe(79m);
     }
+
+    [Fact]
+    public async Task BookingCreate_ReturnsConflict_WhenRoomIsClosed()
+    {
+        // arrange: close single room from Oct 15 to Oct 20
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(BookingCreate_ReturnsConflict_WhenRoomIsClosed));
+        var singleRoom = await dbContext.Rooms.SingleAsync(r => r.Name == "Single Room");
+        singleRoom.AddClosure(new DateOnly(2026, 10, 15), new DateOnly(2026, 10, 20), "Closed for maintenance");
+        await dbContext.SaveChangesAsync();
+
+        var (roomId, rateId) = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = Request(16, 18, "guest@example.com", (roomId, rateId));
+
+        // act
+        var result = await CreateService(dbContext).CreateAsync(request);
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Conflict);
+        result.Errors.ShouldContain(e => e.Contains("Single Room is not available for these dates"));
+    }
+
+    [Fact]
+    public async Task BookingCreate_Succeeds_WhenStayEndsOnSameDayClosureBegins()
+    {
+        // arrange: closure starts on Oct 18; guest checks in Oct 15 and checks out Oct 18
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(BookingCreate_Succeeds_WhenStayEndsOnSameDayClosureBegins));
+        var singleRoom = await dbContext.Rooms.SingleAsync(r => r.Name == "Single Room");
+        singleRoom.AddClosure(new DateOnly(2026, 10, 18), new DateOnly(2026, 10, 20), "Closed for maintenance");
+        await dbContext.SaveChangesAsync();
+
+        var (roomId, rateId) = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = Request(15, 18, "guest@example.com", (roomId, rateId));
+
+        // act
+        var result = await CreateService(dbContext).CreateAsync(request);
+
+        // assert
+        result.IsSuccess.ShouldBeTrue();
+    }
 }
