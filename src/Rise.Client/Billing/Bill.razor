@@ -368,6 +368,21 @@
                             {
                                 <Button Variant="ButtonVariant.Primary" OnClick="AskSettle" Class="bill-settle">Settle bill</Button>
                             }
+                            else if (_confirmUndoSettlement)
+                            {
+                                <div class="bill-settle-confirm bill-undo-settlement-confirm" role="alert">
+                                    <p>Reopen this bill? It can be changed and settled again afterwards.</p>
+                                    <div class="bill-settle-buttons">
+                                        <Button Variant="ButtonVariant.Secondary" OnClick="KeepSettled" IsDisabled="_isUndoingSettlement">Keep settled</Button>
+                                        <Button Variant="ButtonVariant.Danger" OnClick="UndoSettlementAsync" IsLoading="_isUndoingSettlement">Reopen</Button>
+                                    </div>
+                                </div>
+                            }
+                            else
+                            {
+                                @* a settled bill can be reopened when a mistake was made *@
+                                <Button Variant="ButtonVariant.Secondary" OnClick="AskUndoSettlement" Class="bill-undo-settlement">Undo settlement</Button>
+                            }
 
                             @* the pdf opens in a new tab, the admin prints or saves it from there *@
                             <div class="bill-print-row">
@@ -404,6 +419,11 @@
                             @if (_settleError is not null)
                             {
                                 <p class="bill-error bill-settle-error">@_settleError</p>
+                            }
+
+                            @if (_undoSettlementError is not null)
+                            {
+                                <p class="bill-error bill-undo-settlement-error">@_undoSettlementError</p>
                             }
                         </div>
                     }

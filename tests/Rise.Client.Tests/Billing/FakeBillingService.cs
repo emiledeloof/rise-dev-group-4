@@ -76,6 +76,14 @@ public class FakeBillingService : IBillingService
         SettleRequests.Add(request);
         return Task.FromResult(ChangeAnswer);
     }
+
+    public List<BillingRequest.UndoSettlement> UndoSettlementRequests { get; } = [];
+
+    public Task<Result<BillingDto.Bill>> UndoSettlementAsync(BillingRequest.UndoSettlement request, CancellationToken ctx = default)
+    {
+        UndoSettlementRequests.Add(request);
+        return Task.FromResult(ChangeAnswer);
+    }
 }
 
 /// <summary>

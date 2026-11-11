@@ -177,4 +177,11 @@ public static partial class BillingRequest
         /// <summary>from the route, /api/bookings/{BookingId}/bill/settle</summary>
         public int BookingId { get; set; }
     }
+
+    /// <summary>reopens a settled bill, nothing else is sent</summary>
+    public class UndoSettlement
+    {
+        /// <summary>from the route, /api/bookings/{BookingId}/bill/settle/undo</summary>
+        public int BookingId { get; set; }
+    }
 }
