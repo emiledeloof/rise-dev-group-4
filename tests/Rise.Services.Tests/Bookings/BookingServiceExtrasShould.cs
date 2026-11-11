@@ -163,4 +163,24 @@ public class BookingServiceExtrasShould
         extra.Total.ShouldBe(49.50m);
         extra.IncludesVat.ShouldBeTrue();
     }
+
+    [Fact]
+    public async Task RefuseAnExtraAlreadyIncludedInTheRate()
+    {
+        // arrange, the rate becomes a bed and breakfast package
+        var seed = await SeedAsync(nameof(RefuseAnExtraAlreadyIncludedInTheRate));
+        await using var _ = seed.DbContext;
+        var room = await seed.DbContext.Rooms.Include(x => x.Rates).ThenInclude(x => x.IncludedServices).SingleAsync(x => x.Id == seed.RoomId);
+        var breakfast = await seed.DbContext.ExtraServices.SingleAsync(x => x.Id == seed.BreakfastId);
+        room.Rates.Single(x => x.Id == seed.RateId).AddIncludedService(breakfast);
+        await seed.DbContext.SaveChangesAsync();
+
+        // act
+        var result = await seed.Service.CreateAsync(Request(seed, (seed.BreakfastId, 3)));
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        result.ValidationErrors.ShouldHaveSingleItem().ErrorMessage.ShouldBe("Breakfast is already included in the selected rate.");
+        (await seed.DbContext.BillLines.CountAsync()).ShouldBe(0);
+    }
 }

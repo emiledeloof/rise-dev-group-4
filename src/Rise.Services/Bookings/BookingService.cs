@@ -111,6 +111,7 @@ public sealed class BookingService(
 
         var rooms = await dbContext.Rooms
             .Include(x => x.Rates)
+                .ThenInclude(x => x.IncludedServices)
             .Where(x => !x.IsDeleted && roomIds.Contains(x.Id))
             .ToListAsync(ctx);
 
@@ -158,7 +159,7 @@ public sealed class BookingService(
         }
 
         var nights = request.CheckOut.DayNumber - request.CheckIn.DayNumber;
-        var extras = await LoadExtrasAsync(request, nights, ctx);
+        var extras = await LoadExtrasAsync(request, selections.Select(x => x.Rate).ToList(), nights, ctx);
         if (!extras.IsSuccess)
             return Result.Invalid(extras.ValidationErrors);
 
@@ -247,7 +248,7 @@ public sealed class BookingService(
     /// eg breakfast for at most the nb of nights since it is never served on the arrival day.
     /// </summary>
     private async Task<Result<List<(ExtraService Extra, int Quantity)>>> LoadExtrasAsync(
-        BookingRequest.Create request, int nights, CancellationToken ctx)
+        BookingRequest.Create request, List<Rate> rates, int nights, CancellationToken ctx)
     {
         if (request.Extras.Count == 0)
             return Result.Success(new List<(ExtraService, int)>());
@@ -264,6 +265,10 @@ public sealed class BookingService(
             var extra = extras.SingleOrDefault(x => x.Id == selection.ExtraServiceId);
             if (extra is null)
                 return Result.Invalid(new ValidationError("One of the selected extras is no longer available."));
+
+            // ! already in the rate of every picked room, the guest would pay it twice
+            if (rates.All(r => r.IncludedServices.Any(s => s.Id == extra.Id)))
+                return Result.Invalid(new ValidationError($"{extra.Name} is already included in the selected rate."));
 
             var max = ExtraServicePricing.MaxQuantity((SharedCadence)extra.Cadence, extra.IsPerPerson, nights, request.Adults);
             if (selection.Quantity > max)

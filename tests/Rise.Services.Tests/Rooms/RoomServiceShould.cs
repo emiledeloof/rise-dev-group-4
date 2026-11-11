@@ -933,4 +933,23 @@ public class RoomServiceShould
         // jun 12 is blocked too (single room booking overlaps 12-13); first free period for 2 rooms is jun 13
         alts[0].CheckIn.ShouldBe(new DateOnly(2027, 6, 13));
     }
+
+    [Fact]
+    public async Task SuggestNoAlternativeWhenTheRoomsCanNeverFitTheGuests()
+    {
+        // the double and the single room together fit 3 guests, 4 can never be placed
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(SuggestNoAlternativeWhenTheRoomsCanNeverFitTheGuests));
+        var stay = new SearchRequest.StayPeriod
+        {
+            CheckIn = new DateOnly(2027, 6, 11),
+            CheckOut = new DateOnly(2027, 6, 12),
+            Rooms = 2,
+            Adults = 4,
+        };
+
+        var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(stay);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.AlternativePeriods.ShouldBeEmpty();
+    }
 }
