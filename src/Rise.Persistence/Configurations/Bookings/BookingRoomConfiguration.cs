@@ -14,6 +14,14 @@ internal class BookingRoomConfiguration : EntityConfiguration<BookingRoom>
         base.Configure(builder);
         builder.Property(x => x.PricePerNight).IsRequired();
         builder.Property(x => x.VatPercentage).IsRequired().HasPrecision(5, 2).HasDefaultValue(0m);
+        builder.Property(x => x.CancellationReason).HasMaxLength(500);
+
+        // a double submit fails instead of silently replacing the first cancellation and its refund
+        builder.Property(x => x.CancelledAt).IsConcurrencyToken();
+
+        builder.Property(x => x.RefundNote).HasMaxLength(Booking.RefundNoteMaxLength);
+        // same for the refund payment, a double click doesn't record it twice
+        builder.Property(x => x.RefundPaidOn).IsConcurrencyToken();
 
         builder.HasOne(x => x.Room)
             .WithMany()

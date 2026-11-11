@@ -70,6 +70,9 @@ public class FakeBookingService : IBookingService
             TotalAmount = i * 100m,
             RoomNumbers = [$"10{i}"],
             Status = i == 1 ? "Paid" : "Pending",
+            RoomCount = 1,
+            CancelledRoomCount = 0,
+            RefundStatus = BookingRefundStatus.None,
         }).ToList(),
         TotalCount = 3,
     });
@@ -112,7 +115,7 @@ public class FakeBookingService : IBookingService
     }
 
     /// <summary>
-    /// what CancelAsync sends back, a cancelled booking with a refund of 360 by default
+    /// what CancelAsync sends back, all rooms cancelled with a refund of 360 by default
     /// </summary>
     public Result<BookingResponse.Cancel> CancelAnswer { get; set; } = Result.Success(new BookingResponse.Cancel
     {
@@ -120,6 +123,8 @@ public class FakeBookingService : IBookingService
         BookingNumber = "20261004-SVM-000007",
         CancelledAt = new DateTime(2026, 10, 10, 8, 0, 0, DateTimeKind.Utc),
         RefundAmount = 360m,
+        CancelledRoomCount = 2,
+        RemainingRoomCount = 0,
     });
 
     /// <summary>
@@ -131,6 +136,39 @@ public class FakeBookingService : IBookingService
     {
         CancelRequests.Add(request);
         return Task.FromResult(CancelAnswer);
+    }
+
+    /// <summary>
+    /// what RecordRefundAsync and UndoRefundAsync send back, a success by default
+    /// </summary>
+    public Result<BookingResponse.Refund> RefundAnswer { get; set; } = Result.Success(new BookingResponse.Refund
+    {
+        BookingId = 7,
+        BookingRoomId = 23,
+        RefundStatus = BookingRefundStatus.Refunded,
+        RefundOpenAmount = 0m,
+    });
+
+    /// <summary>
+    /// every refund payment the page recorded
+    /// </summary>
+    public List<BookingRequest.RecordRefund> RecordRefundRequests { get; } = [];
+
+    /// <summary>
+    /// every refund payment the page undid
+    /// </summary>
+    public List<BookingRequest.UndoRefund> UndoRefundRequests { get; } = [];
+
+    public Task<Result<BookingResponse.Refund>> RecordRefundAsync(BookingRequest.RecordRefund request, CancellationToken ctx = default)
+    {
+        RecordRefundRequests.Add(request);
+        return Task.FromResult(RefundAnswer);
+    }
+
+    public Task<Result<BookingResponse.Refund>> UndoRefundAsync(BookingRequest.UndoRefund request, CancellationToken ctx = default)
+    {
+        UndoRefundRequests.Add(request);
+        return Task.FromResult(RefundAnswer);
     }
 
     public Result<BookingResponse.Matrix>? MatrixAnswer { get; set; }

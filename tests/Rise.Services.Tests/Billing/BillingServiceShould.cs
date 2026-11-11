@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Bookings;
 using Rise.Domain.Guests;
 using Rise.Domain.Rooms;
+using Rise.Domain.Settings;
 using Rise.Persistence;
 using Rise.Persistence.Triggers;
 using Rise.Services.Billing;
@@ -51,6 +52,16 @@ public class BillingServiceShould
         return (dbContext, booking);
     }
 
+    private static BookingRoom Single(Booking booking) => booking.Rooms.Single(x => x.Room.RoomNumber == "101");
+
+    private static BookingRoom Twin(Booking booking) => booking.Rooms.Single(x => x.Room.RoomNumber == "102");
+
+    /// <summary>
+    /// cancels room 102 of 244 for the stay, room 101 of 220 stays booked
+    /// </summary>
+    private static void CancelTwin(Booking booking, decimal refund)
+        => booking.CancelRooms([new RoomCancellation(Twin(booking), refund)], DateTime.UtcNow, "Guest is ill", adults: 1);
+
     private static BillingRequest.AddLine Minibar(int bookingId) => new()
     {
         BookingId = bookingId,
@@ -96,6 +107,30 @@ public class BillingServiceShould
         bill.AccommodationTotal.ShouldBe(464m);
         bill.OtherServicesTotal.ShouldBe(0m);
         bill.Total.ShouldBe(464m);
+    }
+
+    [Fact]
+    public async Task TellThatVatIsEnabledInTheSettings()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(TellThatVatIsEnabledInTheSettings));
+        await using var _db = dbContext;
+        dbContext.GeneralSettings.Add(new GeneralSettings(isVatEnabled: true, vatPercentage: 22m));
+        await dbContext.SaveChangesAsync();
+
+        var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
+
+        bill.IsVatEnabled.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task TellThatVatIsDisabledWithoutSettings()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(TellThatVatIsDisabledWithoutSettings));
+        await using var _db = dbContext;
+
+        var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
+
+        bill.IsVatEnabled.ShouldBeFalse();
     }
 
     [Fact]
@@ -204,17 +239,212 @@ public class BillingServiceShould
         var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(ShowNothingDueForACancelledBooking), x =>
         {
             x.AddPayment(200m).MarkAsPaid(DateTime.UtcNow);
-            x.Cancel(DateTime.UtcNow, "Guest is ill", 150m);
+            x.CancelRooms([new RoomCancellation(x.Rooms[0], 150m), new RoomCancellation(x.Rooms[1], 0m)], DateTime.UtcNow, "Guest is ill");
         });
         await using var _db = dbContext;
 
         var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
 
         bill.Status.ShouldBe(BookingStatus.Cancelled);
+        bill.IsCancelled.ShouldBeTrue();
         bill.OutstandingBalance.ShouldBe(0m);
-        bill.Cancellation.ShouldNotBeNull();
-        bill.Cancellation.RefundAmount.ShouldBe(150m);
-        bill.Cancellation.Reason.ShouldBe("Guest is ill");
+        bill.RefundedAmount.ShouldBe(150m);
+        bill.Accommodation.ShouldAllBe(x => x.Cancellation != null && x.Cancellation.Reason == "Guest is ill");
+        bill.Accommodation.Sum(x => x.Cancellation!.RefundAmount).ShouldBe(150m);
+    }
+
+    [Fact]
+    public async Task KeepWhatIsPaidAndNotRefundedAsFeesOfAFullyCancelledBooking()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(KeepWhatIsPaidAndNotRefundedAsFeesOfAFullyCancelledBooking), x =>
+        {
+            x.AddPayment(464m).MarkAsPaid(DateTime.UtcNow);
+            x.CancelRooms([new RoomCancellation(Twin(x), 100m), new RoomCancellation(Single(x), 0m)], DateTime.UtcNow, "Guest is ill");
+        });
+        await using var _db = dbContext;
+
+        var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
+
+        bill.AccommodationTotal.ShouldBe(0m);
+        bill.CancellationFeesTotal.ShouldBe(364m);
+        bill.Total.ShouldBe(364m);
+        bill.OutstandingBalance.ShouldBe(0m);
+    }
+
+    [Fact]
+    public async Task BillTheRemainingRoomAndTheFeeOfAPartlyCancelledBooking()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(BillTheRemainingRoomAndTheFeeOfAPartlyCancelledBooking), x =>
+        {
+            x.AddPayment(464m).MarkAsPaid(DateTime.UtcNow);
+            CancelTwin(x, 100m);
+        });
+        await using var _db = dbContext;
+
+        var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
+
+        bill.Status.ShouldBe(BookingStatus.Paid);
+        bill.IsCancelled.ShouldBeFalse();
+        bill.IsPartiallyCancelled.ShouldBeTrue();
+        bill.AccommodationTotal.ShouldBe(220m);
+        bill.CancellationFeesTotal.ShouldBe(144m);
+        bill.Total.ShouldBe(364m);
+        bill.PaidAmount.ShouldBe(464m);
+        bill.RefundedAmount.ShouldBe(100m);
+        bill.OutstandingBalance.ShouldBe(0m);
+    }
+
+    [Fact]
+    public async Task KeepTheCancelledRoomOnTheBillForTheRecords()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(KeepTheCancelledRoomOnTheBillForTheRecords), x =>
+        {
+            x.AddPayment(464m).MarkAsPaid(DateTime.UtcNow);
+            CancelTwin(x, 100m);
+        });
+        await using var _db = dbContext;
+
+        var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
+
+        bill.Accommodation.Select(x => x.RoomNumber).ShouldBe(["101", "102"]);
+        bill.Accommodation[0].Cancellation.ShouldBeNull();
+        bill.Accommodation[0].CancellationFee.ShouldBe(0m);
+        bill.Accommodation[1].Total.ShouldBe(244m);
+        bill.Accommodation[1].CancellationFee.ShouldBe(144m);
+        var cancellation = bill.Accommodation[1].Cancellation.ShouldNotBeNull();
+        cancellation.Reason.ShouldBe("Guest is ill");
+        cancellation.RefundAmount.ShouldBe(100m);
+    }
+
+    [Fact]
+    public async Task NotLetAFreeLineLowerTheCancellationFee()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(NotLetAFreeLineLowerTheCancellationFee), x =>
+        {
+            x.AddPayment(464m).MarkAsPaid(DateTime.UtcNow);
+            CancelTwin(x, 100m);
+            x.AddBillLine("Minibar", 2, 8m, 22m);
+        });
+        await using var _db = dbContext;
+
+        var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
+
+        bill.CancellationFeesTotal.ShouldBe(144m);
+        bill.Total.ShouldBe(380m);
+        bill.OutstandingBalance.ShouldBe(16m);
+    }
+
+    [Fact]
+    public async Task ChargeNoFeeForACancelledRoomWhenNothingIsPaid()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(ChargeNoFeeForACancelledRoomWhenNothingIsPaid), x => CancelTwin(x, 0m));
+        await using var _db = dbContext;
+
+        var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
+
+        bill.Status.ShouldBe(BookingStatus.Pending);
+        bill.CancellationFeesTotal.ShouldBe(0m);
+        bill.Total.ShouldBe(220m);
+        bill.OutstandingBalance.ShouldBe(220m);
+    }
+
+    [Fact]
+    public async Task ChargeNoFeeWhenTheDepositOnlyCoversTheRemainingRoom()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(ChargeNoFeeWhenTheDepositOnlyCoversTheRemainingRoom), x =>
+        {
+            x.AddPayment(220m).MarkAsPaid(DateTime.UtcNow);
+            CancelTwin(x, 0m);
+        });
+        await using var _db = dbContext;
+
+        var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
+
+        bill.CancellationFeesTotal.ShouldBe(0m);
+        bill.Total.ShouldBe(220m);
+        bill.OutstandingBalance.ShouldBe(0m);
+    }
+
+    [Fact]
+    public async Task LimitTheFeeToWhatWasPaidAboveTheRemainingRoom()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(LimitTheFeeToWhatWasPaidAboveTheRemainingRoom), x =>
+        {
+            x.AddPayment(300m).MarkAsPaid(DateTime.UtcNow);
+            CancelTwin(x, 0m);
+        });
+        await using var _db = dbContext;
+
+        var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
+
+        bill.CancellationFeesTotal.ShouldBe(80m);
+        bill.Total.ShouldBe(300m);
+        bill.OutstandingBalance.ShouldBe(0m);
+    }
+
+    [Fact]
+    public async Task OnlyCountTheVatOfTheFeeForACancelledRoom()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(OnlyCountTheVatOfTheFeeForACancelledRoom), x =>
+        {
+            x.AddPayment(464m).MarkAsPaid(DateTime.UtcNow);
+            CancelTwin(x, 100m);
+        });
+        await using var _db = dbContext;
+
+        var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
+
+        // 10 %: 220 holds 20, 22 %: the fee of 144 holds 25.97
+        bill.VatGroups.Select(x => x.VatPercentage).ShouldBe([10m, 22m]);
+        bill.VatGroups[1].GrossAmount.ShouldBe(144m);
+        bill.VatGroups[1].VatAmount.ShouldBe(25.97m);
+        bill.VatAmount.ShouldBe(45.97m);
+        bill.NetAmount.ShouldBe(364m - 45.97m);
+    }
+
+    [Fact]
+    public async Task NotShowAVatGroupForACancelledRoomWithoutFee()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(NotShowAVatGroupForACancelledRoomWithoutFee), x => CancelTwin(x, 0m));
+        await using var _db = dbContext;
+
+        var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
+
+        bill.VatGroups.ShouldHaveSingleItem().VatPercentage.ShouldBe(10m);
+    }
+
+    [Fact]
+    public async Task LetTheAdminChangeTheBillOfAPartlyCancelledBooking()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(LetTheAdminChangeTheBillOfAPartlyCancelledBooking), x => CancelTwin(x, 0m));
+        await using var _db = dbContext;
+        var service = new BillingService(dbContext);
+        var bookingId = booking.Id;
+        // the service must load the rooms itself, tracked rooms would hide a missing include
+        dbContext.ChangeTracker.Clear();
+
+        var added = await service.AddLineAsync(Minibar(bookingId));
+        added.IsSuccess.ShouldBeTrue();
+        added.Value.Total.ShouldBe(236m);
+        dbContext.ChangeTracker.Clear();
+
+        var lineId = added.Value.OtherServices.Single().Id;
+        var edited = await service.EditLineAsync(new BillingRequest.EditLine
+        {
+            BookingId = bookingId,
+            LineId = lineId,
+            Description = "Wine tasting",
+            Quantity = 1,
+            UnitPrice = 30m,
+            VatPercentage = 10m,
+        });
+        edited.IsSuccess.ShouldBeTrue();
+        edited.Value.Total.ShouldBe(250m);
+        dbContext.ChangeTracker.Clear();
+
+        var deleted = await service.DeleteLineAsync(new BillingRequest.DeleteLine { BookingId = bookingId, LineId = lineId });
+        deleted.IsSuccess.ShouldBeTrue();
+        deleted.Value.Total.ShouldBe(220m);
     }
 
     [Fact]
@@ -295,17 +525,192 @@ public class BillingServiceShould
         var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(ReturnConflictWhenChangingTheBillOfACancelledBooking), x =>
         {
             x.AddBillLine("Minibar", 2, 8m, 22m);
-            x.Cancel(DateTime.UtcNow, "Guest is ill", 0m);
+            x.CancelRooms([new RoomCancellation(x.Rooms[0], 0m), new RoomCancellation(x.Rooms[1], 0m)], DateTime.UtcNow, "Guest is ill");
         });
         await using var _db = dbContext;
         var service = new BillingService(dbContext);
+        var bookingId = booking.Id;
         var lineId = booking.BillLines.Single().Id;
+        // the service must load the rooms itself, tracked rooms would hide a missing include
+        dbContext.ChangeTracker.Clear();
 
-        var added = await service.AddLineAsync(Minibar(booking.Id));
-        var deleted = await service.DeleteLineAsync(new BillingRequest.DeleteLine { BookingId = booking.Id, LineId = lineId });
+        var added = await service.AddLineAsync(Minibar(bookingId));
+        var deleted = await service.DeleteLineAsync(new BillingRequest.DeleteLine { BookingId = bookingId, LineId = lineId });
 
         added.Status.ShouldBe(ResultStatus.Conflict);
         deleted.Status.ShouldBe(ResultStatus.Conflict);
         (await dbContext.BillLines.CountAsync(x => !x.IsDeleted)).ShouldBe(1);
+    }
+
+    private static BillingRequest.RecordPayment Cash(int bookingId, decimal amount) => new()
+    {
+        BookingId = bookingId,
+        Amount = amount,
+        Method = PaymentMethods.Cash,
+        Reference = "Receipt 0042",
+    };
+
+    [Fact]
+    public async Task RecordACashPaymentAndLowerTheBalance()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(RecordACashPaymentAndLowerTheBalance), x =>
+        {
+            x.AddPayment(464m).MarkAsPaid(DateTime.UtcNow);
+            x.AddBillLine("Minibar", 2, 8m, 22m);
+        });
+        await using var _db = dbContext;
+
+        var result = await new BillingService(dbContext).RecordPaymentAsync(Cash(booking.Id, 16m));
+
+        result.IsSuccess.ShouldBeTrue();
+        var payment = result.Value.Payments.Last();
+        payment.Method.ShouldBe(PaymentMethods.Cash);
+        payment.Reference.ShouldBe("Receipt 0042");
+        payment.IsPaid.ShouldBeTrue();
+        payment.IsOnSite.ShouldBeTrue();
+        result.Value.PaidAmount.ShouldBe(480m);
+        result.Value.OutstandingBalance.ShouldBe(0m);
+    }
+
+    [Fact]
+    public async Task RecordAPartOfTheBalance()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(RecordAPartOfTheBalance));
+        await using var _db = dbContext;
+
+        var result = await new BillingService(dbContext).RecordPaymentAsync(new BillingRequest.RecordPayment
+        {
+            BookingId = booking.Id,
+            Amount = 100m,
+            Method = PaymentMethods.BankTransfer,
+        });
+
+        result.Value.Payments.ShouldHaveSingleItem().Method.ShouldBe(PaymentMethods.BankTransfer);
+        result.Value.OutstandingBalance.ShouldBe(364m);
+        result.Value.Status.ShouldBe(BookingStatus.Paid);
+    }
+
+    [Fact]
+    public async Task RefuseAPaymentAboveTheOutstandingBalance()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(RefuseAPaymentAboveTheOutstandingBalance),
+            x => x.AddPayment(400m).MarkAsPaid(DateTime.UtcNow));
+        await using var _db = dbContext;
+
+        var result = await new BillingService(dbContext).RecordPaymentAsync(Cash(booking.Id, 64.01m));
+
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        result.ValidationErrors.ShouldHaveSingleItem().ErrorMessage.ShouldContain("64.00");
+        (await dbContext.Payments.CountAsync()).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task RefuseAPaymentWhenNothingIsOutstanding()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(RefuseAPaymentWhenNothingIsOutstanding),
+            x => x.AddPayment(464m).MarkAsPaid(DateTime.UtcNow));
+        await using var _db = dbContext;
+
+        var result = await new BillingService(dbContext).RecordPaymentAsync(Cash(booking.Id, 1m));
+
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        (await dbContext.Payments.CountAsync()).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task ReturnNotFoundWhenPayingAnUnknownBooking()
+    {
+        var (dbContext, _) = await CreateSeededDbContextAsync(nameof(ReturnNotFoundWhenPayingAnUnknownBooking));
+        await using var _db = dbContext;
+
+        var result = await new BillingService(dbContext).RecordPaymentAsync(Cash(999, 10m));
+
+        result.Status.ShouldBe(ResultStatus.NotFound);
+    }
+
+    [Fact]
+    public async Task ReturnConflictWhenPayingACancelledBooking()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(ReturnConflictWhenPayingACancelledBooking),
+            x => x.CancelRooms(x.Rooms.Select(r => new RoomCancellation(r, 0m)).ToList(), DateTime.UtcNow, "Guest is ill"));
+        await using var _db = dbContext;
+
+        var result = await new BillingService(dbContext).RecordPaymentAsync(Cash(booking.Id, 10m));
+
+        result.Status.ShouldBe(ResultStatus.Conflict);
+        (await dbContext.Payments.CountAsync()).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task NotTurnAnOnSitePaymentForOtherServicesIntoACancellationFee()
+    {
+        // the remaining room is paid online, the twin is cancelled without refund before it was paid
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(NotTurnAnOnSitePaymentForOtherServicesIntoACancellationFee), x =>
+        {
+            x.AddPayment(220m).MarkAsPaid(DateTime.UtcNow);
+            CancelTwin(x, 0m);
+            x.AddBillLine("Minibar", 2, 8m, 22m);
+        });
+        await using var _db = dbContext;
+
+        var result = await new BillingService(dbContext).RecordPaymentAsync(Cash(booking.Id, 16m));
+
+        result.Value.CancellationFeesTotal.ShouldBe(0m);
+        result.Value.Total.ShouldBe(236m);
+        result.Value.OutstandingBalance.ShouldBe(0m);
+    }
+
+    [Fact]
+    public async Task DeleteAnOnSitePaymentSoftly()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(DeleteAnOnSitePaymentSoftly),
+            x => x.RecordPayment(100m, PaymentMethod.Cash, DateTime.UtcNow));
+        await using var _db = dbContext;
+        var payment = booking.Payments.Single();
+
+        var result = await new BillingService(dbContext).DeletePaymentAsync(new BillingRequest.DeletePayment
+        {
+            BookingId = booking.Id,
+            PaymentId = payment.Id,
+        });
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Payments.ShouldBeEmpty();
+        result.Value.OutstandingBalance.ShouldBe(464m);
+        (await dbContext.Payments.SingleAsync()).IsDeleted.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task NotDeleteAStripePayment()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(NotDeleteAStripePayment),
+            x => x.AddPayment(464m).MarkAsPaid(DateTime.UtcNow));
+        await using var _db = dbContext;
+
+        var result = await new BillingService(dbContext).DeletePaymentAsync(new BillingRequest.DeletePayment
+        {
+            BookingId = booking.Id,
+            PaymentId = booking.Payments.Single().Id,
+        });
+
+        result.Status.ShouldBe(ResultStatus.Conflict);
+        (await dbContext.Payments.SingleAsync()).IsDeleted.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task ReturnNotFoundForAPaymentOfAnotherBooking()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(ReturnNotFoundForAPaymentOfAnotherBooking),
+            x => x.RecordPayment(100m, PaymentMethod.Cash, DateTime.UtcNow));
+        await using var _db = dbContext;
+
+        var result = await new BillingService(dbContext).DeletePaymentAsync(new BillingRequest.DeletePayment
+        {
+            BookingId = booking.Id + 1,
+            PaymentId = booking.Payments.Single().Id,
+        });
+
+        result.Status.ShouldBe(ResultStatus.NotFound);
+        (await dbContext.Payments.SingleAsync()).IsDeleted.ShouldBeFalse();
     }
 }
