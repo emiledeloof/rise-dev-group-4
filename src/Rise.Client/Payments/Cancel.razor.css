@@ -1,0 +1,129 @@
+.payment-cancel-page {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: var(--space-xl) var(--space-md);
+}
+
+.cancel-header {
+    margin-bottom: var(--space-lg);
+}
+
+.cancel-status-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: 999px;
+    background-color: #fde8e8;
+    color: var(--color-accent);
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1;
+    margin-bottom: var(--space-sm);
+}
+
+.cancel-header h1 {
+    font-size: clamp(2rem, 4vw, 3rem);
+    font-family: var(--font-title);
+    font-weight: 700;
+    line-height: 1.15;
+    margin-bottom: var(--space-sm);
+    color: var(--color-text);
+}
+
+.cancel-message {
+    color: var(--color-text-muted);
+    font-size: 1.05rem;
+    line-height: 1.5;
+}
+
+.booking-ref-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-sm) var(--space-md);
+    background-color: var(--color-bg-alt);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    margin-bottom: var(--space-lg);
+    font-size: 0.95rem;
+}
+
+.booking-ref-number {
+    font-family: monospace;
+    font-weight: 700;
+    color: var(--color-accent);
+}
+
+.next-steps-card {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    padding: var(--space-lg);
+    margin-bottom: var(--space-lg);
+}
+
+.next-steps-title {
+    font-size: 1.25rem;
+    font-family: var(--font-title);
+    font-weight: 600;
+    margin-bottom: var(--space-md);
+    color: var(--color-text);
+}
+
+.next-steps-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.next-step-item {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-md);
+}
+
+.next-step-number {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background-color: var(--color-primary-tint);
+    color: var(--color-primary);
+    font-weight: 600;
+    font-size: 0.85rem;
+    flex-shrink: 0;
+}
+
+.next-step-text {
+    margin: 0;
+    color: var(--color-text);
+    line-height: 1.45;
+    font-size: 0.95rem;
+}
+
+.cancel-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-md);
+}
+
+.cancel-actions .btn-retry {
+    background-color: var(--color-primary);
+    color: #fff;
+}
+
+.cancel-error {
+    margin-top: var(--space-md);
+    padding: var(--space-sm) var(--space-md);
+    background-color: #fde8e8;
+    color: var(--color-accent);
+    border-radius: var(--radius);
+    font-size: 0.9rem;
+}

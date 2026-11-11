@@ -70,6 +70,14 @@ public sealed class BookingService(
         if (payment.Id == 0)
             await dbContext.SaveChangesAsync(cancellationToken);
 
+        var cancelUrl = configuration["Stripe:CancelUrl"]
+            ?? throw new InvalidOperationException("Stripe:CancelUrl is not configured.");
+        if (!cancelUrl.Contains("{CHECKOUT_SESSION_ID}"))
+        {
+            var separator = cancelUrl.Contains('?') ? "&" : "?";
+            cancelUrl = $"{cancelUrl}{separator}session_id={{CHECKOUT_SESSION_ID}}";
+        }
+
         var stripeSession = await stripePaymentGateway.CreateCheckoutSessionAsync(
             new StripeCheckoutSessionRequest(
                 booking.Id.ToString(),
@@ -79,8 +87,7 @@ public sealed class BookingService(
                 configuration["Stripe:Currency"] ?? "eur",
                 configuration["Stripe:SuccessUrl"]
                     ?? throw new InvalidOperationException("Stripe:SuccessUrl is not configured."),
-                configuration["Stripe:CancelUrl"]
-                    ?? throw new InvalidOperationException("Stripe:CancelUrl is not configured."),
+                cancelUrl,
                 booking.Guest.Email),
             cancellationToken);
 
