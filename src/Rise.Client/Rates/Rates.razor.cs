@@ -43,6 +43,40 @@ public partial class Rates : ComponentBase
     // extra services available for packages
     private IEnumerable<ExtraServiceDto.Index> _availableExtraServices = [];
 
+    private IEnumerable<ExtraServiceDto.Index> CreateAvailableServices
+        => _availableExtraServices.Where(s => s.IsActive);
+
+    private IEnumerable<ExtraServiceDto.Index> EditAvailableServices
+    {
+        get
+        {
+            var services = _availableExtraServices
+                .Where(s => s.IsActive || (_originalRate?.IncludedServices?.Any(i => i.Id == s.Id) == true))
+                .ToList();
+
+            if (_originalRate?.IncludedServices is not null)
+            {
+                foreach (var inc in _originalRate.IncludedServices)
+                {
+                    if (!services.Any(s => s.Id == inc.Id))
+                    {
+                        services.Add(new ExtraServiceDto.Index
+                        {
+                            Id = inc.Id,
+                            Name = inc.Name,
+                            Price = inc.Price,
+                            Cadence = ChargeCadence.PerNight,
+                            IsPerPerson = false,
+                            IsActive = false
+                        });
+                    }
+                }
+            }
+
+            return services;
+        }
+    }
+
     // the rate as it was when edit was clicked, compared on save to know what changed
     private RateDto.Index? _originalRate;
 
@@ -85,7 +119,7 @@ public partial class Rates : ComponentBase
     {
         try
         {
-            var result = await ExtraServiceService.GetIndexAsync(onlyActive: true);
+            var result = await ExtraServiceService.GetIndexAsync();
             if (result.IsSuccess && result.Value?.Services is not null)
             {
                 _availableExtraServices = result.Value.Services;
@@ -533,10 +567,13 @@ public partial class Rates : ComponentBase
                 PricePerNight = rate.PricePerNight,
                 IsActive = isActive,
                 MinNights = rate.MinNights,
+                StartDate = rate.StartDate,
+                EndDate = rate.EndDate,
                 IsRefundable = rate.IsRefundable,
                 FullRefundDays = rate.FullRefundDays,
                 PartialRefundDays = rate.PartialRefundDays,
                 PartialRefundPercent = rate.PartialRefundPercent,
+                IncludedServiceIds = rate.IncludedServices?.Select(s => s.Id).ToList()
             });
 
             if (!result.IsSuccess)

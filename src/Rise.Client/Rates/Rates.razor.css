@@ -395,6 +395,12 @@
     font-size: 0.8rem;
 }
 
+.rate-service-inactive {
+    color: var(--color-danger, #e53e3e);
+    font-size: 0.75rem;
+    font-style: italic;
+}
+
 .rate-package-tags {
     display: flex;
     flex-wrap: wrap;

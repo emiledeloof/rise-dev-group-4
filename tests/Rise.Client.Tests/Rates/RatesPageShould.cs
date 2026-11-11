@@ -519,6 +519,108 @@ public class RatesPageShould : BunitContext
         });
     }
 
+    [Fact]
+    public void ToggleRateActivePreservesIncludedServices()
+    {
+        _rateService.IndexAnswer = Result.Success(new RateResponse.Index
+        {
+            Rates =
+            [
+                new RateDto.Index
+                {
+                    Id = 1,
+                    Name = "Package Rate",
+                    RoomName = "Double Room",
+                    PricePerNight = 90m,
+                    IsActive = false,
+                    MinNights = 1,
+                    IsRefundable = false,
+                    FullRefundDays = 30,
+                    PartialRefundDays = 7,
+                    PartialRefundPercent = 50,
+                    IncludedServices =
+                    [
+                        new RateDto.IncludedService { Id = 1, Name = "Breakfast", Price = 15m }
+                    ]
+                }
+            ],
+            RoomNames = ["Double Room"],
+            Policies = [RatePolicies.NonRefundable],
+            DateRanges = [],
+            TotalCount = 1
+        });
+
+        var cut = Render<Rates>();
+        var toggle = cut.Find("input[role='switch'][aria-label='Activate Package Rate']");
+        toggle.Change(true);
+
+        _ratePricingService.EditRequests.ShouldHaveSingleItem().ShouldSatisfyAllConditions(req =>
+        {
+            req.RateId.ShouldBe(1);
+            req.IsActive.ShouldBeTrue();
+            req.IncludedServiceIds.ShouldNotBeNull();
+            req.IncludedServiceIds.ShouldContain(1);
+        });
+    }
+
+    [Fact]
+    public void ShowInactiveIncludedServicesInEditFormAndAllowUnchecking()
+    {
+        _rateService.IndexAnswer = Result.Success(new RateResponse.Index
+        {
+            Rates =
+            [
+                new RateDto.Index
+                {
+                    Id = 1,
+                    Name = "Package Rate",
+                    RoomName = "Double Room",
+                    PricePerNight = 90m,
+                    IsActive = true,
+                    MinNights = 1,
+                    IsRefundable = false,
+                    FullRefundDays = 30,
+                    PartialRefundDays = 7,
+                    PartialRefundPercent = 50,
+                    IncludedServices =
+                    [
+                        new RateDto.IncludedService { Id = 2, Name = "Extra Cleaning", Price = 45m }
+                    ]
+                }
+            ],
+            RoomNames = ["Double Room"],
+            Policies = [RatePolicies.NonRefundable],
+            DateRanges = [],
+            TotalCount = 1
+        });
+
+        var cut = Render<Rates>();
+
+        // Open edit form
+        cut.Find(".rate-edit-btn").Click();
+
+        // Verify inactive service has a checkbox and shows (inactive)
+        var editPanel = cut.Find(".rate-edit-panel");
+        editPanel.TextContent.ShouldContain("Extra Cleaning");
+        editPanel.TextContent.ShouldContain("(inactive)");
+
+        // Uncheck the inactive service (Extra Cleaning, Id = 2)
+        var cleaningCheckbox = cut.FindAll(".rate-edit-panel .rate-service-checkbox")
+            .First(cb => cb.TextContent.Contains("Extra Cleaning"))
+            .QuerySelector("input[type='checkbox']")!;
+        cleaningCheckbox.Change(false);
+
+        // Submit form
+        cut.Find(".rate-edit-panel form").Submit();
+
+        _ratePricingService.EditRequests.ShouldHaveSingleItem().ShouldSatisfyAllConditions(req =>
+        {
+            req.RateId.ShouldBe(1);
+            req.IncludedServiceIds.ShouldNotBeNull();
+            req.IncludedServiceIds.ShouldNotContain(2);
+        });
+    }
+
     private static void OpenAndFillCreateForm(IRenderedComponent<Rates> cut)
     {
         cut.Find(".rate-page-heading button").Click();

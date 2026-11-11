@@ -311,16 +311,20 @@
 
                     <div class="rate-included-services">
                         <span class="rate-field-label">Included extra services (packages)</span>
-                        @if (_availableExtraServices.Any())
+                        @if (EditAvailableServices.Any())
                         {
                             <div class="rate-services-checkbox-group">
-                                @foreach (var service in _availableExtraServices)
+                                @foreach (var service in EditAvailableServices)
                                 {
                                     <label class="rate-service-checkbox">
                                         <input type="checkbox"
                                                checked="@IsEditServiceSelected(service.Id)"
                                                @onchange="args => ToggleEditService(service.Id, args)" />
                                         <span>@service.Name</span>
+                                        @if (!service.IsActive)
+                                        {
+                                            <span class="rate-service-inactive">(inactive)</span>
+                                        }
                                         <span class="rate-service-price">(@FormatPrice(service.Price))</span>
                                     </label>
                                 }
@@ -448,10 +452,10 @@
 
                     <div class="rate-included-services">
                         <span class="rate-field-label">Included extra services (packages)</span>
-                        @if (_availableExtraServices.Any())
+                        @if (CreateAvailableServices.Any())
                         {
                             <div class="rate-services-checkbox-group">
-                                @foreach (var service in _availableExtraServices)
+                                @foreach (var service in CreateAvailableServices)
                                 {
                                     <label class="rate-service-checkbox">
                                         <input type="checkbox"
