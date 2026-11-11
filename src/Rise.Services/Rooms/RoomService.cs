@@ -172,7 +172,6 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
         var reqRooms = request.Rooms;
         var reqAdults = request.Adults;
 
-        // load all active rooms with their active rates and existing non-cancelled bookings
         // load all active rooms with their active rates upfront; availability per period is checked via UnavailableRoomIdsQuery
         var activeRooms = await ActiveRooms
             .Select(r => new
@@ -183,19 +182,10 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
                     .Where(x => !x.IsDeleted && x.IsActive)
                     .Select(x => new
                     {
-                        x.Id,
                         x.MinNights,
                         x.PricePerNight,
                         x.StartDate,
                         x.EndDate
-                    }).ToList(),
-                Bookings = dbContext.BookingRooms
-                    .Where(br => !br.IsDeleted
-                        && !br.Booking.IsDeleted
-                        && br.CancelledAt == null
-                        && br.Room.Id == r.Id)
-                    .Select(br => new { br.Booking.CheckIn, br.Booking.CheckOut })
-                    .ToList()
                     }).ToList()
             })
             .ToListAsync(ctx);
@@ -227,8 +217,6 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
 
             foreach (var r in activeRooms)
             {
-                var isBooked = r.Bookings.Any(b => b.CheckIn < curCheckOut && b.CheckOut > curCheckIn);
-                if (isBooked)
                 if (unavailableSet.Contains(r.Id))
                     continue;
 
