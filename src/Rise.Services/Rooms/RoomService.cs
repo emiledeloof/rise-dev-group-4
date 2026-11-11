@@ -51,15 +51,7 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
 
         var unavailableRoomIds = UnavailableRoomIdsQuery(checkIn, checkOut);
 
-        // rooms blocked by an active closure that overlaps the stay
-        var closedRoomIds = dbContext.RoomClosures
-            .Where(d => !d.IsDeleted && d.IsActive
-                     && d.From < checkOut && d.To >= checkIn)
-            .Select(d => d.Room.Id);
-
         var rows = await ActiveRooms
-            .Where(r => !bookedRoomIds.Contains(r.Id))
-            .Where(r => !closedRoomIds.Contains(r.Id))
             .Where(r => !unavailableRoomIds.Contains(r.Id))
             .OrderBy(r => r.Name)
             .Select(r => new
@@ -159,13 +151,22 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
     }
 
     /// <summary>
-    /// rooms with an active booking that overlaps [checkIn, checkOut), used by both the main search and the alternative suggestion
-    /// add other unavailability sources here (e.g. room closures) so every caller picks them up automatically
+    /// rooms with an active booking or active room closure that overlaps [checkIn, checkOut),
+    /// used by both the main search and the alternative suggestion
     /// </summary>
     private IQueryable<int> UnavailableRoomIdsQuery(DateOnly checkIn, DateOnly checkOut)
-        => dbContext.BookingRooms
+    {
+        var bookedRoomIds = dbContext.BookingRooms
             .Overlapping(checkIn, checkOut)
             .Select(br => br.Room.Id);
+
+        var closedRoomIds = dbContext.RoomClosures
+            .Where(d => !d.IsDeleted && d.IsActive
+                     && d.From < checkOut && d.To >= checkIn)
+            .Select(d => d.Room.Id);
+
+        return bookedRoomIds.Union(closedRoomIds);
+    }
 
     /// <summary>
     /// finds the next 2 available stay periods of the same length that satisfy the requested room count and capacity,
