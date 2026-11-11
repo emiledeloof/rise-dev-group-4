@@ -66,6 +66,29 @@ public static class BookingDto
         public required GuestDto Guest { get; set; }
         public required List<BookingRoomDto> Rooms { get; set; } = [];
         public required List<PaymentDto> Payments { get; set; } = [];
+
+        /// <summary>
+        /// The bill lines, eg the extras booked with the rooms, empty when there are none.
+        /// </summary>
+        public List<ExtraDto> Extras { get; set; } = [];
+    }
+
+    /// <summary>
+    /// A line of the bill shown to the guest, eg "Breakfast · 3 nights × 2 guests".
+    /// </summary>
+    public class ExtraDto
+    {
+        public required string Description { get; set; }
+
+        /// <summary>
+        /// Price of the line, VAT included when VAT applied at booking time.
+        /// </summary>
+        public required decimal Total { get; set; }
+
+        /// <summary>
+        /// True when <see cref="Total"/> includes VAT.
+        /// </summary>
+        public bool IncludesVat { get; set; }
     }
 
     public class GuestDto
@@ -133,6 +156,10 @@ public static class BookingDto
         /// Total of the rooms still booked.
         /// </summary>
         public required decimal ActiveAmount { get; set; }
+        /// <summary>
+        /// Total of the bill lines, eg the extras booked with the rooms, they are charged on top of the rooms.
+        /// </summary>
+        public decimal OtherServicesAmount { get; set; }
         /// <summary>
         /// Sum of the settled payments.
         /// </summary>

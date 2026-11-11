@@ -1,8 +1,9 @@
-﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Admins;
 using Rise.Domain.Bookings;
+using Rise.Domain.ExtraServices;
 using Rise.Domain.Guests;
 using Rise.Domain.Promotions;
 using Rise.Domain.Rooms;
@@ -34,6 +35,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> opts) :
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<BillLine> BillLines => Set<BillLine>();
     public DbSet<GeneralSettings> GeneralSettings => Set<GeneralSettings>();
+    public DbSet<ExtraService> ExtraServices => Set<ExtraService>();
     public DbSet<PromotionCode> PromotionCodes => Set<PromotionCode>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)

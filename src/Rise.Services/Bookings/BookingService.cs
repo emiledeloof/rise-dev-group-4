@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using Microsoft.Extensions.Configuration;
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Bookings;
+using Rise.Domain.ExtraServices;
 using Rise.Domain.Guests;
 using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
@@ -12,6 +13,8 @@ using Rise.Services.Pricing;
 using Rise.Shared.Bookings;
 using Rise.Shared.Common;
 using Rise.Shared.Guests;
+using ExtraServicePricing = Rise.Shared.ExtraServices.ExtraServicePricing;
+using SharedCadence = Rise.Shared.ExtraServices.ChargeCadence;
 using System.Security.Cryptography.X509Certificates;
 
 namespace Rise.Services.Bookings;
@@ -34,6 +37,7 @@ public sealed class BookingService(
             .Include(x => x.Rooms)
             .ThenInclude(x => x.Rate)
             .Include(x => x.Payments)
+            .Include(x => x.BillLines)
             .SingleOrDefaultAsync(x => x.Id == request.BookingId, cancellationToken);
 
         if (booking is null)
@@ -48,8 +52,8 @@ public sealed class BookingService(
         if (booking.Payments.Any(x => x.IsPaid))
             return Result.Conflict("The booking has already been paid.");
 
-        // cancelled rooms are not charged
-        var amount = booking.ActiveRooms.Sum(x => PriceCalculator.Total(x.PricePerNight, booking.Nights));
+        // cancelled rooms are not charged, the extras booked with the rooms are
+        var amount = booking.AmountDue;
 
         if (amount <= 0)
             return Result.Invalid(new ValidationError("The booking amount must be greater than zero."));
@@ -146,6 +150,11 @@ public sealed class BookingService(
                 $"The selected rooms fit at most {capacity} guests."));
         }
 
+        var nights = request.CheckOut.DayNumber - request.CheckIn.DayNumber;
+        var extras = await LoadExtrasAsync(request, nights, ctx);
+        if (!extras.IsSuccess)
+            return Result.Invalid(extras.ValidationErrors);
+
         // TODO: two simultaneous requests can both pass this check, add a Postgres exclusion constraint
         // or a serializable transaction (InMemory tests don't support transactions)
         var takenRoomIds = await dbContext.BookingRooms
@@ -197,18 +206,80 @@ public sealed class BookingService(
             booking.AddRoom(room, rate, pricePerNight, settings.IsVatEnabled ? settings.VatPercentage : 0m);
         }
 
+        // the extras go on the bill with their price at booking time, so the checkout charges them and the admin sees them
+        var vatPercentage = settings.IsVatEnabled ? settings.VatPercentage : 0m;
+        foreach (var (extra, quantity) in extras.Value)
+        {
+            var unitPrice = PriceCalculator.InclusiveOfVat(extra.Price, settings.IsVatEnabled, settings.VatPercentage);
+            // ponytail: a free extra gets no line, a bill line needs a price, add a zero price line when the kitchen needs to see free extras
+            if (unitPrice == 0m)
+                continue;
+
+            var cadence = (SharedCadence)extra.Cadence;
+            booking.AddBillLine(
+                DescribeExtra(extra, quantity, request.Adults),
+                ExtraServicePricing.Units(cadence, extra.IsPerPerson, quantity, request.Adults),
+                unitPrice,
+                vatPercentage);
+        }
+
         // guest and booking are saved together, one SaveChanges is atomic
         dbContext.Bookings.Add(booking);
         await dbContext.SaveChangesAsync(ctx);
-
-        var nights = request.CheckOut.DayNumber - request.CheckIn.DayNumber;
 
         return Result.Created(new BookingResponse.Create
         {
             BookingId = booking.Id,
             BookingNumber = booking.BookingNumber,
-            TotalAmount = booking.Rooms.Sum(x => PriceCalculator.Total(x.PricePerNight, nights)),
+            TotalAmount = booking.AmountDue,
         });
+    }
+
+    /// <summary>
+    /// The extras of the request with their quantity, each one must be active and fit the stay,
+    /// eg breakfast for at most the nb of nights since it is never served on the arrival day.
+    /// </summary>
+    private async Task<Result<List<(ExtraService Extra, int Quantity)>>> LoadExtrasAsync(
+        BookingRequest.Create request, int nights, CancellationToken ctx)
+    {
+        if (request.Extras.Count == 0)
+            return Result.Success(new List<(ExtraService, int)>());
+
+        var ids = request.Extras.Select(x => x.ExtraServiceId).ToList();
+        var extras = await dbContext.ExtraServices
+            .AsNoTracking()
+            .Where(x => !x.IsDeleted && x.IsActive && ids.Contains(x.Id))
+            .ToListAsync(ctx);
+
+        var picked = new List<(ExtraService, int)>();
+        foreach (var selection in request.Extras)
+        {
+            var extra = extras.SingleOrDefault(x => x.Id == selection.ExtraServiceId);
+            if (extra is null)
+                return Result.Invalid(new ValidationError("One of the selected extras is no longer available."));
+
+            var max = ExtraServicePricing.MaxQuantity((SharedCadence)extra.Cadence, extra.IsPerPerson, nights, request.Adults);
+            if (selection.Quantity > max)
+                return Result.Invalid(new ValidationError($"{extra.Name} can be added at most {max} times for this stay."));
+
+            picked.Add((extra, selection.Quantity));
+        }
+
+        return Result.Success(picked);
+    }
+
+    // eg "Breakfast · 3 nights × 2 guests", english like the other bill lines the admin types in
+    private static string DescribeExtra(ExtraService extra, int quantity, int adults)
+    {
+        static string Count(int n, string word) => $"{n} {word}{(n == 1 ? "" : "s")}";
+
+        return (extra.Cadence, extra.IsPerPerson) switch
+        {
+            (ChargeCadence.PerNight, true) => $"{extra.Name} · {Count(quantity, "night")} × {Count(adults, "guest")}",
+            (ChargeCadence.PerNight, false) => $"{extra.Name} · {Count(quantity, "night")}",
+            (_, true) => $"{extra.Name} · {Count(quantity, "guest")}",
+            _ => extra.Name,
+        };
     }
 
     /// <summary>
@@ -247,6 +318,7 @@ public sealed class BookingService(
             .Include(x => x.Rooms)
                 .ThenInclude(x => x.Room)
             .Include(x => x.Payments)
+            .Include(x => x.BillLines)
             .SingleOrDefaultAsync(x => x.Id == bookingId && !x.IsDeleted, ctx);
 
         if (booking is null)
@@ -319,6 +391,7 @@ public sealed class BookingService(
             Adults = booking.Adults,
             TotalAmount = rooms.Sum(x => x.Total),
             ActiveAmount = rooms.Where(x => x.Cancellation is null).Sum(x => x.Total),
+            OtherServicesAmount = booking.BillLines.Where(x => !x.IsDeleted).Sum(x => x.Total),
             PaidAmount = paidAmount,
             RefundedAmount = refundedAmount,
             RefundPaidAmount = booking.RefundPaidTotal,
@@ -597,6 +670,7 @@ public sealed class BookingService(
             .Include(x => x.Rooms)
                 .ThenInclude(x => x.Room)
             .Include(x => x.Payments)
+            .Include(x => x.BillLines)
             .SingleOrDefaultAsync(
                 x => x.Payments.Any(payment => payment.StripeCheckoutSession == checkoutSessionId),
                 ctx);
@@ -647,6 +721,12 @@ public sealed class BookingService(
                 Id = x.Id,
                 Amount = x.Amount,
                 PaidAt = x.PaidAt,
+            }).ToList(),
+            Extras = booking.BillLines.Where(x => !x.IsDeleted).OrderBy(x => x.Id).Select(x => new BookingDto.ExtraDto
+            {
+                Description = x.Description,
+                Total = x.Total,
+                IncludesVat = x.VatPercentage > 0m,
             }).ToList(),
         };
     }

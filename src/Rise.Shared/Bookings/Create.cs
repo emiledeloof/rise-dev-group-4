@@ -1,3 +1,4 @@
+using Rise.Shared.ExtraServices;
 using Rise.Shared.Guests;
 using Rise.Shared.Search;
 
@@ -30,12 +31,26 @@ public static partial class BookingRequest
         public List<RoomSelection> Rooms { get; set; } = [];
 
         /// <summary>
+        /// Optional extras, eg breakfast, only possible together with at least one room.
+        /// </summary>
+        public List<ExtraSelection> Extras { get; set; } = [];
+
+        /// <summary>
         /// A room of the booking with its chosen rate.
         /// </summary>
         public class RoomSelection
         {
             public int RoomId { get; set; }
             public int RateId { get; set; }
+        }
+
+        /// <summary>
+        /// An extra service with the quantity the guest picked, see <see cref="ExtraServicePricing.MaxQuantity"/>.
+        /// </summary>
+        public class ExtraSelection
+        {
+            public int ExtraServiceId { get; set; }
+            public int Quantity { get; set; }
         }
 
         public class Validator : AbstractValidator<Create>
@@ -64,6 +79,22 @@ public static partial class BookingRequest
                 {
                     room.RuleFor(r => r.RoomId).GreaterThan(0);
                     room.RuleFor(r => r.RateId).GreaterThan(0);
+                });
+
+                // client decision 1/10: an extra can't be booked on its own
+                RuleFor(x => x.Extras)
+                    .Empty()
+                    .When(x => x.Rooms.Count == 0)
+                    .WithMessage("Extras can only be added together with a room.");
+                RuleFor(x => x.Extras)
+                    .Must(extras => extras.Select(e => e.ExtraServiceId).Distinct().Count() == extras.Count)
+                    .WithMessage("An extra can only be added once.");
+                RuleForEach(x => x.Extras).ChildRules(extra =>
+                {
+                    extra.RuleFor(e => e.ExtraServiceId).GreaterThan(0);
+                    extra.RuleFor(e => e.Quantity)
+                        .GreaterThan(0)
+                        .WithMessage("The quantity of an extra must be at least 1.");
                 });
 
                 RuleFor(x => x.Guest)

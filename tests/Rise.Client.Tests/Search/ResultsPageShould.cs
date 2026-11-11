@@ -338,7 +338,7 @@ public class ResultsPageShould : BunitContext
         room.TotalPriceExclVat.ShouldBeNull();
         // * the policy text is kept for the overview
         room.CancellationText.ShouldBe("Free cancellation up to 30 days before arrival, 50% refund up to 7 days before");
-        Navigation.Uri.ShouldEndWith("/guests/create");
+        Navigation.Uri.ShouldEndWith("/booking/extras");
     }
 
     /// <summary>

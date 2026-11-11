@@ -19,6 +19,8 @@ public sealed class StripeWebhookService(
         var localPayment = await dbContext.Payments
             .Include(x => x.Booking)
                 .ThenInclude(x => x.Rooms)
+            .Include(x => x.Booking)
+                .ThenInclude(x => x.BillLines)
             .SingleOrDefaultAsync(x => x.Id == payment.PaymentId, cancellationToken);
 
         if (localPayment is null)
@@ -42,9 +44,9 @@ public sealed class StripeWebhookService(
         // a checkout created after the cancellation only charges the remaining rooms, so compare the amount instead of the cancellation
         // the money is real so it stays paid, the admin detail page shows a warning, the refund is done by hand
         var booking = localPayment.Booking;
-        var overpaid = localPayment.Amount - booking.ActiveAmount;
+        var overpaid = localPayment.Amount - booking.AmountDue;
         if (overpaid > 0)
-            Log.Warning("Payment {PaymentId} of booking {BookingNumber} is {Overpaid} more than the remaining rooms cost, refund the difference by hand.",
+            Log.Warning("Payment {PaymentId} of booking {BookingNumber} is {Overpaid} more than the remaining rooms and extras cost, refund the difference by hand.",
                 localPayment.Id, booking.BookingNumber, overpaid);
 
         return Result.Success();
