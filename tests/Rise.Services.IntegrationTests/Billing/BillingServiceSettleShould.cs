@@ -139,6 +139,46 @@ public class BillingServiceSettleShould(PostgresFixture database) : IAsyncLifeti
         (await ReadBookingAsync(bookingId)).IsSettled.ShouldBeTrue();
     }
 
+    // reopening exists to correct the bill, so a new line is accepted again
+    [Fact]
+    public async Task AcceptNewLinesAfterUndoingTheSettlement()
+    {
+        var bookingId = await SeedAsync();
+        await SettleAsync(bookingId);
+        await UndoSettlementAsync(bookingId);
+
+        await using var dbContext = database.CreateDbContext();
+        var result = await new BillingService(dbContext).AddLineAsync(new BillingRequest.AddLine
+        {
+            BookingId = bookingId,
+            Description = "Minibar",
+            Quantity = 1,
+            UnitPrice = 8m,
+        });
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.OtherServices.ShouldHaveSingleItem().Description.ShouldBe("Minibar");
+    }
+
+    [Fact]
+    public async Task AcceptOnSitePaymentsAfterUndoingTheSettlement()
+    {
+        var bookingId = await SeedAsync();
+        await SettleAsync(bookingId);
+        await UndoSettlementAsync(bookingId);
+
+        await using var dbContext = database.CreateDbContext();
+        var result = await new BillingService(dbContext).RecordPaymentAsync(new BillingRequest.RecordPayment
+        {
+            BookingId = bookingId,
+            Amount = 20m,
+            Method = PaymentMethods.Cash,
+        });
+
+        result.IsSuccess.ShouldBeTrue();
+        (await ReadBookingAsync(bookingId)).Payments.Count.ShouldBe(2);
+    }
+
     [Fact]
     public async Task RefuseToUndoABillThatIsNotSettled()
     {

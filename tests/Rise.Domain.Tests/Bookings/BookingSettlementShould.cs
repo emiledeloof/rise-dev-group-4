@@ -102,4 +102,41 @@ public class BookingSettlementShould
         act.ShouldThrow<InvalidOperationException>();
         booking.Payments.ShouldBeEmpty();
     }
+
+    [Fact]
+    public void ReopenASettledBill()
+    {
+        var booking = CreateBooking();
+        booking.Settle(SettledAt);
+
+        booking.UndoSettlement();
+
+        booking.IsSettled.ShouldBeFalse();
+        booking.SettledAt.ShouldBeNull();
+    }
+
+    [Fact]
+    public void NotUndoASettlementThatWasNeverMade()
+    {
+        var booking = CreateBooking();
+
+        Action act = () => booking.UndoSettlement();
+
+        act.ShouldThrow<InvalidOperationException>();
+    }
+
+    // reopening exists to correct the bill, so lines and payments are accepted again
+    [Fact]
+    public void AcceptBillLinesAndPaymentsAgainOnceReopened()
+    {
+        var booking = CreateBooking();
+        booking.Settle(SettledAt);
+        booking.UndoSettlement();
+
+        booking.AddBillLine("Minibar", 1, 8m, 22m);
+        booking.RecordPayment(10m, PaymentMethod.Cash, SettledAt.AddHours(1));
+
+        booking.BillLines.Count.ShouldBe(1);
+        booking.Payments.Count.ShouldBe(1);
+    }
 }

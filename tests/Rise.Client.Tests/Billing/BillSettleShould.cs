@@ -109,6 +109,8 @@ public class BillSettleShould : BunitContext
 
         _billingService.UndoSettlementRequests.ShouldBeEmpty();
         cut.Find(".bill-settled-banner").ShouldNotBeNull();
+        cut.FindAll(".bill-undo-settlement-confirm").ShouldBeEmpty();
+        cut.Find(".bill-undo-settlement").ShouldNotBeNull();
     }
 
     [Fact]

@@ -801,28 +801,6 @@ public class BookingShould
     }
 
     [Fact]
-    public void ReopenASettledBill()
-    {
-        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2);
-        booking.Settle(new DateTime(2026, 10, 12, 10, 0, 0, DateTimeKind.Utc));
-
-        booking.UndoSettlement();
-
-        booking.IsSettled.ShouldBeFalse();
-        booking.SettledAt.ShouldBeNull();
-    }
-
-    [Fact]
-    public void NotUndoASettlementThatWasNeverMade()
-    {
-        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2);
-
-        Action act = () => booking.UndoSettlement();
-
-        act.ShouldThrow<InvalidOperationException>();
-    }
-
-    [Fact]
     public void NotUndoARefundThatIsNotPaid()
     {
         var (booking, _, b) = CreatePaidBookingWithTwoRooms();
