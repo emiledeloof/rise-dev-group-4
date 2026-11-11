@@ -201,5 +201,14 @@
   "EstateTreninoText": "De historische spoorlijn staat nu bekend om de Trenino Verde, die door de granieten bergen en valleien van Gallura kronkelt.",
   "EstateClosingEyebrow": "Uw tijd op Sardinië",
   "EstateClosingTitle": "Maak ruimte voor rustigere dagen.",
-  "EstateClosingText": "Vind de kamer die bij u past en begin met het plannen van uw verblijf tussen de wijnranken."
+  "EstateClosingText": "Vind de kamer die bij u past en begin met het plannen van uw verblijf tussen de wijnranken.",
+  "PaymentFailedOrCancelled": "Betaling niet geslaagd",
+  "PaymentFailedMessage": "Uw betaling kon niet worden verwerkt of is geannuleerd. Uw boeking is momenteel niet bevestigd.",
+  "NextSteps": "Volgende stappen",
+  "PaymentFailedStep1": "Controleer of uw betaalmethode voldoende saldo heeft en is geautoriseerd voor online transacties.",
+  "PaymentFailedStep2": "U kunt de betaling nu opnieuw proberen met dezelfde of een andere betaalmethode.",
+  "PaymentFailedStep3": "Als het probleem aanhoudt, neem dan contact op met uw bank of ons team voor hulp.",
+  "RetryPayment": "Betaling opnieuw proberen",
+  "ContactUs": "Contacteer ons",
+  "StartingPayment": "Betaling starten..."
 }

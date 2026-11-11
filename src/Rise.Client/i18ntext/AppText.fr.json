@@ -208,5 +208,14 @@
   "EstateTreninoText": "Le chemin de fer historique est aujourd'hui connu pour le Trenino Verde, qui serpente à travers les montagnes et vallées de granit de la Gallura.",
   "EstateClosingEyebrow": "Votre séjour en Sardaigne",
   "EstateClosingTitle": "Faites place à des journées plus lentes.",
-  "EstateClosingText": "Trouvez la chambre qui vous convient et commencez à planifier votre séjour parmi les vignes."
+  "EstateClosingText": "Trouvez la chambre qui vous convient et commencez à planifier votre séjour parmi les vignes.",
+  "PaymentFailedOrCancelled": "Paiement non abouti",
+  "PaymentFailedMessage": "Votre paiement n'a pas pu être traité ou a été annulé. Votre réservation n'est actuellement pas confirmée.",
+  "NextSteps": "Prochaines étapes",
+  "PaymentFailedStep1": "Vérifiez que votre moyen de paiement dispose de fonds suffisants et autorise les paiements en ligne.",
+  "PaymentFailedStep2": "Vous pouvez réessayer le paiement dès maintenant avec le même moyen ou un autre.",
+  "PaymentFailedStep3": "Si le problème persiste, contactez votre banque ou notre équipe pour obtenir de l'aide.",
+  "RetryPayment": "Réessayer le paiement",
+  "ContactUs": "Nous contacter",
+  "StartingPayment": "Initialisation du paiement..."
 }

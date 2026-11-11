@@ -201,5 +201,14 @@
   "EstateTreninoText": "La storica ferrovia è oggi conosciuta per il Trenino Verde, che si snoda tra le montagne e le valli granitiche della Gallura.",
   "EstateClosingEyebrow": "Il tuo tempo in Sardegna",
   "EstateClosingTitle": "Fai spazio a giornate più lente.",
-  "EstateClosingText": "Trova la camera giusta per te e inizia a pianificare il tuo soggiorno tra le vigne."
+  "EstateClosingText": "Trova la camera giusta per te e inizia a pianificare il tuo soggiorno tra le vigne.",
+  "PaymentFailedOrCancelled": "Pagamento non riuscito",
+  "PaymentFailedMessage": "Il pagamento non è andato a buon fine o è stato annullato. La prenotazione non è attualmente confermata.",
+  "NextSteps": "Prossimi passi",
+  "PaymentFailedStep1": "Verifica che il metodo di pagamento disponga di fondi sufficienti e sia abilitato alle transazioni online.",
+  "PaymentFailedStep2": "Puoi riprovare il pagamento adesso utilizzando lo stesso o un altro metodo di pagamento.",
+  "PaymentFailedStep3": "Se il problema persiste, contatta la tua banca o il nostro team per assistenza.",
+  "RetryPayment": "Riprova il pagamento",
+  "ContactUs": "Contattaci",
+  "StartingPayment": "Avvio del pagamento in corso..."
 }

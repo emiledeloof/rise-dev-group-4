@@ -201,5 +201,14 @@
   "EstateTreninoText": "Historyczna kolej słynie dziś z Trenino Verde, który wije się przez granitowe góry i doliny Gallury.",
   "EstateClosingEyebrow": "Twój czas na Sardynii",
   "EstateClosingTitle": "Zrób miejsce na spokojniejsze dni.",
-  "EstateClosingText": "Znajdź pokój, który Ci odpowiada, i zacznij planować pobyt wśród winorośli."
+  "EstateClosingText": "Znajdź pokój, który Ci odpowiada, i zacznij planować pobyt wśród winorośli.",
+  "PaymentFailedOrCancelled": "Płatność nie powiodła się",
+  "PaymentFailedMessage": "Płatność nie mogła zostać przetworzona lub została anulowana. Twoja rezerwacja nie jest obecnie potwierdzona.",
+  "NextSteps": "Następne kroki",
+  "PaymentFailedStep1": "Sprawdź, czy Twoja metoda płatności ma wystarczające środki i jest autoryzowana do transakcji online.",
+  "PaymentFailedStep2": "Możesz spróbować zapłacić ponownie, korzystając z tej samej lub innej metody płatności.",
+  "PaymentFailedStep3": "Jeśli problem nadal występuje, skontaktuj się ze swoim bankiem lub z naszym zespołem.",
+  "RetryPayment": "Spróbuj ponownie zapłacić",
+  "ContactUs": "Skontaktuj się z nami",
+  "StartingPayment": "Rozpoczynanie płatności..."
 }
