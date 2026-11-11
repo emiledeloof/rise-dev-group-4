@@ -126,10 +126,31 @@
                     }
                 </section>
 
-                @* ---------- extra services from the catalogue, managed in the app, not bookable yet ---------- *@
+                @* ---------- extra services from the catalogue, eg breakfast, name and price copied when added ---------- *@
                 <section class="box bill-card bill-extra-services">
-                    <span class="eyebrow">Extra services</span>
-                    <p class="bill-muted bill-empty bill-no-extra-services">No extra services booked.</p>
+                    <div class="bill-card-header">
+                        <span class="eyebrow">Extra services</span>
+                        @if (!_bill.IsClosed)
+                        {
+                            <Button Variant="ButtonVariant.Secondary" OnClick="OpenAddExtraAsync" Class="bill-add-extra">
+                                <i class="fas fa-plus" aria-hidden="true"></i><span>Add extra</span>
+                            </Button>
+                        }
+                    </div>
+
+                    @if (_bill.ExtraServices.Count > 0)
+                    {
+                        <ul class="bill-lines">
+                            @foreach (var line in _bill.ExtraServices)
+                            {
+                                @LineItem(line, isExtra: true)
+                            }
+                        </ul>
+                    }
+                    else
+                    {
+                        <p class="bill-muted bill-empty bill-no-extra-services">No extra services booked.</p>
+                    }
                 </section>
 
                 @* ---------- free lines for what the guest used, eg minibar ---------- *@
@@ -149,50 +170,7 @@
                         <ul class="bill-lines">
                             @foreach (var line in _bill.OtherServices)
                             {
-                                <li @key="line.Id" class="bill-line bill-other-service">
-                                    @if (_confirmDeleteId == line.Id)
-                                    {
-                                        @* asked in the page, a browser confirm() would block the app *@
-                                        <div class="bill-delete-confirm" role="alert">
-                                            <p>Delete <strong>@line.Description</strong>?</p>
-                                            <div class="bill-delete-actions">
-                                                <Button Variant="ButtonVariant.Secondary" OnClick="KeepLine" IsDisabled="_isDeleting">Keep</Button>
-                                                <Button Variant="ButtonVariant.Danger" OnClick="() => DeleteLineAsync(line.Id)" IsLoading="_isDeleting" Class="bill-delete-yes">Delete</Button>
-                                            </div>
-                                            @if (_deleteError is not null)
-                                            {
-                                                <p class="help is-danger bill-delete-error">@_deleteError</p>
-                                            }
-                                        </div>
-                                    }
-                                    else
-                                    {
-                                        <div class="bill-line-text">
-                                            <p class="bill-line-title bill-other-service-description">@line.Description</p>
-                                            <p class="bill-muted">
-                                                @line.Quantity × @Format.Amount(line.UnitPrice)
-                                                @if (line.VatPercentage > 0)
-                                                {
-                                                    <span> · VAT @Format.Percent(line.VatPercentage)</span>
-                                                }
-                                            </p>
-                                        </div>
-                                        <div class="bill-line-end">
-                                            <span class="bill-line-amount">@Format.Amount(line.Total)</span>
-                                            @if (!_bill.IsClosed)
-                                            {
-                                                <div class="bill-line-actions">
-                                                    <button type="button" class="bill-icon-btn bill-edit-line" @onclick="() => OpenEditLine(line)" aria-label="Edit @line.Description">
-                                                        <i class="fas fa-pen" aria-hidden="true"></i>
-                                                    </button>
-                                                    <button type="button" class="bill-icon-btn bill-delete-line" @onclick="() => AskDelete(line.Id)" aria-label="Delete @line.Description">
-                                                        <i class="fas fa-trash" aria-hidden="true"></i>
-                                                    </button>
-                                                </div>
-                                            }
-                                        </div>
-                                    }
-                                </li>
+                                @LineItem(line, isExtra: false)
                             }
                         </ul>
                     }
@@ -316,6 +294,10 @@
                             <span class="bill-fees-total">@Format.Amount(_bill.CancellationFeesTotal)</span>
                         </div>
                     }
+                    <div class="bill-row">
+                        <span>Extra services</span>
+                        <span class="bill-extra-services-total">@Format.Amount(_bill.ExtraServicesTotal)</span>
+                    </div>
                     <div class="bill-row">
                         <span>Other services</span>
                         <span class="bill-other-services-total">@Format.Amount(_bill.OtherServicesTotal)</span>
@@ -502,6 +484,81 @@
             </div>
         }
 
+        @* ---------- add an extra service of the catalogue, same bottom sheet as the lines ---------- *@
+        @if (_extraForm is not null)
+        {
+            <div class="modal is-active bill-line-dialog bill-extra-dialog" role="dialog" aria-modal="true" aria-labelledby="bill-extra-title">
+                <div class="modal-background" @onclick="CloseExtraSheet"></div>
+                <div class="modal-content bill-line-sheet">
+                    <EditForm Model="_extraForm" OnValidSubmit="SaveExtraAsync">
+                        <FluentValidationValidator />
+
+                        <span class="eyebrow">Bill @_bill.BookingNumber</span>
+                        <h2 id="bill-extra-title" class="bill-sheet-title">Add an extra service</h2>
+
+                        @if (_catalogue is null)
+                        {
+                            @if (_extraError is null)
+                            {
+                                <p class="mt-4"><em>Loading...</em></p>
+                            }
+                        }
+                        else if (_catalogue.Count == 0)
+                        {
+                            @* nothing to pick, no made up extras, the admin adds them to the catalogue first *@
+                            <p class="bill-muted bill-empty bill-no-catalogue mt-4">
+                                There are no active extra services yet. Add one to the catalogue first.
+                            </p>
+                        }
+                        else
+                        {
+                            <div class="field mt-4">
+                                <label class="label is-required" for="bill-extra-service">Extra service</label>
+                                <div class="control">
+                                    <div class="select is-fullwidth">
+                                        <InputSelect @bind-Value="_extraForm.ExtraServiceId" @bind-Value:after="ClampQuantity" id="bill-extra-service">
+                                            <option value="0">Choose an extra service</option>
+                                            @foreach (var extra in _catalogue)
+                                            {
+                                                <option value="@extra.Id">@extra.Name · @Format.Amount(extra.Price) @CadenceText(extra)</option>
+                                            }
+                                        </InputSelect>
+                                    </div>
+                                </div>
+                                @if (_bill.IsVatEnabled)
+                                {
+                                    <p class="help bill-muted">Catalogue prices are without VAT, the bill adds the VAT of the settings.</p>
+                                }
+                                <ValidationMessage For="() => _extraForm.ExtraServiceId" class="help is-danger" />
+                            </div>
+
+                            <div class="field">
+                                <label class="label is-required" for="bill-extra-quantity">@QuantityLabel</label>
+                                <div class="control">
+                                    <InputNumber @bind-Value="_extraForm.Quantity" id="bill-extra-quantity" class="input" min="1" max="@MaxQuantity" step="1" inputmode="numeric" />
+                                </div>
+                                @if (SelectedExtra is not null)
+                                {
+                                    <p class="help bill-muted bill-extra-max">At most @MaxQuantity for this stay of @_bill.Nights @(_bill.Nights == 1 ? "night" : "nights") and @_bill.Adults @(_bill.Adults == 1 ? "guest" : "guests").</p>
+                                }
+                                <ValidationMessage For="() => _extraForm.Quantity" class="help is-danger" />
+                            </div>
+                        }
+
+                        @if (_extraError is not null)
+                        {
+                            <p class="help is-danger bill-extra-error" role="alert">@_extraError</p>
+                        }
+
+                        <div class="bill-sheet-actions">
+                            <Button Variant="ButtonVariant.Secondary" OnClick="CloseExtraSheet" IsDisabled="_isSavingExtra">Cancel</Button>
+                            <Button Type="submit" Variant="ButtonVariant.Primary" IsLoading="_isSavingExtra" IsDisabled="_catalogue is not { Count: > 0 }" Class="bill-extra-save">Add extra</Button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        }
+
         @* ---------- record a payment taken on site, same bottom sheet as the lines ---------- *@
         @if (_paymentForm is not null)
         {
@@ -571,3 +628,58 @@
         }
     }
 </div>
+
+@code {
+    // one line of the extra services or the other services, only a free line can be edited,
+    // an extra comes from the catalogue, the admin deletes it and adds it again to change it
+    private RenderFragment LineItem(BillingDto.OtherServiceLine line, bool isExtra) => __builder =>
+    {
+            <li @key="line.Id" class="bill-line @(isExtra ? "bill-extra-service" : "bill-other-service")">
+                @if (_confirmDeleteId == line.Id)
+                {
+                    @* asked in the page, a browser confirm() would block the app *@
+                    <div class="bill-delete-confirm" role="alert">
+                        <p>Delete <strong>@line.Description</strong>?</p>
+                        <div class="bill-delete-actions">
+                            <Button Variant="ButtonVariant.Secondary" OnClick="KeepLine" IsDisabled="_isDeleting">Keep</Button>
+                            <Button Variant="ButtonVariant.Danger" OnClick="() => DeleteLineAsync(line.Id)" IsLoading="_isDeleting" Class="bill-delete-yes">Delete</Button>
+                        </div>
+                        @if (_deleteError is not null)
+                        {
+                            <p class="help is-danger bill-delete-error">@_deleteError</p>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="bill-line-text">
+                        <p class="bill-line-title @(isExtra ? "bill-extra-service-description" : "bill-other-service-description")">@line.Description</p>
+                        <p class="bill-muted">
+                            @line.Quantity × @Format.Amount(line.UnitPrice)
+                            @if (line.VatPercentage > 0)
+                            {
+                                <span> · VAT @Format.Percent(line.VatPercentage)</span>
+                            }
+                        </p>
+                    </div>
+                    <div class="bill-line-end">
+                        <span class="bill-line-amount">@Format.Amount(line.Total)</span>
+                        @if (!_bill!.IsClosed)
+                        {
+                            <div class="bill-line-actions">
+                                @if (!isExtra)
+                                {
+                                    <button type="button" class="bill-icon-btn bill-edit-line" @onclick="() => OpenEditLine(line)" aria-label="Edit @line.Description">
+                                        <i class="fas fa-pen" aria-hidden="true"></i>
+                                    </button>
+                                }
+                                <button type="button" class="bill-icon-btn bill-delete-line" @onclick="() => AskDelete(line.Id)" aria-label="Delete @line.Description">
+                                    <i class="fas fa-trash" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        }
+                    </div>
+                }
+            </li>
+    };
+}
