@@ -1,0 +1,10 @@
+# Node drains and cluster upgrades may take down at most one Rise pod at a time.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: rise-server
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: rise
