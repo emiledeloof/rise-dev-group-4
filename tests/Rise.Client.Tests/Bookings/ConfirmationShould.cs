@@ -65,6 +65,26 @@ public class ConfirmationShould : BunitContext
         _bookingService.DetailRequests.ShouldBe(1);
     }
 
+    [Fact]
+    public void ShowTheBookedExtrasInTheTotal()
+    {
+        // arrange, breakfast 16.50 x 3 days x 2 guests on top of the room of 392.40
+        var booking = Booking(paid: true, withVat: true);
+        booking.Extras = [new BookingDto.ExtraDto { Description = "Breakfast · 3 nights × 2 guests", Total = 99m, IncludesVat = true }];
+        _bookingService.DetailAnswers.Enqueue(Result.Success(booking));
+
+        // act
+        var cut = RenderWith("cs_test_123");
+
+        // assert
+        cut.WaitForAssertion(() => cut.Find(".booking-extra-row"));
+        var extra = cut.Find(".booking-extra-row");
+        extra.TextContent.ShouldContain("Breakfast · 3 nights × 2 guests");
+        extra.TextContent.ShouldContain("€99.00");
+        extra.TextContent.ShouldContain("incl. VAT");
+        cut.Find(".booking-total-amount").TextContent.ShouldBe("€491.40");
+    }
+
     /// <summary>
     /// with VAT the room shows the price paid labelled incl. VAT and the excl. VAT amount as info only
     /// </summary>

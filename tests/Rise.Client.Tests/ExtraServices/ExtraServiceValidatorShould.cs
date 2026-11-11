@@ -68,6 +68,21 @@ public class ExtraServiceValidatorShould
     }
 
     [Fact]
+    public void RefuseAnInvalidCadence()
+    {
+        var request = new ExtraServiceRequest.Create
+        {
+            Name = "Laundry",
+            Price = 10m,
+            Cadence = (ChargeCadence)99
+        };
+
+        var result = new ExtraServiceRequest.Create.Validator().Validate(request);
+
+        result.IsValid.ShouldBeFalse();
+    }
+
+    [Fact]
     public void RefuseAnEditWithoutId()
     {
         var request = new ExtraServiceRequest.Edit

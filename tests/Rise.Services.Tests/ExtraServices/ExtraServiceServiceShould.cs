@@ -104,24 +104,6 @@ public class ExtraServiceServiceShould
     }
 
     [Fact]
-    public async Task GetByIdReturnsServiceOrNotFound()
-    {
-        await using var dbContext = NewDbContext(nameof(GetByIdReturnsServiceOrNotFound));
-        var entity = new DomainExtraService("Sauna", 20m);
-        dbContext.ExtraServices.Add(entity);
-        await dbContext.SaveChangesAsync();
-
-        var service = new ExtraServiceService(dbContext);
-
-        var found = await service.GetByIdAsync(entity.Id);
-        found.IsSuccess.ShouldBeTrue();
-        found.Value.Name.ShouldBe("Sauna");
-
-        var notFound = await service.GetByIdAsync(9999);
-        notFound.Status.ShouldBe(ResultStatus.NotFound);
-    }
-
-    [Fact]
     public async Task EditExtraServiceSuccessfully()
     {
         await using var dbContext = NewDbContext(nameof(EditExtraServiceSuccessfully));
@@ -153,9 +135,9 @@ public class ExtraServiceServiceShould
     }
 
     [Fact]
-    public async Task ToggleActiveStatus()
+    public async Task ActivateAndDeactivateService()
     {
-        await using var dbContext = NewDbContext(nameof(ToggleActiveStatus));
+        await using var dbContext = NewDbContext(nameof(ActivateAndDeactivateService));
         var entity = new DomainExtraService("Airport Shuttle", 50m);
         dbContext.ExtraServices.Add(entity);
         await dbContext.SaveChangesAsync();
@@ -163,13 +145,48 @@ public class ExtraServiceServiceShould
         var service = new ExtraServiceService(dbContext);
 
         // Active -> Inactive
-        var result1 = await service.ToggleActiveAsync(entity.Id);
+        var result1 = await service.DeactivateAsync(entity.Id);
         result1.IsSuccess.ShouldBeTrue();
         (await dbContext.ExtraServices.FindAsync(entity.Id))!.IsActive.ShouldBeFalse();
 
         // Inactive -> Active
-        var result2 = await service.ToggleActiveAsync(entity.Id);
+        var result2 = await service.ActivateAsync(entity.Id);
         result2.IsSuccess.ShouldBeTrue();
         (await dbContext.ExtraServices.FindAsync(entity.Id))!.IsActive.ShouldBeTrue();
+
+        // Not found
+        var notFound = await service.ActivateAsync(9999);
+        notFound.Status.ShouldBe(ResultStatus.NotFound);
+    }
+
+    [Fact]
+    public async Task OnlyOfferActiveExtrasToGuestsWithVat()
+    {
+        await using var dbContext = NewDbContext(nameof(OnlyOfferActiveExtrasToGuestsWithVat));
+        dbContext.GeneralSettings.Add(new Rise.Domain.Settings.GeneralSettings(true, 10m));
+        var spa = new DomainExtraService("Spa", 30m);
+        spa.Deactivate();
+        dbContext.ExtraServices.AddRange(new DomainExtraService("Breakfast", 15m, DomainCadence.PerNight, isPerPerson: true), spa);
+        await dbContext.SaveChangesAsync();
+
+        var result = await new ExtraServiceService(dbContext).GetAvailableAsync();
+
+        result.IsSuccess.ShouldBeTrue();
+        var extra = result.Value.Services.ShouldHaveSingleItem();
+        extra.Name.ShouldBe("Breakfast");
+        extra.Price.ShouldBe(16.50m);
+    }
+
+    [Fact]
+    public async Task ShowAnEmptyListWhenNoExtraIsActive()
+    {
+        await using var dbContext = NewDbContext(nameof(ShowAnEmptyListWhenNoExtraIsActive));
+        dbContext.GeneralSettings.Add(new Rise.Domain.Settings.GeneralSettings(false, 0m));
+        await dbContext.SaveChangesAsync();
+
+        var result = await new ExtraServiceService(dbContext).GetAvailableAsync();
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Services.ShouldBeEmpty();
     }
 }

@@ -17,10 +17,10 @@ public class ExtraServiceService(HttpClient httpClient) : IExtraServiceService
         return await ReadAsync<Result<ExtraServiceResponse.Index>>(response, ctx) ?? FailedRequest<ExtraServiceResponse.Index>(response);
     }
 
-    public async Task<Result<ExtraServiceDto.Index>> GetByIdAsync(int id, CancellationToken ctx = default)
+    public async Task<Result<ExtraServiceResponse.Index>> GetAvailableAsync(CancellationToken ctx = default)
     {
-        var response = await httpClient.GetAsync($"{Url}/{id}", ctx);
-        return await ReadAsync<Result<ExtraServiceDto.Index>>(response, ctx) ?? FailedRequest<ExtraServiceDto.Index>(response);
+        var response = await httpClient.GetAsync($"{Url}/available", ctx);
+        return await ReadAsync<Result<ExtraServiceResponse.Index>>(response, ctx) ?? FailedRequest<ExtraServiceResponse.Index>(response);
     }
 
     public async Task<Result<ExtraServiceResponse.Create>> CreateAsync(ExtraServiceRequest.Create request, CancellationToken ctx = default)
@@ -35,9 +35,15 @@ public class ExtraServiceService(HttpClient httpClient) : IExtraServiceService
         return await ReadAsync<Result>(response, ctx) ?? FailedRequest(response);
     }
 
-    public async Task<Result> ToggleActiveAsync(int id, CancellationToken ctx = default)
+    public async Task<Result> ActivateAsync(int id, CancellationToken ctx = default)
     {
-        var response = await httpClient.PostAsync($"{Url}/{id}/toggle-active", null, ctx);
+        var response = await httpClient.PostAsync($"{Url}/{id}/activate", null, ctx);
+        return await ReadAsync<Result>(response, ctx) ?? FailedRequest(response);
+    }
+
+    public async Task<Result> DeactivateAsync(int id, CancellationToken ctx = default)
+    {
+        var response = await httpClient.PostAsync($"{Url}/{id}/deactivate", null, ctx);
         return await ReadAsync<Result>(response, ctx) ?? FailedRequest(response);
     }
 

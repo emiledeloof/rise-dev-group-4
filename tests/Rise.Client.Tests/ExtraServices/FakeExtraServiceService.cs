@@ -35,13 +35,15 @@ public class FakeExtraServiceService : IExtraServiceService
         return Task.FromResult(Result.Success(new ExtraServiceResponse.Index { Services = list.ToList() }));
     }
 
-    public Task<Result<ExtraServiceDto.Index>> GetByIdAsync(int id, CancellationToken ctx = default)
-    {
-        var item = Services.FirstOrDefault(s => s.Id == id);
-        return Task.FromResult(item != null
-            ? Result.Success(item)
-            : Result<ExtraServiceDto.Index>.NotFound());
-    }
+    /// <summary>
+    /// set to make <see cref="GetAvailableAsync"/> fail, eg to test the error message of the extras page
+    /// </summary>
+    public bool FailAvailable { get; set; }
+
+    public Task<Result<ExtraServiceResponse.Index>> GetAvailableAsync(CancellationToken ctx = default)
+        => FailAvailable
+            ? Task.FromResult(Result<ExtraServiceResponse.Index>.Error("down"))
+            : GetIndexAsync(onlyActive: true, ctx);
 
     public Task<Result<ExtraServiceResponse.Create>> CreateAsync(ExtraServiceRequest.Create request, CancellationToken ctx = default)
     {
@@ -77,13 +79,23 @@ public class FakeExtraServiceService : IExtraServiceService
         return Task.FromResult(Result.Success());
     }
 
-    public Task<Result> ToggleActiveAsync(int id, CancellationToken ctx = default)
+    public Task<Result> ActivateAsync(int id, CancellationToken ctx = default)
     {
         var item = Services.FirstOrDefault(s => s.Id == id);
         if (item is null)
             return Task.FromResult(Result.NotFound());
 
-        item.IsActive = !item.IsActive;
+        item.IsActive = true;
+        return Task.FromResult(Result.Success());
+    }
+
+    public Task<Result> DeactivateAsync(int id, CancellationToken ctx = default)
+    {
+        var item = Services.FirstOrDefault(s => s.Id == id);
+        if (item is null)
+            return Task.FromResult(Result.NotFound());
+
+        item.IsActive = false;
         return Task.FromResult(Result.Success());
     }
 }

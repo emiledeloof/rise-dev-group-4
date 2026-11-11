@@ -313,6 +313,9 @@ namespace Rise.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<int?>("ExtraServiceId")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("IsDeleted")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -337,6 +340,8 @@ namespace Rise.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("BookingId");
+
+                    b.HasIndex("ExtraServiceId");
 
                     b.ToTable("BillLine", (string)null);
                 });
@@ -1127,6 +1132,11 @@ namespace Rise.Persistence.Migrations
                         .HasForeignKey("BookingId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Rise.Domain.ExtraServices.ExtraService", null)
+                        .WithMany()
+                        .HasForeignKey("ExtraServiceId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Booking");
                 });

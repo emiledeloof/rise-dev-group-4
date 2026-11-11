@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Rise.Domain.Settings;
 using Rise.Persistence;
+using Rise.Services.Pricing;
 using Rise.Shared.ExtraServices;
 using DomainCadence = Rise.Domain.ExtraServices.ChargeCadence;
 using DomainExtraService = Rise.Domain.ExtraServices.ExtraService;
@@ -40,27 +42,19 @@ public class ExtraServiceService(ApplicationDbContext dbContext) : IExtraService
         return Result.Success(new ExtraServiceResponse.Index { Services = services });
     }
 
-    public async Task<Result<ExtraServiceDto.Index>> GetByIdAsync(int id, CancellationToken ctx = default)
+    public async Task<Result<ExtraServiceResponse.Index>> GetAvailableAsync(CancellationToken ctx = default)
     {
-        var service = await dbContext.ExtraServices
+        var settings = await dbContext.GeneralSettings
             .AsNoTracking()
-            .Where(s => s.Id == id && !s.IsDeleted)
-            .Select(s => new ExtraServiceDto.Index
-            {
-                Id = s.Id,
-                Name = s.Name,
-                Description = s.Description,
-                Price = s.Price,
-                Cadence = (SharedCadence)s.Cadence,
-                IsPerPerson = s.IsPerPerson,
-                IsActive = s.IsActive
-            })
-            .FirstOrDefaultAsync(ctx);
+            .SingleAsync(x => x.Id == GeneralSettings.SingletonId, ctx);
 
-        if (service is null)
-            return Result.NotFound($"Extra service with ID '{id}' was not found.");
+        var result = await GetIndexAsync(onlyActive: true, ctx);
 
-        return Result.Success(service);
+        // the admin enters the price without VAT like the rates, the guest sees what they pay
+        foreach (var service in result.Value.Services)
+            service.Price = PriceCalculator.InclusiveOfVat(service.Price, settings.IsVatEnabled, settings.VatPercentage);
+
+        return result;
     }
 
     public async Task<Result<ExtraServiceResponse.Create>> CreateAsync(ExtraServiceRequest.Create request, CancellationToken ctx = default)
@@ -114,7 +108,13 @@ public class ExtraServiceService(ApplicationDbContext dbContext) : IExtraService
         return Result.Success();
     }
 
-    public async Task<Result> ToggleActiveAsync(int id, CancellationToken ctx = default)
+    public Task<Result> ActivateAsync(int id, CancellationToken ctx = default)
+        => ChangeActiveAsync(id, true, ctx);
+
+    public Task<Result> DeactivateAsync(int id, CancellationToken ctx = default)
+        => ChangeActiveAsync(id, false, ctx);
+
+    private async Task<Result> ChangeActiveAsync(int id, bool isActive, CancellationToken ctx)
     {
         var service = await dbContext.ExtraServices
             .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted, ctx);
@@ -122,10 +122,10 @@ public class ExtraServiceService(ApplicationDbContext dbContext) : IExtraService
         if (service is null)
             return Result.NotFound($"Extra service with ID '{id}' was not found.");
 
-        if (service.IsActive)
-            service.Deactivate();
-        else
+        if (isActive)
             service.Activate();
+        else
+            service.Deactivate();
 
         await dbContext.SaveChangesAsync(ctx);
 

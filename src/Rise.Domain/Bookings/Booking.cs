@@ -60,6 +60,12 @@ public class Booking : Entity
     public decimal ActiveAmount => ActiveRooms.Sum(x => x.TotalPrice);
 
     /// <summary>
+    /// What a new checkout charges: the rooms still part of the stay and the bill lines, eg the extras the guest booked with the rooms.
+    /// The rooms and the bill lines must be loaded.
+    /// </summary>
+    public decimal AmountDue => ActiveAmount + _billLines.Where(x => !x.IsDeleted).Sum(x => x.Total);
+
+    /// <summary>
     /// Sum of the refunds of the cancelled rooms, paid or still open, the rooms must be loaded.
     /// A paid refund counts with the amount actually paid back.
     /// </summary>
@@ -305,10 +311,11 @@ public class Booking : Entity
     }
 
     /// <summary>
-    /// Adds a free line to the bill, the bill of a fully cancelled booking can't be changed.
+    /// Adds a line to the bill, a free one or an extra service of the catalogue when <paramref name="extraServiceId"/> is set.
+    /// The bill of a fully cancelled booking can't be changed.
     /// The rooms must be loaded, <see cref="IsCancelled"/> is derived from them.
     /// </summary>
-    public BillLine AddBillLine(string description, int quantity, decimal unitPrice, decimal vatPercentage)
+    public BillLine AddBillLine(string description, int quantity, decimal unitPrice, decimal vatPercentage, int? extraServiceId = null)
     {
         if (IsCancelled)
             throw new InvalidOperationException("The bill of a cancelled booking can't be changed.");
@@ -316,7 +323,7 @@ public class Booking : Entity
         if (IsSettled)
             throw new InvalidOperationException("The bill of a settled booking can't be changed.");
 
-        var line = new BillLine(this, description, quantity, unitPrice, vatPercentage);
+        var line = new BillLine(this, description, quantity, unitPrice, vatPercentage, extraServiceId);
         _billLines.Add(line);
         return line;
     }

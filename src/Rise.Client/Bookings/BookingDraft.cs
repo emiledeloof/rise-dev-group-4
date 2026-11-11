@@ -32,6 +32,11 @@ public class BookingDraft
     public IReadOnlyList<DraftRoom> Rooms { get; private set; } = [];
 
     /// <summary>
+    /// extras picked on the extras page, eg breakfast, only possible together with a room
+    /// </summary>
+    public IReadOnlyList<DraftExtra> Extras { get; private set; } = [];
+
+    /// <summary>
     /// details entered on the guest form, null until the form is submitted
     /// </summary>
     public GuestRequest.Create? Guest { get; private set; }
@@ -42,9 +47,9 @@ public class BookingDraft
     public int Nights => CheckIn is { } checkIn && CheckOut is { } checkOut ? checkOut.DayNumber - checkIn.DayNumber : 0;
 
     /// <summary>
-    /// total of all the picked rooms for the whole stay
+    /// total of all the picked rooms and extras for the whole stay
     /// </summary>
-    public decimal Total => Rooms.Sum(r => r.TotalPrice);
+    public decimal Total => Rooms.Sum(r => r.TotalPrice) + Extras.Sum(e => e.TotalPrice);
 
     /// <summary>
     /// true when the prices include VAT, the server only sends a VAT-exclusive amount when VAT is enabled and above 0
@@ -73,6 +78,17 @@ public class BookingDraft
     }
 
     /// <summary>
+    /// stores the picked extras, called by the continue btn of the extras page
+    /// </summary>
+    public void SetExtras(IEnumerable<DraftExtra> extras)
+    {
+        if (!HasRooms)
+            throw new InvalidOperationException("Extras can only be added together with a room.");
+
+        Extras = extras.Where(e => e.Quantity > 0).ToList();
+    }
+
+    /// <summary>
     /// stores the guest details, called by the guest form
     /// </summary>
     public void SetGuest(GuestRequest.Create guest)
@@ -89,6 +105,7 @@ public class BookingDraft
         CheckOut = null;
         Adults = 0;
         Rooms = [];
+        Extras = [];
         Guest = null;
     }
 
@@ -107,9 +124,16 @@ public class BookingDraft
             Adults = Adults,
             Guest = Guest!,
             Rooms = Rooms.Select(r => new BookingRequest.Create.RoomSelection { RoomId = r.RoomId, RateId = r.RateId }).ToList(),
+            Extras = Extras.Select(e => new BookingRequest.Create.ExtraSelection { ExtraServiceId = e.ExtraServiceId, Quantity = e.Quantity }).ToList(),
         };
     }
 }
+
+/// <summary>
+/// one picked extra of the draft, Label is the summary text eg "Breakfast × 3 nights"
+/// TotalPrice is only for display, the server calculates it again
+/// </summary>
+public record DraftExtra(int ExtraServiceId, string Label, int Quantity, decimal TotalPrice);
 
 /// <summary>
 /// one picked room of the draft with the rate the guest chose
