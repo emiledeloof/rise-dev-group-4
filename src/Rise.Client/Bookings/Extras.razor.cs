@@ -45,7 +45,8 @@ public partial class Extras : LocalizedComponentBase
             return;
         }
 
-        _extras = result.Value.Services.ToList();
+        // an extra already in the rate of every picked room is hidden, the server refuses it anyway
+        _extras = result.Value.Services.Where(e => !Draft.IsIncludedInEveryRoom(e.Id)).ToList();
 
         // back from the guest form, show the extras picked before, the stay can be shorter now so cap them
         foreach (var picked in Draft.Extras)

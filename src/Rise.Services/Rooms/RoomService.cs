@@ -90,7 +90,15 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
                         PartialRefundPercent = x.PartialRefundPercent,
                         MinNights = x.MinNights,
                         StartDate = x.StartDate,
-                        EndDate = x.EndDate
+                        EndDate = x.EndDate,
+                        IncludedServices = x.IncludedServices
+                            .Where(s => !s.IsDeleted && s.IsActive)
+                            .Select(s => new RateDto.IncludedService
+                            {
+                                Id = s.Id,
+                                Name = s.Name,
+                                Price = s.Price
+                            }).ToList()
                     }).ToList()
             })
             .ToListAsync(ctx);
@@ -151,13 +159,22 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
     }
 
     /// <summary>
-    /// rooms with an active booking that overlaps [checkIn, checkOut), used by both the main search and the alternative suggestion
-    /// add other unavailability sources here (e.g. room closures) so every caller picks them up automatically
+    /// rooms with an active booking or active room closure that overlaps [checkIn, checkOut),
+    /// used by both the main search and the alternative suggestion
     /// </summary>
     private IQueryable<int> UnavailableRoomIdsQuery(DateOnly checkIn, DateOnly checkOut)
-        => dbContext.BookingRooms
+    {
+        var bookedRoomIds = dbContext.BookingRooms
             .Overlapping(checkIn, checkOut)
             .Select(br => br.Room.Id);
+
+        var closedRoomIds = dbContext.RoomClosures
+            .Where(d => !d.IsDeleted && d.IsActive
+                     && d.From < checkOut && d.To >= checkIn)
+            .Select(d => d.Room.Id);
+
+        return bookedRoomIds.Union(closedRoomIds);
+    }
 
     /// <summary>
     /// finds the next 2 available stay periods of the same length that satisfy the requested room count and capacity,
@@ -190,7 +207,13 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
             })
             .ToListAsync(ctx);
 
-        if (activeRooms.Count < reqRooms)
+        // ! when even the biggest rooms together can't fit the guests, no period will ever work, skip the day by day scan
+        var bestCapacity = activeRooms
+            .Select(r => r.MaxGuests)
+            .OrderDescending()
+            .Take(reqRooms)
+            .Sum();
+        if (activeRooms.Count < reqRooms || bestCapacity < reqAdults)
             return [];
 
         // start searching forward from the day after the requested checkIn, or tomorrow if requested was in the past

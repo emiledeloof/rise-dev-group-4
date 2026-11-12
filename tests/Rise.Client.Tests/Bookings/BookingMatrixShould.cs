@@ -40,6 +40,7 @@ public class BookingMatrixShould : BunitContext
                     RoomNumber = "101",
                     RoomName = roomName,
                     Bookings = [.. bookings ?? []],
+                    Closures = [],
                 },
             ],
         };
@@ -267,5 +268,27 @@ public class BookingMatrixShould : BunitContext
         var bookingCell = cut.Find(".matrix-cell-occupied");
         bookingCell.TagName.ShouldBe("A", StringCompareShould.IgnoreCase);
         bookingCell.GetAttribute("href").ShouldBe("admin/bookings/42");
+    }
+
+    [Fact]
+    public void JumpToThePickedDate()
+    {
+        var cut = Render<BookingMatrix>();
+
+        cut.Find(".matrix-jump-date").Change("2027-03-10");
+
+        // the picked day comes 2nd, the window starts the day before
+        cut.Find(".matrix-window-box").TextContent.ShouldBe($"{new DateOnly(2027, 3, 9):d MMM} – {new DateOnly(2027, 3, 24):d MMM yyyy}");
+    }
+
+    [Fact]
+    public void GoBackToTodayAfterAJump()
+    {
+        var cut = Render<BookingMatrix>();
+        cut.Find(".matrix-jump-date").Change("2027-03-10");
+
+        cut.Find(".matrix-today-btn").Click();
+
+        cut.Find(".matrix-window-box").TextContent.ShouldBe($"{WindowStart:d MMM} – {WindowStart.AddDays(15):d MMM yyyy}");
     }
 }

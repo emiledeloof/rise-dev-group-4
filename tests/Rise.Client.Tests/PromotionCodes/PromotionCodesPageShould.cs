@@ -98,4 +98,14 @@ public class PromotionCodesPageShould : BunitContext
         var errorBox = cut.Find(".notification.is-danger");
         errorBox.TextContent.ShouldContain("Code is invalid on the server.");
     }
+
+    [Fact]
+    public void OpenTheFormInAPopup()
+    {
+        var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
+
+        cut.Find(".promotion-codes-heading button").Click();
+
+        cut.Find(".admin-dialog .promotion-code-form").ShouldNotBeNull();
+    }
 }

@@ -70,6 +70,14 @@ public sealed class BookingService(
         if (payment.Id == 0)
             await dbContext.SaveChangesAsync(cancellationToken);
 
+        var cancelUrl = configuration["Stripe:CancelUrl"]
+            ?? throw new InvalidOperationException("Stripe:CancelUrl is not configured.");
+        if (!cancelUrl.Contains("{CHECKOUT_SESSION_ID}"))
+        {
+            var separator = cancelUrl.Contains('?') ? "&" : "?";
+            cancelUrl = $"{cancelUrl}{separator}session_id={{CHECKOUT_SESSION_ID}}";
+        }
+
         var stripeSession = await stripePaymentGateway.CreateCheckoutSessionAsync(
             new StripeCheckoutSessionRequest(
                 booking.Id.ToString(),
@@ -79,8 +87,7 @@ public sealed class BookingService(
                 configuration["Stripe:Currency"] ?? "eur",
                 configuration["Stripe:SuccessUrl"]
                     ?? throw new InvalidOperationException("Stripe:SuccessUrl is not configured."),
-                configuration["Stripe:CancelUrl"]
-                    ?? throw new InvalidOperationException("Stripe:CancelUrl is not configured."),
+                cancelUrl,
                 booking.Guest.Email),
             cancellationToken);
 
@@ -104,6 +111,7 @@ public sealed class BookingService(
 
         var rooms = await dbContext.Rooms
             .Include(x => x.Rates)
+                .ThenInclude(x => x.IncludedServices)
             .Where(x => !x.IsDeleted && roomIds.Contains(x.Id))
             .ToListAsync(ctx);
 
@@ -151,7 +159,7 @@ public sealed class BookingService(
         }
 
         var nights = request.CheckOut.DayNumber - request.CheckIn.DayNumber;
-        var extras = await LoadExtrasAsync(request, nights, ctx);
+        var extras = await LoadExtrasAsync(request, selections.Select(x => x.Rate).ToList(), nights, ctx);
         if (!extras.IsSuccess)
             return Result.Invalid(extras.ValidationErrors);
 
@@ -169,6 +177,23 @@ public sealed class BookingService(
             var takenNames = rooms.Where(x => takenRoomIds.Contains(x.Id)).Select(x => x.Name);
             return Result.Conflict(
                 $"{string.Join(", ", takenNames)} is no longer available for these dates.");
+        }
+
+        var closedRoomIds = await dbContext.RoomClosures
+            .Where(d => !d.IsDeleted && d.IsActive
+                     && roomIds.Contains(d.Room.Id)
+                     && d.From < request.CheckOut && d.To >= request.CheckIn)
+            .Select(d => d.Room.Id)
+            .Distinct()
+            .ToListAsync(ctx);
+
+        if (closedRoomIds.Count > 0)
+        {
+            var closedNames = rooms
+                .Where(x => closedRoomIds.Contains(x.Id))
+                .Select(x => x.Name);
+            return Result.Conflict(
+                $"{string.Join(", ", closedNames)} is not available for these dates.");
         }
 
         var guest = await UpsertGuestAsync(request.Guest, ctx);
@@ -203,7 +228,8 @@ public sealed class BookingService(
                 DescribeExtra(extra, quantity, request.Adults),
                 ExtraServicePricing.Units(cadence, extra.IsPerPerson, quantity, request.Adults),
                 unitPrice,
-                vatPercentage);
+                vatPercentage,
+                extra.Id);
         }
 
         // guest and booking are saved together, one SaveChanges is atomic
@@ -223,7 +249,7 @@ public sealed class BookingService(
     /// eg breakfast for at most the nb of nights since it is never served on the arrival day.
     /// </summary>
     private async Task<Result<List<(ExtraService Extra, int Quantity)>>> LoadExtrasAsync(
-        BookingRequest.Create request, int nights, CancellationToken ctx)
+        BookingRequest.Create request, List<Rate> rates, int nights, CancellationToken ctx)
     {
         if (request.Extras.Count == 0)
             return Result.Success(new List<(ExtraService, int)>());
@@ -240,6 +266,10 @@ public sealed class BookingService(
             var extra = extras.SingleOrDefault(x => x.Id == selection.ExtraServiceId);
             if (extra is null)
                 return Result.Invalid(new ValidationError("One of the selected extras is no longer available."));
+
+            // ! already in the rate of every picked room, the guest would pay it twice
+            if (rates.All(r => r.IncludedServices.Any(s => s.Id == extra.Id)))
+                return Result.Invalid(new ValidationError($"{extra.Name} is already included in the selected rate."));
 
             var max = ExtraServicePricing.MaxQuantity((SharedCadence)extra.Cadence, extra.IsPerPerson, nights, request.Adults);
             if (selection.Quantity > max)
@@ -884,9 +914,21 @@ public sealed class BookingService(
             .GroupBy(br => br.RoomId)
             .ToDictionary(g => g.Key, g => g.ToList());
 
+        var closures = await dbContext.RoomClosures
+            .AsNoTracking()
+            .Where(d => !d.IsDeleted && d.IsActive
+                     && d.From < windowEnd && d.To >= request.WindowStart)
+            .Select(d => new { RoomId = d.Room.Id, d.Id, d.From, d.To, d.Reason })
+            .ToListAsync(ctx);
+
+        var closuresByRoom = closures
+            .GroupBy(d => d.RoomId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
         var rows = rooms.Select(r =>
         {
             var roomBookings = bookingsByRoom.TryGetValue(r.Id, out var brs) ? brs : [];
+            var roomClosures = closuresByRoom.TryGetValue(r.Id, out var ds) ? ds : [];
             return new BookingDto.MatrixRow
             {
                 RoomId = r.Id,
@@ -902,6 +944,13 @@ public sealed class BookingService(
                     Status = b.IsBillSettled ? CellStatus.Settled
                         : b.IsPaid ? CellStatus.Occupied
                         : CellStatus.Temporary,
+                }).ToList(),
+                Closures = roomClosures.Select(d => new BookingDto.MatrixClosure
+                {
+                    Id = d.Id,
+                    From = d.From,
+                    To = d.To,
+                    Reason = d.Reason,
                 }).ToList(),
             };
         }).ToList();

@@ -164,4 +164,19 @@ public class ExtrasShould : BunitContext
         cut.Find(".extra-quantity").TextContent.ShouldBe("2");
         cut.Find(".extras-summary").TextContent.ShouldContain("Breakfast × 2 nights");
     }
+
+    [Fact]
+    public void HideAnExtraAlreadyIncludedInTheRate()
+    {
+        // arrange, the rate of the room already includes the breakfast of the fake
+        var draft = new BookingDraft();
+        var room = TestDrafts.DoubleRoom with { IncludedServiceIds = [1] };
+        draft.SetRooms(TestDrafts.CheckIn, TestDrafts.CheckOut, TestDrafts.Adults, [room]);
+
+        // act
+        var cut = RenderWith(draft);
+
+        // assert
+        cut.FindAll(".extra-card").ShouldBeEmpty();
+    }
 }

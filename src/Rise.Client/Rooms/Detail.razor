@@ -60,7 +60,7 @@ else
                     }
                     else
                     {
-                        <p class="room-detail-empty room-detail-no-description">No description is available for this room yet.</p>
+                        <p class="room-detail-empty room-detail-no-description">@Text["NoRoomDescription"]</p>
                     }
                 </section>
 
@@ -89,7 +89,7 @@ else
                     }
                     else
                     {
-                        <p class="room-detail-empty room-detail-no-specs">No room details are available yet.</p>
+                        <p class="room-detail-empty room-detail-no-specs">@Text["NoRoomDetails"]</p>
                     }
 
                     @* no amenities block at all when the room type has none, never an empty list or a made up one *@
@@ -122,7 +122,7 @@ else
                     }
                     else
                     {
-                        <p class="room-detail-empty room-detail-no-policies">No pet or cot information is available for this room yet.</p>
+                        <p class="room-detail-empty room-detail-no-policies">@Text["NoRoomPolicies"]</p>
                     }
                 </section>
 
@@ -133,7 +133,7 @@ else
                     <section class="room-detail-section">
                         <span class="eyebrow">@Text["Gallery"]</span>
                         <h2>@Text["InsideTheRoom"]</h2>
-                        <p class="room-detail-empty room-detail-no-photos">No photos are available for this room yet.</p>
+                        <p class="room-detail-empty room-detail-no-photos">@Text["NoRoomPhotos"]</p>
                     </section>
                 }
                 else if (GalleryPhotos.Count > 0)

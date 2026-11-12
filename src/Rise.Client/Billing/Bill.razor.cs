@@ -101,6 +101,14 @@ public partial class Bill
     // why the server refused the settlement, shown under the buttons
     private string? _settleError;
 
+    // undoing a settlement asks for a confirmation first, the bill can be changed again afterwards
+    private bool _confirmUndoSettlement;
+
+    private bool _isUndoingSettlement;
+
+    // why the server refused to undo the settlement, shown under the buttons
+    private string? _undoSettlementError;
+
     /// <summary>print the bill with its VAT details, the VAT setting is the default</summary>
     private bool _withVatDetails;
 
@@ -137,6 +145,8 @@ public partial class Bill
         _confirmDeletePaymentId = null;
         _confirmSettle = false;
         _settleError = null;
+        _confirmUndoSettlement = false;
+        _undoSettlementError = null;
 
         var result = await BillingService.GetBillAsync(BookingId);
 
@@ -396,6 +406,41 @@ public partial class Bill
         if (!result.IsSuccess)
         {
             _settleError = ErrorOf(result, "Sorry, the bill could not be settled. Please try again later.");
+            return;
+        }
+
+        _bill = result.Value;
+    }
+
+    private void AskUndoSettlement()
+    {
+        _undoSettlementError = null;
+        _confirmUndoSettlement = true;
+    }
+
+    private void KeepSettled()
+    {
+        if (!_isUndoingSettlement)
+        {
+            _confirmUndoSettlement = false;
+            // the error of a failed undo no longer matches anything once the question is closed
+            _undoSettlementError = null;
+        }
+    }
+
+    private async Task UndoSettlementAsync()
+    {
+        _isUndoingSettlement = true;
+        _undoSettlementError = null;
+
+        var result = await BillingService.UndoSettlementAsync(new BillingRequest.UndoSettlement { BookingId = BookingId });
+
+        _isUndoingSettlement = false;
+        _confirmUndoSettlement = false;
+
+        if (!result.IsSuccess)
+        {
+            _undoSettlementError = ErrorOf(result, "Sorry, the settlement could not be undone. Please try again later.");
             return;
         }
 

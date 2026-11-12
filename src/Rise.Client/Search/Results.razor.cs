@@ -177,7 +177,8 @@ public partial class Results : LocalizedComponentBase
         {
             var room = _rooms.First(r => r.Id == s.Key);
             var rate = room.Rates.First(x => x.Id == s.Value);
-            return new DraftRoom(room.Id, room.Name, rate.Id, rate.Name, rate.Description, rate.PricePerNight, rate.TotalPrice, CancellationPolicyText.Of(rate), rate.TotalPriceExclVat);
+            return new DraftRoom(room.Id, room.Name, rate.Id, rate.Name, rate.Description, rate.PricePerNight, rate.TotalPrice, CancellationPolicyText.Of(rate), rate.TotalPriceExclVat,
+                rate.IncludedServices.Select(x => x.Id).ToList());
         });
 
         Draft.SetRooms(CheckIn!.Value, CheckOut!.Value, Stay.Adults, rooms);

@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Rooms;
 using Rise.Persistence;
@@ -43,6 +43,14 @@ public sealed class RateService(ApplicationDbContext dbContext) : IRateService
             rate.PartialRefundPercent = request.PartialRefundPercent;
         }
 
+        if (request.IncludedServiceIds?.Any() == true)
+        {
+            var services = await dbContext.ExtraServices
+                .Where(s => request.IncludedServiceIds.Contains(s.Id) && !s.IsDeleted)
+                .ToListAsync(cancellationToken);
+            rate.SetIncludedServices(services);
+        }
+
         dbContext.Rates.Add(rate);
         await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -55,7 +63,13 @@ public sealed class RateService(ApplicationDbContext dbContext) : IRateService
             IsActive = rate.IsActive,
             Description = rate.Description,
             StartDate = rate.StartDate,
-            EndDate = rate.EndDate
+            EndDate = rate.EndDate,
+            IncludedServices = rate.IncludedServices.Select(s => new RateDto.IncludedService
+            {
+                Id = s.Id,
+                Name = s.Name,
+                Price = s.Price
+            }).ToList()
         });
     }
 
@@ -172,6 +186,14 @@ public sealed class RateService(ApplicationDbContext dbContext) : IRateService
                 PartialRefundPercent = rate.PartialRefundPercent,
                 StartDate = rate.StartDate,
                 EndDate = rate.EndDate,
+                IncludedServices = rate.IncludedServices
+                    .Where(s => !s.IsDeleted)
+                    .Select(s => new RateDto.IncludedService
+                    {
+                        Id = s.Id,
+                        Name = s.Name,
+                        Price = s.Price
+                    }).ToList()
             })
             .ToListAsync(ctx);
 

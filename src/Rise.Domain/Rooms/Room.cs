@@ -72,6 +72,9 @@ public class Room : Entity
     private readonly List<Rate> _rates = [];
     public IReadOnlyList<Rate> Rates => _rates.AsReadOnly();
 
+    private readonly List<RoomClosure> _closures = [];
+    public IReadOnlyList<RoomClosure> Closures => _closures.AsReadOnly();
+
     /// <summary>
     /// Entity Framework Core Constructor
     /// </summary>
@@ -109,5 +112,12 @@ public class Room : Entity
         var rate = new Rate(this, name, pricePerNight, description, validFrom, validTo);
         _rates.Add(rate);
         return rate;
+    }
+
+    public RoomClosure AddClosure(DateOnly from, DateOnly to, string? reason = null)
+    {
+        var closure = new RoomClosure(this, from, to, reason);
+        _closures.Add(closure);
+        return closure;
     }
 }
