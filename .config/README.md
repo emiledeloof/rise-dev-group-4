@@ -211,8 +211,9 @@ same secret for the staging image's account.
    pushes `gussderuss/rise-staging:<short sha>`.
 3. Job `update-manifest` (VM runner `build-server`) sets `newTag: "<short sha>"` in
    `overlays/staging/kustomization.yaml` and pushes the commit
-   `ci: deploy <sha> to staging [skip ci]` to `main` with the `RELEASE_DEPLOY` SSH key. If `main`
-   moved in the meantime, it rebases and retries (3 attempts).
+   `ci: deploy <sha> to staging [skip ci]` to `main` with the SSH deploy key in secret
+   `STAGING_DEPLOY` (environment `staging`). If `main` moved in the meantime, it rebases and
+   retries (3 attempts).
 4. Argo CD notices the new commit on `main` and starts a rolling update: one new pod at a time
    (`maxSurge: 1`), and every new pod has to pass its readiness probe before an old pod is
    stopped (`maxUnavailable: 0`).
@@ -220,8 +221,20 @@ same secret for the staging image's account.
 Runs are serialized (`concurrency: deploy-staging`), so two quick merges deploy in order
 instead of racing. Pushes with a deploy key trigger workflows (unlike `GITHUB_TOKEN`), so the
 bot commit carries `[skip ci]` and the trigger ignores `.config/overlays/staging/**`; without
-that the pipeline would loop. If `main` is protected, the deploy key needs bypass permission
-in the branch ruleset.
+that the pipeline would loop.
+
+The ruleset on `main` requires a PR and the `ci` check, and only lets **deploy keys** bypass
+that. `GITHUB_TOKEN` can't push there. If `STAGING_DEPLOY` is missing, `actions/checkout`
+falls back to `GITHUB_TOKEN` over HTTPS and the push fails with `GH013: Repository rule
+violations`, so the job checks the secret first. To set it up:
+
+```bash
+ssh-keygen -t ed25519 -N '' -C staging-deploy -f staging_deploy
+```
+
+Add `staging_deploy.pub` under **Settings → Deploy keys** with **Allow write access**, and
+`staging_deploy` (the private key) as secret `STAGING_DEPLOY` under **Settings →
+Environments → staging**. Then delete both files.
 
 ### Application code (production)
 
