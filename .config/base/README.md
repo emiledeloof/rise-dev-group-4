@@ -65,10 +65,10 @@ pods still start on the remaining nodes instead of staying `Pending`.
 
 `emiledeloofhg/devops:placeholder` is never deployed as such. The overlays replace it:
 
-- staging: a patch sets `gussderuss/rise-staging:latest` with `imagePullPolicy: Always`;
+- staging: Kustomize's `images:` sets `gussderuss/rise-staging:<short sha>` (`newName` + `newTag`);
 - production: Kustomize's `images:` sets the tag to the released version.
 
-`imagePullPolicy: IfNotPresent` is the default here because production uses unique version
+`imagePullPolicy: IfNotPresent` is the default here because both environments use unique
 tags: a node that already has `1.2.0` never needs to download it again.
 
 `imagePullSecrets: regcred` is needed because the images on Docker Hub are private. The secret

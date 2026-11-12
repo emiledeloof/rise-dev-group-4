@@ -21,7 +21,7 @@ directory `kubernetes/`). That repository also manages the database server the p
 │   ├── pdb.yaml               ← PodDisruptionBudget, max. 1 pod down during maintenance
 │   └── ingress.yaml           ← Traefik ingress, host filled in per environment
 ├── overlays/                  ← per-environment changes                     → overlays/README.md
-│   ├── staging/               ← namespace staging, image gussderuss/rise-staging:latest
+│   ├── staging/               ← namespace staging, pinned gussderuss/rise-staging:<short sha>
 │   └── production/            ← namespace production, pinned emiledeloofhg/devops:<version>
 └── arc/                       ← Actions Runner Controller (CI runners in the cluster) → arc/README.md
     ├── applications.yaml
@@ -38,7 +38,7 @@ directory `kubernetes/`). That repository also manages the database server the p
              staging.yaml (Actions)        uat.yaml (Actions)
              build on ARC runner           build on ARC runner
              push gussderuss/rise-staging  push emiledeloofhg/devops:X.Y.Z
-             kubectl rollout restart       backup DB, commit newTag to `release`
+             commit newTag to `main`       backup DB, commit newTag to `release`
                           │                     │
                           ▼                     ▼
    ┌──────────────────── k3s cluster ──────────────────────────────────┐
@@ -81,10 +81,10 @@ Key points:
 | Argo CD Application | `rise-staging` | `rise-production` |
 | Git branch Argo CD follows | `main` | `release` |
 | Overlay | `overlays/staging` | `overlays/production` |
-| Image | `gussderuss/rise-staging:latest` (pulled on every start) | `emiledeloofhg/devops:<version>`, pinned in git |
+| Image | `gussderuss/rise-staging:<short sha>`, pinned in git | `emiledeloofhg/devops:<version>`, pinned in git |
 | Deployed by | `staging.yaml` on every push to `main` | `uat.yaml` on every tag `vX.Y.Z` |
-| How a new version reaches the pods | `kubectl rollout restart` makes the pods pull `:latest` again | the pipeline commits the new `newTag` to `release`, Argo CD rolls it out |
-| Rollback | push an older build as `:latest` (no version history) | `git revert` the `ci: deploy X.Y.Z to production` commit |
+| How a new version reaches the pods | the pipeline commits the new `newTag` to `main`, Argo CD rolls it out | the pipeline commits the new `newTag` to `release`, Argo CD rolls it out |
+| Rollback | `git revert` the `ci: deploy <sha> to staging` commit | `git revert` the `ci: deploy X.Y.Z to production` commit |
 | Host | `staging.bnb1-gent01.vichogent.be` | `kubernetes.bnb1-gent01.vichogent.be` |
 | Database | `devops-test` | `devops` |
 
@@ -208,17 +208,20 @@ same secret for the staging image's account.
 
 1. A PR is merged into `main`.
 2. `staging.yaml`, job `build-test-env` (ARC runner `rise-build`), builds the `Dockerfile` and
-   pushes `gussderuss/rise-staging:<short sha>` and `:latest`.
-3. Job `deploy-test-env` (VM runner with the `kubectl` label) runs
-   `kubectl rollout restart deployment/rise-server -n staging`.
-4. The restart adds a `kubectl.kubernetes.io/restartedAt` annotation to the pod template.
-   Kubernetes starts a rolling update: one new pod at a time (`maxSurge: 1`), every new pod
-   pulls `:latest` (`imagePullPolicy: Always`) and has to pass its readiness probe before an
-   old pod is stopped (`maxUnavailable: 0`).
-5. Argo CD ignores the annotation because it isn't part of the manifests in git, so it doesn't
-   undo the restart.
+   pushes `gussderuss/rise-staging:<short sha>`.
+3. Job `update-manifest` (VM runner `build-server`) sets `newTag: "<short sha>"` in
+   `overlays/staging/kustomization.yaml` and pushes the commit
+   `ci: deploy <sha> to staging [skip ci]` to `main` with the `RELEASE_DEPLOY` SSH key. If `main`
+   moved in the meantime, it rebases and retries (3 attempts).
+4. Argo CD notices the new commit on `main` and starts a rolling update: one new pod at a time
+   (`maxSurge: 1`), and every new pod has to pass its readiness probe before an old pod is
+   stopped (`maxUnavailable: 0`).
 
-`kubectl rollout undo` doesn't roll back staging: the previous pod template also says `:latest`.
+Runs are serialized (`concurrency: deploy-staging`), so two quick merges deploy in order
+instead of racing. Pushes with a deploy key trigger workflows (unlike `GITHUB_TOKEN`), so the
+bot commit carries `[skip ci]` and the trigger ignores `.config/overlays/staging/**`; without
+that the pipeline would loop. If `main` is protected, the deploy key needs bypass permission
+in the branch ruleset.
 
 ### Application code (production)
 
@@ -231,8 +234,8 @@ same secret for the staging image's account.
       `pre-deploy-X.Y.Z`.
    3. `update-manifest` (VM runner): checks out `release`, sets `newTag: "X.Y.Z"` in
       `overlays/production/kustomization.yaml` and pushes the commit
-      `ci: deploy X.Y.Z to production`. The push uses `GITHUB_TOKEN`, so it doesn't trigger
-      other workflows.
+      `ci: deploy X.Y.Z to production` with the `RELEASE_DEPLOY` SSH key. No workflow
+      triggers on pushes to `release`, so this doesn't start another run.
    4. `deploy` (prod VM runner): the old Docker deployment, still active during the migration.
    5. `notify`: posts the result of all jobs to Discord.
 4. Argo CD notices the new commit on `release` (it polls git every few minutes, or click
@@ -349,4 +352,3 @@ Still open before the VM deployment can be switched off:
   need a log collector (the app supports Loki via `Loki__Url`, not configured yet).
 - The ingress uses both `ingressClassName: traefik` and the deprecated
   `kubernetes.io/ingress.class` annotation. The annotation can be removed.
-- Staging uses `:latest`, so it's impossible to see from git which build runs there.
