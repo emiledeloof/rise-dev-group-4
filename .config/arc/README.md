@@ -135,27 +135,13 @@ dind sidecar inside the runner pod, not the Kubernetes node.
 | `staging.yaml` → `build-test-env` | `rise-build` | image build in dind |
 | `uat.yaml` → `build` | `rise-build` | image build in dind |
 | `arc-smoke.yaml` | `rise-build` | test job for these runners |
-| `staging.yaml` → `deploy-test-env` | VM `[self-hosted, kubectl]` | needs `kubectl` and cluster credentials, not in the runner image (see below) |
-| `uat.yaml` → `backup`, `update-manifest` | VM `[self-hosted, build-server]` | SSH key for the DB server / git push; can move later |
+| `staging.yaml` → `update-manifest`, `uat.yaml` → `backup`, `update-manifest` | VM `[self-hosted, build-server]` | SSH key for the DB server / git push; can move later |
 | `uat.yaml` → `deploy` | VM `[self-hosted, prod-server]` | must run on the prod VM (Docker deployment) |
 | `notify.yaml` | VM `[self-hosted, build-server]` | could move (python3 is in the image) |
 | `runner-image.yaml` | VM `[self-hosted, build-server]` | must work when ARC is down, and builds the image ARC needs |
 
 Keep at least one VM runner. If the cluster is down, CI on ARC is down too, and you can't use
 it to fix the cluster.
-
-### Moving the staging deploy job to ARC
-
-`kubectl` talks to the Kubernetes API, so it works from a pod too, but three things are
-missing today:
-
-1. `kubectl` in the runner image (add it to `runner/Dockerfile`, or use `azure/setup-kubectl`).
-2. Permission: a Role in `staging` that may `get` and `patch` `deployments/rise-server`, and a
-   RoleBinding to a ServiceAccount in `arc-runners`.
-3. `template.spec.serviceAccountName` set to that ServiceAccount in `values-rise-build.yaml`.
-
-Every job on `rise-build` (including PR builds) would then have that permission, so keep the
-Role that narrow, or create a separate scale set for deploy jobs.
 
 ## Setup from scratch
 

@@ -8,9 +8,9 @@ between environments. Argo CD deploys one Application per overlay.
 | Argo CD Application | `rise-staging` | `rise-production` |
 | Git branch | `main` | `release` |
 | Namespace | `staging` | `production` |
-| Image | `gussderuss/rise-staging:latest` | `emiledeloofhg/devops:<version>` |
-| Image pull policy | `Always` | `IfNotPresent` (from base) |
-| How the image is set | strategic-merge patch `patch-image.yaml` | Kustomize `images:` transformer |
+| Image | `gussderuss/rise-staging:<short sha>` | `emiledeloofhg/devops:<version>` |
+| Image pull policy | `IfNotPresent` (from base) | `IfNotPresent` (from base) |
+| How the image is set | Kustomize `images:` transformer, tag set by `staging.yaml` | Kustomize `images:` transformer, tag set by `uat.yaml` |
 | Ingress host | `staging.bnb1-gent01.vichogent.be` | `kubernetes.bnb1-gent01.vichogent.be` |
 | Database (via `rise-secrets`) | `devops-test` | `devops` |
 
@@ -26,16 +26,32 @@ kubectl kustomize .config/overlays/production
 
 | File | Purpose |
 | --- | --- |
-| `kustomization.yaml` | sets `namespace: staging` on every resource, includes the base and the two patches |
+| `kustomization.yaml` | sets `namespace: staging` on every resource, includes the base and the ingress patch, pins the image |
 | `namespace.yaml` | creates the `staging` Namespace |
-| `patch-image.yaml` | replaces the container image with `gussderuss/rise-staging:latest` and sets `imagePullPolicy: Always` |
 | `patch-ingress.yaml` | replaces the ingress rules with host `staging.bnb1-gent01.vichogent.be` |
 
-Staging always runs `:latest`. The manifests never change when a new build is pushed, so the
-pipeline (`staging.yaml`, job `deploy-test-env`) runs
-`kubectl rollout restart deployment/rise-server -n staging`. The new pods pull `:latest` again
-because of `imagePullPolicy: Always`. Details and drawbacks: `../README.md`,
-"How a change reaches the cluster".
+The image is pinned to the build of a commit on `main`:
+
+```yaml
+images:
+- name: emiledeloofhg/devops
+  newName: gussderuss/rise-staging
+  newTag: "3ae0a62"
+```
+
+`newName` swaps the base's image name for the staging repository, `newTag` sets the short
+SHA. **Don't edit `newTag` by hand.** The staging pipeline (`staging.yaml`, job
+`update-manifest`) builds `gussderuss/rise-staging:<short sha>` on every push to `main`, sets
+`newTag` with the same `sed` command as production and commits
+`ci: deploy <sha> to staging [skip ci]` to `main`. Argo CD then rolls it out.
+
+The bot commit doesn't start the pipeline again: `[skip ci]` in its message and
+`paths-ignore: .config/overlays/staging/**` in the trigger both prevent that. A side effect of
+`paths-ignore` is that a push changing *only* the staging overlay doesn't build an image
+either; Argo CD still applies the manifest change.
+
+Run `git pull` before working on `main` locally, because the pipeline adds a commit after
+every merge.
 
 ### `production/`
 
@@ -75,6 +91,12 @@ Because this commit only exists on `release`, run `git pull` before working on `
 locally. It doesn't cause conflicts when `main` is merged into `release` later, as long as
 nobody edits the `newTag` line on `main`.
 
+## Rolling back staging
+
+Revert the `ci: deploy <sha> to staging` commit on `main` (through a PR if `main` is
+protected). Argo CD rolls back to the previous build. The next merge into `main` deploys the
+newest build again.
+
 ## Rolling back production
 
 Revert the deploy commit on `release`:
@@ -101,8 +123,8 @@ Both `patch-ingress.yaml` files are strategic-merge patches. A patch is matched 
 by `apiVersion`, `kind` and `metadata.name`, so the name must be exactly `rise-server-ingress`
 (or `rise-server` for the Deployment). Lists are handled differently:
 
-- `containers` is merged **by name**: `patch-image.yaml` only needs `name: rise-server` and the
-  fields it changes.
+- `containers` is merged **by name**: a patch only needs `name: rise-server` and the fields it
+  changes.
 - Ingress `rules` has no merge key, so the patch **replaces the whole list**. That's why
   `patch-ingress.yaml` repeats the complete rule including the backend, not only the host.
 
