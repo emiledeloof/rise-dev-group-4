@@ -322,6 +322,10 @@ public sealed class BookingService(
     /// The rate and cancellation policy come from the copy on the booked room, not from the current rate.
     /// A deleted booking is treated as not found, a cancelled one is still returned with its cancelled rooms.
     /// </summary>
+    // ponytail: stub so the guest page compiles, the backend story adds the email check (compare lower-cased, Postgres is case-sensitive)
+    public Task<Result<BookingDto.GuestDetail>> GetGuestDetailAsync(BookingRequest.GuestDetail request, CancellationToken ctx = default)
+        => Task.FromResult<Result<BookingDto.GuestDetail>>(Result.NotFound());
+
     public async Task<Result<BookingDto.AdminDetail>> GetDetailAsync(int bookingId, CancellationToken ctx = default)
     {
         var booking = await dbContext.Bookings
