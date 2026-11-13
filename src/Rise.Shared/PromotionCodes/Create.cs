@@ -120,7 +120,7 @@ public enum PromotionCodeAppliesTo
     AllRates
 }
 
-public static class PromotionCodeResponse
+public static partial class PromotionCodeResponse
 {
     public class Create
     {
