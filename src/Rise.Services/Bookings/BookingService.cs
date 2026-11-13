@@ -318,7 +318,7 @@ public sealed class BookingService(
     }
 
     /// <summary>
-    /// Loads the booking for the guest, by id from the link or by the booking number they typed.
+    /// Loads the booking for the guest by its booking number.
     /// Only returned when the email matches the guest of the booking, a wrong email and an unknown booking
     /// both give the same NotFound, so nobody learns which bookings exist.
     /// </summary>
@@ -326,8 +326,9 @@ public sealed class BookingService(
     {
         // Postgres compares case-sensitively, the guest may type Marie@ or a lowercase svm
         var email = request.Email.Trim().ToLowerInvariant();
+        var bookingNumber = request.BookingNumber.Trim().ToUpperInvariant();
 
-        var query = dbContext.Bookings
+        var booking = await dbContext.Bookings
             .AsNoTracking()
             .AsSplitQuery()
             .Include(x => x.Guest)
@@ -335,19 +336,9 @@ public sealed class BookingService(
                 .ThenInclude(x => x.Room)
             .Include(x => x.Payments)
             .Include(x => x.BillLines)
-            .Where(x => !x.IsDeleted && x.Guest.Email.ToLower() == email);
-
-        if (request.BookingId is { } bookingId)
-        {
-            query = query.Where(x => x.Id == bookingId);
-        }
-        else
-        {
-            var bookingNumber = request.BookingNumber?.Trim().ToUpperInvariant();
-            query = query.Where(x => x.BookingNumber == bookingNumber);
-        }
-
-        var booking = await query.SingleOrDefaultAsync(ctx);
+            .SingleOrDefaultAsync(
+                x => !x.IsDeleted && x.BookingNumber == bookingNumber && x.Guest.Email.ToLower() == email,
+                ctx);
         if (booking is null)
         {
             return Result.NotFound();

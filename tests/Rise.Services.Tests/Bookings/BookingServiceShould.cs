@@ -1281,22 +1281,20 @@ public class BookingServiceShould
     }
 
     [Fact]
-    public async Task FindTheBookingOfTheGuestByIdAndEmail()
+    public async Task NotShowABookingForAnUnknownBookingNumber()
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(FindTheBookingOfTheGuestByIdAndEmail));
-        var bookingId = (await dbContext.Bookings.SingleAsync()).Id;
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(NotShowABookingForAnUnknownBookingNumber));
 
         // act
         var result = await CreateService(dbContext).GetGuestDetailAsync(new BookingRequest.GuestDetail
         {
-            BookingId = bookingId,
+            BookingNumber = "20261001-SVM-999999",
             Email = ExistingEmail,
         });
 
         // assert
-        result.IsSuccess.ShouldBeTrue();
-        result.Value.Id.ShouldBe(bookingId);
+        result.Status.ShouldBe(ResultStatus.NotFound);
     }
 
     [Fact]
