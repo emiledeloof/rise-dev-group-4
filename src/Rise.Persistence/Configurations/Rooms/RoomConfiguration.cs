@@ -18,14 +18,6 @@ internal class RoomConfiguration : EntityConfiguration<Room>
         builder.Property(x => x.Name).IsRequired().HasMaxLength(250);
         // lookup by room name in RateService and sorts by name, low gain with few rooms
         builder.HasIndex(x => x.Name);
-        builder.Property(x => x.MaxGuests).IsRequired();
-        builder.Property(x => x.View).HasMaxLength(100);
-
-        // Photos belong to the room, so they are removed together with the room.
-        builder.HasMany(x => x.Photos)
-            .WithOne(x => x.Room)
-            .IsRequired()
-            .OnDelete(DeleteBehavior.Cascade);
 
         // ! restrict, a type still used by a room must never disappear with it
         builder.HasOne(x => x.RoomType)

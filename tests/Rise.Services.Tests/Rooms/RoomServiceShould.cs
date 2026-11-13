@@ -36,14 +36,14 @@ public class RoomServiceShould
         dbContext.GeneralSettings.Add(new GeneralSettings(false, 0m));
 
         // the expensive rate is added first on purpose, the service must still sort them cheapest first
-        var doubleRoom = new Room("102", DoubleRoom, 2, new RoomType("Standard"), "Spacious room with a double bed.");
+        var doubleRoom = new Room("102", DoubleRoom, new RoomType("Standard", "Spacious room with a double bed."));
         doubleRoom.AddRate("Fully refundable", 139m, "100% refund until 7 days before");
         var doubleRate = doubleRoom.AddRate("Non-refundable", 109m, "No refund after booking");
-        doubleRoom.AddPhoto("https://example.com/double-1.jpg");
-        doubleRoom.AddPhoto("https://example.com/double-2.jpg");
-        doubleRoom.SizeInSquareMeters = 25;
-        doubleRoom.View = "Garden view";
-        doubleRoom.Policies = "A baby cot is available on request.";
+        doubleRoom.RoomType.AddPhoto("https://example.com/double-1.jpg");
+        doubleRoom.RoomType.AddPhoto("https://example.com/double-2.jpg");
+        doubleRoom.RoomType.SizeInSquareMeters = 25;
+        doubleRoom.RoomType.View = "Garden view";
+        doubleRoom.RoomType.Policies = "A baby cot is available on request.";
         // the beds and amenities belong to the room type, english and dutch, no french on purpose
         doubleRoom.RoomType.SetBedConfiguration("en", "Double bed");
         doubleRoom.RoomType.SetBedConfiguration("nl", "Tweepersoonsbed");
@@ -56,7 +56,7 @@ public class RoomServiceShould
         doubleRoom.RoomType.AddAmenity(hairdryer);
 
         // no photo, characteristics or amenities on purpose, to check the dto gets empty values
-        var singleRoom = new Room("101", SingleRoom, 1, new RoomType("Standard"), "Cosy room with a single bed.");
+        var singleRoom = new Room("101", SingleRoom, new RoomType("Standard", "Cosy room with a single bed.", maxGuests: 1));
         singleRoom.AddRate("Standard", 79m);
 
         var guest = new Guest("Jan Janssens", "jan.janssens@example.com", "+32 470 12 34 56",

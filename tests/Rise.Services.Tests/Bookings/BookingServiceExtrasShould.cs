@@ -29,7 +29,7 @@ public class BookingServiceExtrasShould
             .Options);
         dbContext.GeneralSettings.Add(new GeneralSettings(true, 10m));
 
-        var room = new Room("102", "Double Room", 2, new RoomType("Standard"));
+        var room = new Room("102", "Double Room", new RoomType("Standard"));
         var rate = room.AddRate("Non-refundable", 100m);
         var breakfast = new ExtraService("Breakfast", 15m, ChargeCadence.PerNight, isPerPerson: true);
         var wine = new ExtraService("Wine tasting", 45m, ChargeCadence.Once, isPerPerson: true);

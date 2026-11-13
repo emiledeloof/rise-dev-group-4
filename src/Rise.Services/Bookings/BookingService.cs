@@ -110,6 +110,7 @@ public sealed class BookingService(
         var roomIds = request.Rooms.Select(x => x.RoomId).ToList();
 
         var rooms = await dbContext.Rooms
+            .Include(x => x.RoomType)
             .Include(x => x.Rates)
                 .ThenInclude(x => x.IncludedServices)
             .Where(x => !x.IsDeleted && roomIds.Contains(x.Id))
@@ -151,7 +152,7 @@ public sealed class BookingService(
         }
 
         // server side check of the nb of guests, the search already hides rooms that are too small but it can be bypassed
-        var capacity = selections.Sum(x => x.Room.MaxGuests);
+        var capacity = selections.Sum(x => x.Room.RoomType.MaxGuests);
         if (request.Adults > capacity)
         {
             return Result.Invalid(new ValidationError(
@@ -330,6 +331,7 @@ public sealed class BookingService(
             .Include(x => x.Guest)
             .Include(x => x.Rooms)
                 .ThenInclude(x => x.Room)
+                    .ThenInclude(x => x.RoomType)
             .Include(x => x.Payments)
             .Include(x => x.BillLines)
             .SingleOrDefaultAsync(x => x.Id == bookingId && !x.IsDeleted, ctx);
@@ -359,7 +361,7 @@ public sealed class BookingService(
                     RoomId = x.Room.Id,
                     RoomNumber = x.Room.RoomNumber,
                     RoomName = x.Room.Name,
-                    MaxGuests = x.Room.MaxGuests,
+                    MaxGuests = x.Room.RoomType.MaxGuests,
                     RateName = x.RateName,
                     PricePerNight = x.PricePerNight,
                     Total = PriceCalculator.Total(x.PricePerNight, nights),
@@ -451,6 +453,7 @@ public sealed class BookingService(
             .AsSplitQuery()
             .Include(x => x.Rooms)
                 .ThenInclude(x => x.Room)
+                    .ThenInclude(x => x.RoomType)
             .Include(x => x.Payments)
             .SingleOrDefaultAsync(x => x.Id == request.BookingId && !x.IsDeleted, ctx);
 
@@ -506,7 +509,7 @@ public sealed class BookingService(
         var remainingRooms = booking.ActiveRooms.Where(x => cancellations.All(c => c.Room != x)).ToList();
         if (remainingRooms.Count > 0)
         {
-            var capacity = remainingRooms.Sum(x => x.Room.MaxGuests);
+            var capacity = remainingRooms.Sum(x => x.Room.RoomType.MaxGuests);
             if ((request.Adults ?? booking.Adults) > capacity)
             {
                 return Result.Invalid(new ValidationError(
@@ -644,6 +647,7 @@ public sealed class BookingService(
             .AsSplitQuery()
             .Include(x => x.Rooms)
                 .ThenInclude(x => x.Room)
+                    .ThenInclude(x => x.RoomType)
             .Include(x => x.Payments)
             .SingleOrDefaultAsync(x => x.Id == bookingId && !x.IsDeleted, ctx);
 
@@ -682,6 +686,7 @@ public sealed class BookingService(
             .Include(x => x.Guest)
             .Include(x => x.Rooms)
                 .ThenInclude(x => x.Room)
+                    .ThenInclude(x => x.RoomType)
             .Include(x => x.Payments)
             .Include(x => x.BillLines)
             .SingleOrDefaultAsync(

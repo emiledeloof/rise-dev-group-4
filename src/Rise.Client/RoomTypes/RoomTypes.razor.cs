@@ -107,6 +107,11 @@ public partial class RoomTypes : ComponentBase
                 RoomTypeId = edit.Id,
                 Name = edit.Name,
                 Description = edit.Description,
+                MaxGuests = edit.MaxGuests,
+                SizeInSquareMeters = edit.SizeInSquareMeters,
+                View = edit.View,
+                Policies = edit.Policies,
+                PhotoUrls = edit.PhotoUrls.ToList(),
                 AmenityIds = edit.AmenityIds.ToList(),
                 BedConfigurations = beds,
             };
@@ -143,6 +148,11 @@ public partial class RoomTypes : ComponentBase
         if (isTicked)
             _formModel.AmenityIds.Add(amenityId);
     }
+
+    // an empty row the admin fills in, ignored by the server when left empty
+    private void AddPhoto() => _formModel!.PhotoUrls.Add(string.Empty);
+
+    private void RemovePhoto(int index) => _formModel!.PhotoUrls.RemoveAt(index);
 
     /// <summary>
     /// only called when the validator accepts the form
@@ -221,7 +231,18 @@ public partial class RoomTypes : ComponentBase
 
     // json of the form, compared to know if the admin changed something, the ids are sorted so ticking and unticking is no change
     private static string Snapshot(RoomTypeRequest.Form form)
-        => JsonSerializer.Serialize(new { form.Name, form.Description, Ids = form.AmenityIds.Order(), form.BedConfigurations });
+        => JsonSerializer.Serialize(new
+        {
+            form.Name,
+            form.Description,
+            form.MaxGuests,
+            form.SizeInSquareMeters,
+            form.View,
+            form.Policies,
+            form.PhotoUrls,
+            Ids = form.AmenityIds.Order(),
+            form.BedConfigurations,
+        });
 
     /// <summary>
     /// message of the server, for example the name already exists, or the fallback when there is none

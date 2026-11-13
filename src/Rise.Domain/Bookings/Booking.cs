@@ -190,7 +190,7 @@ public class Booking : Entity
         {
             var guests = Guard.Against.NegativeOrZero(adults ?? Adults);
 
-            if (guests > remaining.Sum(x => x.Room.MaxGuests))
+            if (guests > remaining.Sum(x => x.Room.RoomType.MaxGuests))
                 throw new ArgumentException("The guests don't fit in the remaining rooms.", nameof(adults));
 
             Adults = guests;

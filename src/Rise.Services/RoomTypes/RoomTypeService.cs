@@ -25,6 +25,7 @@ public class RoomTypeService(ApplicationDbContext dbContext) : IRoomTypeService
                 Id = t.Id,
                 Name = t.Name,
                 Description = t.Description,
+                MaxGuests = t.MaxGuests,
                 // ! compared on the id, the == of Entity is a custom operator that sql does not know
                 // a room without type gives null in sql so it is never listed
                 RoomNumbers = dbContext.Rooms
@@ -51,6 +52,12 @@ public class RoomTypeService(ApplicationDbContext dbContext) : IRoomTypeService
                 t.Id,
                 t.Name,
                 t.Description,
+                t.MaxGuests,
+                t.SizeInSquareMeters,
+                t.View,
+                t.Policies,
+                // the photos are added in display order, so the id keeps that order
+                PhotoUrls = t.Photos.Where(p => !p.IsDeleted).OrderBy(p => p.Id).Select(p => p.Url).ToList(),
                 AmenityIds = t.Amenities.Where(a => !a.IsDeleted).Select(a => a.Id).ToList(),
                 Beds = t.Translations.Select(x => new { x.Language, x.BedConfiguration }).ToList(),
             })
@@ -64,6 +71,11 @@ public class RoomTypeService(ApplicationDbContext dbContext) : IRoomTypeService
             Id = row.Id,
             Name = row.Name,
             Description = row.Description,
+            MaxGuests = row.MaxGuests,
+            SizeInSquareMeters = row.SizeInSquareMeters,
+            View = row.View,
+            Policies = row.Policies,
+            PhotoUrls = row.PhotoUrls,
             AmenityIds = row.AmenityIds,
             BedConfigurations = row.Beds.ToDictionary(b => b.Language, b => b.BedConfiguration),
         });
@@ -77,7 +89,7 @@ public class RoomTypeService(ApplicationDbContext dbContext) : IRoomTypeService
         if (await NameIsTakenAsync(request.Name, null, ctx))
             return Result.Conflict($"A room type named '{request.Name.Trim()}' already exists.");
 
-        var roomType = new RoomType(request.Name, request.Description);
+        var roomType = new RoomType(request.Name, request.Description, request.MaxGuests);
         var characteristicsError = await ApplyCharacteristicsAsync(roomType, request, ctx);
         if (characteristicsError is not null)
             return Result.Invalid(new ValidationError(characteristicsError));
@@ -102,6 +114,7 @@ public class RoomTypeService(ApplicationDbContext dbContext) : IRoomTypeService
         // ! tracked on purpose, entity framework must follow the type and its amenities to save the changes
         var roomType = await dbContext.RoomTypes
             .Include(t => t.Amenities)
+            .Include(t => t.Photos.Where(p => !p.IsDeleted))
             .FirstOrDefaultAsync(t => t.Id == request.RoomTypeId && !t.IsDeleted, ctx);
 
         if (roomType is null)
@@ -117,6 +130,7 @@ public class RoomTypeService(ApplicationDbContext dbContext) : IRoomTypeService
 
         roomType.Name = request.Name;
         roomType.Description = request.Description;
+        roomType.MaxGuests = request.MaxGuests;
         await dbContext.SaveChangesAsync(ctx);
 
         Log.Information("Room type {RoomTypeId} updated", roomType.Id);
@@ -150,7 +164,7 @@ public class RoomTypeService(ApplicationDbContext dbContext) : IRoomTypeService
     }
 
     /// <summary>
-    /// sets the ticked amenities and the beds of every language on the type
+    /// sets the characteristics, photos, ticked amenities and beds of every language on the type
     /// the form only shows the active amenities, so the inactive ones already assigned are kept, reactivating them shows them again
     /// returns the error when an id is unknown, deleted, or an inactive amenity the type did not have yet, null when all went well
     /// </summary>
@@ -172,6 +186,11 @@ public class RoomTypeService(ApplicationDbContext dbContext) : IRoomTypeService
 
         foreach (var language in Languages.Supported)
             roomType.SetBedConfiguration(language, request.BedConfigurations.GetValueOrDefault(language));
+
+        roomType.SizeInSquareMeters = request.SizeInSquareMeters;
+        roomType.View = request.View;
+        roomType.Policies = request.Policies;
+        roomType.ReplacePhotos(request.PhotoUrls);
 
         return null;
     }

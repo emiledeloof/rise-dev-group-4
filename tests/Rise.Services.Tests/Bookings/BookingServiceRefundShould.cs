@@ -32,8 +32,8 @@ public class BookingServiceRefundShould
         {
             seedContext.GeneralSettings.Add(new GeneralSettings(false, 0m));
 
-            var first = new Room("301", "Deluxe Room", 2, new RoomType("Standard"));
-            var second = new Room("302", "Single Room", 1, new RoomType("Standard"));
+            var first = new Room("301", "Deluxe Room", new RoomType("Standard"));
+            var second = new Room("302", "Single Room", new RoomType("Standard", maxGuests: 1));
             var guest = new Guest("Jan Janssens", "jan@example.com", "+32 470 12 34 56", new GuestAddress("Koningstraat 12", null, "Belgium"));
             var checkIn = Today.AddDays(60);
             var booking = new Booking("20261001-SVM-000001", guest, checkIn, checkIn.AddDays(2), 1);

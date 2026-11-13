@@ -27,6 +27,50 @@ public class RoomType : Entity
         set => _description = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     }
 
+    /// <summary>most rooms of the estate sleep two, used when the admin gives no capacity</summary>
+    public const int DefaultMaxGuests = 2;
+
+    private int _maxGuests = DefaultMaxGuests;
+
+    /// <summary>how many guests can sleep in one room of this type</summary>
+    public int MaxGuests
+    {
+        get => _maxGuests;
+        set => _maxGuests = Guard.Against.NegativeOrZero(value);
+    }
+
+    private int? _sizeInSquareMeters;
+
+    /// <summary>floor area of one room of this type, null when unknown</summary>
+    public int? SizeInSquareMeters
+    {
+        get => _sizeInSquareMeters;
+        set => _sizeInSquareMeters = value is null ? null : Guard.Against.NegativeOrZero(value.Value);
+    }
+
+    private string? _view;
+
+    /// <summary>for example garden view, null when unknown</summary>
+    public string? View
+    {
+        get => _view;
+        set => _view = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
+
+    private string? _policies;
+
+    /// <summary>free text with the occupancy, pet and cot rules, null when the hotel wrote none</summary>
+    public string? Policies
+    {
+        get => _policies;
+        set => _policies = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
+
+    private readonly List<RoomTypePhoto> _photos = [];
+
+    /// <summary>photos in display order, the first one is the photo of the room card</summary>
+    public IReadOnlyList<RoomTypePhoto> Photos => _photos.AsReadOnly();
+
     private readonly List<Amenity> _amenities = [];
 
     /// <summary>
@@ -51,10 +95,36 @@ public class RoomType : Entity
     /// <summary>
     /// creates a room type with a name and an optional description
     /// </summary>
-    public RoomType(string name, string? description = null)
+    public RoomType(string name, string? description = null, int maxGuests = DefaultMaxGuests)
     {
         Name = name;
         Description = description;
+        MaxGuests = maxGuests;
+    }
+
+    /// <summary>adds a photo at the end, so it is shown after the others</summary>
+    public RoomTypePhoto AddPhoto(string url)
+    {
+        var photo = new RoomTypePhoto(this, url);
+        _photos.Add(photo);
+        return photo;
+    }
+
+    /// <summary>the type shows exactly these photos afterwards, the kept ones stay in front in their old order</summary>
+    public void ReplacePhotos(IEnumerable<string> urls)
+    {
+        // ! trimmed and without duplicates, the same image twice in the carousel makes no sense
+        var wanted = Guard.Against.Null(urls)
+            .Where(url => !string.IsNullOrWhiteSpace(url))
+            .Select(url => url.Trim())
+            .Distinct()
+            .ToList();
+
+        // * a soft deleted photo is dropped too, so the same url comes back as a new photo
+        _photos.RemoveAll(photo => photo.IsDeleted || !wanted.Contains(photo.Url));
+
+        foreach (var url in wanted.Where(url => _photos.All(photo => photo.Url != url)))
+            AddPhoto(url);
     }
 
     /// <summary>

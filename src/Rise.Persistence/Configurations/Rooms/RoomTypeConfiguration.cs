@@ -18,6 +18,15 @@ internal class RoomTypeConfiguration : EntityConfiguration<RoomType>
         // same limits as the validators in the shared project
         builder.Property(x => x.Name).IsRequired().HasMaxLength(100);
         builder.Property(x => x.Description).HasMaxLength(1000);
+        builder.Property(x => x.MaxGuests).IsRequired();
+        builder.Property(x => x.View).HasMaxLength(100);
+
+        // photos belong to the type, removed together with it
+        builder.HasMany(x => x.Photos)
+            .WithOne(x => x.RoomType)
+            .IsRequired()
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(x => x.Photos).UsePropertyAccessMode(PropertyAccessMode.Field);
 
         // amenities are shared by the room types, the RoomTypeAmenity join table only links them
         builder.HasMany(x => x.Amenities)

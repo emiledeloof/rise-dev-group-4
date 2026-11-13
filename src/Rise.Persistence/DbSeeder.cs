@@ -81,32 +81,34 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         // ! refundable prices are placeholders, a bit above the non refundable one
         // TODO: real standard room price and real refundable prices from the client, asked to the BAs
         // one type per room for now, the estate has 3 different rooms
-        var standardType = new RoomType("Standard Room", "Twin room with shower, breakfast included.");
-        var deluxeType = new RoomType("Deluxe Room", "Bright room with a California king bed and a shower.");
-        var deluxeBathtubType = new RoomType("Deluxe Room with bathtub", "Room with a California king bed and a bathtub.");
-
-        var standard = new Room("101", "Standard Room", 2, standardType,
+        // the texts, capacity, policies and photos belong to the type, the room only has its number and its rates
+        var standardType = new RoomType("Standard Room",
             "Twin room with a private bathroom with shower, hairdryer and bidet. Air conditioning, Wi-Fi, flat-screen TV, fridge, coffee machine and tea-maker. Breakfast included, baby cot available, non-smoking.");
+        var deluxeType = new RoomType("Deluxe Room",
+            "Bright room with a California king bed and a high ceiling. Private bathroom with shower, bathrobes, hairdryer and vanity mirror. Air conditioning, central heating, Wi-Fi, flat-screen TV, fridge, coffee machine and tea-maker. Non-smoking.");
+        var deluxeBathtubType = new RoomType("Deluxe Room with bathtub",
+            "Room with a California king bed, a high ceiling and sound-proofed windows. Private bathroom with bathtub, bathrobes, hairdryer and vanity mirror. Desk, iron, air conditioning, central heating, Wi-Fi, flat-screen TV, fridge, coffee machine and tea-maker. Non-smoking.");
+
+        for (var i = 1; i <= 4; i++)
+            standardType.AddPhoto($"images/rooms/standard-room-{i}.jpg");
+        for (var i = 1; i <= 5; i++)
+            deluxeType.AddPhoto($"images/rooms/deluxe-room-{i}.jpg");
+        for (var i = 1; i <= 4; i++)
+            deluxeBathtubType.AddPhoto($"images/rooms/deluxe-room-bathtub-{i}.jpg");
+
+        var standard = new Room("101", "Standard Room", standardType);
         // non-refundable policy to match the name, the default is refundable
         standard.AddRate("Non-refundable", 133m, "No refund after booking").CancellationPolicy = CancellationPolicy.NonRefundable;
         // refundable by default, 100% up to 30 days, 50% up to 7 days
         standard.AddRate("Refundable", 150m);
-        for (var i = 1; i <= 4; i++)
-            standard.AddPhoto($"images/rooms/standard-room-{i}.jpg");
 
-        var deluxe = new Room("102", "Deluxe Room", 2, deluxeType,
-            "Bright room with a California king bed and a high ceiling. Private bathroom with shower, bathrobes, hairdryer and vanity mirror. Air conditioning, central heating, Wi-Fi, flat-screen TV, fridge, coffee machine and tea-maker. Non-smoking.");
+        var deluxe = new Room("102", "Deluxe Room", deluxeType);
         deluxe.AddRate("Non-refundable", 175m, "No refund after booking").CancellationPolicy = CancellationPolicy.NonRefundable;
         deluxe.AddRate("Refundable", 195m);
-        for (var i = 1; i <= 5; i++)
-            deluxe.AddPhoto($"images/rooms/deluxe-room-{i}.jpg");
 
-        var deluxeBathtub = new Room("103", "Deluxe Room with bathtub", 2, deluxeBathtubType,
-            "Room with a California king bed, a high ceiling and sound-proofed windows. Private bathroom with bathtub, bathrobes, hairdryer and vanity mirror. Desk, iron, air conditioning, central heating, Wi-Fi, flat-screen TV, fridge, coffee machine and tea-maker. Non-smoking.");
+        var deluxeBathtub = new Room("103", "Deluxe Room with bathtub", deluxeBathtubType);
         deluxeBathtub.AddRate("Non-refundable", 175m, "No refund after booking").CancellationPolicy = CancellationPolicy.NonRefundable;
         deluxeBathtub.AddRate("Refundable", 195m);
-        for (var i = 1; i <= 4; i++)
-            deluxeBathtub.AddPhoto($"images/rooms/deluxe-room-bathtub-{i}.jpg");
 
         // characteristics and amenities taken from the texts above, the beds belong to the room type
         // TODO: size and view from the client, left empty so the page shows no made up values
@@ -116,9 +118,9 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
 
         // pet and cot rules, only what the texts above say, the page already shows the max nb of guests
         // TODO: pet policy and cots for the deluxe rooms from the client
-        standard.Policies = "A baby cot is available on request.\nNon-smoking room.";
-        deluxe.Policies = "Non-smoking room.";
-        deluxeBathtub.Policies = "Non-smoking room.";
+        standardType.Policies = "A baby cot is available on request.\nNon-smoking room.";
+        deluxeType.Policies = "Non-smoking room.";
+        deluxeBathtubType.Policies = "Non-smoking room.";
 
         // shared amenities, icons from Font Awesome (see css/app.css), names in en, nl, fr, de, it, pl
         var wifi = CreateAmenity("fa-wifi", "Wi-Fi", "Wifi", "Wi-Fi", "WLAN", "Wi-Fi", "Wi-Fi");

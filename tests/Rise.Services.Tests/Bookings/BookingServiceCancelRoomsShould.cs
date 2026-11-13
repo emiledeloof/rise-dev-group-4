@@ -39,9 +39,9 @@ public class BookingServiceCancelRoomsShould
         {
             seedContext.GeneralSettings.Add(new GeneralSettings(false, 0m));
 
-            var flexible = new Room("201", "Flexible Room", 2, new RoomType("Standard"));
+            var flexible = new Room("201", "Flexible Room", new RoomType("Standard"));
             var flexibleRate = flexible.AddRate("Flexible", 100m);
-            var saver = new Room("202", "Saver Room", 1, new RoomType("Standard"));
+            var saver = new Room("202", "Saver Room", new RoomType("Standard", maxGuests: 1));
             var saverRate = saver.AddRate("Saver", 50m);
             saverRate.CancellationPolicy = CancellationPolicy.NonRefundable;
 
@@ -92,7 +92,7 @@ public class BookingServiceCancelRoomsShould
     {
         await using var dbContext = CreateContext(databaseName);
         return await dbContext.Bookings.AsNoTracking()
-            .Include(x => x.Rooms).ThenInclude(x => x.Room)
+            .Include(x => x.Rooms).ThenInclude(x => x.Room).ThenInclude(x => x.RoomType)
             .SingleAsync();
     }
 
@@ -211,7 +211,7 @@ public class BookingServiceCancelRoomsShould
         var seed = await SeedAsync(databaseName, daysUntilCheckIn: 10);
         await using var _ = seed.DbContext;
         var booking = await seed.DbContext.Bookings
-            .Include(x => x.Rooms).ThenInclude(x => x.Room)
+            .Include(x => x.Rooms).ThenInclude(x => x.Room).ThenInclude(x => x.RoomType)
             .Include(x => x.Payments)
             .SingleAsync();
         var earlier = booking.CheckIn.AddDays(-40).ToDateTime(new TimeOnly(9, 0), DateTimeKind.Utc);
@@ -463,7 +463,7 @@ public class BookingServiceCancelRoomsShould
         {
             await using var other = CreateContext(databaseName);
             var booking = await other.Bookings
-                .Include(x => x.Rooms).ThenInclude(x => x.Room)
+                .Include(x => x.Rooms).ThenInclude(x => x.Room).ThenInclude(x => x.RoomType)
                 .Include(x => x.Payments)
                 .SingleAsync(cancellationToken);
             booking.CancelRooms(

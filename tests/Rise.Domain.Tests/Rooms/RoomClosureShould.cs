@@ -5,7 +5,7 @@ namespace Rise.Domain.Tests.Rooms;
 
 public class RoomClosureShould
 {
-    private readonly Room _room = new("101", "Deluxe Room", 2, new RoomType("Deluxe"));
+    private readonly Room _room = new("101", "Deluxe Room", new RoomType("Deluxe"));
 
     [Fact]
     public void AddClosure_SetsProperties()
