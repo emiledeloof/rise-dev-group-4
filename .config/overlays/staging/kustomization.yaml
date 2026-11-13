@@ -15,6 +15,6 @@ patches:
 images:
 - name: emiledeloofhg/devops
   newName: gussderuss/rise-staging
-  newTag: "442acc5"
+  newTag: "e7d84cb"
 
 # replicas: [{name: rise-server, count: 0}]
