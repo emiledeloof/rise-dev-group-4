@@ -52,7 +52,29 @@ replicas:
 
 Commit, let Argo CD sync, and every request gets the maintenance page. Remove the block (or
 revert the commit) to bring the site back. The PDB doesn't block this: it only limits
-evictions, not scaling.
+evictions, not scaling. The `RiseDown` alert stays quiet while `replicas` is 0.
+
+`main` only accepts changes through a PR, so for staging both steps are a PR: GitHub's
+**Revert** button on the merged PR opens the second one. Only `.config/overlays/staging/**`
+changes, so the staging pipeline doesn't rebuild the image; Argo CD applies it on its own.
+
+In an emergency, without a PR: turn off Argo CD's self-heal, scale by hand, and turn it back on
+afterwards (nothing in git records it):
+
+```bash
+kubectl -n argocd patch application rise-staging --type merge -p '{"spec":{"syncPolicy":{"automated":{"prune":true,"selfHeal":false}}}}'
+kubectl -n staging scale deploy/rise-server --replicas=0     # on
+kubectl -n staging scale deploy/rise-server --replicas=3     # off
+kubectl -n argocd patch application rise-staging --type merge -p '{"spec":{"syncPolicy":{"automated":{"prune":true,"selfHeal":true}}}}'
+```
+
+## Why the maintenance pods always run
+
+The errors middleware only routes to `rise-maintenance` at the moment rise-server fails; nothing
+starts pods on demand, and a cold start (schedule, pull, probe) would come too late. Two small
+replicas per namespace (10m CPU / 16Mi requested each) stay up, spread over nodes so the page
+survives the node failure it covers for. Don't scale them to 0: Argo CD restores them, and
+without them an outage shows Traefik's bare error page again.
 
 ## Testing it
 
