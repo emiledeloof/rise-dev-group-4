@@ -105,6 +105,7 @@ public static partial class PromotionCodeRequest
                     .MaximumLength(320)
                     .WithMessage("Email restriction cannot exceed 320 characters.")
                     .EmailAddress()
+                    .WithMessage("'{PropertyValue}' is not a valid email address.")
                     .When(x => !string.IsNullOrWhiteSpace(x.EmailRestriction));
 
                 RuleFor(x => x.DiscountType)
