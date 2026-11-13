@@ -21,6 +21,16 @@ public class BookingService(HttpClient httpClient) : IBookingService
             cancellationToken: cancellationToken))!;
     }
 
+    public async Task<Result<BookingDto.GuestDetail>> GetGuestDetailAsync(
+        BookingRequest.GuestDetail request,
+        CancellationToken ctx = default)
+    {
+        // POST so the email address stays out of the url, the id or booking number travel in the body too
+        var response = await httpClient.PostAsJsonAsync("/api/bookings/guest-detail", request, ctx);
+
+        return await ReadCommandResultAsync<BookingDto.GuestDetail>(response, ctx);
+    }
+
     public async Task<Result<BookingDto.Detail>> GetDetailByCheckoutSessionAsync(
         string checkoutSessionId,
         CancellationToken cancellationToken = default)
