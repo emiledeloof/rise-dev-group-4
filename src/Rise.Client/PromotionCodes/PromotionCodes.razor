@@ -16,73 +16,158 @@
 
     @if (_successMessage is not null)
     {
-        <p class="notification is-success is-light">@_successMessage</p>
+        <p class="notification is-success is-light" role="status">@_successMessage</p>
     }
 
-    @if (IsCreateFormOpen)
+    @if (_loadErrorMessage is not null)
     {
-        <AdminDialog LabelledBy="promotion-code-form-title" OnClose="CloseCreateForm">
-            <EditForm EditContext="_editContext" OnValidSubmit="SavePromotionCode">
+        <p class="notification is-danger is-light" role="alert">@_loadErrorMessage</p>
+    }
+
+    @if (_promotionCodes is null)
+    {
+        <p><em>Loading...</em></p>
+    }
+    else
+    {
+        <div class="box promotion-codes-list">
+            @if (_promotionCodes.Count == 0 && _loadErrorMessage is null)
+            {
+                <p class="promotion-codes-empty">No promotion codes yet.</p>
+            }
+            else if (_promotionCodes.Count > 0)
+            {
+                <div class="promotion-codes-table-scroll">
+                    <table class="promotion-codes-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Code</th>
+                                <th scope="col">Discount</th>
+                                <th scope="col">Validity</th>
+                                <th scope="col">Restriction</th>
+                                <th scope="col">Applies to</th>
+                                <th scope="col">Status</th>
+                                <th scope="col"><span class="is-sr-only">Actions</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var promo in _promotionCodes)
+                            {
+                                <tr @key="promo.Id" class="promotion-code-row @(promo.IsActive ? null : "is-inactive")">
+                                    <td class="promotion-code-name" data-label="Code">
+                                        <span class="promotion-code-badge">@promo.Code</span>
+                                    </td>
+                                    <td class="promotion-code-discount" data-label="Discount">
+                                        @(promo.DiscountType == PromotionCodeDiscountType.Percentage
+                                            ? Format.Percent(promo.Value)
+                                            : Format.Amount(promo.Value))
+                                    </td>
+                                    <td class="promotion-code-validity" data-label="Validity">
+                                        @Format.Date(promo.ValidFrom) – @Format.Date(promo.ValidTo)
+                                    </td>
+                                    <td class="promotion-code-restriction" data-label="Restriction">
+                                        @(string.IsNullOrWhiteSpace(promo.EmailRestriction) ? "Anyone" : promo.EmailRestriction)
+                                    </td>
+                                    <td class="promotion-code-applies" data-label="Applies to">
+                                        @(promo.AppliesTo == PromotionCodeAppliesTo.NonRefundable
+                                            ? "Non-refundable rate only"
+                                            : "All rates")
+                                    </td>
+                                    <td class="promotion-code-status" data-label="Status">
+                                        @if (promo.IsActive)
+                                        {
+                                            <span class="tag is-success is-light">Active</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="tag is-light">Inactive</span>
+                                        }
+                                    </td>
+                                    <td class="promotion-code-actions">
+                                        <Button Variant="ButtonVariant.Secondary"
+                                                OnClick="() => OpenEditForm(promo)"
+                                                Class="promotion-code-edit-btn"
+                                                aria-label="@($"Edit {promo.Code}")">
+                                            <i class="fas fa-pen" aria-hidden="true"></i>
+                                        </Button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    }
+
+    @if (_formModel is not null)
+    {
+        <AdminDialog LabelledBy="promotion-code-form-title" OnClose="CloseForm">
+            <EditForm Model="_formModel" OnValidSubmit="SavePromotionCode">
                 <FluentValidationValidator />
                 <section class="promotion-code-form box" aria-labelledby="promotion-code-form-title">
-                    <h2 id="promotion-code-form-title">@(string.IsNullOrWhiteSpace(_model.Code) ? "New promotion code" : _model.Code)</h2>
+                    <h2 id="promotion-code-form-title">
+                        @(_formModel is PromotionCodeRequest.Edit
+                            ? $"Edit promotion code: {_formModel.Code}"
+                            : (string.IsNullOrWhiteSpace(_formModel.Code) ? "New promotion code" : _formModel.Code))
+                    </h2>
 
                     <div class="promotion-code-fields">
                         <div class="promotion-code-field">
                             <label for="promotion-code">Code</label>
-                            <InputText id="promotion-code" @bind-Value="_model.Code" />
-                            <ValidationMessage For="() => _model.Code" />
+                            <InputText id="promotion-code" @bind-Value="_formModel.Code" />
+                            <ValidationMessage For="() => _formModel.Code" class="help is-danger" />
                         </div>
 
                         <div class="promotion-code-field">
                             <label for="discount-type">Discount type</label>
-                            <InputSelect id="discount-type" @bind-Value="_model.DiscountType">
+                            <InputSelect id="discount-type" @bind-Value="_formModel.DiscountType">
                                 <option value="@PromotionCodeDiscountType.Percentage">Percentage</option>
                                 <option value="@PromotionCodeDiscountType.Fixed">Fixed amount</option>
                             </InputSelect>
-                            <ValidationMessage For="() => _model.DiscountType" />
+                            <ValidationMessage For="() => _formModel.DiscountType" class="help is-danger" />
                         </div>
 
                         <div class="promotion-code-field">
                             <label for="discount-value">Value</label>
-                            <InputNumber id="discount-value" @bind-Value="_model.Value" />
-                            <ValidationMessage For="() => _model.Value" />
+                            <InputNumber id="discount-value" @bind-Value="_formModel.Value" />
+                            <ValidationMessage For="() => _formModel.Value" class="help is-danger" />
                         </div>
 
                         <div class="promotion-code-field">
                             <label>Valid from–to</label>
                             <div class="promotion-code-date-picker">
-                                <DateRangePicker @bind-CheckIn="_model.ValidFrom"
-                                                 @bind-CheckOut="_model.ValidTo"
+                                <DateRangePicker @bind-CheckIn="_formModel.ValidFrom"
+                                                 @bind-CheckOut="_formModel.ValidTo"
                                                  FieldLabel=""
                                                  ShowDuration="false"
-                                                 AllowPastDates="false"
+                                                 AllowPastDates="@(_formModel is PromotionCodeRequest.Edit)"
                                                  MonthsShown="1" />
                             </div>
-                            <ValidationMessage For="() => _model.ValidFrom" />
-                            <ValidationMessage For="() => _model.ValidTo" />
+                            <ValidationMessage For="() => _formModel.ValidFrom" class="help is-danger" />
+                            <ValidationMessage For="() => _formModel.ValidTo" class="help is-danger" />
                         </div>
 
                         <div class="promotion-code-field promotion-code-field-full">
                             <label for="email-restriction">Restrict to one e-mail address <span>(optional)</span></label>
                             <InputText id="email-restriction"
-                                       @bind-Value="_model.EmailRestriction"
+                                       @bind-Value="_formModel.EmailRestriction"
                                        placeholder="Leave empty for anyone" />
-                            <ValidationMessage For="() => _model.EmailRestriction" />
+                            <ValidationMessage For="() => _formModel.EmailRestriction" class="help is-danger" />
                         </div>
 
                         <div class="promotion-code-field promotion-code-field-full">
                             <label for="applies-to">Applies to</label>
-                            <InputSelect id="applies-to" @bind-Value="_model.AppliesTo">
+                            <InputSelect id="applies-to" @bind-Value="_formModel.AppliesTo">
                                 <option value="@PromotionCodeAppliesTo.NonRefundable">Non-refundable rate only</option>
                                 <option value="@PromotionCodeAppliesTo.AllRates">All rates</option>
                             </InputSelect>
-                            <ValidationMessage For="() => _model.AppliesTo" />
+                            <ValidationMessage For="() => _formModel.AppliesTo" class="help is-danger" />
                         </div>
                     </div>
 
                     <label class="promotion-code-active">
-                        <InputCheckbox @bind-Value="_model.IsActive" />
+                        <InputCheckbox @bind-Value="_formModel.IsActive" />
                         <span>Active</span>
                     </label>
 
@@ -91,10 +176,10 @@
                     </p>
 
                     <div class="promotion-code-actions">
-                        <button class="button is-primary promotion-code-save" type="submit" disabled="@_isSaving">
-                            @(_isSaving ? "Saving..." : "Save promotion code")
-                        </button>
-                        <button class="button is-light" type="button" @onclick="CloseCreateForm">Cancel</button>
+                        <Button Type="submit" Class="promotion-code-save" IsDisabled="_isSaving">
+                            @(_isSaving ? "Saving..." : (_formModel is PromotionCodeRequest.Edit ? "Update promotion code" : "Save promotion code"))
+                        </Button>
+                        <Button Variant="ButtonVariant.Secondary" OnClick="CloseForm">Cancel</Button>
                     </div>
                     @if (_errorMessage is not null)
                     {
@@ -105,4 +190,3 @@
         </AdminDialog>
     }
 </div>
-
