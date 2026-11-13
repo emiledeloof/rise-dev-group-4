@@ -40,7 +40,7 @@ public class GuestDetailsShould : BunitContext
 
     private IRenderedComponent<GuestDetails> SubmitEmail(string email)
     {
-        var cut = Render<GuestDetails>(p => p.Add(x => x.BookingId, 42));
+        var cut = Render<GuestDetails>(p => p.Add(x => x.BookingNumber, "20261012-SVM-000042"));
         cut.Find("#guest-booking-email").Change(email);
         cut.Find("form").Submit();
         return cut;
@@ -49,7 +49,7 @@ public class GuestDetailsShould : BunitContext
     [Fact]
     public void HideTheBookingUntilTheEmailIsEntered()
     {
-        var cut = Render<GuestDetails>(p => p.Add(x => x.BookingId, 42));
+        var cut = Render<GuestDetails>(p => p.Add(x => x.BookingNumber, "20261012-SVM-000042"));
 
         cut.FindAll(".guest-booking-details").ShouldBeEmpty();
         _bookingService.GuestDetailRequests.ShouldBeEmpty();
@@ -81,7 +81,7 @@ public class GuestDetailsShould : BunitContext
         var cut = SubmitEmail("marie@example.com");
 
         _bookingService.GuestDetailRequests.ShouldHaveSingleItem().ShouldSatisfyAllConditions(
-            x => x.BookingId.ShouldBe(42),
+            x => x.BookingNumber.ShouldBe("20261012-SVM-000042"),
             x => x.Email.ShouldBe("marie@example.com"));
         cut.Find(".guest-booking-stay").TextContent.ShouldContain("14 Oct 2026");
         cut.Find(".guest-booking-stay").TextContent.ShouldContain("3 nights");
@@ -94,15 +94,15 @@ public class GuestDetailsShould : BunitContext
     }
 
     [Fact]
-    public void NotAskForTheBookingNumberWhenTheIdIsInTheUrl()
+    public void NotAskForTheBookingNumberWhenItIsInTheUrl()
     {
-        var cut = Render<GuestDetails>(p => p.Add(x => x.BookingId, 42));
+        var cut = Render<GuestDetails>(p => p.Add(x => x.BookingNumber, "20261012-SVM-000042"));
 
         cut.FindAll("#guest-booking-number").ShouldBeEmpty();
     }
 
     [Fact]
-    public void FindTheBookingByBookingNumberAndEmailWithoutAnIdInTheUrl()
+    public void FindTheBookingByTypedBookingNumberAndEmail()
     {
         _bookingService.GuestDetailAnswer = Result.Success(Booking());
         var cut = Render<GuestDetails>();
@@ -112,14 +112,13 @@ public class GuestDetailsShould : BunitContext
         cut.Find("form").Submit();
 
         _bookingService.GuestDetailRequests.ShouldHaveSingleItem().ShouldSatisfyAllConditions(
-            x => x.BookingId.ShouldBeNull(),
             x => x.BookingNumber.ShouldBe("20261012-SVM-000042"),
             x => x.Email.ShouldBe("marie@example.com"));
         cut.Find(".guest-booking-details").TextContent.ShouldContain("20261012-SVM-000042");
     }
 
     [Fact]
-    public void AskForTheBookingNumberWithoutAnIdInTheUrl()
+    public void AskForTheBookingNumberWhenItIsNotInTheUrl()
     {
         var cut = Render<GuestDetails>();
 

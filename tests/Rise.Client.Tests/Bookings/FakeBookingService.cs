@@ -103,7 +103,7 @@ public class FakeBookingService : IBookingService
 
     public Task<Result<BookingDto.GuestDetail>> GetGuestDetailAsync(BookingRequest.GuestDetail request, CancellationToken ctx = default)
     {
-        GuestDetailRequests.Add(new BookingRequest.GuestDetail { BookingId = request.BookingId, BookingNumber = request.BookingNumber, Email = request.Email });
+        GuestDetailRequests.Add(new BookingRequest.GuestDetail { BookingNumber = request.BookingNumber, Email = request.Email });
         return Task.FromResult(GuestDetailAnswer);
     }
 

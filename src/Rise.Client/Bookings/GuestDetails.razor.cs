@@ -6,16 +6,16 @@ using Rise.Shared.Bookings;
 namespace Rise.Client.Bookings;
 
 /// <summary>
-/// the guest opens their booking from the link in the confirmation, eg /booking/details/42,
-/// or searches it on /booking/details with the booking number
+/// the guest opens their booking from the link in the confirmation, eg /booking/details/20261012-SVM-000042,
+/// or types the booking number on /booking/details
 /// the booking only shows after the guest entered the email address they booked with
 /// </summary>
 public partial class GuestDetails : LocalizedComponentBase
 {
     /// <summary>
-    /// null on /booking/details, then the guest types the booking number
+    /// from the url, null on /booking/details, then the guest types it
     /// </summary>
-    [Parameter] public int? BookingId { get; set; }
+    [Parameter] public string? BookingNumber { get; set; }
 
     [Inject] public required IBookingService BookingService { get; set; }
 
@@ -38,8 +38,8 @@ public partial class GuestDetails : LocalizedComponentBase
 
     protected override Task OnInitializedAsync() => LoadTextAsync();
 
-    // set before the validator runs, it only asks for the booking number when there is no id
-    protected override void OnParametersSet() => _form.BookingId = BookingId;
+    // the booking number from the link fills the form, the guest only types the email
+    protected override void OnParametersSet() => _form.BookingNumber = BookingNumber ?? _form.BookingNumber;
 
     private async Task FindBookingAsync()
     {

@@ -1,10 +1,10 @@
 ﻿@inherits LocalizedComponentBase
 @page "/booking/details"
-@page "/booking/details/{BookingId:int}"
+@page "/booking/details/{BookingNumber}"
 @using Rise.Client.Common
 @using Rise.Shared.Bookings
 @* booking detail for the guest, the email address unlocks it, styles in GuestDetails.razor.css *@
-@* without an id in the url the guest also types the booking number *@
+@* without a booking number in the url the guest types it *@
 
 <PageTitle>@(_booking is null ? Text["Booking"] : $"{Text["Booking"]} {_booking.BookingNumber}")</PageTitle>
 
@@ -15,11 +15,11 @@
     <div class="guest-booking-layout">
         <section class="box guest-booking-card" aria-labelledby="guest-booking-find-title">
             <h2 id="guest-booking-find-title" class="guest-booking-card-title">@Text["FindYourBooking"]</h2>
-            <p class="guest-booking-muted">@(BookingId is null ? Text["FindYourBookingByNumberHint"] : Text["FindYourBookingHint"])</p>
+            <p class="guest-booking-muted">@(BookingNumber is null ? Text["FindYourBookingByNumberHint"] : Text["FindYourBookingHint"])</p>
 
             <EditForm Model="_form" OnValidSubmit="FindBookingAsync">
                 <FluentValidationValidator />
-                @if (BookingId is null)
+                @if (BookingNumber is null)
                 {
                     <div class="field">
                         <label class="label" for="guest-booking-number">@Text["BookingId"]</label>

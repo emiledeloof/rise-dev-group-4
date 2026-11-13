@@ -25,7 +25,7 @@ public class BookingService(HttpClient httpClient) : IBookingService
         BookingRequest.GuestDetail request,
         CancellationToken ctx = default)
     {
-        // POST so the email address stays out of the url, the id or booking number travel in the body too
+        // POST so the email address stays out of the url
         var response = await httpClient.PostAsJsonAsync("/api/bookings/guest-detail", request, ctx);
 
         return await ReadCommandResultAsync<BookingDto.GuestDetail>(response, ctx);
