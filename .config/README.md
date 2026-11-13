@@ -19,7 +19,8 @@ directory `kubernetes/`). That repository also manages the database server the p
 │   ├── deployment.yaml        ← rise-server: 3 replicas, probes, limits, per-pod log volume
 │   ├── service.yaml           ← ClusterIP rise-server-service, port 80 → 8080
 │   ├── pdb.yaml               ← PodDisruptionBudget, max. 1 pod down during maintenance
-│   └── ingress.yaml           ← Traefik ingress, host filled in per environment
+│   ├── ingress.yaml           ← Traefik ingress, host filled in per environment
+│   └── maintenance/           ← maintenance page shown when rise-server is down → base/maintenance/README.md
 ├── overlays/                  ← per-environment changes                     → overlays/README.md
 │   ├── staging/               ← namespace staging, pinned gussderuss/rise-staging:<short sha>
 │   └── production/            ← namespace production, pinned emiledeloofhg/devops:<version>
