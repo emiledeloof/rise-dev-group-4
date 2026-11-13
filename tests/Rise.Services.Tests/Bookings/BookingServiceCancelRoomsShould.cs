@@ -1,3 +1,4 @@
+using Rise.Services.Tests.Fakers;
 using Ardalis.Result;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -61,7 +62,7 @@ public class BookingServiceCancelRoomsShould
 
         var dbContext = CreateContext(databaseName, interceptor);
         var rooms = await dbContext.BookingRooms.AsNoTracking().Include(x => x.Room).ToListAsync();
-        var service = new BookingService(dbContext, stripe ?? Substitute.For<IStripePaymentGateway>(), configuration ?? Substitute.For<IConfiguration>());
+        var service = new BookingService(dbContext, stripe ?? Substitute.For<IStripePaymentGateway>(), configuration ?? Substitute.For<IConfiguration>(), new FakeLanguageProvider());
 
         return new Seed(
             dbContext,
