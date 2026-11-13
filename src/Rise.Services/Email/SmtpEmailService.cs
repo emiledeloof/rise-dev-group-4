@@ -35,6 +35,15 @@ public sealed class SmtpEmailService : IEmailService
         message.Subject = $"Booking Confirmation \u2013 {email.BookingNumber}";
         message.Body = new TextPart(TextFormat.Html) { Text = BuildHtmlBody(email) };
 
+        await SendAsync(message, ct);
+
+        Log.Information(
+            "Confirmation email sent for booking {BookingNumber} to {GuestEmail}.",
+            email.BookingNumber, email.GuestEmail);
+    }
+
+    private async Task SendAsync(MimeMessage message, CancellationToken ct)
+    {
         using var client = new SmtpClient();
 
         // UseSsl = true  → port 465, SSL on connect
@@ -50,10 +59,6 @@ public sealed class SmtpEmailService : IEmailService
 
         await client.SendAsync(message, ct);
         await client.DisconnectAsync(quit: true, ct);
-
-        Log.Information(
-            "Confirmation email sent for booking {BookingNumber} to {GuestEmail}.",
-            email.BookingNumber, email.GuestEmail);
     }
 
     private static string BuildHtmlBody(BookingConfirmationEmail email)
