@@ -1,0 +1,22 @@
+# Traefik errors middleware: when the response from rise-server is a 502/503/504, Traefik
+# throws it away and returns rise-maintenance's /index.html instead. The original status
+# code is kept, so browsers and crawlers still see a 503 (not a 200 "everything is fine").
+#
+# 500 is deliberately not in the list: that's the app itself failing on one request, and
+# the Blazor client expects a JSON body from the API, not this HTML page.
+#
+# The ingress attaches it through the annotation
+#   traefik.ingress.kubernetes.io/router.middlewares: <namespace>-maintenance@kubernetescrd
+# which lives in each overlay's patch-ingress.yaml because the namespace is part of the name.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: maintenance
+spec:
+  errors:
+    status:
+    - "502-504"
+    query: /index.html
+    service:
+      name: rise-maintenance
+      port: 80
