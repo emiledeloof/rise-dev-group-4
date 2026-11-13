@@ -47,9 +47,7 @@ public class RoomAdminService(ApplicationDbContext dbContext) : IRoomAdminServic
         if (isTaken)
             return Result.Conflict($"Room {number} already exists.");
 
-        // ! the number is in the name so two rooms of a type never share a name, the rates still find a room by its name
-        // TODO: drop the name once the rates are linked to the room type
-        var room = new Room(number, $"{roomType.Name} {number}", roomType);
+        var room = new Room(number, roomType);
         dbContext.Rooms.Add(room);
         await dbContext.SaveChangesAsync(ctx);
 

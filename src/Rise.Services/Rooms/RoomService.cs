@@ -53,11 +53,12 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
 
         var rows = await ActiveRooms
             .Where(r => !unavailableRoomIds.Contains(r.Id))
-            .OrderBy(r => r.Name)
+            .OrderBy(r => r.RoomType.Name)
             .Select(r => new
             {
                 r.Id,
-                r.Name,
+                // ! the guest sees the name of the type, so renaming the type shows everywhere at once
+                r.RoomType.Name,
                 r.RoomType.Description,
                 r.RoomType.MaxGuests,
                 // same order as the detail page
@@ -69,7 +70,8 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
                 // only the rates valid on the stay dates
                 // the rates that fit the stay first, then the ones that need more nights, cheapest first in each group
                 // so the 1st rate is the cheapest one the guest can book
-                Rates = r.Rates
+                // the rates belong to the type, each free room of the type offers them
+                Rates = r.RoomType.Rates
                     .Where(x => !x.IsDeleted
                         && x.IsActive
                         && (x.StartDate == null || x.StartDate <= checkIn)
@@ -195,7 +197,7 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
             {
                 r.Id,
                 r.RoomType.MaxGuests,
-                Rates = r.Rates
+                Rates = r.RoomType.Rates
                     .Where(x => !x.IsDeleted && x.IsActive)
                     .Select(x => new
                     {
@@ -297,7 +299,7 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
                 Detail = new RoomDto.Detail
                 {
                     Id = r.Id,
-                    Name = r.Name,
+                    Name = r.RoomType.Name,
                     Description = r.RoomType.Description,
                     MaxGuests = r.RoomType.MaxGuests,
                     // the gallery order chosen by the admin, the first photo is the one of the room card
@@ -361,11 +363,11 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
             .Select(r => new RoomDto.Summary
             {
                 Id = r.Id,
-                Name = r.Name,
+                Name = r.RoomType.Name,
                 Description = r.RoomType.Description,
                 MaxGuests = r.RoomType.MaxGuests,
                 // "from" price = cheapest rate, the cast to decimal? gives null when the room has no rate instead of 0
-                FromPrice = r.Rates
+                FromPrice = r.RoomType.Rates
                     .Where(x => !x.IsDeleted && x.IsActive)
                     .OrderBy(x => x.PricePerNight)
                     .Select(x => (decimal?)x.PricePerNight)

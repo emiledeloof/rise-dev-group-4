@@ -36,7 +36,7 @@ public class RoomTypeShould
     public void BeLinkedToARoom()
     {
         var roomType = new RoomType("Deluxe Room");
-        var room = new Room("102", "Deluxe Room", roomType);
+        var room = new Room("102", roomType);
 
         room.RoomType.ShouldBe(roomType);
     }
@@ -247,5 +247,44 @@ public class RoomTypeShould
         roomType.ReplacePhotos(["images/rooms/deluxe-room-1.jpg", "", "   ", "images/rooms/deluxe-room-1.jpg"]);
 
         roomType.Photos.ShouldHaveSingleItem().Url.ShouldBe("images/rooms/deluxe-room-1.jpg");
+    }
+
+    [Fact]
+    public void AddARateSharedByAllItsRooms()
+    {
+        var roomType = new RoomType("Deluxe Room");
+        var room104 = new Room("104", roomType);
+        var room105 = new Room("105", roomType);
+
+        var rate = roomType.AddRate("Standard", 79m);
+
+        roomType.Rates.ShouldHaveSingleItem().ShouldBe(rate);
+        rate.RoomType.ShouldBe(roomType);
+        // the two rooms of the type are booked with the same rate
+        room104.RoomType.Rates.ShouldContain(rate);
+        room105.RoomType.Rates.ShouldContain(rate);
+    }
+
+    [Fact]
+    public void AddARateWithConditions()
+    {
+        var roomType = new RoomType("Deluxe Room");
+
+        var rate = roomType.AddRate("Non-refundable", 79m, "No refund after booking");
+
+        rate.Description.ShouldBe("No refund after booking");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-10)]
+    public void NotAddARateWithAnInvalidPrice(decimal pricePerNight)
+    {
+        var roomType = new RoomType("Deluxe Room");
+
+        Action act = () => roomType.AddRate("Standard", pricePerNight);
+
+        act.ShouldThrow<ArgumentException>();
+        roomType.Rates.ShouldBeEmpty();
     }
 }

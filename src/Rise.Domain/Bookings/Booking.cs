@@ -129,8 +129,9 @@ public class Booking : Entity
         Guard.Against.Null(room);
         Guard.Against.Null(rate);
 
-        if (rate.Room != room)
-            throw new ArgumentException("The rate does not belong to the room.", nameof(rate));
+        // ! the rate belongs to the type, so any room of that type can be booked with it
+        if (rate.RoomType != room.RoomType)
+            throw new ArgumentException("The rate does not belong to the type of the room.", nameof(rate));
 
         if (_rooms.Any(x => x.Room == room))
             throw new ArgumentException("The room is already part of this booking.", nameof(room));

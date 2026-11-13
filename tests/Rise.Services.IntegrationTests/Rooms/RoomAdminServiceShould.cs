@@ -55,7 +55,7 @@ public class RoomAdminServiceShould(PostgresFixture database) : IAsyncLifetime
     public async Task RefuseARoomNumberThatAlreadyExists()
     {
         var deluxe = new RoomType("Deluxe Room");
-        await ArrangeAsync(deluxe, new Room("104", "Deluxe Room 104", deluxe));
+        await ArrangeAsync(deluxe, new Room("104", deluxe));
 
         var result = await CreateAsync("104", deluxe.Id);
 
@@ -71,7 +71,7 @@ public class RoomAdminServiceShould(PostgresFixture database) : IAsyncLifetime
     public async Task AllowTheNumberOfADeletedRoom()
     {
         var deluxe = new RoomType("Deluxe Room");
-        await ArrangeAsync(deluxe, new Room("104", "Deluxe Room 104", deluxe) { IsDeleted = true });
+        await ArrangeAsync(deluxe, new Room("104", deluxe) { IsDeleted = true });
 
         var result = await CreateAsync("104", deluxe.Id);
 

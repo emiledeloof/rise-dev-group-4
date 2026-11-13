@@ -25,8 +25,8 @@ public class RoomAdminServiceShould
         // the capacity comes from the type, shared by its rooms
         var deluxe = new RoomType("Deluxe Room", maxGuests: 3);
         dbContext.Rooms.AddRange(
-            new Room("102", "Deluxe Room", deluxe),
-            new Room("101", "Deluxe Room", deluxe));
+            new Room("102", deluxe),
+            new Room("101", deluxe));
         await dbContext.SaveChangesAsync();
 
         var result = await new RoomAdminService(dbContext).GetIndexAsync();
@@ -43,8 +43,8 @@ public class RoomAdminServiceShould
         await using var dbContext = NewDbContext(nameof(NotListDeletedRooms));
         var deluxe = new RoomType("Deluxe Room");
         dbContext.Rooms.AddRange(
-            new Room("101", "Deluxe Room", deluxe),
-            new Room("102", "Deluxe Room", deluxe) { IsDeleted = true });
+            new Room("101", deluxe),
+            new Room("102", deluxe) { IsDeleted = true });
         await dbContext.SaveChangesAsync();
 
         var result = await new RoomAdminService(dbContext).GetIndexAsync();
@@ -70,7 +70,6 @@ public class RoomAdminServiceShould
         var saved = await dbContext.Rooms.Include(r => r.RoomType).SingleAsync();
         saved.Id.ShouldBe(result.Value);
         saved.RoomNumber.ShouldBe("104");
-        saved.Name.ShouldBe("Deluxe Room 104");
         saved.RoomType.Name.ShouldBe("Deluxe Room");
     }
 
@@ -79,7 +78,7 @@ public class RoomAdminServiceShould
     {
         await using var dbContext = NewDbContext(nameof(RefuseARoomNumberThatAlreadyExists));
         var deluxe = new RoomType("Deluxe Room");
-        dbContext.Rooms.Add(new Room("104", "Deluxe Room", deluxe));
+        dbContext.Rooms.Add(new Room("104", deluxe));
         await dbContext.SaveChangesAsync();
 
         var result = await new RoomAdminService(dbContext).CreateAsync(new RoomRequest.Create
@@ -97,7 +96,7 @@ public class RoomAdminServiceShould
     {
         await using var dbContext = NewDbContext(nameof(AllowTheNumberOfADeletedRoom));
         var deluxe = new RoomType("Deluxe Room");
-        dbContext.Rooms.Add(new Room("104", "Deluxe Room", deluxe) { IsDeleted = true });
+        dbContext.Rooms.Add(new Room("104", deluxe) { IsDeleted = true });
         await dbContext.SaveChangesAsync();
 
         var result = await new RoomAdminService(dbContext).CreateAsync(new RoomRequest.Create

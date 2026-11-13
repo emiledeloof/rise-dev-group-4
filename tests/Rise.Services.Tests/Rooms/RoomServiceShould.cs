@@ -36,9 +36,9 @@ public class RoomServiceShould
         dbContext.GeneralSettings.Add(new GeneralSettings(false, 0m));
 
         // the expensive rate is added first on purpose, the service must still sort them cheapest first
-        var doubleRoom = new Room("102", DoubleRoom, new RoomType("Standard", "Spacious room with a double bed."));
-        doubleRoom.AddRate("Fully refundable", 139m, "100% refund until 7 days before");
-        var doubleRate = doubleRoom.AddRate("Non-refundable", 109m, "No refund after booking");
+        var doubleRoom = new Room("102", new RoomType(DoubleRoom, "Spacious room with a double bed."));
+        doubleRoom.RoomType.AddRate("Fully refundable", 139m, "100% refund until 7 days before");
+        var doubleRate = doubleRoom.RoomType.AddRate("Non-refundable", 109m, "No refund after booking");
         doubleRoom.RoomType.AddPhoto("https://example.com/double-1.jpg");
         doubleRoom.RoomType.AddPhoto("https://example.com/double-2.jpg");
         doubleRoom.RoomType.SizeInSquareMeters = 25;
@@ -56,8 +56,8 @@ public class RoomServiceShould
         doubleRoom.RoomType.AddAmenity(hairdryer);
 
         // no photo, characteristics or amenities on purpose, to check the dto gets empty values
-        var singleRoom = new Room("101", SingleRoom, new RoomType("Standard", "Cosy room with a single bed.", maxGuests: 1));
-        singleRoom.AddRate("Standard", 79m);
+        var singleRoom = new Room("101", new RoomType(SingleRoom, "Cosy room with a single bed.", maxGuests: 1));
+        singleRoom.RoomType.AddRate("Standard", 79m);
 
         var guest = new Guest("Jan Janssens", "jan.janssens@example.com", "+32 470 12 34 56",
             new GuestAddress("Koningstraat 12", null, "Belgium"));
@@ -139,8 +139,8 @@ public class RoomServiceShould
             nameof(ReturnOnlyRatesThatCoverTheWholeStayAndKeepOverlappingRates),
             (room, _) =>
             {
-                room.AddRate("October offer", 99m, validFrom: new DateOnly(2026, 10, 1), validTo: new DateOnly(2026, 10, 21));
-                room.AddRate("November offer", 89m, validFrom: new DateOnly(2026, 11, 1), validTo: new DateOnly(2026, 11, 30));
+                room.RoomType.AddRate("October offer", 99m, validFrom: new DateOnly(2026, 10, 1), validTo: new DateOnly(2026, 10, 21));
+                room.RoomType.AddRate("November offer", 89m, validFrom: new DateOnly(2026, 11, 1), validTo: new DateOnly(2026, 11, 30));
             });
 
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(Stay(20, 22));
@@ -178,14 +178,14 @@ public class RoomServiceShould
         // arrange
         await using var dbContext = await CreateSeededDbContextAsync(nameof(OnlyFreeTheCancelledRoomOfABooking));
         var booking = await dbContext.Bookings.Include(x => x.Rooms).SingleAsync();
-        var single = await dbContext.Rooms.Include(x => x.Rates).SingleAsync(x => x.Name == SingleRoom);
-        booking.AddRoom(single, single.Rates.Single());
+        var single = await dbContext.Rooms.Include(x => x.RoomType).ThenInclude(x => x.Rates).SingleAsync(x => x.RoomType.Name == SingleRoom);
+        booking.AddRoom(single, single.RoomType.Rates.Single());
         await dbContext.SaveChangesAsync();
         (await FreeRoomNamesAsync(dbContext, Stay(10, 12))).ShouldBeEmpty();
 
         // act
         booking.CancelRooms(
-            [new RoomCancellation(booking.Rooms.Single(x => x.Room.Name == DoubleRoom), 0m)],
+            [new RoomCancellation(booking.Rooms.Single(x => x.Room.RoomType.Name == DoubleRoom), 0m)],
             DateTime.UtcNow,
             "Guest is ill",
             adults: 1);
@@ -343,7 +343,7 @@ public class RoomServiceShould
             nameof(HideInactiveRatesAndPriceRoomsUsingOnlyActiveRates),
             (room, _) =>
             {
-                room.Rates.Single(rate => rate.Name == "Non-refundable").IsActive = false;
+                room.RoomType.Rates.Single(rate => rate.Name == "Non-refundable").IsActive = false;
             });
 
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(Stay(20, 23));
@@ -355,7 +355,7 @@ public class RoomServiceShould
 
     // id the in memory db gave to a room, the tests don't know it in advance
     private static int IdOf(ApplicationDbContext dbContext, string name) =>
-        dbContext.Rooms.Single(r => r.Name == name).Id;
+        dbContext.Rooms.Single(r => r.RoomType.Name == name).Id;
 
     /// <summary>
     /// the detail of a room has its name, description and capacity
@@ -696,7 +696,7 @@ public class RoomServiceShould
         await using var dbContext = await CreateSeededDbContextAsync(nameof(KeepARoomWhenTheStayIsShorterThanItsMinNights),
             (room, _) =>
             {
-                foreach (var rate in room.Rates)
+                foreach (var rate in room.RoomType.Rates)
                     rate.MinNights = 5;
             });
 
@@ -716,7 +716,7 @@ public class RoomServiceShould
     {
         // arrange, the non-refundable rate is the cheapest, so without the min nights it would come 1st
         await using var dbContext = await CreateSeededDbContextAsync(nameof(PutTheRatesThatNeedALongerStayLast),
-            (room, _) => room.Rates.Single(r => r.Name == "Non-refundable").MinNights = 5);
+            (room, _) => room.RoomType.Rates.Single(r => r.Name == "Non-refundable").MinNights = 5);
 
         // act, 2 nights
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(Stay(20, 22));
@@ -734,7 +734,7 @@ public class RoomServiceShould
     {
         // arrange
         await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnTheMinNightsOfEachRate),
-            (room, _) => room.Rates.Single(r => r.Name == "Fully refundable").MinNights = 2);
+            (room, _) => room.RoomType.Rates.Single(r => r.Name == "Fully refundable").MinNights = 2);
 
         // act, 3 nights
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(Stay(20, 23));
@@ -753,7 +753,7 @@ public class RoomServiceShould
     {
         // arrange, the 109 rate needs 5 nights so only the 139 one fits
         await using var dbContext = await CreateSeededDbContextAsync(nameof(BaseTheFromPriceOnTheBookableRates),
-            (room, _) => room.Rates.Single(r => r.Name == "Non-refundable").MinNights = 5);
+            (room, _) => room.RoomType.Rates.Single(r => r.Name == "Non-refundable").MinNights = 5);
 
         // act, 2 nights
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(Stay(20, 22));
@@ -774,7 +774,7 @@ public class RoomServiceShould
         await using var dbContext = await CreateSeededDbContextAsync(nameof(KeepARoomWhenTheStayEqualsItsMinNights),
             (room, _) =>
             {
-                foreach (var rate in room.Rates)
+                foreach (var rate in room.RoomType.Rates)
                     rate.MinNights = 2;
             });
 
@@ -865,10 +865,10 @@ public class RoomServiceShould
         // arrange: double room booked jun 10-12 2027; request 2 rooms on jun 11 → only 1 room free, no 2-room combo
         await using var dbContext = await CreateSeededDbContextAsync(nameof(SuggestAlternativePeriodsWhenNoSuitableCombinationExists),
             (_, booking) => booking.IsDeleted = true); // remove the Oct 2026 seed booking
-        var doubleRoom = await dbContext.Rooms.Include(r => r.Rates).SingleAsync(r => r.Name == DoubleRoom);
+        var doubleRoom = await dbContext.Rooms.Include(r => r.RoomType).ThenInclude(r => r.Rates).SingleAsync(r => r.RoomType.Name == DoubleRoom);
         var guest = await dbContext.Guests.SingleAsync();
         var futureBooking = new Booking("20270601-0001", guest, new DateOnly(2027, 6, 10), new DateOnly(2027, 6, 12), 2);
-        futureBooking.AddRoom(doubleRoom, doubleRoom.Rates.First());
+        futureBooking.AddRoom(doubleRoom, doubleRoom.RoomType.Rates.First());
         dbContext.Bookings.Add(futureBooking);
         await dbContext.SaveChangesAsync();
 
@@ -903,15 +903,15 @@ public class RoomServiceShould
         // so the first night where both rooms are free is jun 13
         await using var dbContext = await CreateSeededDbContextAsync(nameof(SkipBookedDatesWhenSuggestingAlternatives),
             (_, booking) => booking.IsDeleted = true); // remove the Oct 2026 seed booking
-        var doubleRoom = await dbContext.Rooms.Include(r => r.Rates).SingleAsync(r => r.Name == DoubleRoom);
-        var singleRoom = await dbContext.Rooms.Include(r => r.Rates).SingleAsync(r => r.Name == SingleRoom);
+        var doubleRoom = await dbContext.Rooms.Include(r => r.RoomType).ThenInclude(r => r.Rates).SingleAsync(r => r.RoomType.Name == DoubleRoom);
+        var singleRoom = await dbContext.Rooms.Include(r => r.RoomType).ThenInclude(r => r.Rates).SingleAsync(r => r.RoomType.Name == SingleRoom);
         var guest = await dbContext.Guests.SingleAsync();
         var guest2 = new Guest("Marie Dupont", "marie@example.com", "+32 470 99 88 77",
             new GuestAddress("Rue de la Loi 1", null, "Belgium"));
         var bookingDouble = new Booking("20270601-0001", guest, new DateOnly(2027, 6, 10), new DateOnly(2027, 6, 12), 2);
-        bookingDouble.AddRoom(doubleRoom, doubleRoom.Rates.First());
+        bookingDouble.AddRoom(doubleRoom, doubleRoom.RoomType.Rates.First());
         var bookingSingle = new Booking("20270601-0002", guest2, new DateOnly(2027, 6, 12), new DateOnly(2027, 6, 13), 1);
-        bookingSingle.AddRoom(singleRoom, singleRoom.Rates.First());
+        bookingSingle.AddRoom(singleRoom, singleRoom.RoomType.Rates.First());
         dbContext.Guests.Add(guest2);
         dbContext.Bookings.AddRange(bookingDouble, bookingSingle);
         await dbContext.SaveChangesAsync();
@@ -951,5 +951,19 @@ public class RoomServiceShould
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.AlternativePeriods.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ShowTheNameOfTheRoomTypeToTheGuest()
+    {
+        // the admin renamed the type after the room was created
+        await using var dbContext = await CreateSeededDbContextAsync(
+            nameof(ShowTheNameOfTheRoomTypeToTheGuest),
+            (room, _) => room.RoomType.Name = "Garden Suite");
+
+        var doubleRoomId = dbContext.Rooms.Single(r => r.RoomNumber == "102").Id;
+        var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetDetailAsync(doubleRoomId);
+
+        result.Value.Name.ShouldBe("Garden Suite");
     }
 }

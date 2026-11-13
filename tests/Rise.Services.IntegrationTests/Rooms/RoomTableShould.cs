@@ -21,7 +21,7 @@ public class RoomTableShould(PostgresFixture database) : IAsyncLifetime
 
         // raw sql, the domain constructor already refuses a null type so only sql can try it
         var insert = () => dbContext.Database.ExecuteSqlRawAsync(
-            """INSERT INTO "Room" ("RoomNumber", "Name") VALUES ('101', 'Standard Room')""");
+            """INSERT INTO "Room" ("RoomNumber") VALUES ('101')""");
 
         var exception = await insert.ShouldThrowAsync<PostgresException>();
         exception.SqlState.ShouldBe(PostgresErrorCodes.NotNullViolation);

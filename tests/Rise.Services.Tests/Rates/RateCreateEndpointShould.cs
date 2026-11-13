@@ -74,7 +74,7 @@ public class RateCreateEndpointShould
             .UseInMemoryDatabase(nameof(PersistTheRateWhenTheEndpointRunsWithTheRealService))
             .Options;
         await using var dbContext = new ApplicationDbContext(options);
-        var room = new Room("101", "Deluxe Room", new RoomType("Standard"));
+        var room = new Room("101", new RoomType("Deluxe Room"));
         dbContext.Rooms.Add(room);
         await dbContext.SaveChangesAsync();
 
@@ -82,7 +82,7 @@ public class RateCreateEndpointShould
         var request = new RateRequest.Create
         {
             Name = "Standard",
-            RoomName = room.Name,
+            RoomName = room.RoomType.Name,
             PricePerNight = 79m,
             Description = "Flexible cancellation",
             StartDate = new DateOnly(2026, 10, 1),
@@ -96,7 +96,7 @@ public class RateCreateEndpointShould
         savedRate.Name.ShouldBe("Standard");
         savedRate.PricePerNight.ShouldBe(79m);
         savedRate.Description.ShouldBe("Flexible cancellation");
-        savedRate.Room.Id.ShouldBe(room.Id);
+        savedRate.RoomType.Id.ShouldBe(room.RoomType.Id);
         savedRate.StartDate.ShouldBe(new DateOnly(2026, 10, 1));
         savedRate.EndDate.ShouldBe(new DateOnly(2026, 10, 31));
     }

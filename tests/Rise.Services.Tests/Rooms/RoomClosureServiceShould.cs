@@ -25,7 +25,7 @@ public class RoomClosureServiceShould
     {
         await using var dbContext = NewDbContext(nameof(Create_ReturnsId));
         var type = new RoomType("Standard");
-        var room = new Room("101", "Standard 101", type);
+        var room = new Room("101", type);
         dbContext.Rooms.Add(room);
         await dbContext.SaveChangesAsync();
 
@@ -52,7 +52,7 @@ public class RoomClosureServiceShould
     {
         await using var dbContext = NewDbContext(nameof(Create_ReturnsConflict_WhenOverlappingActiveClosureExists));
         var type = new RoomType("Standard");
-        var room = new Room("101", "Standard 101", type);
+        var room = new Room("101", type);
         room.AddClosure(new DateOnly(2026, 7, 5), new DateOnly(2026, 7, 15), "Maintenance");
         dbContext.Rooms.Add(room);
         await dbContext.SaveChangesAsync();
@@ -74,7 +74,7 @@ public class RoomClosureServiceShould
     {
         await using var dbContext = NewDbContext(nameof(Create_AllowsNonOverlappingDates));
         var type = new RoomType("Standard");
-        var room = new Room("101", "Standard 101", type);
+        var room = new Room("101", type);
         room.AddClosure(new DateOnly(2026, 7, 5), new DateOnly(2026, 7, 10), "Block 1");
         dbContext.Rooms.Add(room);
         await dbContext.SaveChangesAsync();
@@ -96,7 +96,7 @@ public class RoomClosureServiceShould
     {
         await using var dbContext = NewDbContext(nameof(Delete_SoftDeletes));
         var type = new RoomType("Standard");
-        var room = new Room("101", "Standard 101", type);
+        var room = new Room("101", type);
         var closure = room.AddClosure(new DateOnly(2026, 7, 5), new DateOnly(2026, 7, 10));
         dbContext.Rooms.Add(room);
         await dbContext.SaveChangesAsync();
@@ -116,7 +116,7 @@ public class RoomClosureServiceShould
     {
         await using var dbContext = NewDbContext(nameof(Activate_SetsIsActiveTrue));
         var type = new RoomType("Standard");
-        var room = new Room("101", "Standard 101", type);
+        var room = new Room("101", type);
         var closure = room.AddClosure(new DateOnly(2026, 7, 5), new DateOnly(2026, 7, 10));
         closure.IsActive = false;
         dbContext.Rooms.Add(room);
@@ -134,7 +134,7 @@ public class RoomClosureServiceShould
     {
         await using var dbContext = NewDbContext(nameof(Deactivate_SetsIsActiveFalse));
         var type = new RoomType("Standard");
-        var room = new Room("101", "Standard 101", type);
+        var room = new Room("101", type);
         var closure = room.AddClosure(new DateOnly(2026, 7, 5), new DateOnly(2026, 7, 10));
         dbContext.Rooms.Add(room);
         await dbContext.SaveChangesAsync();
@@ -151,8 +151,8 @@ public class RoomClosureServiceShould
     {
         await using var dbContext = NewDbContext(nameof(Create_ReturnsConflict_WhenOverlappingActiveBookingExists));
         var type = new RoomType("Standard");
-        var room = new Room("101", "Standard 101", type);
-        var rate = room.AddRate("Standard", 100m);
+        var room = new Room("101", type);
+        var rate = room.RoomType.AddRate("Standard", 100m);
         var guest = new Guest("John Doe", "john@example.com", "+123456789", new GuestAddress("Street 1", null, "Belgium"));
         // booking: checkIn July 5, checkOut July 10 (nights 5, 6, 7, 8, 9)
         var booking = new Booking("B001", guest, new DateOnly(2026, 7, 5), new DateOnly(2026, 7, 10), 2);
@@ -182,8 +182,8 @@ public class RoomClosureServiceShould
     {
         await using var dbContext = NewDbContext(nameof(Create_Succeeds_WhenClosureStartsOnSameDayBookingChecksOut));
         var type = new RoomType("Standard");
-        var room = new Room("101", "Standard 101", type);
-        var rate = room.AddRate("Standard", 100m);
+        var room = new Room("101", type);
+        var rate = room.RoomType.AddRate("Standard", 100m);
         var guest = new Guest("John Doe", "john@example.com", "+123456789", new GuestAddress("Street 1", null, "Belgium"));
         // booking: checkIn July 5, checkOut July 10 (guest departs morning of July 10)
         var booking = new Booking("B001", guest, new DateOnly(2026, 7, 5), new DateOnly(2026, 7, 10), 2);
@@ -212,8 +212,8 @@ public class RoomClosureServiceShould
     {
         await using var dbContext = NewDbContext(nameof(Activate_ReturnsConflict_WhenOverlappingActiveBookingExists));
         var type = new RoomType("Standard");
-        var room = new Room("101", "Standard 101", type);
-        var rate = room.AddRate("Standard", 100m);
+        var room = new Room("101", type);
+        var rate = room.RoomType.AddRate("Standard", 100m);
         var closure = room.AddClosure(new DateOnly(2026, 7, 5), new DateOnly(2026, 7, 10));
         closure.IsActive = false;
 

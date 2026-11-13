@@ -6,25 +6,25 @@ namespace Rise.Domain.Tests.Rates;
 public class RateShould
 {
     [Fact]
-    public void BelongToItsRoomAndKeepItsPricingDetails()
+    public void BelongToItsRoomTypeAndKeepItsPricingDetails()
     {
-        var room = new Room("101", "Single Room", new RoomType("Standard", maxGuests: 1));
+        var room = new Room("101", new RoomType("Single Room", maxGuests: 1));
 
-        var rate = room.AddRate(
+        var rate = room.RoomType.AddRate(
             "  Standard  ",
             79m,
             "Flexible cancellation",
             new DateOnly(2026, 10, 1),
             new DateOnly(2026, 10, 31));
 
-        rate.Room.ShouldBe(room);
+        rate.RoomType.ShouldBe(room.RoomType);
         rate.Name.ShouldBe("Standard");
         rate.PricePerNight.ShouldBe(79m);
         rate.IsActive.ShouldBeTrue();
         rate.Description.ShouldBe("Flexible cancellation");
         rate.StartDate.ShouldBe(new DateOnly(2026, 10, 1));
         rate.EndDate.ShouldBe(new DateOnly(2026, 10, 31));
-        room.Rates.ShouldContain(rate);
+        room.RoomType.Rates.ShouldContain(rate);
     }
 
     [Theory]
@@ -33,12 +33,12 @@ public class RateShould
     [InlineData("   ")]
     public void RejectAnEmptyName(string? name)
     {
-        var room = new Room("101", "Single Room", new RoomType("Standard", maxGuests: 1));
+        var room = new Room("101", new RoomType("Single Room", maxGuests: 1));
 
-        Action act = () => room.AddRate(name!, 79m);
+        Action act = () => room.RoomType.AddRate(name!, 79m);
 
         act.ShouldThrow<ArgumentException>();
-        room.Rates.ShouldBeEmpty();
+        room.RoomType.Rates.ShouldBeEmpty();
     }
 
     [Theory]
@@ -46,12 +46,12 @@ public class RateShould
     [InlineData(-1)]
     public void RejectANonPositivePrice(decimal price)
     {
-        var room = new Room("101", "Single Room", new RoomType("Standard", maxGuests: 1));
+        var room = new Room("101", new RoomType("Single Room", maxGuests: 1));
 
-        Action act = () => room.AddRate("Standard", price);
+        Action act = () => room.RoomType.AddRate("Standard", price);
 
         act.ShouldThrow<ArgumentException>();
-        room.Rates.ShouldBeEmpty();
+        room.RoomType.Rates.ShouldBeEmpty();
     }
 
     /// <summary>
@@ -60,7 +60,7 @@ public class RateShould
     [Fact]
     public void BeRefundableByDefault()
     {
-        var rate = new Room("101", "Single Room", new RoomType("Standard", maxGuests: 1)).AddRate("Standard", 79m);
+        var rate = new RoomType("Single Room", maxGuests: 1).AddRate("Standard", 79m);
 
         rate.CancellationPolicy.ShouldBe(CancellationPolicy.Refundable);
         rate.FullRefundDays.ShouldBe(30);
@@ -74,7 +74,7 @@ public class RateShould
     [Fact]
     public void RejectNegativeRefundDays()
     {
-        var rate = new Room("101", "Single Room", new RoomType("Standard", maxGuests: 1)).AddRate("Standard", 79m);
+        var rate = new RoomType("Single Room", maxGuests: 1).AddRate("Standard", 79m);
 
         Should.Throw<ArgumentException>(() => rate.FullRefundDays = -1);
         Should.Throw<ArgumentException>(() => rate.PartialRefundDays = -1);
@@ -88,7 +88,7 @@ public class RateShould
     [InlineData(101)]
     public void RejectAPartialRefundOutsideZeroToHundred(int percent)
     {
-        var rate = new Room("101", "Single Room", new RoomType("Standard", maxGuests: 1)).AddRate("Standard", 79m);
+        var rate = new RoomType("Single Room", maxGuests: 1).AddRate("Standard", 79m);
 
         Should.Throw<ArgumentOutOfRangeException>(() => rate.PartialRefundPercent = percent);
     }
@@ -96,7 +96,7 @@ public class RateShould
     [Fact]
     public void HaveEmptyIncludedServicesByDefault()
     {
-        var rate = new Room("101", "Single Room", new RoomType("Standard", maxGuests: 1)).AddRate("Standard", 79m);
+        var rate = new RoomType("Single Room", maxGuests: 1).AddRate("Standard", 79m);
 
         rate.IncludedServices.ShouldBeEmpty();
     }
@@ -104,7 +104,7 @@ public class RateShould
     [Fact]
     public void AddIncludedServicesAndPreventDuplicates()
     {
-        var rate = new Room("101", "Single Room", new RoomType("Standard", maxGuests: 1)).AddRate("Package", 120m);
+        var rate = new RoomType("Single Room", maxGuests: 1).AddRate("Package", 120m);
         var breakfast = new ExtraService("Breakfast", 15m, ChargeCadence.PerNight, isPerPerson: true);
         var parking = new ExtraService("Parking", 10m, ChargeCadence.PerNight, isPerPerson: false);
 
@@ -120,7 +120,7 @@ public class RateShould
     [Fact]
     public void RemoveIncludedService()
     {
-        var rate = new Room("101", "Single Room", new RoomType("Standard", maxGuests: 1)).AddRate("Package", 120m);
+        var rate = new RoomType("Single Room", maxGuests: 1).AddRate("Package", 120m);
         var breakfast = new ExtraService("Breakfast", 15m, ChargeCadence.PerNight, isPerPerson: true);
         var parking = new ExtraService("Parking", 10m, ChargeCadence.PerNight, isPerPerson: false);
 
@@ -136,7 +136,7 @@ public class RateShould
     [Fact]
     public void SetIncludedServicesReplacesExisting()
     {
-        var rate = new Room("101", "Single Room", new RoomType("Standard", maxGuests: 1)).AddRate("Package", 120m);
+        var rate = new RoomType("Single Room", maxGuests: 1).AddRate("Package", 120m);
         var breakfast = new ExtraService("Breakfast", 15m, ChargeCadence.PerNight, isPerPerson: true);
         var spa = new ExtraService("Spa Access", 25m, ChargeCadence.Once, isPerPerson: true);
         var parking = new ExtraService("Parking", 10m, ChargeCadence.PerNight, isPerPerson: false);

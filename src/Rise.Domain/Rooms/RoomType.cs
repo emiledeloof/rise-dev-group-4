@@ -71,6 +71,11 @@ public class RoomType : Entity
     /// <summary>photos in display order, the first one is the photo of the room card</summary>
     public IReadOnlyList<RoomTypePhoto> Photos => _photos.AsReadOnly();
 
+    private readonly List<Rate> _rates = [];
+
+    /// <summary>prices of the type, shared by all its rooms, periods can overlap</summary>
+    public IReadOnlyList<Rate> Rates => _rates.AsReadOnly();
+
     private readonly List<Amenity> _amenities = [];
 
     /// <summary>
@@ -100,6 +105,14 @@ public class RoomType : Entity
         Name = name;
         Description = description;
         MaxGuests = maxGuests;
+    }
+
+    /// <summary>adds a price to the type, every room of the type can be booked with it</summary>
+    public Rate AddRate(string name, decimal pricePerNight, string? description = null, DateOnly? validFrom = null, DateOnly? validTo = null)
+    {
+        var rate = new Rate(this, name, pricePerNight, description, validFrom, validTo);
+        _rates.Add(rate);
+        return rate;
     }
 
     /// <summary>adds a photo at the end, so it is shown after the others</summary>

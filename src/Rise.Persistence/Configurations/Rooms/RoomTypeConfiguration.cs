@@ -28,6 +28,12 @@ internal class RoomTypeConfiguration : EntityConfiguration<RoomType>
             .OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(x => x.Photos).UsePropertyAccessMode(PropertyAccessMode.Field);
 
+        // ! restrict, the rates are referenced by bookings so they never disappear with the type
+        builder.HasMany(x => x.Rates)
+            .WithOne(x => x.RoomType)
+            .IsRequired()
+            .OnDelete(DeleteBehavior.Restrict);
+
         // amenities are shared by the room types, the RoomTypeAmenity join table only links them
         builder.HasMany(x => x.Amenities)
             .WithMany()

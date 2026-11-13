@@ -66,8 +66,8 @@ public class RoomTypeServiceShould(PostgresFixture database) : IAsyncLifetime
         var standard = new RoomType("Standard Room");
         var deluxe = new RoomType("Deluxe Room");
         // two physical rooms of the same type, added in reverse order to check the sort
-        var room102 = new Room("102", "Standard Room", standard);
-        var room101 = new Room("101", "Standard Room", standard);
+        var room102 = new Room("102", standard);
+        var room101 = new Room("101", standard);
         await ArrangeAsync(standard, deluxe, room102, room101);
 
         await using var dbContext = database.CreateDbContext();
@@ -155,7 +155,7 @@ public class RoomTypeServiceShould(PostgresFixture database) : IAsyncLifetime
     public async Task RefuseToDeleteARoomTypeUsedByARoom()
     {
         var roomType = new RoomType("Deluxe Room");
-        var room = new Room("102", "Deluxe Room", roomType);
+        var room = new Room("102", roomType);
         await ArrangeAsync(room);
 
         await using (var dbContext = database.CreateDbContext())
@@ -400,14 +400,14 @@ public class RoomTypeServiceShould(PostgresFixture database) : IAsyncLifetime
     private static (RoomType RoomType, Booking Booking) TwoRoomsBookedForFourAdults()
     {
         var roomType = new RoomType("Deluxe Room");
-        var room101 = new Room("101", "Deluxe Room 101", roomType);
-        var room102 = new Room("102", "Deluxe Room 102", roomType);
+        var room101 = new Room("101", roomType);
+        var room102 = new Room("102", roomType);
         var guest = new Guest("Jan Janssens", "jan.janssens@example.com", "+32 470 12 34 56",
             new GuestAddress("Koningstraat 12", null, "Belgium"));
         var checkIn = DateOnly.FromDateTime(DateTime.UtcNow).AddMonths(1);
         var booking = new Booking("20270101-0001", guest, checkIn, checkIn.AddDays(2), 4);
-        booking.AddRoom(room101, room101.AddRate("Standard", 100m));
-        booking.AddRoom(room102, room102.AddRate("Standard", 100m));
+        booking.AddRoom(room101, room101.RoomType.AddRate("Standard", 100m));
+        booking.AddRoom(room102, room102.RoomType.AddRate("Standard", 100m));
         return (roomType, booking);
     }
 

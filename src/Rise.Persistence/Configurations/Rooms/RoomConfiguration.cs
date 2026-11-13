@@ -15,19 +15,10 @@ internal class RoomConfiguration : EntityConfiguration<Room>
         builder.Property(x => x.RoomNumber).IsRequired().HasMaxLength(20);
         // ! unique only among rooms that are not deleted, a deleted room frees its number
         builder.HasIndex(x => x.RoomNumber).IsUnique().HasFilter("\"IsDeleted\" = false");
-        builder.Property(x => x.Name).IsRequired().HasMaxLength(250);
-        // lookup by room name in RateService and sorts by name, low gain with few rooms
-        builder.HasIndex(x => x.Name);
 
         // ! restrict, a type still used by a room must never disappear with it
         builder.HasOne(x => x.RoomType)
             .WithMany()
-            .IsRequired()
-            .OnDelete(DeleteBehavior.Restrict);
-
-        // Rates are referenced by bookings, so they can't be removed together with the room.
-        builder.HasMany(x => x.Rates)
-            .WithOne(x => x.Room)
             .IsRequired()
             .OnDelete(DeleteBehavior.Restrict);
     }

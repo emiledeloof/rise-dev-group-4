@@ -17,11 +17,11 @@ public class RatePricingServiceEditShould
             .Options;
         var dbContext = new ApplicationDbContext(options);
 
-        var room = new Room("101", "Deluxe Room", new RoomType("Deluxe"));
+        var room = new Room("101", new RoomType("Deluxe Room"));
         var service1 = new ExtraService("Breakfast", 15m, ChargeCadence.PerNight, isPerPerson: true);
         var service2 = new ExtraService("Parking", 10m, ChargeCadence.PerNight, isPerPerson: false);
 
-        var rate = room.AddRate("Standard", 100m);
+        var rate = room.RoomType.AddRate("Standard", 100m);
         rate.IsActive = true;
         rate.SetIncludedServices([service1]);
 

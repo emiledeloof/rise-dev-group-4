@@ -16,8 +16,8 @@ public class BookingSettlementShould
     // a booking is cancelled when all its rooms are, so the tests that cancel need one
     private static BookingRoom AddRoom(Booking booking)
     {
-        var room = new Room("101", "Standard Room", new RoomType("Standard"));
-        return booking.AddRoom(room, room.AddRate("Standard", 100m));
+        var room = new Room("101", new RoomType("Standard Room"));
+        return booking.AddRoom(room, room.RoomType.AddRate("Standard", 100m));
     }
 
     [Fact]
