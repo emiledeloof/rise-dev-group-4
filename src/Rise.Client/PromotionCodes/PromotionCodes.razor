@@ -116,7 +116,7 @@
                         <div class="promotion-code-field">
                             <label for="promotion-code">Code</label>
                             <InputText id="promotion-code" @bind-Value="_formModel.Code" />
-                            <ValidationMessage For="() => _formModel.Code" />
+                            <ValidationMessage For="() => _formModel.Code" class="help is-danger" />
                         </div>
 
                         <div class="promotion-code-field">
@@ -125,13 +125,13 @@
                                 <option value="@PromotionCodeDiscountType.Percentage">Percentage</option>
                                 <option value="@PromotionCodeDiscountType.Fixed">Fixed amount</option>
                             </InputSelect>
-                            <ValidationMessage For="() => _formModel.DiscountType" />
+                            <ValidationMessage For="() => _formModel.DiscountType" class="help is-danger" />
                         </div>
 
                         <div class="promotion-code-field">
                             <label for="discount-value">Value</label>
                             <InputNumber id="discount-value" @bind-Value="_formModel.Value" />
-                            <ValidationMessage For="() => _formModel.Value" />
+                            <ValidationMessage For="() => _formModel.Value" class="help is-danger" />
                         </div>
 
                         <div class="promotion-code-field">
@@ -144,8 +144,8 @@
                                                  AllowPastDates="@(_formModel is PromotionCodeRequest.Edit)"
                                                  MonthsShown="1" />
                             </div>
-                            <ValidationMessage For="() => _formModel.ValidFrom" />
-                            <ValidationMessage For="() => _formModel.ValidTo" />
+                            <ValidationMessage For="() => _formModel.ValidFrom" class="help is-danger" />
+                            <ValidationMessage For="() => _formModel.ValidTo" class="help is-danger" />
                         </div>
 
                         <div class="promotion-code-field promotion-code-field-full">
@@ -153,7 +153,7 @@
                             <InputText id="email-restriction"
                                        @bind-Value="_formModel.EmailRestriction"
                                        placeholder="Leave empty for anyone" />
-                            <ValidationMessage For="() => _formModel.EmailRestriction" />
+                            <ValidationMessage For="() => _formModel.EmailRestriction" class="help is-danger" />
                         </div>
 
                         <div class="promotion-code-field promotion-code-field-full">
@@ -162,7 +162,7 @@
                                 <option value="@PromotionCodeAppliesTo.NonRefundable">Non-refundable rate only</option>
                                 <option value="@PromotionCodeAppliesTo.AllRates">All rates</option>
                             </InputSelect>
-                            <ValidationMessage For="() => _formModel.AppliesTo" />
+                            <ValidationMessage For="() => _formModel.AppliesTo" class="help is-danger" />
                         </div>
                     </div>
 

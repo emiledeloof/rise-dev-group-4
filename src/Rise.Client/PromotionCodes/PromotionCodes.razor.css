@@ -82,6 +82,14 @@
     box-shadow: 0 0 0 0.125em rgba(122, 46, 46, 0.25);
 }
 
+.promotion-code-field ::deep .validation-message,
+.promotion-code-field ::deep .help.is-danger {
+    color: var(--color-accent) !important;
+    font-size: 0.85rem;
+    font-weight: 500;
+    margin-top: 0.25rem;
+}
+
 .promotion-code-field ::deep select {
     padding-right: 2.25rem;
     background-image: linear-gradient(45deg, transparent 50%, var(--color-text-muted) 50%),
