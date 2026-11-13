@@ -3,20 +3,15 @@ namespace Rise.Shared.Bookings;
 public static partial class BookingRequest
 {
     /// <summary>
-    /// A guest looks up their booking, the email address of the booking proves it is theirs.
-    /// From the link in the confirmation the id is known, on /booking/details the guest types the booking number.
+    /// A guest looks up their booking by its booking number, the email address of the booking proves it is theirs.
+    /// The number comes from the link in the confirmation, /booking/details/{BookingNumber}, or the guest types it on /booking/details.
     /// </summary>
     public sealed class GuestDetail
     {
         /// <summary>
-        /// From the url /booking/details/{BookingId}, null when the guest typed the booking number.
+        /// eg 20261012-SVM-000042, the guest may type it in lowercase or with spaces, the server normalises it.
         /// </summary>
-        public int? BookingId { get; set; }
-
-        /// <summary>
-        /// Typed by the guest, eg 20261012-SVM-000042, only used when <see cref="BookingId"/> is null.
-        /// </summary>
-        public string? BookingNumber { get; set; }
+        public string BookingNumber { get; set; } = string.Empty;
 
         /// <summary>
         /// Sent in the body and not in the url, so it doesn't end up in logs or the browser history.
@@ -30,8 +25,7 @@ public static partial class BookingRequest
                 RuleFor(x => x.BookingNumber)
                     .NotEmpty()
                     .WithMessage("Please enter your booking number.")
-                    .MaximumLength(20)
-                    .When(x => x.BookingId is null);
+                    .MaximumLength(20);
                 RuleFor(x => x.Email)
                     .NotEmpty()
                     .WithMessage("Please enter your email address.")
