@@ -88,7 +88,7 @@ public class RoomTypeService(ApplicationDbContext dbContext) : IRoomTypeService
         if (await NameIsTakenAsync(request.Name, null, ctx))
             return Result.Conflict($"A room type named '{request.Name.Trim()}' already exists.");
 
-        var roomType = new RoomType(request.Name, request.Description, request.MaxGuests);
+        var roomType = new RoomType(request.Name, request.Description);
         var characteristicsError = await ApplyCharacteristicsAsync(roomType, request, ctx);
         if (characteristicsError is not null)
             return Result.Invalid(new ValidationError(characteristicsError));
@@ -106,7 +106,8 @@ public class RoomTypeService(ApplicationDbContext dbContext) : IRoomTypeService
     }
 
     /// <summary>
-    /// changes the name, description, amenities and beds, not found when the type does not exist or is deleted
+    /// changes the name, description, capacity, characteristics, photos, amenities and beds
+    /// not found when the type does not exist or is deleted, conflict when a future booking would no longer fit
     /// </summary>
     public async Task<Result> EditAsync(RoomTypeRequest.Edit request, CancellationToken ctx = default)
     {
@@ -123,13 +124,16 @@ public class RoomTypeService(ApplicationDbContext dbContext) : IRoomTypeService
         if (await NameIsTakenAsync(request.Name, roomType.Id, ctx))
             return Result.Conflict($"A room type named '{request.Name.Trim()}' already exists.");
 
+        // ! the capacity is shared by all the rooms of the type, a lower one must not leave booked guests without a bed
+        if (request.MaxGuests < roomType.MaxGuests && await FutureBookingWouldNotFitAsync(roomType.Id, request.MaxGuests, ctx))
+            return Result.Conflict($"A future booking of '{roomType.Name}' would no longer fit with {request.MaxGuests} guests per room.");
+
         var characteristicsError = await ApplyCharacteristicsAsync(roomType, request, ctx);
         if (characteristicsError is not null)
             return Result.Invalid(new ValidationError(characteristicsError));
 
         roomType.Name = request.Name;
         roomType.Description = request.Description;
-        roomType.MaxGuests = request.MaxGuests;
         await dbContext.SaveChangesAsync(ctx);
 
         Log.Information("Room type {RoomTypeId} updated", roomType.Id);
@@ -186,12 +190,29 @@ public class RoomTypeService(ApplicationDbContext dbContext) : IRoomTypeService
         foreach (var language in Languages.Supported)
             roomType.SetBedConfiguration(language, request.BedConfigurations.GetValueOrDefault(language));
 
+        roomType.MaxGuests = request.MaxGuests;
         roomType.SizeInSquareMeters = request.SizeInSquareMeters;
         roomType.View = request.View;
         roomType.Policies = request.Policies;
         roomType.ReplacePhotos(request.PhotoUrls);
 
         return null;
+    }
+
+    /// <summary>
+    /// true when a booking not finished yet would have more guests than its rooms can sleep once the type has the new capacity
+    /// only the rooms still part of the stay count, a cancelled room has no guests anymore
+    /// </summary>
+    private Task<bool> FutureBookingWouldNotFitAsync(int roomTypeId, int newMaxGuests, CancellationToken ctx)
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        return dbContext.Bookings.AnyAsync(b =>
+            !b.IsDeleted
+            && b.CheckOut > today
+            && b.Rooms.Any(br => !br.IsDeleted && br.CancelledAt == null && br.Room.RoomType.Id == roomTypeId)
+            && b.Adults > b.Rooms
+                .Where(br => !br.IsDeleted && br.CancelledAt == null)
+                .Sum(br => br.Room.RoomType.Id == roomTypeId ? newMaxGuests : br.Room.RoomType.MaxGuests), ctx);
     }
 
     /// <summary>

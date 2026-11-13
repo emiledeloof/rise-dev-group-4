@@ -1,5 +1,7 @@
 using Ardalis.Result;
 using Microsoft.EntityFrameworkCore;
+using Rise.Domain.Bookings;
+using Rise.Domain.Guests;
 using Rise.Domain.Rooms;
 using Rise.Services.IntegrationTests.Infrastructure;
 using Rise.Services.RoomTypes;
@@ -392,5 +394,78 @@ public class RoomTypeServiceShould(PostgresFixture database) : IAsyncLifetime
         await using var assertContext = database.CreateDbContext();
         var edit = (await new RoomTypeService(assertContext).GetForEditAsync(roomType.Id)).Value;
         edit.PhotoUrls.ShouldBe(["images/rooms/deluxe-room-2.jpg", "images/rooms/deluxe-room-1.jpg"]);
+    }
+
+    // a booking of 2 rooms of the type for 4 adults, from next month, so it is still to come
+    private static (RoomType RoomType, Booking Booking) TwoRoomsBookedForFourAdults()
+    {
+        var roomType = new RoomType("Deluxe Room");
+        var room101 = new Room("101", "Deluxe Room 101", roomType);
+        var room102 = new Room("102", "Deluxe Room 102", roomType);
+        var guest = new Guest("Jan Janssens", "jan.janssens@example.com", "+32 470 12 34 56",
+            new GuestAddress("Koningstraat 12", null, "Belgium"));
+        var checkIn = DateOnly.FromDateTime(DateTime.UtcNow).AddMonths(1);
+        var booking = new Booking("20270101-0001", guest, checkIn, checkIn.AddDays(2), 4);
+        booking.AddRoom(room101, room101.AddRate("Standard", 100m));
+        booking.AddRoom(room102, room102.AddRate("Standard", 100m));
+        return (roomType, booking);
+    }
+
+    [Fact]
+    public async Task RefuseALowerCapacityWhenAFutureBookingWouldNoLongerFit()
+    {
+        var (roomType, booking) = TwoRoomsBookedForFourAdults();
+        await ArrangeAsync(roomType, booking);
+
+        await using (var dbContext = database.CreateDbContext())
+        {
+            var result = await new RoomTypeService(dbContext).EditAsync(new RoomTypeRequest.Edit
+            {
+                RoomTypeId = roomType.Id,
+                Name = "Deluxe Room",
+                MaxGuests = 1,
+            });
+
+            result.Status.ShouldBe(ResultStatus.Conflict);
+        }
+
+        await using var assertContext = database.CreateDbContext();
+        (await assertContext.RoomTypes.SingleAsync(t => t.Id == roomType.Id)).MaxGuests.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task AcceptAHigherCapacityWhateverTheBookings()
+    {
+        var (roomType, booking) = TwoRoomsBookedForFourAdults();
+        await ArrangeAsync(roomType, booking);
+
+        await using var dbContext = database.CreateDbContext();
+        var result = await new RoomTypeService(dbContext).EditAsync(new RoomTypeRequest.Edit
+        {
+            RoomTypeId = roomType.Id,
+            Name = "Deluxe Room",
+            MaxGuests = 3,
+        });
+
+        result.IsSuccess.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task AcceptALowerCapacityWhenTheGuestsStillFit()
+    {
+        var (roomType, booking) = TwoRoomsBookedForFourAdults();
+        roomType.MaxGuests = 3;
+        await ArrangeAsync(roomType, booking);
+
+        // 2 rooms of 2 guests still sleep the 4 adults
+        await using var dbContext = database.CreateDbContext();
+        var result = await new RoomTypeService(dbContext).EditAsync(new RoomTypeRequest.Edit
+        {
+            RoomTypeId = roomType.Id,
+            Name = "Deluxe Room",
+            MaxGuests = 2,
+        });
+
+        result.IsSuccess.ShouldBeTrue();
     }
 }
