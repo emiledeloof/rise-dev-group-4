@@ -1,5 +1,3 @@
-# Maintenance page: shown by Traefik whenever rise-server can't serve requests.
-# How it works and how to turn it on by hand: README.md in this directory.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
