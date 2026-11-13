@@ -1,6 +1,6 @@
 namespace Rise.Shared.PromotionCodes;
 
-public static class PromotionCodeRequest
+public static partial class PromotionCodeRequest
 {
     private static readonly TimeZoneInfo EstateTimeZone = ResolveEstateTimeZone();
 
@@ -30,7 +30,7 @@ public static class PromotionCodeRequest
     public static DateOnly GetCurrentDate() =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, EstateTimeZone).DateTime);
 
-    public class Create
+    public abstract class Form
     {
         private string _code = string.Empty;
         public string Code
@@ -41,8 +41,8 @@ public static class PromotionCodeRequest
 
         public PromotionCodeDiscountType DiscountType { get; set; } = PromotionCodeDiscountType.Percentage;
         public decimal Value { get; set; } = 10;
-        public DateOnly? ValidFrom { get; set; } = GetCurrentDate();
-        public DateOnly? ValidTo { get; set; } = GetCurrentDate().AddMonths(1);
+        public DateOnly? ValidFrom { get; set; }
+        public DateOnly? ValidTo { get; set; }
 
         private string? _emailRestriction;
         public string? EmailRestriction
@@ -53,6 +53,15 @@ public static class PromotionCodeRequest
 
         public PromotionCodeAppliesTo AppliesTo { get; set; } = PromotionCodeAppliesTo.NonRefundable;
         public bool IsActive { get; set; } = true;
+    }
+
+    public class Create : Form
+    {
+        public Create()
+        {
+            ValidFrom = GetCurrentDate();
+            ValidTo = GetCurrentDate().AddMonths(1);
+        }
 
         public class Validator : AbstractValidator<Create>
         {

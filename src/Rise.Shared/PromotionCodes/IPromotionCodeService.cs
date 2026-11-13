@@ -7,4 +7,8 @@ public interface IPromotionCodeService
     Task<Result<PromotionCodeResponse.Create>> CreateAsync(
         PromotionCodeRequest.Create request,
         CancellationToken ctx = default);
+
+    Task<Result> EditAsync(
+        PromotionCodeRequest.Edit request,
+        CancellationToken ctx = default);
 }
