@@ -92,4 +92,56 @@ public class PromotionCodeService(ApplicationDbContext dbContext) : IPromotionCo
             Code = promotionCode.Code,
         });
     }
+
+    public async Task<Result> EditAsync(
+        PromotionCodeRequest.Edit request,
+        CancellationToken ctx = default)
+    {
+        var promotionCode = await dbContext.PromotionCodes
+            .FirstOrDefaultAsync(x => x.Id == request.Id && !x.IsDeleted, ctx);
+
+        if (promotionCode is null)
+            return Result.NotFound($"Promotion code with ID '{request.Id}' was not found.");
+
+        var code = request.Code.Trim().ToUpperInvariant();
+        var exists = await dbContext.PromotionCodes
+            .AnyAsync(x => !x.IsDeleted && x.Id != request.Id && x.Code == code, ctx);
+
+        if (exists)
+            return Result.Conflict($"A promotion code named '{code}' already exists.");
+
+        promotionCode.Update(
+            code,
+            request.DiscountType switch
+            {
+                PromotionCodeDiscountType.Percentage => PromotionDiscountType.Percentage,
+                PromotionCodeDiscountType.Fixed => PromotionDiscountType.Fixed,
+                _ => throw new ArgumentOutOfRangeException(nameof(request.DiscountType)),
+            },
+            request.Value,
+            request.ValidFrom!.Value,
+            request.ValidTo!.Value,
+            request.EmailRestriction,
+            request.AppliesTo switch
+            {
+                PromotionCodeAppliesTo.NonRefundable => PromotionAppliesTo.NonRefundable,
+                PromotionCodeAppliesTo.AllRates => PromotionAppliesTo.AllRates,
+                _ => throw new ArgumentOutOfRangeException(nameof(request.AppliesTo)),
+            },
+            request.IsActive);
+
+        try
+        {
+            await dbContext.SaveChangesAsync(ctx);
+        }
+        catch (DbUpdateException exception) when (
+            exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            Log.Warning(exception, "Promotion code {PromotionCode} was updated concurrently with duplicate code", code);
+            return Result.Conflict($"A promotion code named '{code}' already exists.");
+        }
+
+        Log.Information("Promotion code {PromotionCodeId} updated", promotionCode.Id);
+        return Result.Success();
+    }
 }
