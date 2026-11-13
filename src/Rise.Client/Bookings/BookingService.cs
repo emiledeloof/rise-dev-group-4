@@ -4,7 +4,7 @@ using Rise.Shared.Bookings;
 
 namespace Rise.Client.Bookings;
 
-public class BookingService(HttpClient httpClient) : IBookingService
+public class BookingService(HttpClient httpClient, Toolbelt.Blazor.I18nText.I18nText i18nText) : IBookingService
 {
     public async Task<Result<BookingDto.AdminDetail>> GetDetailAsync(
         int bookingId,
@@ -35,8 +35,14 @@ public class BookingService(HttpClient httpClient) : IBookingService
         BookingRequest.Create request,
         CancellationToken cancellationToken = default)
     {
-        var response = await httpClient.PostAsJsonAsync(
-            "/api/bookings", request, cancellationToken);
+        using var message = new HttpRequestMessage(HttpMethod.Post, "/api/bookings")
+        {
+            Content = JsonContent.Create(request),
+        };
+        // the language picked on the site is saved on the booking, eg for the confirmation email
+        // ! set here and not in a message handler, the handlers live in an other di scope with an other I18nText
+        message.Headers.AcceptLanguage.ParseAdd(await i18nText.GetCurrentLanguageAsync());
+        var response = await httpClient.SendAsync(message, cancellationToken);
 
         return (await response.Content
             .ReadFromJsonAsync<Result<BookingResponse.Create>>(
