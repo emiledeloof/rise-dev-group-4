@@ -15,4 +15,4 @@ patches:
 images:
 - name: emiledeloofhg/devops
   newName: gussderuss/rise-staging
-  newTag: "c642a57"
+  newTag: "442acc5"

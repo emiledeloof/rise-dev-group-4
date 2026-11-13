@@ -94,4 +94,31 @@ public class PromotionCode : Entity
         EmailRestriction = emailRestriction;
         AppliesTo = appliesTo;
     }
+
+    public void Update(
+        string code,
+        PromotionDiscountType discountType,
+        decimal value,
+        DateOnly validFrom,
+        DateOnly validTo,
+        string? emailRestriction,
+        PromotionAppliesTo appliesTo,
+        bool isActive)
+    {
+        Guard.Against.InvalidInput(validTo, nameof(validTo), to => to >= validFrom, "ValidTo must be on or after ValidFrom.");
+        Guard.Against.NegativeOrZero(value);
+        if (discountType == PromotionDiscountType.Percentage)
+        {
+            Guard.Against.OutOfRange(value, nameof(value), 0.0001m, 100m, "A percentage discount cannot exceed 100.");
+        }
+
+        Code = code;
+        _discountType = discountType;
+        _value = value;
+        _validFrom = validFrom;
+        _validTo = validTo;
+        EmailRestriction = emailRestriction;
+        AppliesTo = appliesTo;
+        IsActive = isActive;
+    }
 }
