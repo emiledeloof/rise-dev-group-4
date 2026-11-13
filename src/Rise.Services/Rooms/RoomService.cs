@@ -63,7 +63,7 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
                 // same order as the detail page
                 PhotoUrl = r.RoomType.Photos
                     .Where(p => !p.IsDeleted)
-                    .OrderBy(p => p.Id)
+                    .OrderBy(p => p.Position)
                     .Select(p => p.Url)
                     .FirstOrDefault(),
                 // only the rates valid on the stay dates
@@ -300,10 +300,10 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
                     Name = r.Name,
                     Description = r.RoomType.Description,
                     MaxGuests = r.RoomType.MaxGuests,
-                    // RoomTypePhoto has no position yet, the photos are added in display order so the id keeps that order
+                    // the gallery order chosen by the admin, the first photo is the one of the room card
                     PhotoUrls = r.RoomType.Photos
                         .Where(p => !p.IsDeleted)
-                        .OrderBy(p => p.Id)
+                        .OrderBy(p => p.Position)
                         .Select(p => p.Url)
                         .ToList(),
                     SizeInSquareMeters = r.RoomType.SizeInSquareMeters,
@@ -373,7 +373,7 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
                 // same order as the detail page
                 PhotoUrls = r.RoomType.Photos
                     .Where(p => !p.IsDeleted)
-                    .OrderBy(p => p.Id)
+                    .OrderBy(p => p.Position)
                     .Select(p => p.Url)
                     .ToList()
             })

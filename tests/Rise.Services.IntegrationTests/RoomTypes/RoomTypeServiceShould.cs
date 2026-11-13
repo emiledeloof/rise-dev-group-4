@@ -369,4 +369,28 @@ public class RoomTypeServiceShould(PostgresFixture database) : IAsyncLifetime
         var edit = (await new RoomTypeService(assertContext).GetForEditAsync(roomType.Id)).Value;
         edit.PhotoUrls.ShouldBe(["images/rooms/deluxe-room-1.jpg"]);
     }
+
+    [Fact]
+    public async Task SaveTheOrderOfThePhotos()
+    {
+        var roomType = new RoomType("Deluxe Room");
+        roomType.AddPhoto("images/rooms/deluxe-room-1.jpg");
+        roomType.AddPhoto("images/rooms/deluxe-room-2.jpg");
+        await ArrangeAsync(roomType);
+
+        await using (var dbContext = database.CreateDbContext())
+        {
+            // the admin moves the second photo in front, so it becomes the photo of the room card
+            await new RoomTypeService(dbContext).EditAsync(new RoomTypeRequest.Edit
+            {
+                RoomTypeId = roomType.Id,
+                Name = "Deluxe Room",
+                PhotoUrls = ["images/rooms/deluxe-room-2.jpg", "images/rooms/deluxe-room-1.jpg"],
+            });
+        }
+
+        await using var assertContext = database.CreateDbContext();
+        var edit = (await new RoomTypeService(assertContext).GetForEditAsync(roomType.Id)).Value;
+        edit.PhotoUrls.ShouldBe(["images/rooms/deluxe-room-2.jpg", "images/rooms/deluxe-room-1.jpg"]);
+    }
 }

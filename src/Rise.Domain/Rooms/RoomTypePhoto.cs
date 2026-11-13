@@ -15,6 +15,10 @@ public class RoomTypePhoto : Entity
         set => _url = Guard.Against.NullOrWhiteSpace(value).Trim();
     }
 
+    /// <summary>place in the gallery starting at 0, the photo at 0 is the one of the room card</summary>
+    // * set by the room type only, so two photos of a type never share a place
+    public int Position { get; internal set; }
+
     /// <summary>entity framework core constructor</summary>
     private RoomTypePhoto()
     {

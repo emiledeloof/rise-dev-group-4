@@ -11,5 +11,6 @@ internal class RoomTypePhotoConfiguration : EntityConfiguration<RoomTypePhoto>
     {
         base.Configure(builder);
         builder.Property(x => x.Url).IsRequired();
+        builder.Property(x => x.Position).IsRequired();
     }
 }

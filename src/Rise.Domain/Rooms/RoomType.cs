@@ -105,12 +105,12 @@ public class RoomType : Entity
     /// <summary>adds a photo at the end, so it is shown after the others</summary>
     public RoomTypePhoto AddPhoto(string url)
     {
-        var photo = new RoomTypePhoto(this, url);
+        var photo = new RoomTypePhoto(this, url) { Position = _photos.Count };
         _photos.Add(photo);
         return photo;
     }
 
-    /// <summary>the type shows exactly these photos afterwards, the kept ones stay in front in their old order</summary>
+    /// <summary>the type shows exactly these photos afterwards, in the order of the list</summary>
     public void ReplacePhotos(IEnumerable<string> urls)
     {
         // ! trimmed and without duplicates, the same image twice in the carousel makes no sense
@@ -123,8 +123,15 @@ public class RoomType : Entity
         // * a soft deleted photo is dropped too, so the same url comes back as a new photo
         _photos.RemoveAll(photo => photo.IsDeleted || !wanted.Contains(photo.Url));
 
-        foreach (var url in wanted.Where(url => _photos.All(photo => photo.Url != url)))
-            AddPhoto(url);
+        // ! a kept photo stays the same object, so the database updates its row instead of creating a new one
+        for (var position = 0; position < wanted.Count; position++)
+        {
+            var url = wanted[position];
+            var photo = _photos.FirstOrDefault(p => p.Url == url) ?? AddPhoto(url);
+            photo.Position = position;
+        }
+
+        _photos.Sort((a, b) => a.Position.CompareTo(b.Position));
     }
 
     /// <summary>

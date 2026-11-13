@@ -206,6 +206,7 @@ public class RoomTypeShould
         var photo = roomType.AddPhoto("images/rooms/deluxe-room-1.jpg");
 
         roomType.Photos.ShouldHaveSingleItem().ShouldBe(photo);
+        photo.Position.ShouldBe(0);
         photo.Url.ShouldBe("images/rooms/deluxe-room-1.jpg");
         photo.RoomType.ShouldBe(roomType);
     }
@@ -224,7 +225,7 @@ public class RoomTypeShould
     }
 
     [Fact]
-    public void KeepTheOldPhotosInFrontWhenReplacingThem()
+    public void FollowTheOrderOfTheListWhenReplacingThePhotos()
     {
         var roomType = new RoomType("Deluxe Room");
         var kept = roomType.AddPhoto("images/rooms/deluxe-room-1.jpg");
@@ -232,9 +233,10 @@ public class RoomTypeShould
 
         roomType.ReplacePhotos(["images/rooms/deluxe-room-3.jpg", " images/rooms/deluxe-room-1.jpg "]);
 
-        roomType.Photos.Select(p => p.Url).ShouldBe(["images/rooms/deluxe-room-1.jpg", "images/rooms/deluxe-room-3.jpg"]);
+        roomType.Photos.Select(p => p.Url).ShouldBe(["images/rooms/deluxe-room-3.jpg", "images/rooms/deluxe-room-1.jpg"]);
+        roomType.Photos.Select(p => p.Position).ShouldBe([0, 1]);
         // same object, so the database keeps the row instead of creating a new one
-        roomType.Photos[0].ShouldBeSameAs(kept);
+        roomType.Photos[1].ShouldBeSameAs(kept);
     }
 
     [Fact]

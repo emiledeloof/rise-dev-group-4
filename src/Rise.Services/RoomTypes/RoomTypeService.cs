@@ -56,8 +56,7 @@ public class RoomTypeService(ApplicationDbContext dbContext) : IRoomTypeService
                 t.SizeInSquareMeters,
                 t.View,
                 t.Policies,
-                // the photos are added in display order, so the id keeps that order
-                PhotoUrls = t.Photos.Where(p => !p.IsDeleted).OrderBy(p => p.Id).Select(p => p.Url).ToList(),
+                PhotoUrls = t.Photos.Where(p => !p.IsDeleted).OrderBy(p => p.Position).Select(p => p.Url).ToList(),
                 AmenityIds = t.Amenities.Where(a => !a.IsDeleted).Select(a => a.Id).ToList(),
                 Beds = t.Translations.Select(x => new { x.Language, x.BedConfiguration }).ToList(),
             })
