@@ -8,6 +8,37 @@ namespace Rise.Services.PromotionCodes;
 
 public class PromotionCodeService(ApplicationDbContext dbContext) : IPromotionCodeService
 {
+    public async Task<Result<PromotionCodeResponse.Index>> GetIndexAsync(CancellationToken ctx = default)
+    {
+        var promotionCodes = await dbContext.PromotionCodes
+            .AsNoTracking()
+            .Where(x => !x.IsDeleted)
+            .OrderByDescending(x => x.CreatedAt)
+            .ThenByDescending(x => x.Id)
+            .Select(x => new PromotionCodeDto.Index
+            {
+                Id = x.Id,
+                Code = x.Code,
+                DiscountType = x.DiscountType == PromotionDiscountType.Percentage
+                    ? PromotionCodeDiscountType.Percentage
+                    : PromotionCodeDiscountType.Fixed,
+                Value = x.Value,
+                ValidFrom = x.ValidFrom,
+                ValidTo = x.ValidTo,
+                EmailRestriction = x.EmailRestriction,
+                AppliesTo = x.AppliesTo == PromotionAppliesTo.NonRefundable
+                    ? PromotionCodeAppliesTo.NonRefundable
+                    : PromotionCodeAppliesTo.AllRates,
+                IsActive = x.IsActive,
+            })
+            .ToListAsync(ctx);
+
+        return Result.Success(new PromotionCodeResponse.Index
+        {
+            PromotionCodes = promotionCodes,
+        });
+    }
+
     public async Task<Result<PromotionCodeResponse.Create>> CreateAsync(
         PromotionCodeRequest.Create request,
         CancellationToken ctx = default)
