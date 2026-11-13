@@ -311,4 +311,144 @@ public class PromotionCodesPageShould : BunitContext
 
         cut.FindAll(".promotion-code-form").ShouldBeEmpty();
     }
+
+    [Fact]
+    public void ActivateAnInactivePromotionCode()
+    {
+        var promo = new PromotionCodeDto.Index
+        {
+            Id = 1,
+            Code = "WINTER26",
+            DiscountType = PromotionCodeDiscountType.Fixed,
+            Value = 50m,
+            ValidFrom = new DateOnly(2026, 12, 1),
+            ValidTo = new DateOnly(2026, 12, 31),
+            AppliesTo = PromotionCodeAppliesTo.AllRates,
+            IsActive = false
+        };
+
+        _promotionCodeService.GetIndexAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Result<PromotionCodeResponse.Index>.Success(new PromotionCodeResponse.Index
+            {
+                PromotionCodes = [promo]
+            })));
+
+        _promotionCodeService.ActivateAsync(1, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Result.Success()));
+
+        var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
+
+        cut.Find(".promotion-code-switch input").Change(true);
+
+        _promotionCodeService.Received(1).ActivateAsync(1, Arg.Any<CancellationToken>());
+        cut.Find(".notification.is-success").TextContent.ShouldContain("Promotion code 'WINTER26' activated.");
+    }
+
+    [Fact]
+    public void DeactivateAnActivePromotionCode()
+    {
+        var promo = new PromotionCodeDto.Index
+        {
+            Id = 1,
+            Code = "SUMMER26",
+            DiscountType = PromotionCodeDiscountType.Percentage,
+            Value = 20m,
+            ValidFrom = new DateOnly(2026, 6, 1),
+            ValidTo = new DateOnly(2026, 8, 31),
+            AppliesTo = PromotionCodeAppliesTo.AllRates,
+            IsActive = true
+        };
+
+        _promotionCodeService.GetIndexAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Result<PromotionCodeResponse.Index>.Success(new PromotionCodeResponse.Index
+            {
+                PromotionCodes = [promo]
+            })));
+
+        _promotionCodeService.DeactivateAsync(1, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Result.Success()));
+
+        var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
+
+        cut.Find(".promotion-code-switch input").Change(false);
+
+        _promotionCodeService.Received(1).DeactivateAsync(1, Arg.Any<CancellationToken>());
+        cut.Find(".notification.is-success").TextContent.ShouldContain("Promotion code 'SUMMER26' deactivated.");
+    }
+
+    [Fact]
+    public void ShowErrorAndRollbackSwitchWhenActivationFails()
+    {
+        var promo = new PromotionCodeDto.Index
+        {
+            Id = 1,
+            Code = "SPRING26",
+            DiscountType = PromotionCodeDiscountType.Percentage,
+            Value = 10m,
+            ValidFrom = new DateOnly(2026, 3, 1),
+            ValidTo = new DateOnly(2026, 5, 31),
+            AppliesTo = PromotionCodeAppliesTo.AllRates,
+            IsActive = false
+        };
+
+        _promotionCodeService.GetIndexAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Result<PromotionCodeResponse.Index>.Success(new PromotionCodeResponse.Index
+            {
+                PromotionCodes = [promo]
+            })));
+
+        _promotionCodeService.ActivateAsync(1, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Result.Error("Promotion code with ID '1' was not found.")));
+
+        var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
+
+        cut.Find(".promotion-code-switch input").Change(true);
+
+        cut.Find(".notification.is-danger").TextContent.ShouldContain("Promotion code with ID '1' was not found.");
+        cut.Find(".promotion-code-switch input").HasAttribute("checked").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void RenderToggleSwitchInListAndCheckboxInCreateAndEditForms()
+    {
+        var promo = new PromotionCodeDto.Index
+        {
+            Id = 1,
+            Code = "SUMMER26",
+            DiscountType = PromotionCodeDiscountType.Percentage,
+            Value = 20m,
+            ValidFrom = new DateOnly(2026, 6, 1),
+            ValidTo = new DateOnly(2026, 8, 31),
+            AppliesTo = PromotionCodeAppliesTo.AllRates,
+            IsActive = true
+        };
+
+        _promotionCodeService.GetIndexAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Result<PromotionCodeResponse.Index>.Success(new PromotionCodeResponse.Index
+            {
+                PromotionCodes = [promo]
+            })));
+
+        var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
+
+        // 1. Table list has a toggle switch (role="switch")
+        var listSwitch = cut.Find(".promotion-code-switch input[role='switch']");
+        listSwitch.ShouldNotBeNull();
+        listSwitch.HasAttribute("checked").ShouldBeTrue();
+
+        // 2. Open Create Form -> has a standard checkbox without role="switch"
+        cut.Find(".promotion-codes-heading button").Click();
+        var createCheckbox = cut.Find(".promotion-code-form #promotion-code-active");
+        createCheckbox.GetAttribute("type").ShouldBe("checkbox");
+        createCheckbox.HasAttribute("role").ShouldBeFalse();
+
+        // Close form
+        cut.FindAll(".promotion-code-actions button").First(b => b.TextContent.Trim() == "Cancel").Click();
+
+        // 3. Open Edit Form -> has a standard checkbox without role="switch"
+        cut.Find(".promotion-code-edit-btn").Click();
+        var editCheckbox = cut.Find(".promotion-code-form #promotion-code-active");
+        editCheckbox.GetAttribute("type").ShouldBe("checkbox");
+        editCheckbox.HasAttribute("role").ShouldBeFalse();
+    }
 }

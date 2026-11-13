@@ -218,5 +218,87 @@ public class PromotionCodeServiceShould
         var updated = await dbContext.PromotionCodes.FindAsync(promo.Id);
         updated!.Value.ShouldBe(15m);
     }
+
+    [Fact]
+    public async Task ActivateExistingPromotionCode()
+    {
+        await using var dbContext = NewDbContext(nameof(ActivateExistingPromotionCode));
+        var promo = new PromotionCode("PROMO1", PromotionDiscountType.Percentage, 10m, new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31), null, PromotionAppliesTo.AllRates)
+        {
+            IsActive = false
+        };
+        dbContext.PromotionCodes.Add(promo);
+        await dbContext.SaveChangesAsync();
+
+        var service = new PromotionCodeService(dbContext);
+
+        var result = await service.ActivateAsync(promo.Id);
+
+        result.IsSuccess.ShouldBeTrue();
+        var updated = await dbContext.PromotionCodes.FindAsync(promo.Id);
+        updated!.IsActive.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task DeactivateExistingPromotionCode()
+    {
+        await using var dbContext = NewDbContext(nameof(DeactivateExistingPromotionCode));
+        var promo = new PromotionCode("PROMO1", PromotionDiscountType.Percentage, 10m, new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31), null, PromotionAppliesTo.AllRates)
+        {
+            IsActive = true
+        };
+        dbContext.PromotionCodes.Add(promo);
+        await dbContext.SaveChangesAsync();
+
+        var service = new PromotionCodeService(dbContext);
+
+        var result = await service.DeactivateAsync(promo.Id);
+
+        result.IsSuccess.ShouldBeTrue();
+        var updated = await dbContext.PromotionCodes.FindAsync(promo.Id);
+        updated!.IsActive.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task ReturnNotFoundWhenActivatingNonExistentOrDeletedPromotionCode()
+    {
+        await using var dbContext = NewDbContext(nameof(ReturnNotFoundWhenActivatingNonExistentOrDeletedPromotionCode));
+        var deletedPromo = new PromotionCode("DELETED", PromotionDiscountType.Percentage, 10m, new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31), null, PromotionAppliesTo.AllRates)
+        {
+            IsDeleted = true,
+            IsActive = false
+        };
+        dbContext.PromotionCodes.Add(deletedPromo);
+        await dbContext.SaveChangesAsync();
+
+        var service = new PromotionCodeService(dbContext);
+
+        var notFoundResult = await service.ActivateAsync(999);
+        notFoundResult.Status.ShouldBe(ResultStatus.NotFound);
+
+        var deletedResult = await service.ActivateAsync(deletedPromo.Id);
+        deletedResult.Status.ShouldBe(ResultStatus.NotFound);
+    }
+
+    [Fact]
+    public async Task ReturnNotFoundWhenDeactivatingNonExistentOrDeletedPromotionCode()
+    {
+        await using var dbContext = NewDbContext(nameof(ReturnNotFoundWhenDeactivatingNonExistentOrDeletedPromotionCode));
+        var deletedPromo = new PromotionCode("DELETED", PromotionDiscountType.Percentage, 10m, new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31), null, PromotionAppliesTo.AllRates)
+        {
+            IsDeleted = true,
+            IsActive = true
+        };
+        dbContext.PromotionCodes.Add(deletedPromo);
+        await dbContext.SaveChangesAsync();
+
+        var service = new PromotionCodeService(dbContext);
+
+        var notFoundResult = await service.DeactivateAsync(999);
+        notFoundResult.Status.ShouldBe(ResultStatus.NotFound);
+
+        var deletedResult = await service.DeactivateAsync(deletedPromo.Id);
+        deletedResult.Status.ShouldBe(ResultStatus.NotFound);
+    }
 }
 

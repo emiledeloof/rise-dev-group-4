@@ -144,4 +144,30 @@ public class PromotionCodeService(ApplicationDbContext dbContext) : IPromotionCo
         Log.Information("Promotion code {PromotionCodeId} updated", promotionCode.Id);
         return Result.Success();
     }
+
+    public Task<Result> ActivateAsync(int id, CancellationToken ctx = default)
+        => ChangeActiveAsync(id, true, ctx);
+
+    public Task<Result> DeactivateAsync(int id, CancellationToken ctx = default)
+        => ChangeActiveAsync(id, false, ctx);
+
+    private async Task<Result> ChangeActiveAsync(int id, bool isActive, CancellationToken ctx)
+    {
+        var promotionCode = await dbContext.PromotionCodes
+            .FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted, ctx);
+
+        if (promotionCode is null)
+            return Result.NotFound($"Promotion code with ID '{id}' was not found.");
+
+        if (isActive)
+            promotionCode.Activate();
+        else
+            promotionCode.Deactivate();
+
+        await dbContext.SaveChangesAsync(ctx);
+
+        Log.Information("Promotion code {PromotionCodeId} active status set to {IsActive}", promotionCode.Id, promotionCode.IsActive);
+
+        return Result.Success();
+    }
 }

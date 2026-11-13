@@ -95,6 +95,9 @@ public class PromotionCode : Entity
         AppliesTo = appliesTo;
     }
 
+    public void Activate() => IsActive = true;
+    public void Deactivate() => IsActive = false;
+
     public void Update(
         string code,
         PromotionDiscountType discountType,
