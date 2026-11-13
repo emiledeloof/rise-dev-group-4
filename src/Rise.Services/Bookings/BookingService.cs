@@ -318,14 +318,62 @@ public sealed class BookingService(
     }
 
     /// <summary>
+    /// Loads the booking for the guest, by id from the link or by the booking number they typed.
+    /// Only returned when the email matches the guest of the booking, a wrong email and an unknown booking
+    /// both give the same NotFound, so nobody learns which bookings exist.
+    /// </summary>
+    public async Task<Result<BookingDto.GuestDetail>> GetGuestDetailAsync(BookingRequest.GuestDetail request, CancellationToken ctx = default)
+    {
+        // Postgres compares case-sensitively, the guest may type Marie@ or a lowercase svm
+        var email = request.Email.Trim().ToLowerInvariant();
+
+        var query = dbContext.Bookings
+            .AsNoTracking()
+            .AsSplitQuery()
+            .Include(x => x.Guest)
+            .Include(x => x.Rooms)
+                .ThenInclude(x => x.Room)
+            .Include(x => x.Payments)
+            .Include(x => x.BillLines)
+            .Where(x => !x.IsDeleted && x.Guest.Email.ToLower() == email);
+
+        if (request.BookingId is { } bookingId)
+        {
+            query = query.Where(x => x.Id == bookingId);
+        }
+        else
+        {
+            var bookingNumber = request.BookingNumber?.Trim().ToUpperInvariant();
+            query = query.Where(x => x.BookingNumber == bookingNumber);
+        }
+
+        var booking = await query.SingleOrDefaultAsync(ctx);
+        if (booking is null)
+        {
+            return Result.NotFound();
+        }
+
+        // same rooms and extras as the confirmation page
+        var detail = ToDetailDto(booking);
+        return Result.Success(new BookingDto.GuestDetail
+        {
+            Id = booking.Id,
+            BookingNumber = booking.BookingNumber,
+            Status = BookingStatusRule.For(booking),
+            CheckIn = booking.CheckIn,
+            CheckOut = booking.CheckOut,
+            Adults = booking.Adults,
+            Rooms = detail.Rooms,
+            Extras = detail.Extras,
+            PaidAmount = booking.PaidAmount,
+        });
+    }
+
+    /// <summary>
     /// Loads one booking with its guest, rooms and payments for the admin detail page.
     /// The rate and cancellation policy come from the copy on the booked room, not from the current rate.
     /// A deleted booking is treated as not found, a cancelled one is still returned with its cancelled rooms.
     /// </summary>
-    // ponytail: stub so the guest page compiles, the backend story adds the email check (compare lower-cased, Postgres is case-sensitive)
-    public Task<Result<BookingDto.GuestDetail>> GetGuestDetailAsync(BookingRequest.GuestDetail request, CancellationToken ctx = default)
-        => Task.FromResult<Result<BookingDto.GuestDetail>>(Result.NotFound());
-
     public async Task<Result<BookingDto.AdminDetail>> GetDetailAsync(int bookingId, CancellationToken ctx = default)
     {
         var booking = await dbContext.Bookings
