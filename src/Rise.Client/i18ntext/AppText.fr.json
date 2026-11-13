@@ -253,5 +253,14 @@
   "NoRoomDetails": "Les détails de la chambre ne sont pas encore disponibles.",
   "NoRoomPolicies": "Aucune information sur les animaux ou les lits bébé n'est encore disponible pour cette chambre.",
   "NoRoomPhotos": "Aucune photo n'est encore disponible pour cette chambre.",
-  "NotEnoughRoomsForGroup": "Il n'y a pas assez de chambres libres pour votre groupe à ces dates."
+  "NotEnoughRoomsForGroup": "Il n'y a pas assez de chambres libres pour votre groupe à ces dates.",
+  "YourBooking": "Votre réservation",
+  "ManageYourBooking": "Gérer votre réservation",
+  "FindYourBooking": "Trouver votre réservation",
+  "FindYourBookingHint": "Saisissez l'adresse e-mail utilisée pour la réservation afin de la consulter.",
+  "FindYourBookingByNumberHint": "Saisissez votre numéro de réservation et l'adresse e-mail utilisée pour la réservation afin de la consulter.",
+  "FindBooking": "Trouver la réservation",
+  "BookingNotFound": "Nous n'avons pas trouvé votre réservation avec ces informations. Vérifiez-les et réessayez.",
+  "BookingLoadError": "Désolé, nous n'avons pas pu charger votre réservation. Veuillez réessayer plus tard.",
+  "Cancelled": "Annulée"
 }

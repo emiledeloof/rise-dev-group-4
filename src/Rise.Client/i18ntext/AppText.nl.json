@@ -246,5 +246,14 @@
   "NoRoomDetails": "Er zijn nog geen kamerdetails beschikbaar.",
   "NoRoomPolicies": "Er is nog geen informatie over huisdieren of babybedjes beschikbaar voor deze kamer.",
   "NoRoomPhotos": "Er zijn nog geen foto's beschikbaar voor deze kamer.",
-  "NotEnoughRoomsForGroup": "Er zijn niet genoeg kamers vrij voor uw groep op deze data."
+  "NotEnoughRoomsForGroup": "Er zijn niet genoeg kamers vrij voor uw groep op deze data.",
+  "YourBooking": "Uw boeking",
+  "ManageYourBooking": "Beheer uw boeking",
+  "FindYourBooking": "Vind uw boeking",
+  "FindYourBookingHint": "Vul het e-mailadres in waarmee u boekte om uw boeking te bekijken.",
+  "FindYourBookingByNumberHint": "Vul uw boekingsnummer en het e-mailadres waarmee u boekte in om uw boeking te bekijken.",
+  "FindBooking": "Boeking zoeken",
+  "BookingNotFound": "We vonden geen boeking met deze gegevens. Controleer ze en probeer opnieuw.",
+  "BookingLoadError": "Sorry, we konden uw boeking niet laden. Probeer het later opnieuw.",
+  "Cancelled": "Geannuleerd"
 }

@@ -1,0 +1,120 @@
+﻿/* guest booking detail, mobile first: one column, the form and the booking side by side from 1024px */
+
+.guest-booking-title {
+    margin: 0 0 var(--space-lg);
+    font-family: var(--font-title);
+    font-size: clamp(2rem, 7vw, 3rem);
+    font-weight: 500;
+    line-height: 1.1;
+}
+
+.guest-booking-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-md);
+    align-items: start;
+}
+
+.guest-booking-card {
+    margin: 0;
+    background-color: var(--color-surface);
+    padding: var(--space-md) var(--space-lg);
+}
+
+.guest-booking-card-title {
+    margin: 0;
+    font-family: var(--font-body);
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.guest-booking-muted,
+.guest-booking-list dt {
+    color: var(--color-text-muted);
+}
+
+.guest-booking-muted {
+    margin: var(--space-xs) 0 var(--space-md);
+    font-size: 0.875rem;
+}
+
+.guest-booking-error {
+    margin: var(--space-sm) 0;
+}
+
+.guest-booking-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-sm);
+}
+
+/* small green pill like the confirmation page, burgundy when cancelled */
+.guest-booking-status {
+    display: inline-flex;
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+    background-color: var(--color-primary-tint);
+    color: var(--color-primary);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1;
+}
+
+.guest-booking-status.is-pending {
+    background-color: #f7e6c4;
+    color: var(--color-text);
+}
+
+.guest-booking-status.is-cancelled {
+    background-color: var(--color-accent);
+    color: var(--color-surface);
+}
+
+.guest-booking-list {
+    margin: 0;
+}
+
+/* label above the value on phones, next to it from 600px */
+.guest-booking-row,
+.guest-booking-group {
+    padding: var(--space-sm) 0;
+}
+
+.guest-booking-list dd {
+    margin: 0;
+}
+
+.guest-booking-line {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-md);
+}
+
+.guest-booking-total {
+    border-top: 1px solid var(--color-border);
+    font-weight: 600;
+}
+
+.guest-booking-total dt {
+    color: var(--color-text);
+}
+
+@media (min-width: 600px) {
+    .guest-booking-row {
+        display: flex;
+        justify-content: space-between;
+        gap: var(--space-md);
+    }
+
+    .guest-booking-row dd {
+        text-align: right;
+    }
+}
+
+@media (min-width: 1024px) {
+    .guest-booking-layout {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}

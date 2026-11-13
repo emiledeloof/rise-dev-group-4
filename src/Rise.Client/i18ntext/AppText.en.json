@@ -255,5 +255,14 @@
   "NoRoomDetails": "No room details are available yet.",
   "NoRoomPolicies": "No pet or cot information is available for this room yet.",
   "NoRoomPhotos": "No photos are available for this room yet.",
-  "NotEnoughRoomsForGroup": "Not enough rooms are free for your group on these dates."
+  "NotEnoughRoomsForGroup": "Not enough rooms are free for your group on these dates.",
+  "YourBooking": "Your booking",
+  "ManageYourBooking": "Manage your booking",
+  "FindYourBooking": "Find your booking",
+  "FindYourBookingHint": "Enter the email address you booked with to see your booking.",
+  "FindYourBookingByNumberHint": "Enter your booking number and the email address you booked with to see your booking.",
+  "FindBooking": "Find booking",
+  "BookingNotFound": "We could not find your booking with these details. Please check them and try again.",
+  "BookingLoadError": "Sorry, we could not load your booking. Please try again later.",
+  "Cancelled": "Cancelled"
 }
