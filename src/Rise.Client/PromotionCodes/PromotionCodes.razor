@@ -16,7 +16,79 @@
 
     @if (_successMessage is not null)
     {
-        <p class="notification is-success is-light">@_successMessage</p>
+        <p class="notification is-success is-light" role="status">@_successMessage</p>
+    }
+
+    @if (_loadErrorMessage is not null)
+    {
+        <p class="notification is-danger is-light" role="alert">@_loadErrorMessage</p>
+    }
+
+    @if (_promotionCodes is null)
+    {
+        <p><em>Loading...</em></p>
+    }
+    else
+    {
+        <div class="box promotion-codes-list">
+            @if (_promotionCodes.Count == 0 && _loadErrorMessage is null)
+            {
+                <p class="promotion-codes-empty">No promotion codes yet.</p>
+            }
+            else if (_promotionCodes.Count > 0)
+            {
+                <div class="promotion-codes-table-scroll">
+                    <table class="promotion-codes-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Code</th>
+                                <th scope="col">Discount</th>
+                                <th scope="col">Validity</th>
+                                <th scope="col">Restriction</th>
+                                <th scope="col">Applies to</th>
+                                <th scope="col">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var promo in _promotionCodes)
+                            {
+                                <tr @key="promo.Id" class="promotion-code-row @(promo.IsActive ? null : "is-inactive")">
+                                    <td class="promotion-code-name" data-label="Code">
+                                        <span class="promotion-code-badge">@promo.Code</span>
+                                    </td>
+                                    <td class="promotion-code-discount" data-label="Discount">
+                                        @(promo.DiscountType == PromotionCodeDiscountType.Percentage
+                                            ? Format.Percent(promo.Value)
+                                            : Format.Amount(promo.Value))
+                                    </td>
+                                    <td class="promotion-code-validity" data-label="Validity">
+                                        @Format.Date(promo.ValidFrom) – @Format.Date(promo.ValidTo)
+                                    </td>
+                                    <td class="promotion-code-restriction" data-label="Restriction">
+                                        @(string.IsNullOrWhiteSpace(promo.EmailRestriction) ? "Anyone" : promo.EmailRestriction)
+                                    </td>
+                                    <td class="promotion-code-applies" data-label="Applies to">
+                                        @(promo.AppliesTo == PromotionCodeAppliesTo.NonRefundable
+                                            ? "Non-refundable rate only"
+                                            : "All rates")
+                                    </td>
+                                    <td class="promotion-code-status" data-label="Status">
+                                        @if (promo.IsActive)
+                                        {
+                                            <span class="tag is-success is-light">Active</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="tag is-light">Inactive</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
     }
 
     @if (IsCreateFormOpen)
@@ -105,4 +177,3 @@
         </AdminDialog>
     }
 </div>
-

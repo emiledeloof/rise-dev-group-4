@@ -9,6 +9,8 @@ public partial class PromotionCodes : ComponentBase
     [Inject]
     public required IPromotionCodeService PromotionCodeService { get; set; }
 
+    private List<PromotionCodeDto.Index>? _promotionCodes;
+    private string? _loadErrorMessage;
     private bool IsCreateFormOpen { get; set; }
     private PromotionCodeRequest.Create _model = NewModel();
     private EditContext _editContext = new(NewModel());
@@ -17,6 +19,26 @@ public partial class PromotionCodes : ComponentBase
     private bool _isSaving;
 
     private static PromotionCodeRequest.Create NewModel() => new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadPromotionCodesAsync();
+    }
+
+    private async Task LoadPromotionCodesAsync()
+    {
+        _loadErrorMessage = null;
+        var result = await PromotionCodeService.GetIndexAsync();
+        if (result.IsSuccess)
+        {
+            _promotionCodes = result.Value.PromotionCodes.ToList();
+        }
+        else
+        {
+            _loadErrorMessage = "The promotion codes could not be loaded.";
+            _promotionCodes = [];
+        }
+    }
 
     private void ToggleCreateForm()
     {
@@ -70,6 +92,7 @@ public partial class PromotionCodes : ComponentBase
                 var createdCode = _model.Code;
                 CloseCreateForm();
                 _successMessage = $"Promotion code '{createdCode}' created successfully.";
+                await LoadPromotionCodesAsync();
                 return;
             }
 
@@ -89,4 +112,3 @@ public partial class PromotionCodes : ComponentBase
         }
     }
 }
-

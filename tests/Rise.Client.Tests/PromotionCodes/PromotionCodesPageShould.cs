@@ -15,6 +15,11 @@ public class PromotionCodesPageShould : BunitContext
     public PromotionCodesPageShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
+        _promotionCodeService.GetIndexAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Result<PromotionCodeResponse.Index>.Success(new PromotionCodeResponse.Index
+            {
+                PromotionCodes = []
+            })));
         Services.AddSingleton(_promotionCodeService);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
     }
@@ -107,5 +112,100 @@ public class PromotionCodesPageShould : BunitContext
         cut.Find(".promotion-codes-heading button").Click();
 
         cut.Find(".admin-dialog .promotion-code-form").ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void DisplayEmptyStateWhenNoPromotionCodesExist()
+    {
+        var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
+
+        cut.Find(".promotion-codes-empty").TextContent.ShouldBe("No promotion codes yet.");
+    }
+
+    [Fact]
+    public void DisplayPromotionCodesListWhenLoaded()
+    {
+        _promotionCodeService.GetIndexAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Result<PromotionCodeResponse.Index>.Success(new PromotionCodeResponse.Index
+            {
+                PromotionCodes =
+                [
+                    new PromotionCodeDto.Index
+                    {
+                        Id = 1,
+                        Code = "SUMMER26",
+                        DiscountType = PromotionCodeDiscountType.Percentage,
+                        Value = 15m,
+                        ValidFrom = new DateOnly(2026, 6, 1),
+                        ValidTo = new DateOnly(2026, 8, 31),
+                        EmailRestriction = null,
+                        AppliesTo = PromotionCodeAppliesTo.AllRates,
+                        IsActive = true
+                    },
+                    new PromotionCodeDto.Index
+                    {
+                        Id = 2,
+                        Code = "FIXED50",
+                        DiscountType = PromotionCodeDiscountType.Fixed,
+                        Value = 50m,
+                        ValidFrom = new DateOnly(2026, 11, 1),
+                        ValidTo = new DateOnly(2026, 11, 30),
+                        EmailRestriction = "exclusive@example.com",
+                        AppliesTo = PromotionCodeAppliesTo.NonRefundable,
+                        IsActive = false
+                    }
+                ]
+            })));
+
+        var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
+
+        var rows = cut.FindAll(".promotion-codes-table tbody tr");
+        rows.Count.ShouldBe(2);
+
+        // Row 1
+        rows[0].TextContent.ShouldContain("SUMMER26");
+        rows[0].TextContent.ShouldContain("15 %");
+        rows[0].TextContent.ShouldContain("Anyone");
+        rows[0].TextContent.ShouldContain("All rates");
+        rows[0].TextContent.ShouldContain("Active");
+
+        // Row 2
+        rows[1].TextContent.ShouldContain("FIXED50");
+        rows[1].TextContent.ShouldContain("€50.00");
+        rows[1].TextContent.ShouldContain("exclusive@example.com");
+        rows[1].TextContent.ShouldContain("Non-refundable rate only");
+        rows[1].TextContent.ShouldContain("Inactive");
+        rows[1].ClassList.ShouldContain("is-inactive");
+    }
+
+    [Fact]
+    public void DisplayErrorMessageWhenLoadingFails()
+    {
+        _promotionCodeService.GetIndexAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Result<PromotionCodeResponse.Index>.Error("Network failure")));
+
+        var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
+
+        cut.Find(".notification.is-danger").TextContent.ShouldContain("The promotion codes could not be loaded.");
+    }
+
+    [Fact]
+    public void ReloadPromotionCodesAfterCreatingNewOne()
+    {
+        _promotionCodeService.CreateAsync(Arg.Any<PromotionCodeRequest.Create>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Result<PromotionCodeResponse.Create>.Success(new PromotionCodeResponse.Create
+            {
+                Id = 1,
+                Code = "AUTUMN2026",
+            })));
+
+        var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
+
+        cut.Find(".promotion-codes-heading button").Click();
+        cut.Find("#promotion-code").Change("AUTUMN2026");
+        cut.Find("form").Submit();
+
+        // 1 on page load + 1 after creation
+        _promotionCodeService.Received(2).GetIndexAsync(Arg.Any<CancellationToken>());
     }
 }
