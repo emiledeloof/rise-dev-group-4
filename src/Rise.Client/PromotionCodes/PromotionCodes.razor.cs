@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Forms;
 using Rise.Shared.PromotionCodes;
 
 namespace Rise.Client.PromotionCodes;
@@ -11,14 +10,10 @@ public partial class PromotionCodes : ComponentBase
 
     private List<PromotionCodeDto.Index>? _promotionCodes;
     private string? _loadErrorMessage;
-    private bool IsCreateFormOpen { get; set; }
-    private PromotionCodeRequest.Create _model = NewModel();
-    private EditContext _editContext = new(NewModel());
+    private PromotionCodeRequest.Form? _formModel;
     private string? _errorMessage;
     private string? _successMessage;
     private bool _isSaving;
-
-    private static PromotionCodeRequest.Create NewModel() => new();
 
     protected override async Task OnInitializedAsync()
     {
@@ -43,9 +38,9 @@ public partial class PromotionCodes : ComponentBase
     private void ToggleCreateForm()
     {
         _successMessage = null;
-        if (IsCreateFormOpen)
+        if (_formModel is PromotionCodeRequest.Create)
         {
-            CloseCreateForm();
+            CloseForm();
             return;
         }
 
@@ -54,30 +49,38 @@ public partial class PromotionCodes : ComponentBase
 
     private void OpenCreateForm()
     {
-        _model = NewModel();
-        _editContext = new EditContext(_model);
-        _editContext.OnFieldChanged += ClearApiFeedback;
+        _formModel = new PromotionCodeRequest.Create();
         _errorMessage = null;
         _successMessage = null;
-        IsCreateFormOpen = true;
     }
 
-    private void ClearApiFeedback(object? sender, FieldChangedEventArgs e)
+    private void OpenEditForm(PromotionCodeDto.Index promo)
     {
+        _formModel = new PromotionCodeRequest.Edit
+        {
+            Id = promo.Id,
+            Code = promo.Code,
+            DiscountType = promo.DiscountType,
+            Value = promo.Value,
+            ValidFrom = promo.ValidFrom,
+            ValidTo = promo.ValidTo,
+            EmailRestriction = promo.EmailRestriction,
+            AppliesTo = promo.AppliesTo,
+            IsActive = promo.IsActive,
+        };
         _errorMessage = null;
+        _successMessage = null;
     }
 
-    private void CloseCreateForm()
+    private void CloseForm()
     {
-        IsCreateFormOpen = false;
-        _model = NewModel();
-        _editContext = new EditContext(_model);
+        _formModel = null;
         _errorMessage = null;
     }
 
     private async Task SavePromotionCode()
     {
-        if (_isSaving)
+        if (_isSaving || _formModel is null)
             return;
 
         _isSaving = true;
@@ -85,13 +88,22 @@ public partial class PromotionCodes : ComponentBase
 
         try
         {
-            var result = await PromotionCodeService.CreateAsync(_model);
+            var isEdit = _formModel is PromotionCodeRequest.Edit;
+            var targetCode = _formModel.Code;
 
-            if (result.IsSuccess)
+            Ardalis.Result.IResult result = _formModel switch
             {
-                var createdCode = _model.Code;
-                CloseCreateForm();
-                _successMessage = $"Promotion code '{createdCode}' created successfully.";
+                PromotionCodeRequest.Edit edit => await PromotionCodeService.EditAsync(edit),
+                PromotionCodeRequest.Create create => await PromotionCodeService.CreateAsync(create),
+                _ => throw new InvalidOperationException("Unknown form model.")
+            };
+
+            if (result.Status == ResultStatus.Ok)
+            {
+                CloseForm();
+                _successMessage = isEdit
+                    ? $"Promotion code '{targetCode}' updated successfully."
+                    : $"Promotion code '{targetCode}' created successfully.";
                 await LoadPromotionCodesAsync();
                 return;
             }
@@ -104,7 +116,9 @@ public partial class PromotionCodes : ComponentBase
 
             _errorMessage = messages.Count > 0
                 ? string.Join(" ", messages)
-                : "The server could not save the promotion code, please try again.";
+                : (isEdit
+                    ? "The server could not update the promotion code, please try again."
+                    : "The server could not save the promotion code, please try again.");
         }
         finally
         {

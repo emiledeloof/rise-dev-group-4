@@ -242,6 +242,27 @@
     opacity: 0.75;
 }
 
+.promotion-code-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: var(--space-xs);
+}
+
+.promotion-code-edit-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    border-radius: var(--radius);
+    color: var(--color-primary-dark);
+}
+
+.promotion-code-edit-btn:hover {
+    color: var(--color-primary);
+}
+
 @media (min-width: 768px) {
     .promotion-codes-table thead {
         display: table-header-group;
@@ -272,6 +293,10 @@
 
     .promotion-codes-table td[data-label]::before {
         content: none;
+    }
+
+    .promotion-codes-table td.promotion-code-actions {
+        text-align: right;
     }
 
     .promotion-codes-table tbody tr:last-child td {

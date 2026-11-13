@@ -208,4 +208,90 @@ public class PromotionCodesPageShould : BunitContext
         // 1 on page load + 1 after creation
         _promotionCodeService.Received(2).GetIndexAsync(Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public void OpenEditFormWithPreFilledDataWhenClickingEditButton()
+    {
+        _promotionCodeService.GetIndexAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Result<PromotionCodeResponse.Index>.Success(new PromotionCodeResponse.Index
+            {
+                PromotionCodes =
+                [
+                    new PromotionCodeDto.Index
+                    {
+                        Id = 5,
+                        Code = "PREFILLED",
+                        DiscountType = PromotionCodeDiscountType.Fixed,
+                        Value = 30m,
+                        ValidFrom = new DateOnly(2026, 7, 1),
+                        ValidTo = new DateOnly(2026, 7, 31),
+                        EmailRestriction = "vip@example.com",
+                        AppliesTo = PromotionCodeAppliesTo.NonRefundable,
+                        IsActive = true
+                    }
+                ]
+            })));
+
+        var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
+
+        // Click edit button on the row
+        cut.Find(".promotion-code-edit-btn").Click();
+
+        // Check dialog opened with prefilled values
+        var dialog = cut.Find(".admin-dialog .promotion-code-form");
+        dialog.ShouldNotBeNull();
+        cut.Find(".admin-dialog .promotion-code-form h2").TextContent.ShouldContain("Edit promotion code: PREFILLED");
+
+        cut.Find("#promotion-code").GetAttribute("value").ShouldBe("PREFILLED");
+        cut.Find("#discount-value").GetAttribute("value").ShouldBe("30");
+        cut.Find("#email-restriction").GetAttribute("value").ShouldBe("vip@example.com");
+    }
+
+    [Fact]
+    public void SaveEditedPromotionCodeSuccessfully()
+    {
+        _promotionCodeService.GetIndexAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Result<PromotionCodeResponse.Index>.Success(new PromotionCodeResponse.Index
+            {
+                PromotionCodes =
+                [
+                    new PromotionCodeDto.Index
+                    {
+                        Id = 5,
+                        Code = "PREFILLED",
+                        DiscountType = PromotionCodeDiscountType.Fixed,
+                        Value = 30m,
+                        ValidFrom = new DateOnly(2026, 7, 1),
+                        ValidTo = new DateOnly(2026, 7, 31),
+                        EmailRestriction = null,
+                        AppliesTo = PromotionCodeAppliesTo.AllRates,
+                        IsActive = true
+                    }
+                ]
+            })));
+
+        _promotionCodeService.EditAsync(Arg.Any<PromotionCodeRequest.Edit>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Result.Success()));
+
+        var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
+
+        // Click edit
+        cut.Find(".promotion-code-edit-btn").Click();
+
+        // Change Code and Value
+        cut.Find("#promotion-code").Change("MODIFIED");
+        cut.Find("#discount-value").Change("45");
+
+        // Submit form
+        cut.Find("form").Submit();
+
+        // Verify API was called
+        _promotionCodeService.Received(1).EditAsync(
+            Arg.Is<PromotionCodeRequest.Edit>(r => r.Id == 5 && r.Code == "MODIFIED" && r.Value == 45m),
+            Arg.Any<CancellationToken>());
+
+        // Check success message and form is closed
+        cut.Find(".notification.is-success").TextContent.ShouldContain("Promotion code 'MODIFIED' updated successfully.");
+        cut.FindAll(".promotion-code-form").ShouldBeEmpty();
+    }
 }
