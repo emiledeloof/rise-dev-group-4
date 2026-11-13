@@ -195,12 +195,12 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         paidPayment.MarkAsPaid(new DateTime(2026, 10, 1, 14, 30, 0, DateTimeKind.Utc), "in_test_seed_0001", "INV-2026-0001");
 
         // 3 guests over 2 rooms, a non-refundable and a refundable rate so both policies show on the detail page
-        var openBooking = new Booking("20261003-0002", guests[1], new DateOnly(2026, 11, 5), new DateOnly(2026, 11, 8), 3);
+        var openBooking = new Booking("20261003-0002", guests[1], new DateOnly(2026, 11, 5), new DateOnly(2026, 11, 8), 3, "nl");
         openBooking.AddRoom(rooms[0], rooms[0].Rates[0]);
         openBooking.AddRoom(rooms[2], rooms[2].Rates[1]);
         openBooking.AddPayment(3 * (rooms[0].Rates[0].PricePerNight + rooms[2].Rates[1].PricePerNight), "cs_test_seed_0002");
 
-        var familyBooking = new Booking("20261004-0003", guests[2], new DateOnly(2026, 10, 17), new DateOnly(2026, 10, 20), 2);
+        var familyBooking = new Booking("20261004-0003", guests[2], new DateOnly(2026, 10, 17), new DateOnly(2026, 10, 20), 2, "de");
         familyBooking.AddRoom(rooms[2], rooms[2].Rates[0]);
         var familyPayment = familyBooking.AddPayment(3 * rooms[2].Rates[0].PricePerNight, "cs_test_seed_0003");
         familyPayment.MarkAsPaid(new DateTime(2026, 10, 4, 9, 15, 0, DateTimeKind.Utc), "in_test_seed_0003", "INV-2026-0002");
@@ -218,7 +218,7 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         deposit.MarkAsPaid(new DateTime(2026, 10, 5, 11, 0, 0, DateTimeKind.Utc), "in_test_seed_0004", "INV-2026-0003");
         suiteBooking.AddPayment(4 * rooms[0].Rates[1].PricePerNight - 300m, "cs_test_seed_0005");
 
-        var shortBooking = new Booking("20261006-0005", guests[1], new DateOnly(2026, 10, 24), new DateOnly(2026, 10, 25), 1);
+        var shortBooking = new Booking("20261006-0005", guests[1], new DateOnly(2026, 10, 24), new DateOnly(2026, 10, 25), 1, "fr");
         shortBooking.AddRoom(rooms[1], rooms[1].Rates[0]);
         var shortPayment = shortBooking.AddPayment(rooms[1].Rates[0].PricePerNight, "cs_test_seed_0006");
         shortPayment.MarkAsPaid(new DateTime(2026, 10, 6, 18, 45, 0, DateTimeKind.Utc), "in_test_seed_0006", "INV-2026-0004");
