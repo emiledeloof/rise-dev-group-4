@@ -17,4 +17,4 @@ images:
   newName: gussderuss/rise-staging
   newTag: "442acc5"
 
-replicas: [{name: rise-server, count: 0}]
+# replicas: [{name: rise-server, count: 0}]
