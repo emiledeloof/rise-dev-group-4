@@ -1257,4 +1257,62 @@ public class BookingServiceShould
         // assert
         result.IsSuccess.ShouldBeTrue();
     }
+
+    [Fact]
+    public async Task FindTheBookingOfTheGuestByBookingNumberAndEmail()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(FindTheBookingOfTheGuestByBookingNumberAndEmail));
+
+        // act, typed in other case and with spaces like a guest might
+        var result = await CreateService(dbContext).GetGuestDetailAsync(new BookingRequest.GuestDetail
+        {
+            BookingNumber = " 20261001-svm-000001 ",
+            Email = "Jan.Janssens@Example.com",
+        });
+
+        // assert
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.BookingNumber.ShouldBe("20261001-SVM-000001");
+        result.Value.Adults.ShouldBe(2);
+        result.Value.Rooms.ShouldHaveSingleItem().RoomName.ShouldBe("Double Room");
+        result.Value.Rooms[0].Total.ShouldBe(218m);
+        result.Value.Status.ShouldBe(BookingStatus.Pending);
+    }
+
+    [Fact]
+    public async Task FindTheBookingOfTheGuestByIdAndEmail()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(FindTheBookingOfTheGuestByIdAndEmail));
+        var bookingId = (await dbContext.Bookings.SingleAsync()).Id;
+
+        // act
+        var result = await CreateService(dbContext).GetGuestDetailAsync(new BookingRequest.GuestDetail
+        {
+            BookingId = bookingId,
+            Email = ExistingEmail,
+        });
+
+        // assert
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Id.ShouldBe(bookingId);
+    }
+
+    [Fact]
+    public async Task NotShowTheBookingForAnotherEmail()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(NotShowTheBookingForAnotherEmail));
+
+        // act
+        var result = await CreateService(dbContext).GetGuestDetailAsync(new BookingRequest.GuestDetail
+        {
+            BookingNumber = "20261001-SVM-000001",
+            Email = "someone.else@example.com",
+        });
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.NotFound);
+    }
 }
