@@ -131,5 +131,48 @@ public class PromotionCodeShould
 
         act.ShouldThrow<ArgumentException>();
     }
+
+    [Fact]
+    public void UpdateParametersCorrectly()
+    {
+        var promo = CreateValidPromotionCode();
+
+        promo.Update(
+            "AUTUMN2026",
+            PromotionDiscountType.Fixed,
+            50m,
+            new DateOnly(2026, 9, 1),
+            new DateOnly(2026, 11, 30),
+            "updated@example.com",
+            PromotionAppliesTo.NonRefundable,
+            false);
+
+        promo.Code.ShouldBe("AUTUMN2026");
+        promo.DiscountType.ShouldBe(PromotionDiscountType.Fixed);
+        promo.Value.ShouldBe(50m);
+        promo.ValidFrom.ShouldBe(new DateOnly(2026, 9, 1));
+        promo.ValidTo.ShouldBe(new DateOnly(2026, 11, 30));
+        promo.EmailRestriction.ShouldBe("updated@example.com");
+        promo.AppliesTo.ShouldBe(PromotionAppliesTo.NonRefundable);
+        promo.IsActive.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void RefuseValidToBeforeValidFromOnUpdate()
+    {
+        var promo = CreateValidPromotionCode();
+
+        Action act = () => promo.Update(
+            "AUTUMN2026",
+            PromotionDiscountType.Percentage,
+            10m,
+            new DateOnly(2026, 10, 1),
+            new DateOnly(2026, 9, 1),
+            null,
+            PromotionAppliesTo.AllRates,
+            true);
+
+        act.ShouldThrow<ArgumentException>();
+    }
 }
 

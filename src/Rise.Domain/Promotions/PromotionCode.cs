@@ -94,4 +94,25 @@ public class PromotionCode : Entity
         EmailRestriction = emailRestriction;
         AppliesTo = appliesTo;
     }
+
+    public void Update(
+        string code,
+        PromotionDiscountType discountType,
+        decimal value,
+        DateOnly validFrom,
+        DateOnly validTo,
+        string? emailRestriction,
+        PromotionAppliesTo appliesTo,
+        bool isActive)
+    {
+        Guard.Against.InvalidInput(validTo, nameof(validTo), to => to >= validFrom, "ValidTo must be on or after ValidFrom.");
+        DiscountType = discountType;
+        Code = code;
+        Value = value;
+        _validFrom = validFrom;
+        _validTo = validTo;
+        EmailRestriction = emailRestriction;
+        AppliesTo = appliesTo;
+        IsActive = isActive;
+    }
 }
