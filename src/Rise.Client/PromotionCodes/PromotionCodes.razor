@@ -176,10 +176,10 @@
                     </p>
 
                     <div class="promotion-code-actions">
-                        <button class="button is-primary promotion-code-save" type="submit" disabled="@_isSaving">
+                        <Button Type="submit" Class="promotion-code-save" IsDisabled="_isSaving">
                             @(_isSaving ? "Saving..." : (_formModel is PromotionCodeRequest.Edit ? "Update promotion code" : "Save promotion code"))
-                        </button>
-                        <button class="button is-light" type="button" @onclick="CloseForm">Cancel</button>
+                        </Button>
+                        <Button Variant="ButtonVariant.Secondary" OnClick="CloseForm">Cancel</Button>
                     </div>
                     @if (_errorMessage is not null)
                     {

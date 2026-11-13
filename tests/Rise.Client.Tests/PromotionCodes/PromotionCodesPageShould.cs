@@ -294,4 +294,21 @@ public class PromotionCodesPageShould : BunitContext
         cut.Find(".notification.is-success").TextContent.ShouldContain("Promotion code 'MODIFIED' updated successfully.");
         cut.FindAll(".promotion-code-form").ShouldBeEmpty();
     }
+
+    [Fact]
+    public void CloseFormWhenClickingCancelButton()
+    {
+        var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
+
+        // Open create form
+        cut.Find(".promotion-codes-heading button").Click();
+        cut.FindAll(".promotion-code-form").ShouldNotBeEmpty();
+
+        // Click Cancel button
+        var cancelButton = cut.FindAll(".promotion-code-actions button")
+            .First(b => b.TextContent.Trim() == "Cancel");
+        cancelButton.Click();
+
+        cut.FindAll(".promotion-code-form").ShouldBeEmpty();
+    }
 }

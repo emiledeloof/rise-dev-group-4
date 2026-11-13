@@ -106,9 +106,15 @@ public class PromotionCode : Entity
         bool isActive)
     {
         Guard.Against.InvalidInput(validTo, nameof(validTo), to => to >= validFrom, "ValidTo must be on or after ValidFrom.");
-        DiscountType = discountType;
+        Guard.Against.NegativeOrZero(value);
+        if (discountType == PromotionDiscountType.Percentage)
+        {
+            Guard.Against.OutOfRange(value, nameof(value), 0.0001m, 100m, "A percentage discount cannot exceed 100.");
+        }
+
         Code = code;
-        Value = value;
+        _discountType = discountType;
+        _value = value;
         _validFrom = validFrom;
         _validTo = validTo;
         EmailRestriction = emailRestriction;
