@@ -26,6 +26,37 @@ public class BookingShould
         booking.Adults.ShouldBe(2);
     }
 
+    [Fact]
+    public void DefaultToEnglishLanguage()
+    {
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2);
+
+        booking.Language.ShouldBe("en");
+    }
+
+    [Theory]
+    [InlineData("nl", "nl")]
+    [InlineData("DE", "de")]
+    [InlineData(" fr ", "fr")]
+    public void StoreLanguageInLowerCase(string language, string expected)
+    {
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2, language);
+
+        booking.Language.ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData("es")]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData(null)]
+    public void RejectUnsupportedLanguage(string? language)
+    {
+        Action act = () => new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2, language!);
+
+        act.ShouldThrow<ArgumentException>();
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
