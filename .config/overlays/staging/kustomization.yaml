@@ -17,4 +17,4 @@ images:
   newName: gussderuss/rise-staging
   newTag: "e7d84cb"
 
-replicas: [{name: rise-server, count: 0}]
+# replicas: [{name: rise-server, count: 0}]
