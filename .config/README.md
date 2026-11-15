@@ -167,7 +167,7 @@ Ansible in the ops repo already writes them to env files on the prod VM (role `a
 
 | Key | Example / note |
 | --- | --- |
-| `ASPNETCORE_ENVIRONMENT` | `Production` (also for staging) |
+| `ASPNETCORE_ENVIRONMENT` | `Production`, `Staging` for staging (also the `env` label of the logs in Loki) |
 | `ConnectionStrings__DatabaseConnection` | `Host=10.11.2.113;Port=5432;Database=devops;Username=devops;Password=…` |
 | `Database__MigrateOnStartup` | `true` |
 | `Database__Seed` | `false` |
@@ -175,6 +175,7 @@ Ansible in the ops repo already writes them to env files on the prod VM (role `a
 | `Stripe__WebhookSecret` | Stripe webhook signing secret |
 | `Stripe__SuccessUrl` | `https://<host>/booking/confirmation?session_id={CHECKOUT_SESSION_ID}` |
 | `Stripe__CancelUrl` | `https://<host>/payment/cancel` |
+| `Loki__Url` | `http://loki.monitoring.svc.cluster.local:3100`; empty turns the Loki sink off (prod VM) |
 
 The env files have the `KEY=value` format `kubectl` expects, so on a machine that has both
 the file and cluster access:
@@ -363,6 +364,6 @@ Still open before the VM deployment can be switched off:
   EF Core takes a lock during migrations, so this should be safe, but a migration Job would be
   cleaner. That needs the app to support a "migrate and exit" mode.
 - File logs live in a per-pod `emptyDir` and disappear with the pod. Logs that must be kept
-  need a log collector (the app supports Loki via `Loki__Url`, not configured yet).
+  go to Loki in the cluster (`Loki__Url`, see the ops repo's `kubernetes/README.md`).
 - The ingress uses both `ingressClassName: traefik` and the deprecated
   `kubernetes.io/ingress.class` annotation. The annotation can be removed.

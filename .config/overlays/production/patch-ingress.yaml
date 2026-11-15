@@ -3,8 +3,6 @@ kind: Ingress
 metadata:
   name: rise-server-ingress
   annotations:
-    # Show the maintenance page (base/maintenance) when rise-server is down.
-    # Format: <namespace>-<middleware name>@kubernetescrd
     traefik.ingress.kubernetes.io/router.middlewares: production-maintenance@kubernetescrd
 spec:
   rules:
