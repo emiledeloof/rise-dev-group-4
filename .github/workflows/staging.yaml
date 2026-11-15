@@ -78,7 +78,7 @@ jobs:
   update-manifest:
     name: Update staging manifest
     needs: build-test-env
-    runs-on: [self-hosted, build-server]
+    runs-on: rise-build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     environment: staging
     permissions:
