@@ -59,14 +59,17 @@ evictions, not scaling. The `RiseDown` alert stays quiet while `replicas` is 0.
 changes, so the staging pipeline doesn't rebuild the image; Argo CD applies it on its own.
 
 In an emergency, without a PR: turn off Argo CD's self-heal, scale by hand, and turn it back on
-afterwards (nothing in git records it):
+afterwards (nothing in git records it, and the ApplicationSet leaves `selfHeal` alone, so it
+stays off until you turn it back on):
 
 ```bash
-kubectl -n argocd patch application rise-staging --type merge -p '{"spec":{"syncPolicy":{"automated":{"prune":true,"selfHeal":false}}}}'
+kubectl -n argocd patch application rise-staging --type merge -p '{"spec":{"syncPolicy":{"automated":{"selfHeal":false}}}}'
 kubectl -n staging scale deploy/rise-server --replicas=0     # on
 kubectl -n staging scale deploy/rise-server --replicas=3     # off
-kubectl -n argocd patch application rise-staging --type merge -p '{"spec":{"syncPolicy":{"automated":{"prune":true,"selfHeal":true}}}}'
+kubectl -n argocd patch application rise-staging --type merge -p '{"spec":{"syncPolicy":{"automated":{"selfHeal":true}}}}'
 ```
+
+Patch only `selfHeal`: any other change to the Application is undone by the ApplicationSet.
 
 ## Why the maintenance pods always run
 
