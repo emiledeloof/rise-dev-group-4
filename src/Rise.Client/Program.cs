@@ -147,6 +147,11 @@ try
         client.BaseAddress = backendUrl;
     }).AddHttpMessageHandler<CookieHandler>();
 
+    builder.Services.AddHttpClient<Rise.Shared.Email.IEmailTemplateService, Rise.Client.Email.EmailTemplateService>(client =>
+    {
+        client.BaseAddress = backendUrl;
+    }).AddHttpMessageHandler<CookieHandler>();
+
     await builder.Build().RunAsync();
 }
 catch (Exception ex)

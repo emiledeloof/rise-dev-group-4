@@ -31,8 +31,8 @@ public class AdminLayoutShould : BunitContext
     {
         var cut = RenderLayout();
 
-        cut.FindAll(".admin-nav-title").Select(x => x.TextContent.Trim()).ShouldBe(["Reservations", "Accommodation", "Pricing"]);
-        cut.FindAll(".admin-sidebar nav a").Count.ShouldBe(10);
+        cut.FindAll(".admin-nav-title").Select(x => x.TextContent.Trim()).ShouldBe(["Reservations", "Accommodation", "Pricing", "Settings"]);
+        cut.FindAll(".admin-sidebar nav a").Count.ShouldBe(11);
     }
 
     [Fact]
@@ -42,7 +42,7 @@ public class AdminLayoutShould : BunitContext
 
         cut.FindAll(".admin-nav-title")[0].Click();
 
-        cut.FindAll(".admin-sidebar nav a").Count.ShouldBe(7);
+        cut.FindAll(".admin-sidebar nav a").Count.ShouldBe(8);
         cut.FindAll(".admin-nav-title")[0].GetAttribute("aria-expanded").ShouldBe("false");
     }
 
@@ -54,6 +54,6 @@ public class AdminLayoutShould : BunitContext
 
         cut.FindAll(".admin-nav-title")[0].Click();
 
-        cut.FindAll(".admin-sidebar nav a").Count.ShouldBe(10);
+        cut.FindAll(".admin-sidebar nav a").Count.ShouldBe(11);
     }
 }
