@@ -5,3 +5,4 @@ resources:
 - service.yaml
 - pdb.yaml
 - ingress.yaml
+- maintenance

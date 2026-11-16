@@ -1,0 +1,13 @@
+# Serve the maintenance page for 502-504 from rise-server, keeping the status code.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: maintenance
+spec:
+  errors:
+    status:
+    - "502-504"
+    query: /index.html
+    service:
+      name: rise-maintenance
+      port: 80
