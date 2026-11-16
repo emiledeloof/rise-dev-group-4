@@ -5,27 +5,39 @@ on:
   push:
     branches:
       - main
+    # The deploy commit of the job "Update staging manifest" only changes the staging
+    # overlay. Ignoring it (together with `[skip ci]` in its message) prevents a build loop:
+    # pushes with an SSH deploy key, unlike GITHUB_TOKEN, do trigger workflows.
+    paths-ignore:
+      - '.config/overlays/staging/**'
+
+# One staging deploy at a time. A newer push waits for the running one instead of racing it.
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
 
 env:
-  IMAGE_NAME: gussderuss/rise-staging
-  TEST_CONTAINER_NAME: rise-server-staging
+  IMAGE_NAME: emiledeloofhg/devops
 
-jobs: 
+jobs:
   build-test-env:
     name: Build image for test environment
     runs-on: rise-build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
 
     outputs:
-      images_tag: ${{ steps.vars.outputs.sha_short }}
+      images_tag: ${{ steps.vars.outputs.src_tag }}
 
     steps:
       - name: Check out repo
         uses: actions/checkout@v7
 
-      - name: Compute short SHA tag
+      # Hash of the build input (what the Dockerfile copies): same source, same tag. uat.yaml computes it the same way.
+      - name: Compute source tag
         id: vars
-        run: echo "sha_short=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
+        run: |
+          HASH=$(git rev-parse HEAD:src HEAD:Dockerfile HEAD:.dockerignore | sha256sum | cut -c1-12)
+          echo "src_tag=src-$HASH" >> "$GITHUB_OUTPUT"
 
       # Run BuildKit and its RUN steps on the runner pod's own network. BuildKit's default
       # build network uses MTU 1500, above the cluster's 1450, which makes downloads such
@@ -36,13 +48,22 @@ jobs:
           driver-opts: network=host
           buildkitd-flags: --allow-insecure-entitlement network.host
 
-      - name: Log in to GitHub Container Registry
+      - name: Log in to Docker Hub
         uses: docker/login-action@v4
         with:
-          username: ${{ secrets.DOCKERHUB_STAGING_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_STAGING_TOKEN }}
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Check if this source is already built
+        id: exists
+        run: |
+          if docker buildx imagetools inspect "$IMAGE_NAME:${{ steps.vars.outputs.src_tag }}" >/dev/null 2>&1; then
+            echo "Image for this source already exists, skipping the build."
+            echo "built=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Build and push image
+        if: steps.exists.outputs.built != 'true'
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -50,24 +71,55 @@ jobs:
           network: host
           push: true
           tags: |
-            ${{ env.IMAGE_NAME }}:${{ steps.vars.outputs.sha_short }}
-            ${{ env.IMAGE_NAME }}:latest
+            ${{ env.IMAGE_NAME }}:${{ steps.vars.outputs.src_tag }}
 
-  deploy-test-env:
-    name: Deploy to Test environment
+  # Pin the new image in the staging overlay on `main`. Argo CD (application rise-staging)
+  # syncs `main` and rolls the new version out. Roll back by reverting this commit.
+  update-manifest:
+    name: Update staging manifest
     needs: build-test-env
-    runs-on: [self-hosted, kubectl]
+    runs-on: rise-build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    environment: staging
+    permissions:
+      contents: write
 
     steps:
-      # - name: Log in to Docker hub
-      #   uses: docker/login-action@v4
-      #   with:
-      #     username: ${{ secrets.DOCKERHUB_STAGING_USERNAME }}
-      #     password: ${{ secrets.DOCKERHUB_STAGING_PULL_TOKEN }}
+      - name: Check out main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          ssh-key: ${{ secrets.STAGING_DEPLOY }}
 
-      - name: Rollout new image to cluster
+      - name: Set staging image tag
         env:
           TAG: ${{ needs.build-test-env.outputs.images_tag }}
+          FILE: .config/overlays/staging/kustomization.yaml
         run: |
-          kubectl rollout restart deployment/rise-server -n staging
+          sed -i -E "s/^([[:space:]]*newTag:).*/\1 \"$TAG\"/" "$FILE"
+          if ! grep -Eq "^[[:space:]]*newTag: \"$TAG\"$" "$FILE"; then
+            echo "::error::Could not set newTag in $FILE"
+            exit 1
+          fi
+
+          if git diff --quiet -- "$FILE"; then
+            echo "Staging already runs $TAG, nothing to commit."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$FILE"
+          git commit -m "ci: deploy $TAG to staging [skip ci]"
+
+          # main may have moved since the checkout (a merge during the build): rebase and retry.
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then
+              echo "Committed staging image tag $TAG; Argo CD will roll it out."
+              exit 0
+            fi
+            echo "Push rejected (attempt $attempt), rebasing on origin/main..."
+            git pull --rebase origin main
+          done
+          echo "::error::Could not push the staging deploy commit to main"
+          exit 1
