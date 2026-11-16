@@ -31,7 +31,7 @@ public class AdminLayoutShould : BunitContext
     {
         var cut = RenderLayout();
 
-        cut.FindAll(".admin-nav-title").Select(x => x.TextContent.Trim()).ShouldBe(["Reservations", "Accommodation", "Pricing", "Settings"]);
+        cut.FindAll(".admin-nav-title").Select(x => x.TextContent.Trim()).ShouldBe(["Reservations", "Accommodation", "Pricing", "Emails"]);
         cut.FindAll(".admin-sidebar nav a").Count.ShouldBe(11);
     }
 

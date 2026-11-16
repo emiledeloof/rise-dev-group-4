@@ -4,6 +4,20 @@ namespace Rise.Shared.Email;
 
 public static class EmailTemplateRequest
 {
+    public class GetByKey
+    {
+        public string Key { get; set; } = string.Empty;
+
+        public class Validator : AbstractValidator<GetByKey>
+        {
+            public Validator()
+            {
+                RuleFor(x => x.Key)
+                    .NotEmpty().WithMessage("Template key is required.");
+            }
+        }
+    }
+
     public class Edit
     {
         public int Id { get; set; }

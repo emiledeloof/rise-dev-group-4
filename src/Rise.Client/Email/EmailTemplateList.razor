@@ -3,8 +3,6 @@
 @attribute [Authorize(Roles = AppRoles.Administrator)]
 @using Rise.Shared.Email
 @using Rise.Shared.Identity
-@inject IEmailTemplateService TemplateService
-@inject NavigationManager Navigation
 
 <PageTitle>Email templates</PageTitle>
 
@@ -62,24 +60,3 @@
         </div>
     }
 </div>
-
-@code {
-    private IEnumerable<EmailTemplateSummaryDto>? _templates;
-    private bool _loading = true;
-    private string? _errorMessage;
-
-    protected override async Task OnInitializedAsync()
-    {
-        var result = await TemplateService.GetAllAsync();
-        if (result.IsSuccess)
-        {
-            _templates = result.Value;
-        }
-        else
-        {
-            _errorMessage = result.Errors?.FirstOrDefault() ?? "Failed to load email templates.";
-        }
-
-        _loading = false;
-    }
-}

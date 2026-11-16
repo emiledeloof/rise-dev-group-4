@@ -1,4 +1,4 @@
-@inherits LayoutComponentBase
+﻿@inherits LayoutComponentBase
 @inject NavigationManager Navigation
 <div class="admin-shell">
     <aside class="admin-sidebar">
@@ -45,11 +45,11 @@
                 <NavLink href="/admin/promotion-codes">Promotion codes</NavLink>
             }
 
-            <button type="button" class="admin-nav-title" aria-expanded="@(IsCollapsed("settings") ? "false" : "true")" @onclick='() => Toggle("settings")'>
-                Settings
+            <button type="button" class="admin-nav-title" aria-expanded="@(IsCollapsed("emails") ? "false" : "true")" @onclick='() => Toggle("emails")'>
+                Emails
                 <i class="fas fa-chevron-down admin-nav-chevron" aria-hidden="true"></i>
             </button>
-            @if (!IsCollapsed("settings"))
+            @if (!IsCollapsed("emails"))
             {
                 <NavLink href="/admin/email-templates">Email templates</NavLink>
             }

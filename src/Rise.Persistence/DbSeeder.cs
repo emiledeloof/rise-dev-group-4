@@ -291,36 +291,12 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         if (dbContext.EmailTemplates.Any())
             return;
 
-        const string defaultBody = @"<!DOCTYPE html>
-<html lang=""en"">
-<head><meta charset=""UTF-8""></head>
-<body style=""font-family: sans-serif; color: #333;"">
-  <h2 style=""color: #2c5f8a;"">Booking Confirmed – {BookingNumber}</h2>
-  <p>Dear {GuestName},</p>
-  <p>Thank you for your payment. Your reservation is confirmed. Here are your booking details:</p>
-
-  <table style=""border-collapse: collapse; margin-bottom: 1rem;"">
-    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Check-in</th><td style=""padding: 6px 0;"">{CheckIn}</td></tr>
-    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Check-out</th><td style=""padding: 6px 0;"">{CheckOut}</td></tr>
-    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Nights</th><td style=""padding: 6px 0;"">{Nights}</td></tr>
-    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Adults</th><td style=""padding: 6px 0;"">{Adults}</td></tr>
-    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Total Amount</th><td style=""padding: 6px 0;"">{TotalAmount}</td></tr>
-  </table>
-
-  <h3>Room Details</h3>
-  {RoomsTable}
-
-  <p style=""margin-top: 1.5rem;"">We look forward to welcoming you!</p>
-  <p>Kind regards,<br/><strong>The Rise Hotel Team</strong></p>
-</body>
-</html>";
-
         var confirmationTemplate = new Rise.Domain.Email.EmailTemplate(
-            "BookingConfirmation",
-            "Booking Confirmation",
-            "Booking Confirmation – {BookingNumber}",
-            defaultBody,
-            "Sent automatically to guests after their payment is confirmed.");
+            Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationKey,
+            Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationName,
+            Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationSubject,
+            Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationBody,
+            Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationDescription);
 
         dbContext.EmailTemplates.Add(confirmationTemplate);
         await dbContext.SaveChangesAsync();

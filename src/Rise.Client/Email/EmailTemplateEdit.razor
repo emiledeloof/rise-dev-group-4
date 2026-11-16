@@ -1,13 +1,12 @@
 @page "/admin/email-templates/{Key}/edit"
 @layout AdminLayout
 @attribute [Authorize(Roles = AppRoles.Administrator)]
+@using Rise.Client.Components
 @using Rise.Shared.Email
 @using Rise.Shared.Identity
-@inject IEmailTemplateService TemplateService
-@inject NavigationManager Navigation
-@inject IJSRuntime JS
 
 <PageTitle>Edit email template - @_template?.Name</PageTitle>
+<UnsavedChangesGuard @ref="_guard" IsDirty="IsDirty" />
 
 <div class="page email-template-edit-page">
     <div class="edit-header">
@@ -119,90 +118,3 @@
         </div>
     }
 </div>
-
-@code {
-    [Parameter]
-    public string Key { get; set; } = string.Empty;
-
-    private EmailTemplateDto? _template;
-    private EmailTemplateRequest.Edit _model = new();
-    private bool _loading = true;
-    private bool _saving;
-    private string? _loadError;
-    private string? _saveError;
-    private string? _successMessage;
-    private string? _copiedTag;
-
-    protected override async Task OnInitializedAsync()
-    {
-        await LoadTemplateAsync();
-    }
-
-    private async Task LoadTemplateAsync()
-    {
-        _loading = true;
-        _loadError = null;
-
-        var result = await TemplateService.GetByKeyAsync(Key);
-        if (result.IsSuccess && result.Value is not null)
-        {
-            _template = result.Value;
-            _model = new EmailTemplateRequest.Edit
-            {
-                Id = _template.Id,
-                Subject = _template.Subject,
-                Body = _template.Body
-            };
-        }
-        else
-        {
-            _loadError = result.Errors?.FirstOrDefault() ?? "Email template not found.";
-        }
-
-        _loading = false;
-    }
-
-    private async Task HandleSubmit()
-    {
-        _saving = true;
-        _saveError = null;
-        _successMessage = null;
-
-        var result = await TemplateService.EditAsync(_model);
-        if (result.IsSuccess)
-        {
-            _successMessage = "Email template saved successfully!";
-            if (_template is not null)
-            {
-                _template.Subject = _model.Subject;
-                _template.Body = _model.Body;
-            }
-        }
-        else
-        {
-            _saveError = result.Errors?.FirstOrDefault() ?? "Failed to save email template.";
-        }
-
-        _saving = false;
-    }
-
-    private async Task CopyTag(string tag)
-    {
-        _copiedTag = tag;
-        try
-        {
-            await JS.InvokeVoidAsync("navigator.clipboard.writeText", tag);
-        }
-        catch
-        {
-            // Fallback gracefully if clipboard API not permitted
-        }
-
-        _ = Task.Run(async () =>
-        {
-            await Task.Delay(2000);
-            _copiedTag = null;
-            await InvokeAsync(StateHasChanged);
-        });
-    }
-}

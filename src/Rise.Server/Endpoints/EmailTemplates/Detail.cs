@@ -3,7 +3,7 @@ using Rise.Shared.Identity;
 
 namespace Rise.Server.Endpoints.EmailTemplates;
 
-public class Detail(IEmailTemplateService templateService) : EndpointWithoutRequest<Result<EmailTemplateDto>>
+public class Detail(IEmailTemplateService templateService) : Endpoint<EmailTemplateRequest.GetByKey, Result<EmailTemplateDto>>
 {
     public override void Configure()
     {
@@ -11,9 +11,6 @@ public class Detail(IEmailTemplateService templateService) : EndpointWithoutRequ
         Roles(AppRoles.Administrator);
     }
 
-    public override Task<Result<EmailTemplateDto>> ExecuteAsync(CancellationToken ct)
-    {
-        var key = Route<string>("key") ?? string.Empty;
-        return templateService.GetByKeyAsync(key, ct);
-    }
+    public override Task<Result<EmailTemplateDto>> ExecuteAsync(EmailTemplateRequest.GetByKey req, CancellationToken ct)
+        => templateService.GetByKeyAsync(req.Key, ct);
 }
