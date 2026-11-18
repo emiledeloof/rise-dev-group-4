@@ -67,7 +67,7 @@ public class ConfirmationShould : BunitContext
     }
 
     [Fact]
-    public void LinkToTheGuestBookingPageByBookingNumber()
+    public void LinkToTheGuestBookingPageByAccessToken()
     {
         // arrange
         _bookingService.DetailAnswers.Enqueue(Result.Success(Booking(paid: true)));
@@ -76,7 +76,7 @@ public class ConfirmationShould : BunitContext
         var cut = RenderWith("cs_test_123");
 
         // assert
-        cut.WaitForAssertion(() => cut.Find("a[href='booking/details/20261012-SVM-000042']")
+        cut.WaitForAssertion(() => cut.Find("a[href='booking/details/0123456789abcdef0123456789abcdef']")
             .TextContent.ShouldContain("Manage your booking"));
     }
 
