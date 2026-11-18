@@ -120,6 +120,9 @@ try
     forwardedHeaders.KnownIPNetworks.Clear(); // trust any proxy, the container port is only reachable through it
     forwardedHeaders.KnownProxies.Clear();
     app.UseForwardedHeaders(forwardedHeaders);
+    // Tells browsers to use HTTPS only for this host; only sent on HTTPS requests (seen via X-Forwarded-Proto), never for localhost.
+    if (!app.Environment.IsDevelopment())
+        app.UseHsts();
     // The container only listens on HTTP (ASPNETCORE_HTTP_PORTS), HTTPS is handled by the reverse proxy.
     if (app.Configuration.GetValue("UseHttpsRedirection", true))
         app.UseHttpsRedirection();
