@@ -124,5 +124,20 @@ namespace Rise.Client.Identity
             await GetAuthenticationStateAsync();
             return authenticated;
         }
+
+        public async Task<Result> ChangePasswordAsync(AccountRequest.ChangePassword request)
+        {
+            try
+            {
+                var response = await httpClient.PostAsJsonAsync("/api/identity/accounts/change-password", request);
+                return (await response.Content.ReadFromJsonAsync<Result>())!;
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Could not change password.");
+            }
+
+            return Result.Error("Could not change the password, please try again.");
+        }
     }
 }
