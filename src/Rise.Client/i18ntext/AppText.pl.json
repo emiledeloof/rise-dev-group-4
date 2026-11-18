@@ -250,7 +250,7 @@
   "YourBooking": "Twoja rezerwacja",
   "ManageYourBooking": "Zarządzaj rezerwacją",
   "FindYourBooking": "Znajdź swoją rezerwację",
-  "FindYourBookingHint": "Wpisz adres e-mail podany przy rezerwacji, aby ją zobaczyć.",
+  "BookingLinkInvalid": "Ten link jest nieprawidłowy. Wpisz zamiast tego numer rezerwacji i adres e-mail podany przy rezerwacji.",
   "FindYourBookingByNumberHint": "Wpisz numer rezerwacji i adres e-mail podany przy rezerwacji, aby ją zobaczyć.",
   "FindBooking": "Znajdź rezerwację",
   "BookingNotFound": "Nie znaleźliśmy rezerwacji z tymi danymi. Sprawdź je i spróbuj ponownie.",

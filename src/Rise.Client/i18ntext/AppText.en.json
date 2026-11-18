@@ -259,7 +259,7 @@
   "YourBooking": "Your booking",
   "ManageYourBooking": "Manage your booking",
   "FindYourBooking": "Find your booking",
-  "FindYourBookingHint": "Enter the email address you booked with to see your booking.",
+  "BookingLinkInvalid": "This link is not valid. Enter your booking number and the email address you booked with instead.",
   "FindYourBookingByNumberHint": "Enter your booking number and the email address you booked with to see your booking.",
   "FindBooking": "Find booking",
   "BookingNotFound": "We could not find your booking with these details. Please check them and try again.",

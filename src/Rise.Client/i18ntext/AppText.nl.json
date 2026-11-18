@@ -250,7 +250,7 @@
   "YourBooking": "Uw boeking",
   "ManageYourBooking": "Beheer uw boeking",
   "FindYourBooking": "Vind uw boeking",
-  "FindYourBookingHint": "Vul het e-mailadres in waarmee u boekte om uw boeking te bekijken.",
+  "BookingLinkInvalid": "Deze link is niet geldig. Vul in plaats daarvan uw boekingsnummer en het e-mailadres in waarmee u boekte.",
   "FindYourBookingByNumberHint": "Vul uw boekingsnummer en het e-mailadres waarmee u boekte in om uw boeking te bekijken.",
   "FindBooking": "Boeking zoeken",
   "BookingNotFound": "We vonden geen boeking met deze gegevens. Controleer ze en probeer opnieuw.",

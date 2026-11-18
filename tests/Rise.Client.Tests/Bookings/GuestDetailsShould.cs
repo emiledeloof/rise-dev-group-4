@@ -37,9 +37,12 @@ public class GuestDetailsShould : BunitContext
         PaidAmount = 492m,
     };
 
+    private const string Token = "0123456789abcdef0123456789abcdef";
+
     private IRenderedComponent<GuestDetails> SubmitEmail(string email)
     {
-        var cut = Render<GuestDetails>(p => p.Add(x => x.BookingNumber, "20261012-SVM-000042"));
+        var cut = Render<GuestDetails>();
+        cut.Find("#guest-booking-number").Change("20261012-SVM-000042");
         cut.Find("#guest-booking-email").Change(email);
         cut.Find("form").Submit();
         return cut;
@@ -48,10 +51,43 @@ public class GuestDetailsShould : BunitContext
     [Fact]
     public void HideTheBookingUntilTheEmailIsEntered()
     {
-        var cut = Render<GuestDetails>(p => p.Add(x => x.BookingNumber, "20261012-SVM-000042"));
+        var cut = Render<GuestDetails>();
 
         cut.FindAll(".guest-booking-details").ShouldBeEmpty();
         _bookingService.GuestDetailRequests.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowTheBookingFromTheLinkWithoutAskingAnything()
+    {
+        _bookingService.GuestDetailAnswer = Result.Success(Booking());
+
+        var cut = Render<GuestDetails>(p => p.Add(x => x.Token, Token));
+
+        _bookingService.GuestDetailTokens.ShouldHaveSingleItem().ShouldBe(Token);
+        cut.WaitForElement(".guest-booking-details").TextContent.ShouldContain("20261012-SVM-000042");
+        cut.FindAll("form").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void LetTheGuestSearchWhenTheLinkIsNotValid()
+    {
+        var cut = Render<GuestDetails>(p => p.Add(x => x.Token, Token));
+
+        cut.WaitForElement(".guest-booking-hint").TextContent.ShouldContain("This link is not valid");
+        cut.Find("#guest-booking-number").ShouldNotBeNull();
+        cut.FindAll(".guest-booking-details").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowAnErrorWhenTheLinkCanNotBeLoaded()
+    {
+        _bookingService.GuestDetailAnswer = Result.Error();
+
+        var cut = Render<GuestDetails>(p => p.Add(x => x.Token, Token));
+
+        cut.WaitForElement(".guest-booking-error").TextContent.ShouldContain("could not load your booking");
+        cut.FindAll("form").ShouldBeEmpty();
     }
 
     [Fact]
@@ -90,14 +126,6 @@ public class GuestDetailsShould : BunitContext
         cut.Find(".guest-booking-total dd").TextContent.ShouldBe("€492.00");
         cut.Find(".guest-booking-payment").TextContent.Trim().ShouldBe("Paid · €492.00");
         cut.Find(".guest-booking-status").TextContent.ShouldBe("Confirmed");
-    }
-
-    [Fact]
-    public void NotAskForTheBookingNumberWhenItIsInTheUrl()
-    {
-        var cut = Render<GuestDetails>(p => p.Add(x => x.BookingNumber, "20261012-SVM-000042"));
-
-        cut.FindAll("#guest-booking-number").ShouldBeEmpty();
     }
 
     [Fact]

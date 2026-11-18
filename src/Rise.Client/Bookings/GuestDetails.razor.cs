@@ -6,25 +6,33 @@ using Rise.Shared.Bookings;
 namespace Rise.Client.Bookings;
 
 /// <summary>
-/// the guest opens their booking from the link in the confirmation, eg /booking/details/20261012-SVM-000042,
-/// or types the booking number on /booking/details
-/// the booking only shows after the guest entered the email address they booked with
+/// the guest opens their booking from the link in the confirmation, eg /booking/details/0123456789abcdef0123456789abcdef,
+/// the token in the link opens it directly
+/// without the link, on /booking/details, the guest types the booking number and the email address they booked with
 /// </summary>
 public partial class GuestDetails : LocalizedComponentBase
 {
     /// <summary>
-    /// from the url, null on /booking/details, then the guest types it
+    /// the access token from the link, null on /booking/details
     /// </summary>
-    [Parameter] public string? BookingNumber { get; set; }
+    [Parameter] public string? Token { get; set; }
 
     [Inject] public required IBookingService BookingService { get; set; }
 
     private readonly BookingRequest.GuestDetail _form = new();
 
-    // null until the guest entered the right email address
+    // null until the link or the search found the booking
     private BookingDto.GuestDetail? _booking;
 
     private bool _isLoading;
+
+    private bool _isLoadingLink;
+
+    // the token in the link matched no booking, eg copied wrong, then the guest can search instead
+    private bool _isLinkNotFound;
+
+    // the search form shows without a link or when the link found nothing
+    private bool ShowSearch => Token is null || _isLinkNotFound;
 
     // why the booking could not be shown, eg a wrong email address
     private string? _errorMessage;
@@ -38,8 +46,20 @@ public partial class GuestDetails : LocalizedComponentBase
 
     protected override Task OnInitializedAsync() => LoadTextAsync();
 
-    // the booking number from the link fills the form, the guest only types the email
-    protected override void OnParametersSet() => _form.BookingNumber = BookingNumber ?? _form.BookingNumber;
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Token is null)
+            return;
+
+        _isLoadingLink = true;
+        var result = await BookingService.GetGuestDetailByTokenAsync(new BookingRequest.GuestDetailByToken { Token = Token });
+        _isLoadingLink = false;
+
+        _booking = result.IsSuccess ? result.Value : null;
+        // a token that is too short is Invalid, the same for the guest as an unknown one
+        _isLinkNotFound = result.Status is ResultStatus.NotFound or ResultStatus.Invalid;
+        _errorMessage = result.IsSuccess || _isLinkNotFound ? null : Text["BookingLoadError"];
+    }
 
     private async Task FindBookingAsync()
     {
@@ -56,7 +76,7 @@ public partial class GuestDetails : LocalizedComponentBase
         }
 
         _booking = null;
-        // a wrong email address is a NotFound too, so nobody learns which booking ids exist
+        // a wrong email address is a NotFound too, so nobody learns which booking numbers exist
         _errorMessage = result.Status is ResultStatus.NotFound or ResultStatus.Invalid
             ? Text["BookingNotFound"]
             : Text["BookingLoadError"];

@@ -1,10 +1,10 @@
 ﻿@inherits LocalizedComponentBase
 @page "/booking/details"
-@page "/booking/details/{BookingNumber}"
+@page "/booking/details/{Token}"
 @using Rise.Client.Common
 @using Rise.Shared.Bookings
-@* booking detail for the guest, the email address unlocks it, styles in GuestDetails.razor.css *@
-@* without a booking number in the url the guest types it *@
+@* booking detail for the guest, styles in GuestDetails.razor.css *@
+@* the link from the confirmation carries a token that opens the booking, without it the guest types the booking number and email *@
 
 <PageTitle>@(_booking is null ? Text["Booking"] : $"{Text["Booking"]} {_booking.BookingNumber}")</PageTitle>
 
@@ -13,22 +13,25 @@
     <h1 class="guest-booking-title">@Text["ManageYourBooking"]</h1>
 
     <div class="guest-booking-layout">
+        @if (_isLoadingLink)
+        {
+            <p class="guest-booking-muted">@Text["LoadingBooking"]</p>
+        }
+        else if (ShowSearch)
+        {
         <section class="box guest-booking-card" aria-labelledby="guest-booking-find-title">
             <h2 id="guest-booking-find-title" class="guest-booking-card-title">@Text["FindYourBooking"]</h2>
-            <p class="guest-booking-muted">@(BookingNumber is null ? Text["FindYourBookingByNumberHint"] : Text["FindYourBookingHint"])</p>
+            <p class="guest-booking-muted guest-booking-hint">@(Token is null ? Text["FindYourBookingByNumberHint"] : Text["BookingLinkInvalid"])</p>
 
             <EditForm Model="_form" OnValidSubmit="FindBookingAsync">
                 <FluentValidationValidator />
-                @if (BookingNumber is null)
-                {
-                    <div class="field">
-                        <label class="label" for="guest-booking-number">@Text["BookingId"]</label>
-                        <div class="control">
-                            <InputText @bind-Value="_form.BookingNumber" id="guest-booking-number" class="input" placeholder="20261012-SVM-000042" />
-                        </div>
-                        <ValidationMessage For="() => _form.BookingNumber" class="help is-danger" />
+                <div class="field">
+                    <label class="label" for="guest-booking-number">@Text["BookingId"]</label>
+                    <div class="control">
+                        <InputText @bind-Value="_form.BookingNumber" id="guest-booking-number" class="input" placeholder="20261012-SVM-000042" />
                     </div>
-                }
+                    <ValidationMessage For="() => _form.BookingNumber" class="help is-danger" />
+                </div>
                 <div class="field">
                     <label class="label" for="guest-booking-email">@Text["EmailAddress"]</label>
                     <div class="control">
@@ -45,6 +48,11 @@
                 <Button Type="submit" IsFullWidth="true" IsLoading="_isLoading">@Text["FindBooking"]</Button>
             </EditForm>
         </section>
+        }
+        else if (_errorMessage is not null)
+        {
+            <p class="notification is-danger guest-booking-error" role="alert">@_errorMessage</p>
+        }
 
         @if (_booking is not null)
         {

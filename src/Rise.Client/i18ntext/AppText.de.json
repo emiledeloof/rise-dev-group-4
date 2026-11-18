@@ -250,7 +250,7 @@
   "YourBooking": "Ihre Buchung",
   "ManageYourBooking": "Ihre Buchung verwalten",
   "FindYourBooking": "Ihre Buchung finden",
-  "FindYourBookingHint": "Geben Sie die E-Mail-Adresse ein, mit der Sie gebucht haben, um Ihre Buchung zu sehen.",
+  "BookingLinkInvalid": "Dieser Link ist ungültig. Geben Sie stattdessen Ihre Buchungsnummer und die E-Mail-Adresse ein, mit der Sie gebucht haben.",
   "FindYourBookingByNumberHint": "Geben Sie Ihre Buchungsnummer und die E-Mail-Adresse ein, mit der Sie gebucht haben, um Ihre Buchung zu sehen.",
   "FindBooking": "Buchung finden",
   "BookingNotFound": "Wir konnten Ihre Buchung mit diesen Angaben nicht finden. Bitte prüfen Sie sie und versuchen Sie es erneut.",
