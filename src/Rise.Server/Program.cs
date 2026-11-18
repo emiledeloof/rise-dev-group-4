@@ -40,7 +40,12 @@ try
                     new LokiLabel { Key = "env", Value = builder.Environment.EnvironmentName }]);
             }
         })
-        .AddIdentity<IdentityUser, IdentityRole>()
+        .AddIdentity<IdentityUser, IdentityRole>(o =>
+        {
+            o.Password.RequiredLength = 12;
+            o.Password.RequireDigit = true;
+            o.Password.RequireNonAlphanumeric = true;
+        })
         .AddEntityFrameworkStores<ApplicationDbContext>()
         .Services.AddDbContext<ApplicationDbContext>(o =>
         {

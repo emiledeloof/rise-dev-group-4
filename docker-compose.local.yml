@@ -37,7 +37,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__DatabaseConnection: Host=db;Port=5432;Database=${POSTGRES_DB:-rise};Username=${POSTGRES_USER:-rise};Password=${POSTGRES_PASSWORD}
       Database__MigrateOnStartup: "true"
-      Database__Seed: ${APP_SEED:-true} # test data incl. the seeded users (password A1b2C3!)
+      Database__Seed: ${APP_SEED:-true} # test data incl. the seeded users (password Rise-Admin-2026!)
       Stripe__SecretKey: ${STRIPE_SECRET_KEY:-sk_test_not_configured} # required at startup, payments only work with a real test key
       Stripe__WebhookSecret: ${STRIPE_WEBHOOK_SECRET:-}
       Stripe__SuccessUrl: ${STRIPE_SUCCESS_URL:-http://localhost:${APP_PORT:-8080}/booking/confirmation?session_id={CHECKOUT_SESSION_ID}}

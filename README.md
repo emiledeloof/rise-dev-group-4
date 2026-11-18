@@ -32,7 +32,7 @@ dotnet run --project src/Rise.Server    # the app, wait for "Now listening on: h
 | URL | What it is |
 | --- | --- |
 | https://localhost:5001 | The website |
-| https://localhost:5001/login | Log in as `admin@example.com` / `A1b2C3!` |
+| https://localhost:5001/login | Log in as `admin@example.com` / `Rise-Admin-2026!` |
 | https://localhost:5001/admin | Admin area (after logging in) |
 | https://localhost:5001/swagger | API documentation |
 
@@ -262,7 +262,7 @@ Wait for `Now listening on: https://localhost:5001`. The server reads User Secre
 2. On the Stripe page, pay with card `4242 4242 4242 4242`, any future date, any CVC and any name. Other test cards (declined, 3D Secure, …) are listed in the [Stripe docs](https://docs.stripe.com/testing).
 3. You land on `/booking/confirmation?session_id=cs_test_...`. The page shows "We're confirming your payment…" for a moment, then **Confirmed**.
 4. Window 1 shows `--> checkout.session.completed` followed by `<-- [200] POST https://localhost:5001/api/payments/stripe-webhook`.
-5. Optional: log in as `admin@example.com` / `A1b2C3!` and open `/admin/invoice-list`. The booking shows **Paid**, via Stripe, with "Visa •••• 4242 · Stripe receipt ↗".
+5. Optional: log in as `admin@example.com` / `Rise-Admin-2026!` and open `/admin/invoice-list`. The booking shows **Paid**, via Stripe, with "Visa •••• 4242 · Stripe receipt ↗".
 
 **Cancel flow:** click the back arrow on the Stripe page. You land on `/payment/cancel`, and the booking stays unpaid.
 
@@ -375,7 +375,7 @@ Guests don't need an account. Administrators log in at `/login` and find the adm
 You can log in as the seeded administrator with the password:
 
 ```text
-A1b2C3!
+Rise-Admin-2026!
 ```
 
 ### Users

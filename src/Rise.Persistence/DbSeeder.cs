@@ -16,7 +16,7 @@ namespace Rise.Persistence;
 /// <param name="userManager"></param>
 public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> roleManager, UserManager<IdentityUser> userManager)
 {
-    const string PasswordDefault = "A1b2C3!";
+    const string PasswordDefault = "Rise-Admin-2026!";
     public async Task SeedAsync()
     {
         await RolesAsync();
@@ -49,7 +49,9 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
             Email = "admin@example.com",
             EmailConfirmed = true,
         };
-        await userManager.CreateAsync(admin, PasswordDefault);
+        var result = await userManager.CreateAsync(admin, PasswordDefault);
+        if (!result.Succeeded)
+            throw new InvalidOperationException(string.Join(", ", result.Errors.Select(e => e.Description)));
 
         await userManager.AddToRoleAsync(admin, "Administrator");
         await dbContext.SaveChangesAsync();
