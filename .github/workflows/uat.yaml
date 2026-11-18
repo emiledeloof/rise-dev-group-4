@@ -138,53 +138,6 @@ jobs:
           git push origin HEAD:release
           echo "Committed production image tag $TAG; Argo CD will roll it out."
 
-  # Docker deployment on the prod VM. Kept while production runs on both the VM and
-  # Kubernetes; remove this job (and the prod-server runner) after the cutover.
-  deploy:
-    name: Deploy to Production
-    needs: [promote, backup]
-    runs-on: [self-hosted, prod-server]
-    if: startsWith(github.ref, 'refs/tags/v')
-
-    steps:
-      - name: Log in to Docker Hub
-        uses: docker/login-action@v4
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_PROD_TOKEN }}
-
-      - name: Deploy container
-        env:
-          TAG: ${{ needs.promote.outputs.image_tag }}
-        run: |
-          echo "Pulling image: $IMAGE_NAME:$TAG"
-          docker pull "$IMAGE_NAME:$TAG"
-
-          if docker ps -a --format '{{.Names}}' | grep -Eq "^${CONTAINER_NAME}\$"; then
-            echo "Stopping and removing existing container..."
-            docker stop "$CONTAINER_NAME"
-            docker rm "$CONTAINER_NAME"
-          fi
-
-          echo "Starting container: $CONTAINER_NAME"
-          docker volume create rise-logs
-          docker run -d --name "$CONTAINER_NAME" \
-            --restart unless-stopped \
-            --env-file /opt/rise/.env \
-            -p 80:8080 \
-            -v rise-logs:/app/Logs \
-            "$IMAGE_NAME:$TAG"
-
-          sleep 3
-          if docker ps --filter "name=^/${CONTAINER_NAME}$" --filter "status=running" | grep -q "$CONTAINER_NAME"; then
-            echo "Deployment succeeded."
-            docker image prune -f
-          else
-            echo "Deployment failed! Outputting logs:"
-            docker logs "$CONTAINER_NAME"
-            exit 1
-          fi
-
   notify:
     name: Notify team
     needs: [promote, backup, update-manifest, deploy]
