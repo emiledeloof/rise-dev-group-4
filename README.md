@@ -184,6 +184,7 @@ Outside Development, the database is only migrated or seeded when these settings
 | `ConnectionStrings__DatabaseConnection` | PostgreSQL connection string (required) |
 | `Database__MigrateOnStartup` | Apply EF migrations on startup (without deleting the database) |
 | `Database__Seed` | Run `DbSeeder` after migrating |
+| `Database__Admin__Email`, `Database__Admin__Password` | Login of the seeded admin, required when seeding (only `appsettings.Development.json` sets them) |
 | `Stripe__SecretKey`, `Stripe__WebhookSecret`, `Stripe__SuccessUrl`, `Stripe__CancelUrl`, `Stripe__Currency` | Stripe settings |
 | `UseHttpsRedirection` | `false` in the image, TLS is terminated by a reverse proxy |
 | `Loki__Url` | Optional Grafana Loki URL. When empty, logs only go to the console and files |
@@ -372,7 +373,7 @@ User accounts are hosted and maintained in the application's own database withou
 
 Guests don't need an account. Administrators log in at `/login` and find the admin pages under `/admin`.
 
-You can log in as the seeded administrator with the password:
+In Development you can log in as the seeded administrator (set in `appsettings.Development.json`, `Database:Admin:*`) with the password:
 
 ```text
 Rise-Admin-2026!
