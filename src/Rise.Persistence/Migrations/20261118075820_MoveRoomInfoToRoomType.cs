@@ -6,7 +6,11 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 namespace Rise.Persistence.Migrations
 {
-    /// <summary>moves the description, capacity, size, view, policies and photos from the room to its room type</summary>
+    /// <summary>
+    /// moves the description, capacity, size, view, policies and photos from the room to its room type,
+    /// numbers the photos of each type in the gallery, links each rate to the type of its room instead of the room
+    /// and drops the room name now shown from the type
+    /// </summary>
     // ! the new columns are filled before the old ones are dropped, so no data is lost
     public partial class MoveRoomInfoToRoomType : Migration
     {
@@ -57,6 +61,7 @@ namespace Rise.Persistence.Migrations
                         .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
                     RoomTypeId = table.Column<int>(type: "integer", nullable: false),
                     Url = table.Column<string>(type: "character varying(4000)", maxLength: 4000, nullable: false),
+                    Position = table.Column<int>(type: "integer", nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false, defaultValueSql: "CURRENT_TIMESTAMP"),
                     UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false, defaultValueSql: "CURRENT_TIMESTAMP"),
                     IsDeleted = table.Column<bool>(type: "boolean", nullable: false, defaultValue: false)
@@ -91,18 +96,55 @@ namespace Rise.Persistence.Migrations
                 WHERE r."RoomTypeId" = t."Id";
                 """);
 
-            // ordered by the old id, so the photos keep their display order
+            // ! the old order was the photo id, so the photos of each type are numbered from 0 in that order
             migrationBuilder.Sql($"""
-                INSERT INTO "RoomTypePhoto" ("RoomTypeId", "Url", "CreatedAt", "UpdatedAt", "IsDeleted")
-                SELECT r."RoomTypeId", p."Url", p."CreatedAt", p."UpdatedAt", p."IsDeleted"
+                INSERT INTO "RoomTypePhoto" ("RoomTypeId", "Url", "Position", "CreatedAt", "UpdatedAt", "IsDeleted")
+                SELECT r."RoomTypeId", p."Url",
+                       ROW_NUMBER() OVER (PARTITION BY r."RoomTypeId" ORDER BY p."Id") - 1,
+                       p."CreatedAt", p."UpdatedAt", p."IsDeleted"
                 FROM "RoomPhoto" AS p
                 JOIN ({FirstRoomPerType}) AS r ON r."Id" = p."RoomId"
                 ORDER BY p."Id";
                 """);
 
+            // ---------- rates point to the room type ----------
+            migrationBuilder.DropForeignKey(
+                name: "FK_Rate_Room_RoomId",
+                table: "Rate");
+
+            migrationBuilder.RenameColumn(
+                name: "RoomId",
+                table: "Rate",
+                newName: "RoomTypeId");
+
+            migrationBuilder.RenameIndex(
+                name: "IX_Rate_RoomId",
+                table: "Rate",
+                newName: "IX_Rate_RoomTypeId");
+
+            // ! the renamed column still holds the room id, it becomes the id of the type of that room before the foreign key checks it
+            migrationBuilder.Sql("""
+                UPDATE "Rate" AS rate
+                SET "RoomTypeId" = room."RoomTypeId"
+                FROM "Room" AS room
+                WHERE room."Id" = rate."RoomTypeId";
+                """);
+
+            migrationBuilder.AddForeignKey(
+                name: "FK_Rate_RoomType_RoomTypeId",
+                table: "Rate",
+                column: "RoomTypeId",
+                principalTable: "RoomType",
+                principalColumn: "Id",
+                onDelete: ReferentialAction.Restrict);
+
             // ---------- old room columns and table ----------
             migrationBuilder.DropTable(
                 name: "RoomPhoto");
+
+            migrationBuilder.DropIndex(
+                name: "IX_Room_Name",
+                table: "Room");
 
             migrationBuilder.DropColumn(
                 name: "Description",
@@ -110,6 +152,10 @@ namespace Rise.Persistence.Migrations
 
             migrationBuilder.DropColumn(
                 name: "MaxGuests",
+                table: "Room");
+
+            migrationBuilder.DropColumn(
+                name: "Name",
                 table: "Room");
 
             migrationBuilder.DropColumn(
@@ -142,6 +188,14 @@ namespace Rise.Persistence.Migrations
                 type: "integer",
                 nullable: false,
                 defaultValue: 2);
+
+            migrationBuilder.AddColumn<string>(
+                name: "Name",
+                table: "Room",
+                type: "character varying(250)",
+                maxLength: 250,
+                nullable: false,
+                defaultValue: "");
 
             migrationBuilder.AddColumn<string>(
                 name: "Policies",
@@ -192,24 +246,66 @@ namespace Rise.Persistence.Migrations
                 column: "RoomId");
 
             // ---------- copy the type values back to every room of the type ----------
+            // the room gets the name of its type back, like the seeded rooms had
             migrationBuilder.Sql("""
                 UPDATE "Room" AS r
                 SET "MaxGuests" = t."MaxGuests",
                     "SizeInSquareMeters" = t."SizeInSquareMeters",
                     "View" = t."View",
                     "Policies" = t."Policies",
-                    "Description" = t."Description"
+                    "Description" = t."Description",
+                    "Name" = t."Name"
                 FROM "RoomType" AS t
                 WHERE r."RoomTypeId" = t."Id";
                 """);
 
+            migrationBuilder.CreateIndex(
+                name: "IX_Room_Name",
+                table: "Room",
+                column: "Name");
+
+            // the photos keep their gallery order
             migrationBuilder.Sql("""
                 INSERT INTO "RoomPhoto" ("RoomId", "Url", "CreatedAt", "UpdatedAt", "IsDeleted")
                 SELECT r."Id", p."Url", p."CreatedAt", p."UpdatedAt", p."IsDeleted"
                 FROM "RoomTypePhoto" AS p
                 JOIN "Room" AS r ON r."RoomTypeId" = p."RoomTypeId"
-                ORDER BY r."Id", p."Id";
+                ORDER BY r."Id", p."Position", p."Id";
                 """);
+
+            // ---------- rates point to a room again ----------
+            migrationBuilder.DropForeignKey(
+                name: "FK_Rate_RoomType_RoomTypeId",
+                table: "Rate");
+
+            migrationBuilder.RenameColumn(
+                name: "RoomTypeId",
+                table: "Rate",
+                newName: "RoomId");
+
+            migrationBuilder.RenameIndex(
+                name: "IX_Rate_RoomTypeId",
+                table: "Rate",
+                newName: "IX_Rate_RoomId");
+
+            // the column holds a type id again, each rate goes back to the first room of its type
+            migrationBuilder.Sql("""
+                UPDATE "Rate" AS rate
+                SET "RoomId" = (
+                    SELECT room."Id" FROM "Room" AS room
+                    WHERE room."RoomTypeId" = rate."RoomId"
+                    ORDER BY room."IsDeleted", room."Id"
+                    LIMIT 1)
+                WHERE EXISTS (SELECT 1 FROM "Room" AS room WHERE room."RoomTypeId" = rate."RoomId");
+                """);
+
+            migrationBuilder.AddForeignKey(
+                name: "FK_Rate_Room_RoomId",
+                table: "Rate",
+                column: "RoomId",
+                principalTable: "Room",
+                principalColumn: "Id",
+                onDelete: ReferentialAction.Restrict);
 
             // ---------- new room type columns and table ----------
             migrationBuilder.DropTable(

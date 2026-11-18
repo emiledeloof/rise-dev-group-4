@@ -12,7 +12,7 @@ using Rise.Persistence;
 namespace Rise.Persistence.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261113081317_MoveRoomInfoToRoomType")]
+    [Migration("20261118075820_MoveRoomInfoToRoomType")]
     partial class MoveRoomInfoToRoomType
     {
         /// <inheritdoc />
@@ -846,7 +846,7 @@ namespace Rise.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
-                    b.Property<int>("RoomId")
+                    b.Property<int>("RoomTypeId")
                         .HasColumnType("integer");
 
                     b.Property<DateOnly?>("StartDate")
@@ -861,7 +861,7 @@ namespace Rise.Persistence.Migrations
 
                     b.HasIndex("Name");
 
-                    b.HasIndex("RoomId");
+                    b.HasIndex("RoomTypeId");
 
                     b.ToTable("Rate", (string)null);
                 });
@@ -884,11 +884,6 @@ namespace Rise.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
 
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(250)
-                        .HasColumnType("character varying(250)");
-
                     b.Property<string>("RoomNumber")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -903,8 +898,6 @@ namespace Rise.Persistence.Migrations
                         .HasDefaultValueSql("CURRENT_TIMESTAMP");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("Name");
 
                     b.HasIndex("RoomNumber")
                         .IsUnique()
@@ -1029,6 +1022,9 @@ namespace Rise.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
 
                     b.Property<int>("RoomTypeId")
                         .HasColumnType("integer");
@@ -1303,13 +1299,13 @@ namespace Rise.Persistence.Migrations
 
             modelBuilder.Entity("Rise.Domain.Rooms.Rate", b =>
                 {
-                    b.HasOne("Rise.Domain.Rooms.Room", "Room")
+                    b.HasOne("Rise.Domain.Rooms.RoomType", "RoomType")
                         .WithMany("Rates")
-                        .HasForeignKey("RoomId")
+                        .HasForeignKey("RoomTypeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.Navigation("Room");
+                    b.Navigation("RoomType");
                 });
 
             modelBuilder.Entity("Rise.Domain.Rooms.Room", b =>
@@ -1404,13 +1400,13 @@ namespace Rise.Persistence.Migrations
             modelBuilder.Entity("Rise.Domain.Rooms.Room", b =>
                 {
                     b.Navigation("Closures");
-
-                    b.Navigation("Rates");
                 });
 
             modelBuilder.Entity("Rise.Domain.Rooms.RoomType", b =>
                 {
                     b.Navigation("Photos");
+
+                    b.Navigation("Rates");
                 });
 #pragma warning restore 612, 618
         }
