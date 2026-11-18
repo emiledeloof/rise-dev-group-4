@@ -14,6 +14,8 @@ public partial class PromotionCodes : ComponentBase
     private string? _errorMessage;
     private string? _successMessage;
     private bool _isSaving;
+    private readonly HashSet<int> _pendingStatusChanges = [];
+    private int _switchVersion;
 
     protected override async Task OnInitializedAsync()
     {
@@ -123,6 +125,58 @@ public partial class PromotionCodes : ComponentBase
         finally
         {
             _isSaving = false;
+        }
+    }
+
+    private bool IsSwitchDisabled(int id)
+        => _pendingStatusChanges.Contains(id) || (_formModel is PromotionCodeRequest.Edit edit && edit.Id == id);
+
+    private async Task SetPromotionCodeActiveAsync(PromotionCodeDto.Index promo, ChangeEventArgs args)
+    {
+        var targetActive = args.Value is bool b && b;
+        if (promo.IsActive == targetActive)
+            return;
+
+        if (!_pendingStatusChanges.Add(promo.Id))
+            return;
+
+        _errorMessage = null;
+
+        try
+        {
+            var result = targetActive
+                ? await PromotionCodeService.ActivateAsync(promo.Id)
+                : await PromotionCodeService.DeactivateAsync(promo.Id);
+
+            if (!result.IsSuccess)
+            {
+                _switchVersion++;
+                var error = result.Errors.FirstOrDefault() ?? "The promotion code status could not be changed.";
+                _loadErrorMessage = error;
+                _successMessage = null;
+                return;
+            }
+
+            promo.IsActive = targetActive;
+            if (_formModel is PromotionCodeRequest.Edit edit && edit.Id == promo.Id)
+            {
+                edit.IsActive = targetActive;
+            }
+
+            _loadErrorMessage = null;
+            _successMessage = targetActive
+                ? $"Promotion code '{promo.Code}' activated."
+                : $"Promotion code '{promo.Code}' deactivated.";
+        }
+        catch (Exception)
+        {
+            _switchVersion++;
+            _loadErrorMessage = "An unexpected error occurred while updating the promotion code.";
+            _successMessage = null;
+        }
+        finally
+        {
+            _pendingStatusChanges.Remove(promo.Id);
         }
     }
 }
