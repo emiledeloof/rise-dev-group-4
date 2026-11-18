@@ -1298,6 +1298,41 @@ public class BookingServiceShould
     }
 
     [Fact]
+    public async Task FindTheBookingOfTheGuestByAccessToken()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(FindTheBookingOfTheGuestByAccessToken));
+        var token = dbContext.Bookings.Single().AccessToken;
+
+        // act, copied by hand in upper case
+        var result = await CreateService(dbContext).GetGuestDetailByTokenAsync(new BookingRequest.GuestDetailByToken
+        {
+            Token = token.ToUpperInvariant(),
+        });
+
+        // assert
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.BookingNumber.ShouldBe("20261001-SVM-000001");
+        result.Value.Rooms.ShouldHaveSingleItem().RoomName.ShouldBe("Double Room");
+    }
+
+    [Fact]
+    public async Task NotShowABookingForAnUnknownAccessToken()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(NotShowABookingForAnUnknownAccessToken));
+
+        // act
+        var result = await CreateService(dbContext).GetGuestDetailByTokenAsync(new BookingRequest.GuestDetailByToken
+        {
+            Token = "0123456789abcdef0123456789abcdef",
+        });
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.NotFound);
+    }
+
+    [Fact]
     public async Task NotShowTheBookingForAnotherEmail()
     {
         // arrange

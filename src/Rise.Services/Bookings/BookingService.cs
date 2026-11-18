@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Linq.Expressions;
 using System.Security.Cryptography;
 using Microsoft.Extensions.Configuration;
 using Microsoft.EntityFrameworkCore;
@@ -328,6 +329,22 @@ public sealed class BookingService(
         var email = request.Email.Trim().ToLowerInvariant();
         var bookingNumber = request.BookingNumber.Trim().ToUpperInvariant();
 
+        return await FindGuestDetailAsync(x => x.BookingNumber == bookingNumber && x.Guest.Email.ToLower() == email, ctx);
+    }
+
+    /// <summary>
+    /// Loads the booking for the guest who opened the link from the confirmation, the token alone is enough.
+    /// </summary>
+    public async Task<Result<BookingDto.GuestDetail>> GetGuestDetailByTokenAsync(BookingRequest.GuestDetailByToken request, CancellationToken ctx = default)
+    {
+        // the domain makes lowercase hex, a guest who copies the link by hand may change the case
+        var token = request.Token.Trim().ToLowerInvariant();
+
+        return await FindGuestDetailAsync(x => x.AccessToken == token, ctx);
+    }
+
+    private async Task<Result<BookingDto.GuestDetail>> FindGuestDetailAsync(Expression<Func<Booking, bool>> filter, CancellationToken ctx)
+    {
         var booking = await dbContext.Bookings
             .AsNoTracking()
             .AsSplitQuery()
@@ -336,9 +353,8 @@ public sealed class BookingService(
                 .ThenInclude(x => x.Room)
             .Include(x => x.Payments)
             .Include(x => x.BillLines)
-            .SingleOrDefaultAsync(
-                x => !x.IsDeleted && x.BookingNumber == bookingNumber && x.Guest.Email.ToLower() == email,
-                ctx);
+            .Where(x => !x.IsDeleted)
+            .SingleOrDefaultAsync(filter, ctx);
         if (booking is null)
         {
             return Result.NotFound();
@@ -746,6 +762,7 @@ public sealed class BookingService(
         {
             Id = booking.Id,
             BookingNumber = booking.BookingNumber,
+            AccessToken = booking.AccessToken,
             CheckIn = booking.CheckIn,
             CheckOut = booking.CheckOut,
             Guest = new BookingDto.GuestDto

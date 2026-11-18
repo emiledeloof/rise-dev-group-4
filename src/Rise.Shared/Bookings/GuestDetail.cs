@@ -3,8 +3,8 @@ namespace Rise.Shared.Bookings;
 public static partial class BookingRequest
 {
     /// <summary>
-    /// A guest looks up their booking by its booking number, the email address of the booking proves it is theirs.
-    /// The number comes from the link in the confirmation, /booking/details/{BookingNumber}, or the guest types it on /booking/details.
+    /// A guest without the link looks up their booking on /booking/details by its booking number,
+    /// the email address of the booking proves it is theirs.
     /// </summary>
     public sealed class GuestDetail
     {
@@ -32,6 +32,25 @@ public static partial class BookingRequest
                     .EmailAddress()
                     .WithMessage("Please enter a valid email address.")
                     .MaximumLength(250);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The guest opens the link from the confirmation, /booking/details/{Token}, the token alone shows the booking.
+    /// </summary>
+    public sealed class GuestDetailByToken
+    {
+        /// <summary>
+        /// 32 hex chars, sent in the body so it doesn't end up in the server logs.
+        /// </summary>
+        public string Token { get; set; } = string.Empty;
+
+        public class Validator : AbstractValidator<GuestDetailByToken>
+        {
+            public Validator()
+            {
+                RuleFor(x => x.Token).NotEmpty().Length(32);
             }
         }
     }

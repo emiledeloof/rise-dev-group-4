@@ -60,6 +60,11 @@ public static class BookingDto
     {
         public required int Id { get; set; }
         public required string BookingNumber { get; set; }
+
+        /// <summary>
+        /// For the link to the guest booking page, /booking/details/{AccessToken}.
+        /// </summary>
+        public required string AccessToken { get; set; }
         public required DateOnly CheckIn { get; set; }
         public required DateOnly CheckOut { get; set; }
 

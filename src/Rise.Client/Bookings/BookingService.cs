@@ -31,6 +31,16 @@ public class BookingService(HttpClient httpClient) : IBookingService
         return await ReadCommandResultAsync<BookingDto.GuestDetail>(response, ctx);
     }
 
+    public async Task<Result<BookingDto.GuestDetail>> GetGuestDetailByTokenAsync(
+        BookingRequest.GuestDetailByToken request,
+        CancellationToken ctx = default)
+    {
+        // POST so the token stays out of the server logs
+        var response = await httpClient.PostAsJsonAsync("/api/bookings/guest-detail/by-token", request, ctx);
+
+        return await ReadCommandResultAsync<BookingDto.GuestDetail>(response, ctx);
+    }
+
     public async Task<Result<BookingDto.Detail>> GetDetailByCheckoutSessionAsync(
         string checkoutSessionId,
         CancellationToken cancellationToken = default)
