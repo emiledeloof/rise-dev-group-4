@@ -10,6 +10,7 @@ public partial class ChangePassword
     private AccountRequest.ChangePassword Model = new();
     private string? _typed;
     private bool _busy;
+    private bool _show;
     private bool _success;
     private IEnumerable<string> _errors = [];
 
