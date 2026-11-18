@@ -78,7 +78,7 @@ The Blazor client and the API are served from the same origin, so every legitima
 
 ### Passwords and brute force
 
-Identity stores passwords as salted hashes (PBKDF2), never in plain text. Login uses `lockoutOnFailure: true`. After 5 failed attempts the account is locked for 5 minutes, which makes guessing the password impractical.
+Identity stores passwords as salted hashes, never in plain text. The hash is in `AspNetUsers.PasswordHash` and uses PBKDF2 with HMAC-SHA512 and 100,000 iterations. Every password gets its own random salt, which is stored in the same value, so equal passwords get different hashes. We do not use a pepper. Login uses `lockoutOnFailure: true`. After 5 failed attempts the account is locked for 5 minutes, which makes guessing the password impractical.
 
 ### Authorization is checked on the server
 
