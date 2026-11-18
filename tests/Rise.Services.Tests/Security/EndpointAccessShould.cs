@@ -85,6 +85,7 @@ public class EndpointAccessShould
             ["checkout session create"] = Configured<BookingsEndpoints.CreateCheckoutSession>(Substitute.For<IBookingService>()),
             ["booking after payment"] = Configured<BookingsEndpoints.DetailByCheckoutSession>(Substitute.For<IBookingService>()),
             ["booking of a guest"] = Configured<BookingsEndpoints.GuestDetail>(Substitute.For<IBookingService>()),
+            ["booking of a guest by link"] = Configured<BookingsEndpoints.GuestDetailByToken>(Substitute.For<IBookingService>()),
         };
 
         foreach (var (name, definition) in publicEndpoints)
