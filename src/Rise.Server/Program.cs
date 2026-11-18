@@ -78,6 +78,16 @@ try
             };
         });
 
+    // Auth cookie: made explicit instead of relying on the Identity defaults (SameSite=Lax, 14 days, SameAsRequest).
+    builder.Services.ConfigureApplicationCookie(o =>
+    {
+        o.Cookie.HttpOnly = true; // not readable from JavaScript
+        o.Cookie.SecurePolicy = CookieSecurePolicy.Always; // only sent over HTTPS, even if the proxy drops X-Forwarded-Proto
+        o.Cookie.SameSite = SameSiteMode.Strict; // client and API share one origin; defence-in-depth, Lax already blocks cross-site POST
+        o.ExpireTimeSpan = TimeSpan.FromHours(8); // idle timeout, renewed on activity
+        o.SlidingExpiration = true;
+    });
+
     var app = builder.Build();
     // apply Database migraticons on startup, not so wise in production (Use Generated SQL Scripts) 
     // See: https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/applying?tabs=dotnet-core-cli
