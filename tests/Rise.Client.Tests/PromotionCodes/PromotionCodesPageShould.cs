@@ -451,4 +451,47 @@ public class PromotionCodesPageShould : BunitContext
         editCheckbox.GetAttribute("type").ShouldBe("checkbox");
         editCheckbox.HasAttribute("role").ShouldBeFalse();
     }
+
+    [Fact]
+    public void DisableSwitchWhileRowIsBeingEditedAndSyncFormWhenToggled()
+    {
+        var promo = new PromotionCodeDto.Index
+        {
+            Id = 1,
+            Code = "SUMMER26",
+            DiscountType = PromotionCodeDiscountType.Percentage,
+            Value = 20m,
+            ValidFrom = new DateOnly(2026, 6, 1),
+            ValidTo = new DateOnly(2026, 8, 31),
+            AppliesTo = PromotionCodeAppliesTo.AllRates,
+            IsActive = true
+        };
+
+        _promotionCodeService.GetIndexAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Result<PromotionCodeResponse.Index>.Success(new PromotionCodeResponse.Index
+            {
+                PromotionCodes = [promo]
+            })));
+
+        _promotionCodeService.DeactivateAsync(1, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Result.Success()));
+
+        var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
+
+        // Open edit form
+        cut.Find(".promotion-code-edit-btn").Click();
+
+        // Switch is disabled while row is being edited
+        var switchInput = cut.Find(".promotion-code-switch input");
+        switchInput.HasAttribute("disabled").ShouldBeTrue();
+
+        // Checkbox in form starts checked
+        var formCheckbox = cut.Find(".promotion-code-form #promotion-code-active");
+        formCheckbox.HasAttribute("checked").ShouldBeTrue();
+
+        // Toggling switch syncs _formModel.IsActive
+        switchInput.Change(false);
+        formCheckbox = cut.Find(".promotion-code-form #promotion-code-active");
+        formCheckbox.HasAttribute("checked").ShouldBeFalse();
+    }
 }

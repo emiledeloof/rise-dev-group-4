@@ -45,7 +45,6 @@ public class PromotionCodeServiceShould
             null,
             PromotionAppliesTo.AllRates)
         {
-            IsActive = true,
             CreatedAt = new DateTime(2026, 1, 1, 10, 0, 0, DateTimeKind.Utc)
         };
 
@@ -58,9 +57,9 @@ public class PromotionCodeServiceShould
             "vip@example.com",
             PromotionAppliesTo.NonRefundable)
         {
-            IsActive = false,
             CreatedAt = new DateTime(2026, 2, 1, 10, 0, 0, DateTimeKind.Utc)
         };
+        promo2.Deactivate();
 
         var deletedPromo = new PromotionCode(
             "DELETED",
@@ -223,10 +222,8 @@ public class PromotionCodeServiceShould
     public async Task ActivateExistingPromotionCode()
     {
         await using var dbContext = NewDbContext(nameof(ActivateExistingPromotionCode));
-        var promo = new PromotionCode("PROMO1", PromotionDiscountType.Percentage, 10m, new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31), null, PromotionAppliesTo.AllRates)
-        {
-            IsActive = false
-        };
+        var promo = new PromotionCode("PROMO1", PromotionDiscountType.Percentage, 10m, new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31), null, PromotionAppliesTo.AllRates);
+        promo.Deactivate();
         dbContext.PromotionCodes.Add(promo);
         await dbContext.SaveChangesAsync();
 
@@ -243,10 +240,7 @@ public class PromotionCodeServiceShould
     public async Task DeactivateExistingPromotionCode()
     {
         await using var dbContext = NewDbContext(nameof(DeactivateExistingPromotionCode));
-        var promo = new PromotionCode("PROMO1", PromotionDiscountType.Percentage, 10m, new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31), null, PromotionAppliesTo.AllRates)
-        {
-            IsActive = true
-        };
+        var promo = new PromotionCode("PROMO1", PromotionDiscountType.Percentage, 10m, new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31), null, PromotionAppliesTo.AllRates);
         dbContext.PromotionCodes.Add(promo);
         await dbContext.SaveChangesAsync();
 
@@ -265,9 +259,9 @@ public class PromotionCodeServiceShould
         await using var dbContext = NewDbContext(nameof(ReturnNotFoundWhenActivatingNonExistentOrDeletedPromotionCode));
         var deletedPromo = new PromotionCode("DELETED", PromotionDiscountType.Percentage, 10m, new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31), null, PromotionAppliesTo.AllRates)
         {
-            IsDeleted = true,
-            IsActive = false
+            IsDeleted = true
         };
+        deletedPromo.Deactivate();
         dbContext.PromotionCodes.Add(deletedPromo);
         await dbContext.SaveChangesAsync();
 
@@ -286,8 +280,7 @@ public class PromotionCodeServiceShould
         await using var dbContext = NewDbContext(nameof(ReturnNotFoundWhenDeactivatingNonExistentOrDeletedPromotionCode));
         var deletedPromo = new PromotionCode("DELETED", PromotionDiscountType.Percentage, 10m, new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31), null, PromotionAppliesTo.AllRates)
         {
-            IsDeleted = true,
-            IsActive = true
+            IsDeleted = true
         };
         dbContext.PromotionCodes.Add(deletedPromo);
         await dbContext.SaveChangesAsync();

@@ -128,6 +128,9 @@ public partial class PromotionCodes : ComponentBase
         }
     }
 
+    private bool IsSwitchDisabled(int id)
+        => _pendingStatusChanges.Contains(id) || (_formModel is PromotionCodeRequest.Edit edit && edit.Id == id);
+
     private async Task SetPromotionCodeActiveAsync(PromotionCodeDto.Index promo, ChangeEventArgs args)
     {
         var targetActive = args.Value is bool b && b;
@@ -155,6 +158,11 @@ public partial class PromotionCodes : ComponentBase
             }
 
             promo.IsActive = targetActive;
+            if (_formModel is PromotionCodeRequest.Edit edit && edit.Id == promo.Id)
+            {
+                edit.IsActive = targetActive;
+            }
+
             _loadErrorMessage = null;
             _successMessage = targetActive
                 ? $"Promotion code '{promo.Code}' activated."

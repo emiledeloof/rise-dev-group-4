@@ -67,10 +67,8 @@ public class PromotionCodeService(ApplicationDbContext dbContext) : IPromotionCo
                 PromotionCodeAppliesTo.NonRefundable => PromotionAppliesTo.NonRefundable,
                 PromotionCodeAppliesTo.AllRates => PromotionAppliesTo.AllRates,
                 _ => throw new ArgumentOutOfRangeException(nameof(request.AppliesTo)),
-            })
-        {
-            IsActive = request.IsActive,
-        };
+            },
+            request.IsActive);
 
         dbContext.PromotionCodes.Add(promotionCode);
         try

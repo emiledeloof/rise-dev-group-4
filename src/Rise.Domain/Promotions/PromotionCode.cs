@@ -71,7 +71,7 @@ public class PromotionCode : Entity
 
     public string? EmailRestriction { get; set; }
     public PromotionAppliesTo AppliesTo { get; set; }
-    public bool IsActive { get; set; } = true;
+    public bool IsActive { get; private set; } = true;
 
     private PromotionCode()
     {
@@ -84,7 +84,8 @@ public class PromotionCode : Entity
         DateOnly validFrom,
         DateOnly validTo,
         string? emailRestriction,
-        PromotionAppliesTo appliesTo)
+        PromotionAppliesTo appliesTo,
+        bool isActive = true)
     {
         DiscountType = discountType;
         Code = code;
@@ -93,6 +94,7 @@ public class PromotionCode : Entity
         ValidTo = validTo;
         EmailRestriction = emailRestriction;
         AppliesTo = appliesTo;
+        IsActive = isActive;
     }
 
     public void Activate() => IsActive = true;
