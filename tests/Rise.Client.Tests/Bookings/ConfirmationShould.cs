@@ -66,6 +66,20 @@ public class ConfirmationShould : BunitContext
     }
 
     [Fact]
+    public void LinkToTheGuestBookingPageByBookingNumber()
+    {
+        // arrange
+        _bookingService.DetailAnswers.Enqueue(Result.Success(Booking(paid: true)));
+
+        // act
+        var cut = RenderWith("cs_test_123");
+
+        // assert
+        cut.WaitForAssertion(() => cut.Find("a[href='booking/details/20261012-SVM-000042']")
+            .TextContent.ShouldContain("Manage your booking"));
+    }
+
+    [Fact]
     public void ShowTheBookedExtrasInTheTotal()
     {
         // arrange, breakfast 16.50 x 3 days x 2 guests on top of the room of 392.40
