@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Rise.Domain.Admins;
 using Rise.Domain.Bookings;
 using Rise.Domain.ExtraServices;
@@ -14,9 +15,11 @@ namespace Rise.Persistence;
 /// <param name="dbContext"></param>
 /// <param name="roleManager"></param>
 /// <param name="userManager"></param>
-public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> roleManager, UserManager<IdentityUser> userManager)
+/// <param name="configuration">Provides the admin credentials (Database:Admin:Email / Database:Admin:Password).</param>
+public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> roleManager, UserManager<IdentityUser> userManager, IConfiguration configuration)
 {
-    const string PasswordDefault = "Rise-Admin-2026!";
+    private string AdminEmail => RequiredSetting("Database:Admin:Email");
+
     public async Task SeedAsync()
     {
         await RolesAsync();
@@ -26,6 +29,15 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         await GuestsAsync();
         await BookingsAsync();
         await ExtraServicesAsync();
+    }
+
+    // no default: an environment that seeds must supply its own admin credentials
+    private string RequiredSetting(string key)
+    {
+        var value = configuration[key];
+        if (string.IsNullOrWhiteSpace(value))
+            throw new InvalidOperationException($"Set {key} to seed the admin user.");
+        return value;
     }
 
     private async Task RolesAsync()
@@ -45,11 +57,11 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
 
         var admin = new IdentityUser
         {
-            UserName = "admin@example.com",
-            Email = "admin@example.com",
+            UserName = AdminEmail,
+            Email = AdminEmail,
             EmailConfirmed = true,
         };
-        var result = await userManager.CreateAsync(admin, PasswordDefault);
+        var result = await userManager.CreateAsync(admin, RequiredSetting("Database:Admin:Password"));
         if (!result.Succeeded)
             throw new InvalidOperationException(string.Join(", ", result.Errors.Select(e => e.Description)));
 
@@ -62,7 +74,7 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         if (dbContext.Admins.Any())
             return;
 
-        var adminAccount = await userManager.FindByEmailAsync("admin@example.com");
+        var adminAccount = await userManager.FindByEmailAsync(AdminEmail);
 
         if (adminAccount is null)
             return;
