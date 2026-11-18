@@ -140,7 +140,7 @@ jobs:
 
   notify:
     name: Notify team
-    needs: [promote, backup, update-manifest, deploy]
+    needs: [promote, backup, update-manifest]
     if: always()
     uses: ./.github/workflows/notify.yaml
     with:
