@@ -6,7 +6,7 @@ metadata:
     traefik.ingress.kubernetes.io/router.middlewares: production-maintenance@kubernetescrd
 spec:
   rules:
-  - host: kubernetes.bnb1-gent01.vichogent.be
+  - host: bnb1-gent01.vichogent.be
     http:
       paths:
       - path: /
