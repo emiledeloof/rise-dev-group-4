@@ -219,5 +219,26 @@ public class PromotionCodeShould
 
         act.ShouldThrow<ArgumentOutOfRangeException>();
     }
+
+    [Fact]
+    public void ActivateCorrectly()
+    {
+        var promo = CreateValidPromotionCode();
+        promo.Deactivate();
+        promo.IsActive.ShouldBeFalse();
+
+        promo.Activate();
+        promo.IsActive.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void DeactivateCorrectly()
+    {
+        var promo = CreateValidPromotionCode();
+        promo.IsActive.ShouldBeTrue();
+
+        promo.Deactivate();
+        promo.IsActive.ShouldBeFalse();
+    }
 }
 
