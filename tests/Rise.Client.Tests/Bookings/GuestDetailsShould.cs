@@ -20,7 +20,6 @@ public class GuestDetailsShould : BunitContext
 
     private static BookingDto.GuestDetail Booking() => new()
     {
-        Id = 42,
         BookingNumber = "20261012-SVM-000042",
         Status = BookingStatus.Paid,
         CheckIn = new DateOnly(2026, 10, 14),

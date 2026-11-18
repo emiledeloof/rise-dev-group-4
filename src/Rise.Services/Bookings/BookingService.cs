@@ -348,7 +348,6 @@ public sealed class BookingService(
         var detail = ToDetailDto(booking);
         return Result.Success(new BookingDto.GuestDetail
         {
-            Id = booking.Id,
             BookingNumber = booking.BookingNumber,
             Status = BookingStatusRule.For(booking),
             CheckIn = booking.CheckIn,

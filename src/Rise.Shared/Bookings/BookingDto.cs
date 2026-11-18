@@ -78,7 +78,6 @@ public static class BookingDto
     /// </summary>
     public class GuestDetail
     {
-        public required int Id { get; set; }
         public required string BookingNumber { get; set; }
 
         /// <summary>
