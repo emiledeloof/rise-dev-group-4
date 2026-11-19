@@ -226,7 +226,7 @@ public class BookingServiceShould
         room.RoomName.ShouldBe("Single Room");
         room.Total.ShouldBe((decimal)expectedTotal);
         room.TotalExclVat.ShouldBe((decimal?)expectedTotalExclVat);
-        result.Value.Payments.Single().Amount.ShouldBe((decimal)expectedTotal);
+        result.Value.IsPaid.ShouldBeFalse();
     }
 
     [Fact]

@@ -347,7 +347,7 @@ public sealed class BookingService(
         }
 
         // same rooms and extras as the confirmation page
-        var detail = ToDetailDto(booking);
+        var nights = booking.CheckOut.DayNumber - booking.CheckIn.DayNumber;
         return Result.Success(new BookingDto.GuestDetail
         {
             BookingNumber = booking.BookingNumber,
@@ -355,8 +355,14 @@ public sealed class BookingService(
             CheckIn = booking.CheckIn,
             CheckOut = booking.CheckOut,
             Adults = booking.Adults,
-            Rooms = detail.Rooms,
-            Extras = detail.Extras,
+            Rooms = ShownRooms(booking).Select(x => new BookingDto.GuestRoomDto
+            {
+                Id = x.Id,
+                RoomName = x.Room.RoomType.Name,
+                Total = PriceCalculator.Total(x.PricePerNight, nights),
+                IncludesVat = x.VatPercentage > 0m,
+            }).ToList(),
+            Extras = ToExtraDtos(booking),
             PaidAmount = booking.PaidAmount,
         });
     }
@@ -805,42 +811,39 @@ public sealed class BookingService(
             CheckOut = booking.CheckOut,
             Guest = new BookingDto.GuestDto
             {
-                Id = booking.Guest.Id,
-                Name = booking.Guest.Name,
                 Email = booking.Guest.Email,
-                Phone = booking.Guest.Phone,
             },
-            // the guest sees the rooms still booked, or all of them when the whole booking is cancelled
-            Rooms = (booking.IsCancelled ? booking.Rooms : booking.ActiveRooms).Select(x =>
+            Rooms = ShownRooms(booking).Select(x =>
             {
                 var total = PriceCalculator.Total(x.PricePerNight, nights);
-                return new BookingDto.BookingRoomDto
+                return new BookingDto.ConfirmationRoomDto
                 {
-                    Id = x.Id,
-                    RoomId = x.Room.Id,
                     RoomNumber = x.Room.RoomNumber,
                     // same name as on the search and room pages
                     RoomName = x.Room.RoomType.Name,
-                    PricePerNight = x.PricePerNight,
                     Total = total,
                     // from the VAT pct stored at booking time, so a later VAT change doesn't alter the breakdown
                     TotalExclVat = x.VatPercentage > 0m ? PriceCalculator.ExclusiveOfVat(total, x.VatPercentage) : null,
                 };
             }).ToList(),
-            Payments = booking.Payments.Select(x => new BookingDto.PaymentDto
-            {
-                Id = x.Id,
-                Amount = x.Amount,
-                PaidAt = x.PaidAt,
-            }).ToList(),
-            Extras = booking.BillLines.Where(x => !x.IsDeleted).OrderBy(x => x.Id).Select(x => new BookingDto.ExtraDto
-            {
-                Description = x.Description,
-                Total = x.Total,
-                IncludesVat = x.VatPercentage > 0m,
-            }).ToList(),
+            IsPaid = booking.Payments.Any(x => x.PaidAt is not null),
+            Extras = ToExtraDtos(booking),
         };
     }
+
+    /// <summary>
+    /// the guest sees the rooms still booked, or all of them when the whole booking is cancelled
+    /// </summary>
+    private static IEnumerable<BookingRoom> ShownRooms(Booking booking)
+        => booking.IsCancelled ? booking.Rooms : booking.ActiveRooms;
+
+    private static List<BookingDto.ExtraDto> ToExtraDtos(Booking booking)
+        => booking.BillLines.Where(x => !x.IsDeleted).OrderBy(x => x.Id).Select(x => new BookingDto.ExtraDto
+        {
+            Description = x.Description,
+            Total = x.Total,
+            IncludesVat = x.VatPercentage > 0m,
+        }).ToList();
 
     private async Task<string> GenerateBookingNumberAsync(CancellationToken ctx)
     {

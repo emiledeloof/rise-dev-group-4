@@ -27,18 +27,17 @@ public class ConfirmationShould : BunitContext
         AccessToken = "0123456789abcdef0123456789abcdef",
         CheckIn = new DateOnly(2026, 11, 2),
         CheckOut = new DateOnly(2026, 11, 5),
-        Guest = new BookingDto.GuestDto { Id = 1, Name = "Marie Peeters", Email = "marie@example.com", Phone = "+32 499 99 99 99" },
+        Guest = new BookingDto.GuestDto { Email = "marie@example.com" },
         Rooms =
         [
-            new BookingDto.BookingRoomDto
+            new BookingDto.ConfirmationRoomDto
             {
-                Id = 1, RoomId = 1, RoomNumber = "101", RoomName = "Double Room",
-                PricePerNight = withVat ? 130.80m : 109m,
+                RoomNumber = "101", RoomName = "Double Room",
                 Total = withVat ? 392.40m : 327m,
                 TotalExclVat = withVat ? 327m : null,
             },
         ],
-        Payments = [new BookingDto.PaymentDto { Id = 1, Amount = withVat ? 392.40m : 327m, PaidAt = paid ? DateTime.UtcNow : null }],
+        IsPaid = paid,
     };
 
     // opens the page like Stripe does, eg booking/confirmation?session_id=cs_test_123
@@ -184,14 +183,13 @@ public class ConfirmationShould : BunitContext
     }
 
     /// <summary>
-    /// the total is the sum of the rooms, not the payment, which can differ after a refund
+    /// the total is the sum of the rooms, the payment amount isn't sent since it can differ after a refund
     /// </summary>
     [Fact]
     public void ShowTheTotalOfTheRoomsAndNotThePayment()
     {
-        // arrange, part of the payment was refunded
+        // arrange
         var booking = Booking(paid: true);
-        booking.Payments[0].Amount = 100m;
         _bookingService.DetailAnswers.Enqueue(Result.Success(booking));
 
         // act
