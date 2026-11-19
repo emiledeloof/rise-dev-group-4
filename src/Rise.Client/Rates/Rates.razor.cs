@@ -8,6 +8,7 @@ using Rise.Shared.RatePricing;
 using Rise.Shared.Settings;
 using Rise.Shared.Rooms;
 using Rise.Shared.Rates;
+using Rise.Shared.RoomTypes;
 
 namespace Rise.Client.Rates;
 
@@ -101,7 +102,7 @@ public partial class Rates : ComponentBase
 
     [Inject] public required IRateService RateService { get; set; }
 
-    [Inject] public required IRoomService RoomService { get; set; }
+    [Inject] public required IRoomTypeService RoomTypeService { get; set; }
 
     /// <summary>
     /// saves the edit form, same api as before the merge of the rate pricing page
@@ -334,28 +335,28 @@ public partial class Rates : ComponentBase
 
         try
         {
-            var result = await RoomService.GetListAsync(new RoomRequest.List { Take = 20 });
+            // the rates belong to a room type, so only the names of the types, not the public room cards with photos and prices
+            var result = await RoomTypeService.GetIndexAsync();
             if (!result.IsSuccess)
             {
-                _createErrorMessage = GetErrorMessage(result, "Rooms could not be loaded.");
+                _createErrorMessage = GetErrorMessage(result, "Room types could not be loaded.");
                 return;
             }
 
-            _createRoomNames = result.Value.Rooms
-                .Select(room => room.Name)
-                .Distinct()
+            _createRoomNames = result.Value.RoomTypes
+                .Select(roomType => roomType.Name)
                 .OrderBy(name => name)
                 .ToList();
         }
         catch (HttpRequestException ex)
         {
-            Logger.LogError(ex, "Could not load rooms for rate creation.");
-            _createErrorMessage = "Could not contact the server to load rooms. Please try again.";
+            Logger.LogError(ex, "Could not load room types for rate creation.");
+            _createErrorMessage = "Could not contact the server to load room types. Please try again.";
         }
         catch (JsonException ex)
         {
-            Logger.LogError(ex, "The room list response could not be read for rate creation.");
-            _createErrorMessage = "The server returned an unreadable room list. Please try again.";
+            Logger.LogError(ex, "The room type list response could not be read for rate creation.");
+            _createErrorMessage = "The server returned an unreadable room type list. Please try again.";
         }
     }
 

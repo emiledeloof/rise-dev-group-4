@@ -1,11 +1,12 @@
 using Ardalis.Result;
-using Rise.Client.Search;
+using Rise.Client.RoomTypes;
 using Rise.Client.Tests.ExtraServices;
 using Rise.Shared.ExtraServices;
 using Rise.Shared.Identity;
 using Rise.Shared.RatePricing;
 using Rise.Shared.Rates;
 using Rise.Shared.Rooms;
+using Rise.Shared.RoomTypes;
 using Rise.Shared.Settings;
 using Shouldly;
 using Xunit.Abstractions;
@@ -22,7 +23,7 @@ public class RatesPageShould : BunitContext
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IRateService>(_rateService);
-        Services.AddSingleton<IRoomService>(new FakeRoomService());
+        Services.AddSingleton<IRoomTypeService>(new FakeRoomTypeService());
         Services.AddSingleton<IRatePricingService>(_ratePricingService);
         Services.AddSingleton<IExtraServiceService>(_extraServiceService);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
