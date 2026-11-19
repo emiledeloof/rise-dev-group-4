@@ -354,6 +354,11 @@ namespace Rise.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("AccessToken")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<int>("Adults")
                         .HasColumnType("integer");
 
@@ -393,6 +398,10 @@ namespace Rise.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasDefaultValue(0m);
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
 
                     b.Property<DateTime?>("SettledAt")
                         .HasColumnType("timestamp with time zone");
@@ -403,6 +412,9 @@ namespace Rise.Persistence.Migrations
                         .HasDefaultValueSql("CURRENT_TIMESTAMP");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AccessToken")
+                        .IsUnique();
 
                     b.HasIndex("BookingNumber")
                         .IsUnique();
@@ -858,7 +870,7 @@ namespace Rise.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
-                    b.Property<int>("RoomId")
+                    b.Property<int>("RoomTypeId")
                         .HasColumnType("integer");
 
                     b.Property<DateOnly?>("StartDate")
@@ -873,7 +885,7 @@ namespace Rise.Persistence.Migrations
 
                     b.HasIndex("Name");
 
-                    b.HasIndex("RoomId");
+                    b.HasIndex("RoomTypeId");
 
                     b.ToTable("Rate", (string)null);
                 });
@@ -891,26 +903,10 @@ namespace Rise.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasDefaultValueSql("CURRENT_TIMESTAMP");
 
-                    b.Property<string>("Description")
-                        .HasMaxLength(4000)
-                        .HasColumnType("character varying(4000)");
-
                     b.Property<bool>("IsDeleted")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
-
-                    b.Property<int>("MaxGuests")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(250)
-                        .HasColumnType("character varying(250)");
-
-                    b.Property<string>("Policies")
-                        .HasMaxLength(4000)
-                        .HasColumnType("character varying(4000)");
 
                     b.Property<string>("RoomNumber")
                         .IsRequired()
@@ -920,21 +916,12 @@ namespace Rise.Persistence.Migrations
                     b.Property<int>("RoomTypeId")
                         .HasColumnType("integer");
 
-                    b.Property<int?>("SizeInSquareMeters")
-                        .HasColumnType("integer");
-
                     b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
                         .HasDefaultValueSql("CURRENT_TIMESTAMP");
 
-                    b.Property<string>("View")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
                     b.HasKey("Id");
-
-                    b.HasIndex("Name");
 
                     b.HasIndex("RoomNumber")
                         .IsUnique()
@@ -991,44 +978,6 @@ namespace Rise.Persistence.Migrations
                     b.ToTable("RoomClosure", (string)null);
                 });
 
-            modelBuilder.Entity("Rise.Domain.Rooms.RoomPhoto", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<DateTime>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
-
-                    b.Property<bool>("IsDeleted")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false);
-
-                    b.Property<int>("RoomId")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
-
-                    b.Property<string>("Url")
-                        .IsRequired()
-                        .HasMaxLength(4000)
-                        .HasColumnType("character varying(4000)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("RoomId");
-
-                    b.ToTable("RoomPhoto", (string)null);
-                });
-
             modelBuilder.Entity("Rise.Domain.Rooms.RoomType", b =>
                 {
                     b.Property<int>("Id")
@@ -1051,19 +1000,74 @@ namespace Rise.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
 
+                    b.Property<int>("MaxGuests")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Policies")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<int?>("SizeInSquareMeters")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
                         .HasDefaultValueSql("CURRENT_TIMESTAMP");
 
+                    b.Property<string>("View")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.HasKey("Id");
 
                     b.ToTable("RoomType", (string)null);
+                });
+
+            modelBuilder.Entity("Rise.Domain.Rooms.RoomTypePhoto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RoomTypeId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoomTypeId");
+
+                    b.ToTable("RoomTypePhoto", (string)null);
                 });
 
             modelBuilder.Entity("Rise.Domain.Settings.GeneralSettings", b =>
@@ -1326,13 +1330,13 @@ namespace Rise.Persistence.Migrations
 
             modelBuilder.Entity("Rise.Domain.Rooms.Rate", b =>
                 {
-                    b.HasOne("Rise.Domain.Rooms.Room", "Room")
+                    b.HasOne("Rise.Domain.Rooms.RoomType", "RoomType")
                         .WithMany("Rates")
-                        .HasForeignKey("RoomId")
+                        .HasForeignKey("RoomTypeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.Navigation("Room");
+                    b.Navigation("RoomType");
                 });
 
             modelBuilder.Entity("Rise.Domain.Rooms.Room", b =>
@@ -1350,17 +1354,6 @@ namespace Rise.Persistence.Migrations
                 {
                     b.HasOne("Rise.Domain.Rooms.Room", "Room")
                         .WithMany("Closures")
-                        .HasForeignKey("RoomId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Room");
-                });
-
-            modelBuilder.Entity("Rise.Domain.Rooms.RoomPhoto", b =>
-                {
-                    b.HasOne("Rise.Domain.Rooms.Room", "Room")
-                        .WithMany("Photos")
                         .HasForeignKey("RoomId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -1395,6 +1388,17 @@ namespace Rise.Persistence.Migrations
                     b.Navigation("Translations");
                 });
 
+            modelBuilder.Entity("Rise.Domain.Rooms.RoomTypePhoto", b =>
+                {
+                    b.HasOne("Rise.Domain.Rooms.RoomType", "RoomType")
+                        .WithMany("Photos")
+                        .HasForeignKey("RoomTypeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("RoomType");
+                });
+
             modelBuilder.Entity("RoomTypeAmenity", b =>
                 {
                     b.HasOne("Rise.Domain.Rooms.Amenity", null)
@@ -1427,7 +1431,10 @@ namespace Rise.Persistence.Migrations
             modelBuilder.Entity("Rise.Domain.Rooms.Room", b =>
                 {
                     b.Navigation("Closures");
+                });
 
+            modelBuilder.Entity("Rise.Domain.Rooms.RoomType", b =>
+                {
                     b.Navigation("Photos");
 
                     b.Navigation("Rates");

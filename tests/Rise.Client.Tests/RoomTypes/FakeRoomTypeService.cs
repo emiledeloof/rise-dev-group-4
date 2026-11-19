@@ -12,7 +12,7 @@ public class FakeRoomTypeService : IRoomTypeService
     {
         RoomTypes =
         [
-            new RoomTypeDto.Index { Id = 7, Name = "Deluxe Room", Description = "Big bed", RoomNumbers = ["102"] },
+            new RoomTypeDto.Index { Id = 7, Name = "Deluxe Room", Description = "Big bed", MaxGuests = 2, RoomNumbers = ["102"] },
         ],
     });
 
@@ -22,6 +22,9 @@ public class FakeRoomTypeService : IRoomTypeService
         Id = 7,
         Name = "Deluxe Room",
         Description = "Big bed",
+        MaxGuests = 2,
+        View = "Garden view",
+        PhotoUrls = ["images/rooms/deluxe-room-1.jpg", "images/rooms/deluxe-room-2.jpg"],
         AmenityIds = [1, 2],
         BedConfigurations = new Dictionary<string, string> { ["en"] = "King bed", ["nl"] = "Kingsize bed" },
     });

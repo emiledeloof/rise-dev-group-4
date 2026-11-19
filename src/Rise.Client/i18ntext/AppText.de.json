@@ -234,6 +234,10 @@
   "BackToExtras": "Zurück zu den Extras",
   "NoExtrasChosen": "Keine Extras hinzugefügt",
   "Select": "Auswählen",
+  "OneRoomAvailable": "1 Zimmer verfügbar",
+  "RoomsAvailable": "{0} Zimmer verfügbar",
+  "AddOneRoom": "Zimmer hinzufügen",
+  "RemoveOneRoom": "Zimmer entfernen",
   "Remove": "Entfernen",
   "PlaceholderFirstName": "z. B. Max",
   "PlaceholderLastName": "z. B. Müller",
@@ -246,5 +250,15 @@
   "NoRoomDetails": "Es sind noch keine Zimmerdetails verfügbar.",
   "NoRoomPolicies": "Für dieses Zimmer gibt es noch keine Informationen zu Haustieren oder Kinderbetten.",
   "NoRoomPhotos": "Für dieses Zimmer sind noch keine Fotos verfügbar.",
-  "NotEnoughRoomsForGroup": "Für Ihre Gruppe sind an diesen Daten nicht genügend Zimmer frei."
+  "NotEnoughRoomsForGroup": "Für Ihre Gruppe sind an diesen Daten nicht genügend Zimmer frei.",
+  "YourBooking": "Ihre Buchung",
+  "ManageYourBooking": "Ihre Buchung verwalten",
+  "FindYourBooking": "Ihre Buchung finden",
+  "BookingLinkMissingTitle": "Wir brauchen den Link aus Ihrer Bestätigung",
+  "BookingLinkMissing": "Diese Seite öffnet sich nur über den Link in Ihrer Buchungsbestätigung, und dieser Link fehlt oder ist unvollständig. Öffnen Sie den Link aus Ihrer Bestätigung erneut oder kontaktieren Sie uns, wir helfen Ihnen gerne.",
+  "FindYourBookingHint": "Geben Sie die E-Mail-Adresse ein, mit der Sie gebucht haben, um Ihre Buchung zu sehen.",
+  "FindBooking": "Buchung finden",
+  "BookingNotFound": "Wir konnten Ihre Buchung mit diesen Angaben nicht finden. Bitte prüfen Sie sie und versuchen Sie es erneut.",
+  "BookingLoadError": "Leider konnten wir Ihre Buchung nicht laden. Bitte versuchen Sie es später erneut.",
+  "Cancelled": "Storniert"
 }

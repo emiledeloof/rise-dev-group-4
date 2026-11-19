@@ -359,6 +359,7 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
             .Include(x => x.Guest)
             .Include(x => x.Rooms)
                 .ThenInclude(x => x.Room)
+                    .ThenInclude(x => x.RoomType)
             .Include(x => x.Payments)
             .Include(x => x.BillLines);
 
@@ -514,7 +515,7 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
             lines.Add(new BillingDto.AccommodationLine
             {
                 RoomNumber = room.Room.RoomNumber,
-                RoomName = room.Room.Name,
+                RoomName = room.Room.RoomType.Name,
                 RateName = room.RateName,
                 Nights = nights,
                 PricePerNight = room.PricePerNight,

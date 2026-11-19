@@ -9,6 +9,7 @@ using Rise.Domain.Promotions;
 using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
 using Rise.Persistence;
+using Rise.Services.Common;
 using Rise.Services.Payments;
 using Rise.Services.Pricing;
 using Rise.Shared.Bookings;
@@ -27,7 +28,8 @@ namespace Rise.Services.Bookings;
 public sealed class BookingService(
     ApplicationDbContext dbContext,
     IStripePaymentGateway stripePaymentGateway,
-    IConfiguration configuration) : IBookingService
+    IConfiguration configuration,
+    ILanguageProvider languageProvider) : IBookingService
 {
     public async Task<Result<BookingResponse.CheckoutSession>> CreateCheckoutSessionAsync(
         BookingRequest.CreateCheckoutSession request,
@@ -90,7 +92,9 @@ public sealed class BookingService(
                 configuration["Stripe:SuccessUrl"]
                     ?? throw new InvalidOperationException("Stripe:SuccessUrl is not configured."),
                 cancelUrl,
-                booking.Guest.Email),
+                booking.Guest.Email,
+                // the checkout page is shown in the language the guest booked in
+                booking.Language),
             cancellationToken);
 
         payment.SetStripeCheckoutSession(stripeSession.SessionId);
@@ -112,8 +116,9 @@ public sealed class BookingService(
         var roomIds = request.Rooms.Select(x => x.RoomId).ToList();
 
         var rooms = await dbContext.Rooms
-            .Include(x => x.Rates)
-                .ThenInclude(x => x.IncludedServices)
+            .Include(x => x.RoomType)
+                .ThenInclude(x => x.Rates)
+                    .ThenInclude(x => x.IncludedServices)
             .Where(x => !x.IsDeleted && roomIds.Contains(x.Id))
             .ToListAsync(ctx);
 
@@ -122,23 +127,23 @@ public sealed class BookingService(
             return Result.NotFound("One or more selected rooms were not found.");
         }
 
-        // pair every room with the rate the guest chose, the rate must belong to that room
+        // pair every room with the rate the guest chose, the rate must belong to the type of that room
         var selections = new List<(Room Room, Rate Rate)>();
         foreach (var selection in request.Rooms)
         {
             var room = rooms.Single(x => x.Id == selection.RoomId);
-            var rate = room.Rates.SingleOrDefault(x => x.Id == selection.RateId && !x.IsDeleted && x.IsActive);
+            var rate = room.RoomType.Rates.SingleOrDefault(x => x.Id == selection.RateId && !x.IsDeleted && x.IsActive);
             if (rate is null)
             {
                 return Result.Invalid(new ValidationError(
-                    $"The selected rate is not available for room '{room.Name}'."));
+                    $"The selected rate is not available for room '{room.RoomType.Name}'."));
             }
 
             // server side check of the min nb of nights, the search already hides these rates but it can be bypassed
             if (request.CheckOut.DayNumber - request.CheckIn.DayNumber < rate.MinNights)
             {
                 return Result.Invalid(new ValidationError(
-                    $"Room '{room.Name}' needs at least {rate.MinNights} nights."));
+                    $"Room '{room.RoomType.Name}' needs at least {rate.MinNights} nights."));
             }
 
             var lastNight = request.CheckOut.AddDays(-1);
@@ -146,14 +151,14 @@ public sealed class BookingService(
                 || (rate.EndDate is not null && rate.EndDate < lastNight))
             {
                 return Result.Invalid(new ValidationError(
-                    $"The selected rate is not available for room '{room.Name}' on these dates."));
+                    $"The selected rate is not available for room '{room.RoomType.Name}' on these dates."));
             }
 
             selections.Add((room, rate));
         }
 
         // server side check of the nb of guests, the search already hides rooms that are too small but it can be bypassed
-        var capacity = selections.Sum(x => x.Room.MaxGuests);
+        var capacity = selections.Sum(x => x.Room.RoomType.MaxGuests);
         if (request.Adults > capacity)
         {
             return Result.Invalid(new ValidationError(
@@ -176,7 +181,7 @@ public sealed class BookingService(
 
         if (takenRoomIds.Count > 0)
         {
-            var takenNames = rooms.Where(x => takenRoomIds.Contains(x.Id)).Select(x => x.Name);
+            var takenNames = rooms.Where(x => takenRoomIds.Contains(x.Id)).Select(x => x.RoomType.Name);
             return Result.Conflict(
                 $"{string.Join(", ", takenNames)} is no longer available for these dates.");
         }
@@ -193,7 +198,7 @@ public sealed class BookingService(
         {
             var closedNames = rooms
                 .Where(x => closedRoomIds.Contains(x.Id))
-                .Select(x => x.Name);
+                .Select(x => x.RoomType.Name);
             return Result.Conflict(
                 $"{string.Join(", ", closedNames)} is not available for these dates.");
         }
@@ -204,7 +209,8 @@ public sealed class BookingService(
             .SingleAsync(item => item.Id == GeneralSettings.SingletonId, ctx);
 
         var bookingNumber = await GenerateBookingNumberAsync(ctx);
-        var booking = new Booking(bookingNumber, guest, request.CheckIn, request.CheckOut, request.Adults);
+        // the site language of the guest, from the Accept-Language header the client sends
+        var booking = new Booking(bookingNumber, guest, request.CheckIn, request.CheckOut, request.Adults, languageProvider.Language);
 
         foreach (var (room, rate) in selections)
         {
@@ -372,6 +378,49 @@ public sealed class BookingService(
     }
 
     /// <summary>
+    /// Loads the booking for the guest who opened the link from the confirmation, by the access token in the link.
+    /// Only returned when the email matches the guest of the booking too, a wrong email and an unknown token
+    /// both give the same NotFound, so nobody learns which tokens exist.
+    /// </summary>
+    public async Task<Result<BookingDto.GuestDetail>> GetGuestDetailAsync(BookingRequest.GuestDetail request, CancellationToken ctx = default)
+    {
+        // Postgres compares case-sensitively, the guest may type Marie@, the domain makes lowercase hex tokens
+        var token = request.Token.Trim().ToLowerInvariant();
+        var email = request.Email.Trim().ToLowerInvariant();
+
+        var booking = await dbContext.Bookings
+            .AsNoTracking()
+            .AsSplitQuery()
+            .Include(x => x.Guest)
+            .Include(x => x.Rooms)
+                .ThenInclude(x => x.Room)
+                    .ThenInclude(x => x.RoomType)
+            .Include(x => x.Payments)
+            .Include(x => x.BillLines)
+            .SingleOrDefaultAsync(
+                x => !x.IsDeleted && x.AccessToken == token && x.Guest.Email.ToLower() == email,
+                ctx);
+        if (booking is null)
+        {
+            return Result.NotFound();
+        }
+
+        // same rooms and extras as the confirmation page
+        var detail = ToDetailDto(booking);
+        return Result.Success(new BookingDto.GuestDetail
+        {
+            BookingNumber = booking.BookingNumber,
+            Status = BookingStatusRule.For(booking),
+            CheckIn = booking.CheckIn,
+            CheckOut = booking.CheckOut,
+            Adults = booking.Adults,
+            Rooms = detail.Rooms,
+            Extras = detail.Extras,
+            PaidAmount = booking.PaidAmount,
+        });
+    }
+
+    /// <summary>
     /// Loads one booking with its guest, rooms and payments for the admin detail page.
     /// The rate and cancellation policy come from the copy on the booked room, not from the current rate.
     /// A deleted booking is treated as not found, a cancelled one is still returned with its cancelled rooms.
@@ -384,6 +433,7 @@ public sealed class BookingService(
             .Include(x => x.Guest)
             .Include(x => x.Rooms)
                 .ThenInclude(x => x.Room)
+                    .ThenInclude(x => x.RoomType)
             .Include(x => x.Payments)
             .Include(x => x.BillLines)
             .SingleOrDefaultAsync(x => x.Id == bookingId && !x.IsDeleted, ctx);
@@ -412,8 +462,8 @@ public sealed class BookingService(
                     BookingRoomId = x.Id,
                     RoomId = x.Room.Id,
                     RoomNumber = x.Room.RoomNumber,
-                    RoomName = x.Room.Name,
-                    MaxGuests = x.Room.MaxGuests,
+                    RoomName = x.Room.RoomType.Name,
+                    MaxGuests = x.Room.RoomType.MaxGuests,
                     RateName = x.RateName,
                     PricePerNight = x.PricePerNight,
                     Total = PriceCalculator.Total(x.PricePerNight, nights),
@@ -456,6 +506,7 @@ public sealed class BookingService(
             CheckOut = booking.CheckOut,
             Nights = nights,
             Adults = booking.Adults,
+            Language = booking.Language,
             TotalAmount = rooms.Sum(x => x.Total),
             ActiveAmount = rooms.Where(x => x.Cancellation is null).Sum(x => x.Total),
             OtherServicesAmount = booking.BillLines.Where(x => !x.IsDeleted).Sum(x => x.Total),
@@ -507,6 +558,7 @@ public sealed class BookingService(
             .AsSplitQuery()
             .Include(x => x.Rooms)
                 .ThenInclude(x => x.Room)
+                    .ThenInclude(x => x.RoomType)
             .Include(x => x.Payments)
             .SingleOrDefaultAsync(x => x.Id == request.BookingId && !x.IsDeleted, ctx);
 
@@ -562,7 +614,7 @@ public sealed class BookingService(
         var remainingRooms = booking.ActiveRooms.Where(x => cancellations.All(c => c.Room != x)).ToList();
         if (remainingRooms.Count > 0)
         {
-            var capacity = remainingRooms.Sum(x => x.Room.MaxGuests);
+            var capacity = remainingRooms.Sum(x => x.Room.RoomType.MaxGuests);
             if ((request.Adults ?? booking.Adults) > capacity)
             {
                 return Result.Invalid(new ValidationError(
@@ -700,6 +752,7 @@ public sealed class BookingService(
             .AsSplitQuery()
             .Include(x => x.Rooms)
                 .ThenInclude(x => x.Room)
+                    .ThenInclude(x => x.RoomType)
             .Include(x => x.Payments)
             .SingleOrDefaultAsync(x => x.Id == bookingId && !x.IsDeleted, ctx);
 
@@ -738,6 +791,7 @@ public sealed class BookingService(
             .Include(x => x.Guest)
             .Include(x => x.Rooms)
                 .ThenInclude(x => x.Room)
+                    .ThenInclude(x => x.RoomType)
             .Include(x => x.Payments)
             .Include(x => x.BillLines)
             .SingleOrDefaultAsync(
@@ -760,6 +814,7 @@ public sealed class BookingService(
         {
             Id = booking.Id,
             BookingNumber = booking.BookingNumber,
+            AccessToken = booking.AccessToken,
             CheckIn = booking.CheckIn,
             CheckOut = booking.CheckOut,
             Guest = new BookingDto.GuestDto
@@ -778,7 +833,8 @@ public sealed class BookingService(
                     Id = x.Id,
                     RoomId = x.Room.Id,
                     RoomNumber = x.Room.RoomNumber,
-                    RoomName = x.Room.Name,
+                    // same name as on the search and room pages
+                    RoomName = x.Room.RoomType.Name,
                     PricePerNight = x.PricePerNight,
                     Total = total,
                     // from the VAT pct stored at booking time, so a later VAT change doesn't alter the breakdown
@@ -940,11 +996,13 @@ public sealed class BookingService(
         var windowEnd = request.WindowStart.AddDays(request.WindowDays);
 
         // Load all non-deleted rooms ordered by name
+        // * the name is the one of the type, the number keeps two rooms of a type in a fixed order
         var rooms = await dbContext.Rooms
             .AsNoTracking()
             .Where(r => !r.IsDeleted)
-            .OrderBy(r => r.Name)
-            .Select(r => new { r.Id, r.RoomNumber, r.Name })
+            .OrderBy(r => r.RoomType.Name)
+            .ThenBy(r => r.RoomNumber)
+            .Select(r => new { r.Id, r.RoomNumber, r.RoomType.Name })
             .ToListAsync(ctx);
 
         // Load all non-deleted booking-room entries that overlap the window in one query,

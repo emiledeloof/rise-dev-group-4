@@ -1,3 +1,4 @@
+using Rise.Services.Tests.Fakers;
 using Ardalis.Result;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -32,13 +33,13 @@ public class BookingServiceRefundShould
         {
             seedContext.GeneralSettings.Add(new GeneralSettings(false, 0m));
 
-            var first = new Room("301", "Deluxe Room", 2, new RoomType("Standard"));
-            var second = new Room("302", "Single Room", 1, new RoomType("Standard"));
+            var first = new Room("301", new RoomType("Deluxe Room"));
+            var second = new Room("302", new RoomType("Single Room", maxGuests: 1));
             var guest = new Guest("Jan Janssens", "jan@example.com", "+32 470 12 34 56", new GuestAddress("Koningstraat 12", null, "Belgium"));
             var checkIn = Today.AddDays(60);
             var booking = new Booking("20261001-SVM-000001", guest, checkIn, checkIn.AddDays(2), 1);
-            var a = booking.AddRoom(first, first.AddRate("Flexible", 100m));
-            var b = booking.AddRoom(second, second.AddRate("Flexible", 50m));
+            var a = booking.AddRoom(first, first.RoomType.AddRate("Flexible", 100m));
+            var b = booking.AddRoom(second, second.RoomType.AddRate("Flexible", 50m));
             if (paid > 0)
                 booking.AddPayment(paid).MarkAsPaid(DateTime.UtcNow.AddDays(-1));
 
@@ -55,7 +56,7 @@ public class BookingServiceRefundShould
 
         var dbContext = CreateContext(databaseName);
         var rooms = await dbContext.BookingRooms.AsNoTracking().Include(x => x.Room).ToListAsync();
-        var service = new BookingService(dbContext, Substitute.For<IStripePaymentGateway>(), Substitute.For<IConfiguration>());
+        var service = new BookingService(dbContext, Substitute.For<IStripePaymentGateway>(), Substitute.For<IConfiguration>(), new FakeLanguageProvider());
 
         return new Seed(
             service,
@@ -258,7 +259,7 @@ public class BookingServiceRefundShould
         await using (var dbContext = CreateContext(databaseName))
         {
             var booking = await dbContext.Bookings
-                .Include(x => x.Rooms).ThenInclude(x => x.Room)
+                .Include(x => x.Rooms).ThenInclude(x => x.Room).ThenInclude(x => x.RoomType)
                 .Include(x => x.Payments)
                 .SingleAsync();
             booking.RecordRefundPayment(booking.Rooms.Single(x => x.Id == seed.FirstId), Today, 150m);

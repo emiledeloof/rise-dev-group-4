@@ -60,6 +60,11 @@ public static class BookingDto
     {
         public required int Id { get; set; }
         public required string BookingNumber { get; set; }
+
+        /// <summary>
+        /// For the link to the guest booking page, /booking/details/{AccessToken}.
+        /// </summary>
+        public required string AccessToken { get; set; }
         public required DateOnly CheckIn { get; set; }
         public required DateOnly CheckOut { get; set; }
 
@@ -74,6 +79,37 @@ public static class BookingDto
 
         public string? PromotionCode { get; set; }
         public decimal PromotionDiscount { get; set; }
+    }
+
+    /// <summary>
+    /// A booking as the guest sees it on the booking detail page, without the private data of the admin detail.
+    /// </summary>
+    public class GuestDetail
+    {
+        public required string BookingNumber { get; set; }
+
+        /// <summary>
+        /// One of <see cref="BookingStatus"/>.
+        /// </summary>
+        public required string Status { get; set; }
+        public required DateOnly CheckIn { get; set; }
+        public required DateOnly CheckOut { get; set; }
+
+        /// <summary>
+        /// Nb of guests of the stay.
+        /// </summary>
+        public required int Adults { get; set; }
+        public required List<BookingRoomDto> Rooms { get; set; } = [];
+
+        /// <summary>
+        /// The extra services booked with the rooms, empty when there are none.
+        /// </summary>
+        public List<ExtraDto> Extras { get; set; } = [];
+
+        /// <summary>
+        /// Sum of the settled payments.
+        /// </summary>
+        public required decimal PaidAmount { get; set; }
     }
 
     /// <summary>
@@ -152,6 +188,10 @@ public static class BookingDto
         /// </summary>
         public required int Adults { get; set; }
         /// <summary>
+        /// Two letter code of the site language the guest booked in, eg nl.
+        /// </summary>
+        public required string Language { get; set; }
+        /// <summary>
         /// Original total of all rooms for the whole stay, cancelled rooms included.
         /// </summary>
         public required decimal TotalAmount { get; set; }
@@ -193,7 +233,7 @@ public static class BookingDto
     }
 
     /// <summary>
-    /// Contact details of the guest plus the language and party of the booking, null values are unknown.
+    /// Contact details of the guest, null values are unknown.
     /// </summary>
     public class AdminGuestDto
     {

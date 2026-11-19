@@ -32,10 +32,10 @@ public class BillingServiceShould
 
         var dbContext = new ApplicationDbContext(options);
 
-        var single = new Room("101", "Single Room", 1, new RoomType("Standard"));
-        var singleRate = single.AddRate("Standard", 100m);
-        var twin = new Room("102", "Twin Room", 2, new RoomType("Standard"));
-        var twinRate = twin.AddRate("Flexible", 100m);
+        var single = new Room("101", new RoomType("Single Room", maxGuests: 1));
+        var singleRate = single.RoomType.AddRate("Standard", 100m);
+        var twin = new Room("102", new RoomType("Twin Room"));
+        var twinRate = twin.RoomType.AddRate("Flexible", 100m);
 
         var guest = new Guest("Jan Janssens", "jan@example.com", "+32 470 12 34 56",
             new GuestAddress("Koningstraat 12", null, "Belgium"));
