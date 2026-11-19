@@ -35,6 +35,15 @@ public partial class Overview : LocalizedComponentBase
     private string RoomsUrl =>
         $"/search/results?checkIn={Draft.CheckIn:yyyy-MM-dd}&checkOut={Draft.CheckOut:yyyy-MM-dd}&adults={Draft.Adults}";
 
+    private string SubmitButtonLabel => !Draft.IsManualBooking || Draft.PaymentOption == BookingPaymentOptions.Stripe
+        ? Text["PayNow"]
+        : "Create booking";
+
+    private void SelectPaymentOption(string paymentOption)
+    {
+        Draft.SetPaymentOption(paymentOption);
+    }
+
     /// <summary>
     /// a missing step sends the guest back to it, eg after a page refresh the draft is empty
     /// </summary>
@@ -79,6 +88,14 @@ public partial class Overview : LocalizedComponentBase
                 }
 
                 _createdBookingId = result.Value.BookingId;
+            }
+
+            if (Draft.IsManualBooking && Draft.PaymentOption != BookingPaymentOptions.Stripe)
+            {
+                var bookingId = _createdBookingId.Value;
+                Draft.Clear();
+                Navigation.NavigateTo($"/admin/bookings/{bookingId}");
+                return;
             }
 
             var checkout = await BookingService.CreateCheckoutSessionAsync(

@@ -203,7 +203,7 @@ public sealed class BookingService(
             .SingleAsync(item => item.Id == GeneralSettings.SingletonId, ctx);
 
         var bookingNumber = await GenerateBookingNumberAsync(ctx);
-        var booking = new Booking(bookingNumber, guest, request.CheckIn, request.CheckOut, request.Adults);
+        var booking = new Booking(bookingNumber, guest, request.CheckIn, request.CheckOut, request.Adults, request.Source);
 
         foreach (var (room, rate) in selections)
         {
@@ -398,6 +398,7 @@ public sealed class BookingService(
             Id = booking.Id,
             BookingNumber = booking.BookingNumber,
             CreatedAt = booking.CreatedAt,
+            Source = booking.Source,
             Status = BookingStatusRule.For(booking),
             RefundStatus = BookingStatusRule.RefundStatusFor(booking),
             CheckIn = booking.CheckIn,
