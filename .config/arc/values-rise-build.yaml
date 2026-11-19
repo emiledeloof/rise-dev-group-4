@@ -28,6 +28,14 @@ maxRunners: 2
 # image and resource limits filled in.
 template:
   spec:
+    # Never have more than 1 runner per node
+    affinity:
+      podAntiAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+        - topologyKey: kubernetes.io/hostname
+          labelSelector:
+            matchLabels:
+              actions.github.com/scale-set-name: rise-build
     # docker-registry Secret in arc-runners for the private ghcr.io/emiledeloof/rise-runner
     # image (classic PAT with read:packages). See README.md, step 3.
     imagePullSecrets:
