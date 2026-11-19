@@ -870,8 +870,9 @@ public class BookingShould
     [Fact]
     public void ApplyPromotionCodeAndDeductFromAmountDue()
     {
-        var room = new Room("101", "Single Room", 1, new RoomType("Standard"));
-        var rate = room.AddRate("Standard", 100m);
+        var roomType = new RoomType("Single Room", maxGuests: 1);
+        var room = new Room("101", roomType);
+        var rate = roomType.AddRate("Standard", 100m);
         var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 1);
         booking.AddRoom(room, rate);
 
@@ -892,8 +893,9 @@ public class BookingShould
     [Fact]
     public void CapAmountDueAtZeroWhenDiscountExceedsTotal()
     {
-        var room = new Room("101", "Single Room", 1, new RoomType("Standard"));
-        var rate = room.AddRate("Standard", 50m);
+        var roomType = new RoomType("Single Room", maxGuests: 1);
+        var room = new Room("101", roomType);
+        var rate = roomType.AddRate("Standard", 50m);
         var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 1);
         booking.AddRoom(room, rate);
 

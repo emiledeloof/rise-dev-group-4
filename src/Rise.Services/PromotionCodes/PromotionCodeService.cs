@@ -209,7 +209,8 @@ public class PromotionCodeService(ApplicationDbContext dbContext) : IPromotionCo
 
         var roomIds = request.Rooms.Select(r => r.RoomId).Distinct().ToList();
         var rooms = await dbContext.Rooms
-            .Include(r => r.Rates)
+            .Include(r => r.RoomType)
+                .ThenInclude(rt => rt.Rates)
             .Where(r => !r.IsDeleted && roomIds.Contains(r.Id))
             .ToListAsync(ctx);
 
@@ -220,9 +221,9 @@ public class PromotionCodeService(ApplicationDbContext dbContext) : IPromotionCo
             if (room is null)
                 return Result.NotFound($"Room with ID '{selection.RoomId}' was not found.");
 
-            var rate = room.Rates.SingleOrDefault(r => r.Id == selection.RateId && !r.IsDeleted && r.IsActive);
+            var rate = room.RoomType.Rates.SingleOrDefault(r => r.Id == selection.RateId && !r.IsDeleted && r.IsActive);
             if (rate is null)
-                return Result.Invalid(new ValidationError(nameof(request.Rooms), $"The selected rate is not available for room '{room.Name}'."));
+                return Result.Invalid(new ValidationError(nameof(request.Rooms), $"The selected rate is not available for room '{room.RoomType.Name}'."));
 
             selections.Add((room, rate));
         }

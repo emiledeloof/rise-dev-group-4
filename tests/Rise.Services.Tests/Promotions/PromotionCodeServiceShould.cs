@@ -303,8 +303,8 @@ public class PromotionCodeServiceShould
         CancellationPolicy policy = CancellationPolicy.Refundable)
     {
         var roomType = new RoomType("Standard");
-        var room = new Room(roomNumber, $"Room {roomNumber}", 2, roomType);
-        var rate = room.AddRate("Standard Rate", pricePerNight);
+        var room = new Room(roomNumber, roomType);
+        var rate = roomType.AddRate("Standard Rate", pricePerNight);
         rate.CancellationPolicy = policy;
         dbContext.Rooms.Add(room);
         await dbContext.SaveChangesAsync();

@@ -1365,6 +1365,10 @@ public class BookingServiceShould
 
         var result = await CreateService(dbContext).CreateAsync(request);
 
+        result.Status.ShouldBe(ResultStatus.NotFound);
+    }
+
+    [Fact]
     public async Task FindTheBookingOfTheGuestByAccessTokenAndEmail()
     {
         // arrange
@@ -1429,6 +1433,9 @@ public class BookingServiceShould
 
         result.Status.ShouldBe(ResultStatus.Invalid);
         result.ValidationErrors.ShouldContain(e => e.ErrorMessage.Contains("not active"));
+    }
+
+    [Fact]
     public async Task NotShowTheBookingForAnotherEmail()
     {
         // arrange
