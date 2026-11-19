@@ -293,6 +293,11 @@
     font-size: 0.875rem;
 }
 
+.bill-discount-row {
+    color: var(--color-success, #2e7d32);
+    font-weight: 500;
+}
+
 .bill-total {
     display: flex;
     justify-content: space-between;
