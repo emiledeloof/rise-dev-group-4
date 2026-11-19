@@ -78,7 +78,7 @@ The Blazor client and the API are served from the same origin, so every legitima
 
 ### Passwords and brute force
 
-Identity stores passwords as salted hashes, never in plain text. The hash is in `AspNetUsers.PasswordHash` and uses PBKDF2 with HMAC-SHA512 and 100,000 iterations. Every password gets its own random salt, which is stored in the same value, so equal passwords get different hashes. We do not use a pepper. Login uses `lockoutOnFailure: true`. After 5 failed attempts the account is locked for 5 minutes, which makes guessing the password impractical.
+Identity stores passwords as salted hashes, never in plain text. The hash is in `AspNetUsers.PasswordHash` and uses PBKDF2 with HMAC-SHA512 and 100,000 iterations. Every password gets its own random salt, which is stored in the same value, so equal passwords get different hashes. We do not use a pepper. Login uses `lockoutOnFailure: true`. After 5 failed attempts the account is locked for 5 minutes, which makes guessing the password impractical. On top of that, the built-in ASP.NET Core rate limiter (`AddRateLimiter` in `Program.cs`) limits login to 5 requests per minute per IP, and the anonymous write endpoints (`POST /api/guests`, `POST /api/bookings`, `POST /api/bookings/{id}/checkout-session`) to 40 per minute per IP. Over the limit the server answers `429 Too Many Requests`; the client has no special UI for it.
 
 ### Authorization is checked on the server
 
@@ -100,9 +100,9 @@ The Swagger UI and the OpenAPI document (`/swagger`) are only registered in Deve
 | --- | --- | --- |
 | XSS acting as the user | `HttpOnly` stops the cookie being read, but injected script can still send requests from inside the page | Blazor encodes output by default; a Content-Security-Policy is planned |
 | A stolen cookie in use | Logout removes the cookie from the browser, but a copied cookie stays valid until it expires | The 8-hour idle timeout; Identity re-validates the user's security stamp every 30 minutes (a password change invalidates old cookies) |
-| Lockout abuse | Anyone who knows the admin email can keep the account locked | Rate limiting on the login endpoint is planned |
+| Lockout abuse | Anyone who knows the admin email can keep the account locked | Login is rate-limited per IP (5 requests per minute) |
 
 ## Known limitations
 
 - Data Protection keys are not configured. By default they are stored in the container's own file system, so they are lost whenever the container is recreated (every deploy), which logs out all admins. With several replicas, each one has its own keys and a cookie from one replica is rejected by another. Persisting the keys in a shared place (for example the database or a mounted volume) fixes both.
-- Further hardening ideas (rate limiting, password policy, security headers, 2FA) are listed in `docs/AUTH-HARDENING.md`.
+- Further hardening ideas (password policy, security headers, 2FA) are listed in `docs/AUTH-HARDENING.md`.

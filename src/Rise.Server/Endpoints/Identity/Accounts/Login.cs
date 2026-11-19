@@ -16,6 +16,7 @@ public class Login(SignInManager<IdentityUser> signInManager) : Endpoint<Account
     {
         Post("/api/identity/accounts/login");
         AllowAnonymous();
+        Options(x => x.RequireRateLimiting("login"));
     }
 
     public override async Task<Result> ExecuteAsync(AccountRequest.Login req, CancellationToken ctx)
