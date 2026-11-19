@@ -1,3 +1,5 @@
+using Rise.Domain.Promotions;
+
 namespace Rise.Services.Pricing;
 
 /// <summary>
@@ -49,4 +51,25 @@ public static class PriceCalculator
     /// </summary>
     public static decimal ExclusiveOfVat(decimal grossAmount, decimal vatPercentage)
         => grossAmount - VatIncluded(grossAmount, vatPercentage);
+
+    /// <summary>
+    /// Calculates the promotion discount amount (inclusive of VAT if applicable)
+    /// based on the eligible accommodation amount excluding VAT.
+    /// </summary>
+    public static decimal CalculatePromotionDiscount(
+        decimal eligibleAmountExclVat,
+        PromotionDiscountType discountType,
+        decimal promoValue,
+        bool isVatEnabled,
+        decimal vatPercentage)
+    {
+        if (eligibleAmountExclVat <= 0m || promoValue <= 0m)
+            return 0m;
+
+        var netDiscount = discountType == PromotionDiscountType.Percentage
+            ? RoundToCents(eligibleAmountExclVat * (Math.Min(100m, promoValue) / 100m))
+            : Math.Min(promoValue, eligibleAmountExclVat);
+
+        return InclusiveOfVat(netDiscount, isVatEnabled, vatPercentage);
+    }
 }

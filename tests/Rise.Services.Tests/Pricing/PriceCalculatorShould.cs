@@ -1,3 +1,4 @@
+using Rise.Domain.Promotions;
 using Rise.Services.Pricing;
 
 namespace Rise.Services.Tests.Pricing;
@@ -83,5 +84,78 @@ public class PriceCalculatorShould
     public void RoundHalfACentUp(decimal amount, decimal expected)
     {
         PriceCalculator.RoundToCents(amount).ShouldBe(expected);
+    }
+
+    [Fact]
+    public void CalculatePercentageDiscountOnEligibleAmountExclVatWithVatEnabled()
+    {
+        // 200 EUR net, 10% discount = 20 EUR net discount. With 10% VAT = 22.00 EUR gross discount.
+        var discount = PriceCalculator.CalculatePromotionDiscount(
+            eligibleAmountExclVat: 200m,
+            discountType: PromotionDiscountType.Percentage,
+            promoValue: 10m,
+            isVatEnabled: true,
+            vatPercentage: 10m);
+
+        discount.ShouldBe(22.00m);
+    }
+
+    [Fact]
+    public void CalculatePercentageDiscountOnEligibleAmountExclVatWithVatDisabled()
+    {
+        // 200 EUR net, 10% discount = 20 EUR net discount. With VAT disabled = 20.00 EUR gross discount.
+        var discount = PriceCalculator.CalculatePromotionDiscount(
+            eligibleAmountExclVat: 200m,
+            discountType: PromotionDiscountType.Percentage,
+            promoValue: 10m,
+            isVatEnabled: false,
+            vatPercentage: 10m);
+
+        discount.ShouldBe(20.00m);
+    }
+
+    [Fact]
+    public void CalculateFixedDiscountOnEligibleAmountExclVatWithVatEnabled()
+    {
+        // 200 EUR net, 50 EUR fixed discount. With 10% VAT = 55.00 EUR gross discount.
+        var discount = PriceCalculator.CalculatePromotionDiscount(
+            eligibleAmountExclVat: 200m,
+            discountType: PromotionDiscountType.Fixed,
+            promoValue: 50m,
+            isVatEnabled: true,
+            vatPercentage: 10m);
+
+        discount.ShouldBe(55.00m);
+    }
+
+    [Fact]
+    public void CapFixedDiscountToEligibleAmountExclVat()
+    {
+        // 200 EUR net, 300 EUR fixed discount -> capped to 200 EUR net discount. With 10% VAT = 220.00 EUR gross discount.
+        var discount = PriceCalculator.CalculatePromotionDiscount(
+            eligibleAmountExclVat: 200m,
+            discountType: PromotionDiscountType.Fixed,
+            promoValue: 300m,
+            isVatEnabled: true,
+            vatPercentage: 10m);
+
+        discount.ShouldBe(220.00m);
+    }
+
+    [Theory]
+    [InlineData(0, 10)]
+    [InlineData(-10, 10)]
+    [InlineData(100, 0)]
+    [InlineData(100, -5)]
+    public void ReturnZeroDiscountForInvalidInputs(decimal eligibleNet, decimal promoValue)
+    {
+        var discount = PriceCalculator.CalculatePromotionDiscount(
+            eligibleAmountExclVat: eligibleNet,
+            discountType: PromotionDiscountType.Percentage,
+            promoValue: promoValue,
+            isVatEnabled: true,
+            vatPercentage: 10m);
+
+        discount.ShouldBe(0m);
     }
 }
