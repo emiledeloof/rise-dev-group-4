@@ -8,11 +8,6 @@ public interface IAppTextProvider
     Task<AppText> GetTextAsync(ComponentBase component);
 
     /// <summary>
-    /// two letter code of the language the guest picked on the site
-    /// </summary>
-    Task<string> GetCurrentLanguageAsync();
-
-    /// <summary>
     /// raised after the guest picked an other language, pages with texts from the api load them again
     /// </summary>
     event EventHandler? LanguageChanged;
@@ -33,9 +28,6 @@ public sealed class AppTextProvider : IAppTextProvider
 
     public Task<AppText> GetTextAsync(ComponentBase component) =>
         _i18nText.GetTextTableAsync<AppText>(component);
-
-    public Task<string> GetCurrentLanguageAsync() =>
-        _i18nText.GetCurrentLanguageAsync();
 }
 
 public abstract class LocalizedComponentBase : ComponentBase
