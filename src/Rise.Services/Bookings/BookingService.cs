@@ -25,8 +25,7 @@ namespace Rise.Services.Bookings;
 public sealed class BookingService(
     ApplicationDbContext dbContext,
     IStripePaymentGateway stripePaymentGateway,
-    IConfiguration configuration,
-    BookingLinkSigner linkSigner) : IBookingService
+    IConfiguration configuration) : IBookingService
 {
     public async Task<Result<BookingResponse.CheckoutSession>> CreateCheckoutSessionAsync(
         BookingRequest.CreateCheckoutSession request,
@@ -320,11 +319,28 @@ public sealed class BookingService(
     }
 
     /// <summary>
-    /// Loads the booking for the guest who opened the link from the confirmation, see <see cref="FindGuestBookingAsync"/>.
+    /// Loads the booking for the guest who opened the link from the confirmation, by the access token in the link.
+    /// Only returned when the email matches the guest of the booking too, a wrong email and an unknown token
+    /// both give the same NotFound, so nobody learns which tokens exist.
     /// </summary>
     public async Task<Result<BookingDto.GuestDetail>> GetGuestDetailAsync(BookingRequest.GuestDetail request, CancellationToken ctx = default)
     {
-        var booking = await FindGuestBookingAsync(request.BookingNumber, request.Signature, request.Email, ctx);
+        // Postgres compares case-sensitively, the guest may type Marie@, the domain makes lowercase hex tokens
+        var token = request.Token.Trim().ToLowerInvariant();
+        var email = request.Email.Trim().ToLowerInvariant();
+
+        var booking = await dbContext.Bookings
+            .AsNoTracking()
+            .AsSplitQuery()
+            .Include(x => x.Guest)
+            .Include(x => x.Rooms)
+                .ThenInclude(x => x.Room)
+                    .ThenInclude(x => x.RoomType)
+            .Include(x => x.Payments)
+            .Include(x => x.BillLines)
+            .SingleOrDefaultAsync(
+                x => !x.IsDeleted && x.AccessToken == token && x.Guest.Email.ToLower() == email,
+                ctx);
         if (booking is null)
         {
             return Result.NotFound();
@@ -343,36 +359,6 @@ public sealed class BookingService(
             Extras = detail.Extras,
             PaidAmount = booking.PaidAmount,
         });
-    }
-
-    /// <summary>
-    /// ! The only door for a guest without an account: every guest action (view, cancel, ...) starts here, on every request.
-    /// Returns the booking when the signature belongs to the booking number and the email is the guest's, otherwise null.
-    /// A wrong signature, an unknown number and a wrong email all give null, so nobody learns which bookings exist.
-    /// The booking is tracked with its guest, rooms, payments and bill lines, so an action can change and save it.
-    /// </summary>
-    private async Task<Booking?> FindGuestBookingAsync(string bookingNumber, string signature, string email, CancellationToken ctx)
-    {
-        bookingNumber = bookingNumber.Trim();
-
-        // checked before the database, a forged link costs no query
-        if (!linkSigner.IsValid(bookingNumber, signature))
-            return null;
-
-        // Postgres compares case-sensitively, the guest may type Marie@
-        email = email.Trim().ToLowerInvariant();
-
-        return await dbContext.Bookings
-            .AsSplitQuery()
-            .Include(x => x.Guest)
-            .Include(x => x.Rooms)
-                .ThenInclude(x => x.Room)
-                    .ThenInclude(x => x.RoomType)
-            .Include(x => x.Payments)
-            .Include(x => x.BillLines)
-            .SingleOrDefaultAsync(
-                x => !x.IsDeleted && x.BookingNumber == bookingNumber && x.Guest.Email.ToLower() == email,
-                ctx);
     }
 
     /// <summary>
@@ -758,7 +744,7 @@ public sealed class BookingService(
         return Result.Success(ToDetailDto(booking));
     }
 
-    private BookingDto.Detail ToDetailDto(Booking booking)
+    private static BookingDto.Detail ToDetailDto(Booking booking)
     {
         var nights = booking.CheckOut.DayNumber - booking.CheckIn.DayNumber;
 
@@ -766,8 +752,7 @@ public sealed class BookingService(
         {
             Id = booking.Id,
             BookingNumber = booking.BookingNumber,
-            // signed again on each request, never stored, so the email can use the same call later
-            LinkSignature = linkSigner.Sign(booking.BookingNumber),
+            AccessToken = booking.AccessToken,
             CheckIn = booking.CheckIn,
             CheckOut = booking.CheckOut,
             Guest = new BookingDto.GuestDto

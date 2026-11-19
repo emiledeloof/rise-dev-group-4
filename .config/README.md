@@ -160,7 +160,6 @@ Ansible in the ops repo already writes them to env files on the prod VM (role `a
 | `Stripe__WebhookSecret` | Stripe webhook signing secret |
 | `Stripe__SuccessUrl` | `https://<host>/booking/confirmation?session_id={CHECKOUT_SESSION_ID}` |
 | `Stripe__CancelUrl` | `https://<host>/payment/cancel` |
-| `BookingLinks__SigningKey` | secret of at least 32 chars (`openssl rand -hex 32`), a different one per environment; changing it breaks every guest link already sent |
 | `Loki__Url` | `http://loki.monitoring.svc.cluster.local:3100`; empty turns the Loki sink off (prod VM) |
 
 The env files have the `KEY=value` format `kubectl` expects, so on a machine that has both

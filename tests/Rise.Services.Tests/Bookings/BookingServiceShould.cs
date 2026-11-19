@@ -22,8 +22,6 @@ public class BookingServiceShould
 {
     private const string ExistingEmail = "jan.janssens@example.com";
 
-    private static readonly BookingLinkSigner Signer = new("rise-test-signing-key-of-at-least-32-chars");
-
     /// <summary>
     /// fresh db with a double room (2 rates) and a single room
     /// the double room is booked from oct 10 to oct 12 by an existing guest
@@ -61,7 +59,7 @@ public class BookingServiceShould
     }
 
     private static BookingService CreateService(ApplicationDbContext dbContext) =>
-        new(dbContext, Substitute.For<IStripePaymentGateway>(), Substitute.For<IConfiguration>(), Signer);
+        new(dbContext, Substitute.For<IStripePaymentGateway>(), Substitute.For<IConfiguration>());
 
     private static async Task<(int RoomId, int RateId)> RoomAndRateAsync(ApplicationDbContext dbContext, string roomName, string rateName)
     {
@@ -826,7 +824,7 @@ public class BookingServiceShould
         var stripe = Substitute.For<IStripePaymentGateway>();
 
         // act
-        await new BookingService(dbContext, stripe, Substitute.For<IConfiguration>(), Signer).CancelAsync(await CancelRequestAsync(dbContext, bookingId, 218m));
+        await new BookingService(dbContext, stripe, Substitute.For<IConfiguration>()).CancelAsync(await CancelRequestAsync(dbContext, bookingId, 218m));
 
         // assert, the refund is only recorded, the admin pays it back by hand
         stripe.ReceivedCalls().ShouldBeEmpty();
@@ -1261,16 +1259,16 @@ public class BookingServiceShould
     }
 
     [Fact]
-    public async Task FindTheBookingOfTheGuestBySignedLinkAndEmail()
+    public async Task FindTheBookingOfTheGuestByAccessTokenAndEmail()
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(FindTheBookingOfTheGuestBySignedLinkAndEmail));
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(FindTheBookingOfTheGuestByAccessTokenAndEmail));
+        var token = dbContext.Bookings.Single().AccessToken;
 
-        // act, signature copied by hand in upper case, email typed in other case and with spaces like a guest might
+        // act, token copied by hand in upper case, email typed in other case and with spaces like a guest might
         var result = await CreateService(dbContext).GetGuestDetailAsync(new BookingRequest.GuestDetail
         {
-            BookingNumber = "20261001-SVM-000001",
-            Signature = Signer.Sign("20261001-SVM-000001").ToUpperInvariant(),
+            Token = token.ToUpperInvariant(),
             Email = " Jan.Janssens@Example.com ",
         });
 
@@ -1284,16 +1282,15 @@ public class BookingServiceShould
     }
 
     [Fact]
-    public async Task NotShowABookingForAForgedSignature()
+    public async Task NotShowABookingForAnUnknownAccessToken()
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(NotShowABookingForAForgedSignature));
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(NotShowABookingForAnUnknownAccessToken));
 
-        // act, a real booking number and email, but a signature made up or signed with another key
+        // act
         var result = await CreateService(dbContext).GetGuestDetailAsync(new BookingRequest.GuestDetail
         {
-            BookingNumber = "20261001-SVM-000001",
-            Signature = new BookingLinkSigner("another-test-signing-key-of-32-chars-or-more").Sign("20261001-SVM-000001"),
+            Token = "0123456789abcdef0123456789abcdef",
             Email = ExistingEmail,
         });
 
@@ -1306,32 +1303,16 @@ public class BookingServiceShould
     {
         // arrange
         await using var dbContext = await CreateSeededDbContextAsync(nameof(NotShowTheBookingForAnotherEmail));
+        var token = dbContext.Bookings.Single().AccessToken;
 
         // act
         var result = await CreateService(dbContext).GetGuestDetailAsync(new BookingRequest.GuestDetail
         {
-            BookingNumber = "20261001-SVM-000001",
-            Signature = Signer.Sign("20261001-SVM-000001"),
+            Token = token,
             Email = "someone.else@example.com",
         });
 
         // assert
         result.Status.ShouldBe(ResultStatus.NotFound);
-    }
-
-    [Fact]
-    public async Task SignTheGuestLinkOnTheConfirmation()
-    {
-        // arrange, a booking linked to a checkout session like after Stripe
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(SignTheGuestLinkOnTheConfirmation));
-        var booking = await dbContext.Bookings.SingleAsync();
-        booking.AddPayment(218m, "cs_test_link");
-        await dbContext.SaveChangesAsync();
-
-        // act
-        var detail = (await CreateService(dbContext).GetDetailByCheckoutSessionAsync("cs_test_link")).Value;
-
-        // assert, the link from the confirmation opens the guest page
-        Signer.IsValid(detail.BookingNumber, detail.LinkSignature).ShouldBeTrue();
     }
 }

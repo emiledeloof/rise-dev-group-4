@@ -37,16 +37,11 @@ public class GuestDetailsShould : BunitContext
         PaidAmount = 492m,
     };
 
-    private const string Number = "20261012-SVM-000042";
-    private const string Signature = "0123456789abcdef0123456789abcdef";
-
-    // opens the page like the link from the confirmation does
-    private IRenderedComponent<GuestDetails> OpenLink(string? number = Number, string? signature = Signature)
-        => Render<GuestDetails>(p => p.Add(x => x.BookingNumber, number).Add(x => x.Signature, signature));
+    private const string Token = "0123456789abcdef0123456789abcdef";
 
     private IRenderedComponent<GuestDetails> SubmitEmail(string email)
     {
-        var cut = OpenLink();
+        var cut = Render<GuestDetails>(p => p.Add(x => x.Token, Token));
         cut.Find("#guest-booking-email").Change(email);
         cut.Find("form").Submit();
         return cut;
@@ -55,7 +50,7 @@ public class GuestDetailsShould : BunitContext
     [Fact]
     public void HideTheBookingUntilTheEmailIsEntered()
     {
-        var cut = OpenLink();
+        var cut = Render<GuestDetails>(p => p.Add(x => x.Token, Token));
 
         cut.FindAll(".guest-booking-details").ShouldBeEmpty();
         _bookingService.GuestDetailRequests.ShouldBeEmpty();
@@ -87,8 +82,7 @@ public class GuestDetailsShould : BunitContext
         var cut = SubmitEmail("marie@example.com");
 
         _bookingService.GuestDetailRequests.ShouldHaveSingleItem().ShouldSatisfyAllConditions(
-            x => x.BookingNumber.ShouldBe(Number),
-            x => x.Signature.ShouldBe(Signature),
+            x => x.Token.ShouldBe(Token),
             x => x.Email.ShouldBe("marie@example.com"));
         cut.Find(".guest-booking-stay").TextContent.ShouldContain("14 Oct 2026");
         cut.Find(".guest-booking-stay").TextContent.ShouldContain("3 nights");
@@ -121,13 +115,12 @@ public class GuestDetailsShould : BunitContext
     }
 
     [Theory]
-    [InlineData(null, null)]
-    [InlineData(Number, null)]
-    [InlineData(Number, "0123456789abcdef")]
-    [InlineData(Number, "not-a-signature-not-a-signature-")]
-    public void ExplainWhatIsWrongWithoutAValidLink(string? number, string? signature)
+    [InlineData(null)]
+    [InlineData("0123456789abcdef")]
+    [InlineData("not-a-token-not-a-token-not-a-to")]
+    public void ExplainWhatIsWrongWithoutAValidLink(string? token)
     {
-        var cut = OpenLink(number, signature);
+        var cut = Render<GuestDetails>(p => p.Add(x => x.Token, token));
 
         cut.Find(".guest-booking-link-error").TextContent.ShouldContain("link from your confirmation");
         cut.FindAll("form").ShouldBeEmpty();

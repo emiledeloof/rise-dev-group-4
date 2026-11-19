@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Rise.Domain.Guests;
 using Rise.Domain.Rooms;
 
@@ -12,6 +13,13 @@ public class Booking : Entity
     /// Readable booking number with booking date and hotel initials, e.g. 20261007-SVM-000042.
     /// </summary>
     public string BookingNumber { get; private set; } = default!;
+
+    /// <summary>
+    /// Secret in the link the guest gets, /booking/details/{AccessToken}, whoever has the link sees the booking.
+    /// 16 random bytes as 32 hex chars, unlike the booking number it can't be guessed.
+    /// </summary>
+    public string AccessToken { get; private set; } = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
+
     public Guest Guest { get; private set; } = default!;
     public DateOnly CheckIn { get; private set; }
     public DateOnly CheckOut { get; private set; }

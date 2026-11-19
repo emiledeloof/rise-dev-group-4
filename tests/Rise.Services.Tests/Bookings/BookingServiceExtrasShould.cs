@@ -47,7 +47,7 @@ public class BookingServiceExtrasShould
         configuration["Stripe:SuccessUrl"].Returns("https://localhost/success");
         configuration["Stripe:CancelUrl"].Returns("https://localhost/cancel");
 
-        return new Seed(dbContext, new BookingService(dbContext, stripe, configuration, new BookingLinkSigner("rise-test-signing-key-of-at-least-32-chars")), stripe,
+        return new Seed(dbContext, new BookingService(dbContext, stripe, configuration), stripe,
             room.Id, rate.Id, breakfast.Id, wine.Id, spa.Id);
     }
 
