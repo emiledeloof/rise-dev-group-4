@@ -85,14 +85,13 @@ A small middleware in `Program.cs` adds these headers to every response (API, st
 
 The CSP allows only what the app really uses:
 
+- `default-src 'self'`: everything not listed below (API calls, the planned PWA service worker and manifest) may only come from our own origin.
 - `script-src 'self' 'wasm-unsafe-eval'`: our own scripts. Blazor WebAssembly needs `'wasm-unsafe-eval'` to start .NET in the browser.
 - `style-src 'self' 'unsafe-inline' https://fonts.googleapis.com`: our CSS, inline `style` attributes and the Google Fonts CSS. `font-src` allows `fonts.gstatic.com`.
-- `img-src 'self' data:`: our own images and small inline icons.
-- `connect-src 'self'`: API calls only go to our own origin.
-- `worker-src 'self'` and `manifest-src 'self'`: ready for the planned PWA (service worker and manifest).
-- `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`: no framing, no plugins, and no changed base URL or form targets.
+- `img-src 'self' data:`: our own images and small inline icons (`data:` URLs in `app.css`).
+- `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`: no framing, no plugins, and no changed base URL or form targets. `frame-ancestors`, `base-uri` and `form-action` do not fall back to `default-src`, so they have to be listed.
 
-In Development, `connect-src` also allows `ws:`/`wss:` for the `dotnet watch` hot reload, and `/swagger` gets no CSP because the Swagger UI uses inline scripts. Stripe needs no entry, because we redirect to Stripe Checkout and do not load Stripe.js. If we add a new external source later (a CDN, Stripe.js, analytics), it has to be added to the CSP in `Program.cs`, or the browser blocks it. Look for CSP errors in the browser console.
+In Development, a `connect-src` rule additionally allows `ws:`/`wss:` for the `dotnet watch` hot reload, and `/swagger` gets no CSP because the Swagger UI uses inline scripts. Stripe needs no entry, because we redirect to Stripe Checkout and do not load Stripe.js. If we add a new external source later (a CDN, Stripe.js, analytics), it has to be added to the CSP in `Program.cs`, or the browser blocks it. Look for CSP errors in the browser console.
 
 ### Why SameSite works for us
 

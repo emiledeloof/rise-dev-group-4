@@ -75,7 +75,7 @@ As an admin i want to be able to change my password and get information about th
 `AppPolicies.AdministratorsOnly` exists but is never registered (`AddPolicy`) or used. Either:
 - register it and use `Policies(AppPolicies.AdministratorsOnly)` on the server and `[Authorize(Policy = ...)]` on the client, instead of repeating `Roles(AppRoles.Administrator)` about 50 times (adding a role like "Reception" later becomes a one-line change), or
 - delete it.
-	- should be implemented
+	- done
 
 ---
 

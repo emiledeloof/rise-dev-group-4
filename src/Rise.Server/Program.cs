@@ -153,19 +153,19 @@ try
         app.UseHttpsRedirection();
 
     // Security headers on every response (static files, index.html fallback, API). See docs/AUTHENTICATION.md.
+    // default-src covers everything not listed; base-uri, form-action and frame-ancestors have no fallback.
     var contentSecurityPolicy = string.Join("; ",
         "default-src 'self'",
         "script-src 'self' 'wasm-unsafe-eval'", // Blazor WASM needs to compile WebAssembly
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", // inline style attributes + Google Fonts CSS
-        "font-src 'self' https://fonts.gstatic.com",
-        "img-src 'self' data:",
-        app.Environment.IsDevelopment() ? "connect-src 'self' ws: wss:" : "connect-src 'self'", // dotnet watch hot reload
-        "worker-src 'self'", // planned PWA service worker
-        "manifest-src 'self'", // planned PWA manifest
+        "font-src https://fonts.gstatic.com",
+        "img-src 'self' data:", // data: icons in app.css
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'self'",
         "frame-ancestors 'none'");
+    if (app.Environment.IsDevelopment())
+        contentSecurityPolicy += "; connect-src 'self' ws: wss:"; // dotnet watch hot reload websocket
     app.Use(async (context, next) =>
     {
         var headers = context.Response.Headers;
