@@ -254,4 +254,15 @@
   "SpecialRequests": "Besondere Wünsche",
   "SpecialRequestsSubtitle": "Nicht garantiert, aber die Unterkunft bemüht sich, diese zu erfüllen.",
   "SpecialRequestsPlaceholder": "Z. B. später Check-in, Zimmer im Erdgeschoss, Babybett erforderlich…"
+  "NotEnoughRoomsForGroup": "Für Ihre Gruppe sind an diesen Daten nicht genügend Zimmer frei.",
+  "YourBooking": "Ihre Buchung",
+  "ManageYourBooking": "Ihre Buchung verwalten",
+  "FindYourBooking": "Ihre Buchung finden",
+  "BookingLinkMissingTitle": "Wir brauchen den Link aus Ihrer Bestätigung",
+  "BookingLinkMissing": "Diese Seite öffnet sich nur über den Link in Ihrer Buchungsbestätigung, und dieser Link fehlt oder ist unvollständig. Öffnen Sie den Link aus Ihrer Bestätigung erneut oder kontaktieren Sie uns, wir helfen Ihnen gerne.",
+  "FindYourBookingHint": "Geben Sie die E-Mail-Adresse ein, mit der Sie gebucht haben, um Ihre Buchung zu sehen.",
+  "FindBooking": "Buchung finden",
+  "BookingNotFound": "Wir konnten Ihre Buchung mit diesen Angaben nicht finden. Bitte prüfen Sie sie und versuchen Sie es erneut.",
+  "BookingLoadError": "Leider konnten wir Ihre Buchung nicht laden. Bitte versuchen Sie es später erneut.",
+  "Cancelled": "Storniert"
 }

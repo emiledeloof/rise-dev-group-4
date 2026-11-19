@@ -251,6 +251,17 @@
   "NoRoomPolicies": "Non sono ancora disponibili informazioni su animali o culle per questa camera.",
   "NoRoomPhotos": "Non sono ancora disponibili foto di questa camera.",
   "NotEnoughRoomsForGroup": "Non ci sono abbastanza camere libere per il vostro gruppo in queste date.",
+  "YourBooking": "La tua prenotazione",
+  "ManageYourBooking": "Gestisci la tua prenotazione",
+  "FindYourBooking": "Trova la tua prenotazione",
+  "BookingLinkMissingTitle": "Ci serve il link della tua conferma",
+  "BookingLinkMissing": "Questa pagina si apre solo dal link nella conferma della prenotazione, e questo link manca o è incompleto. Apri di nuovo il link della tua conferma, oppure contattaci e ti aiuteremo.",
+  "FindYourBookingHint": "Inserisci l'indirizzo e-mail usato per la prenotazione per vederla.",
+  "FindBooking": "Trova prenotazione",
+  "BookingNotFound": "Non abbiamo trovato la tua prenotazione con questi dati. Controllali e riprova.",
+  "BookingLoadError": "Spiacenti, non siamo riusciti a caricare la tua prenotazione. Riprova più tardi.",
+  "Cancelled": "Annullata"
+  "NotEnoughRoomsForGroup": "Non ci sono abbastanza camere libere per il vostro gruppo in queste date.",
   "SpecialRequests": "Richieste speciali",
   "SpecialRequestsSubtitle": "Non garantite, ma la struttura farà del suo meglio per soddisfarle.",
   "SpecialRequestsPlaceholder": "Es. check-in posticipato, camera al piano terra, culla necessaria…"

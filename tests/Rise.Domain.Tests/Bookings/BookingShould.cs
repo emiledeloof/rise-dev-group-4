@@ -26,6 +26,16 @@ public class BookingShould
         booking.Adults.ShouldBe(2);
     }
 
+    [Fact]
+    public void GetAnUnguessableAccessToken()
+    {
+        var first = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2);
+        var second = new Booking("20261006-0043", CreateGuest(), CheckIn, CheckOut, 2);
+
+        first.AccessToken.ShouldMatch("^[0-9a-f]{32}$");
+        first.AccessToken.ShouldNotBe(second.AccessToken);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]

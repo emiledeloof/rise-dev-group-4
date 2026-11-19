@@ -102,6 +102,7 @@ else if (booking is not null)
     </section>
     
     <div class="buttons">
+        <Button Href="@($"booking/details/{booking.AccessToken}")">@Text["ManageYourBooking"]</Button>
         <Button Variant="ButtonVariant.Secondary" Href="">@Text["BackToHome"]</Button>
     </div>
 </div>

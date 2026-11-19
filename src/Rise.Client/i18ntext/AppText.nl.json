@@ -251,6 +251,17 @@
   "NoRoomPolicies": "Er is nog geen informatie over huisdieren of babybedjes beschikbaar voor deze kamer.",
   "NoRoomPhotos": "Er zijn nog geen foto's beschikbaar voor deze kamer.",
   "NotEnoughRoomsForGroup": "Er zijn niet genoeg kamers vrij voor uw groep op deze data.",
+  "YourBooking": "Uw boeking",
+  "ManageYourBooking": "Beheer uw boeking",
+  "FindYourBooking": "Vind uw boeking",
+  "BookingLinkMissingTitle": "We hebben de link uit uw bevestiging nodig",
+  "BookingLinkMissing": "Deze pagina opent alleen via de link in uw boekingsbevestiging, en deze link ontbreekt of is onvolledig. Open de link uit uw bevestiging opnieuw, of neem contact met ons op en we helpen u verder.",
+  "FindYourBookingHint": "Vul het e-mailadres in waarmee u boekte om uw boeking te bekijken.",
+  "FindBooking": "Boeking zoeken",
+  "BookingNotFound": "We vonden geen boeking met deze gegevens. Controleer ze en probeer opnieuw.",
+  "BookingLoadError": "Sorry, we konden uw boeking niet laden. Probeer het later opnieuw.",
+  "Cancelled": "Geannuleerd"
+  "NotEnoughRoomsForGroup": "Er zijn niet genoeg kamers vrij voor uw groep op deze data.",
   "SpecialRequests": "Speciale verzoeken",
   "SpecialRequestsSubtitle": "Niet gegarandeerd, maar de accommodatie doet haar uiterste best.",
   "SpecialRequestsPlaceholder": "Bv. laat inchecken, kamer op de begane grond, kinderbedje gewenst…"
