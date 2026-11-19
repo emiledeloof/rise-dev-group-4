@@ -74,14 +74,19 @@ try
         {
             o.IncludeAbstractValidators = true; // Include validators from abstract classes (see https://docs.fluentvalidation.net/en/latest/).
             o.Assemblies = [typeof(Rise.Shared.Search.SearchRequest).Assembly]; // Adds the validators from other assemblies
-        })
-        .SwaggerDocument(o =>
+        });
+
+    // The API map is only exposed locally, never in deployed environments.
+    if (builder.Environment.IsDevelopment())
+    {
+        builder.Services.SwaggerDocument(o =>
         {
             o.DocumentSettings = s =>
             {
                 s.Title = "RISE API";
             };
         });
+    }
 
     // Auth cookie: made explicit instead of relying on the Identity defaults (SameSite=Lax, 14 days, SameAsRequest).
     builder.Services.ConfigureApplicationCookie(o =>
@@ -147,8 +152,9 @@ try
                 ep.PostProcessor<GlobalResponseSender>(Order.Before);
                 ep.PostProcessor<GlobalResponseLogger>(Order.Before);
             };
-        })
-        .UseSwaggerGen();
+        });
+    if (app.Environment.IsDevelopment())
+        app.UseSwaggerGen();
     app.MapFallbackToFile("index.html"); // Serves the Blazor app from the API, when no routes match.
     app.Run();
 }
