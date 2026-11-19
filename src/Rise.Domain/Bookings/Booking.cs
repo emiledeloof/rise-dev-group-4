@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Rise.Domain.Guests;
 using Rise.Domain.Rooms;
 
@@ -16,9 +15,9 @@ public class Booking : Entity
 
     /// <summary>
     /// Secret in the link the guest gets, /booking/details/{AccessToken}, whoever has the link sees the booking.
-    /// 16 random bytes as 32 hex chars, unlike the booking number it can't be guessed.
+    /// A random UUID as 32 hex chars without dashes, unlike the booking number it can't be guessed.
     /// </summary>
-    public string AccessToken { get; private set; } = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
+    public string AccessToken { get; private set; } = Guid.NewGuid().ToString("N");
 
     public Guest Guest { get; private set; } = default!;
     public DateOnly CheckIn { get; private set; }
