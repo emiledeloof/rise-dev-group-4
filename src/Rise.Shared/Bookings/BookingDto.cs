@@ -134,6 +134,10 @@ public static class BookingDto
         public required string BookingNumber { get; set; }
         public required DateTime CreatedAt { get; set; }
         /// <summary>
+        /// Channel through which a manual booking was received (e.g. Phone, E-mail), null for regular website bookings.
+        /// </summary>
+        public string? Source { get; set; }
+        /// <summary>
         /// "Cancelled" when all rooms are cancelled, else "Paid" when at least one payment is settled, otherwise "Pending".
         /// </summary>
         public required string Status { get; set; }

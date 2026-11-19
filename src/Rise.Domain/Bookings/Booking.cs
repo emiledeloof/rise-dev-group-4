@@ -9,12 +9,22 @@ namespace Rise.Domain.Bookings;
 public class Booking : Entity
 {
     /// <summary>
+    /// Max length of <see cref="Source"/>.
+    /// </summary>
+    public const int SourceMaxLength = 100;
+
+    /// <summary>
     /// Readable booking number with booking date and hotel initials, e.g. 20261007-SVM-000042.
     /// </summary>
     public string BookingNumber { get; private set; } = default!;
     public Guest Guest { get; private set; } = default!;
     public DateOnly CheckIn { get; private set; }
     public DateOnly CheckOut { get; private set; }
+
+    /// <summary>
+    /// Channel through which a manual booking was received (e.g. Phone, E-mail), null for regular website bookings.
+    /// </summary>
+    public string? Source { get; private set; }
 
     /// <summary>
     /// Nb of guests of the stay, chosen in the search, at least 1.
@@ -103,12 +113,21 @@ public class Booking : Entity
     {
     }
 
-    public Booking(string bookingNumber, Guest guest, DateOnly checkIn, DateOnly checkOut, int adults)
+    public Booking(string bookingNumber, Guest guest, DateOnly checkIn, DateOnly checkOut, int adults, string? source = null)
     {
         BookingNumber = Guard.Against.NullOrWhiteSpace(bookingNumber).Trim();
         Guest = Guard.Against.Null(guest);
         Adults = Guard.Against.NegativeOrZero(adults);
         ChangeDates(checkIn, checkOut);
+
+        if (!string.IsNullOrWhiteSpace(source))
+        {
+            var trimmedSource = source.Trim();
+            if (trimmedSource.Length > SourceMaxLength)
+                throw new ArgumentException($"The source can't be longer than {SourceMaxLength} characters.", nameof(source));
+
+            Source = trimmedSource;
+        }
     }
 
     public void ChangeDates(DateOnly checkIn, DateOnly checkOut)

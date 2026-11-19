@@ -36,6 +36,21 @@ public static partial class BookingRequest
         public List<ExtraSelection> Extras { get; set; } = [];
 
         /// <summary>
+        /// Max length of <see cref="Source"/>.
+        /// </summary>
+        public const int SourceMaxLength = 100;
+
+        /// <summary>
+        /// Channel through which a manual booking was received (e.g. Phone, E-mail), null for regular website bookings.
+        /// </summary>
+        public string? Source { get; set; }
+
+        /// <summary>
+        /// Payment choice for the booking, one of <see cref="BookingPaymentOptions"/>.
+        /// </summary>
+        public string PaymentOption { get; set; } = BookingPaymentOptions.Stripe;
+
+        /// <summary>
         /// A room of the booking with its chosen rate.
         /// </summary>
         public class RoomSelection
@@ -100,9 +115,54 @@ public static partial class BookingRequest
                 RuleFor(x => x.Guest)
                     .NotNull()
                     .SetValidator(new GuestRequest.Create.Validator());
+
+                RuleFor(x => x.Source)
+                    .Must(s => s is null || !string.IsNullOrWhiteSpace(s))
+                    .WithMessage("Please enter a valid booking source.")
+                    .MaximumLength(SourceMaxLength)
+                    .WithMessage($"The source can't be longer than {SourceMaxLength} characters.");
+
+                RuleFor(x => x.PaymentOption)
+                    .NotEmpty()
+                    .Must(p => BookingPaymentOptions.All.Contains(p))
+                    .WithMessage("Please choose a valid payment option.");
             }
         }
     }
+
+    /// <summary>
+    /// Form model to start a manual booking from the admin booking list, requires the source before proceeding to the search.
+    /// </summary>
+    public class StartManual
+    {
+        public string Source { get; set; } = string.Empty;
+
+        public class Validator : AbstractValidator<StartManual>
+        {
+            public Validator()
+            {
+                RuleFor(x => x.Source)
+                    .NotEmpty()
+                    .WithMessage("Please enter the booking source.")
+                    .Must(s => !string.IsNullOrWhiteSpace(s))
+                    .WithMessage("Please enter the booking source.")
+                    .MaximumLength(Create.SourceMaxLength)
+                    .WithMessage($"The source can't be longer than {Create.SourceMaxLength} characters.");
+            }
+        }
+    }
+}
+
+/// <summary>
+/// Payment choices available when completing a booking.
+/// </summary>
+public static class BookingPaymentOptions
+{
+    public const string Stripe = "Stripe";
+    public const string PayOnSite = "PayOnSite";
+    public const string NoPaymentYet = "NoPaymentYet";
+
+    public static readonly IReadOnlyList<string> All = [Stripe, PayOnSite, NoPaymentYet];
 }
 
 public static partial class BookingResponse
