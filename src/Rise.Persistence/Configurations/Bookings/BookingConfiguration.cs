@@ -23,6 +23,8 @@ internal class BookingConfiguration : EntityConfiguration<Booking>
         builder.HasIndex(x => x.AccessToken).IsUnique();
         builder.Property(x => x.CheckIn).IsRequired();
         builder.Property(x => x.CheckOut).IsRequired();
+        // two letter code, eg nl
+        builder.Property(x => x.Language).IsRequired().HasMaxLength(2);
 
         // * composite index on the stay dates, used by the availability search in RoomService
         // not unique, several bookings can start or end the same day
