@@ -54,9 +54,11 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
         var rows = await ActiveRooms
             .Where(r => !unavailableRoomIds.Contains(r.Id))
             .OrderBy(r => r.RoomType.Name)
+            .ThenBy(r => r.RoomNumber)
             .Select(r => new
             {
                 r.Id,
+                RoomTypeId = r.RoomType.Id,
                 // ! the guest sees the name of the type, so renaming the type shows everywhere at once
                 r.RoomType.Name,
                 r.RoomType.Description,
@@ -119,45 +121,56 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
         }
 
         // a room without a rate valid on the stay dates cant be booked, so it is left out
+        // * one card per room type, the rates and texts belong to the type so all its free rooms share them
         // from price = 1st rate, ie the cheapest bookable for the stay, or the cheapest one when none fits
-        var rooms = rows
+        var roomTypes = rows
             .Where(r => r.Rates.Count > 0)
-            .Select(r => new RoomDto.Available
+            .GroupBy(r => r.RoomTypeId)
+            .Select(group =>
             {
-                Id = r.Id,
-                Name = r.Name,
-                Description = r.Description,
-                MaxGuests = r.MaxGuests,
-                PricePerNight = r.Rates[0].PricePerNight,
-                PhotoUrl = r.PhotoUrl,
-                Nights = nights,
-                TotalPrice = r.Rates[0].TotalPrice,
-                Rates = r.Rates
+                var first = group.First();
+                return new RoomDto.Available
+                {
+                    RoomTypeId = group.Key,
+                    // already sorted by room number by the query
+                    RoomIds = group.Select(r => r.Id).ToList(),
+                    Name = first.Name,
+                    Description = first.Description,
+                    MaxGuests = first.MaxGuests,
+                    PricePerNight = first.Rates[0].PricePerNight,
+                    PhotoUrl = first.PhotoUrl,
+                    Nights = nights,
+                    TotalPrice = first.Rates[0].TotalPrice,
+                    Rates = first.Rates
+                };
             }).ToList();
 
         // suitable rooms means there exists at least one combination of request.Rooms whose capacity >= request.Adults
-        var suitableRooms = rooms.Count >= request.Rooms
-            && HasSuitableCombination(rooms, request.Rooms, request.Adults);
+        // each free room counts, two free rooms of the same type are two rooms
+        var freeRoomCapacities = roomTypes
+            .SelectMany(t => t.RoomIds.Select(_ => t.MaxGuests))
+            .ToList();
+        var suitableRooms = HasSuitableCombination(freeRoomCapacities, request.Rooms, request.Adults);
         var alternativePeriods = !suitableRooms
             ? await FindAlternativeStayPeriodsAsync(request, settings, ctx)
             : [];
 
         return Result.Success(new RoomResponse.Available
         {
-            Rooms = rooms,
+            Rooms = roomTypes,
             TotalCapacity = totalCapacity,
             TotalRooms = totalRooms,
             AlternativePeriods = alternativePeriods
         });
     }
 
-    private static bool HasSuitableCombination(IReadOnlyList<RoomDto.Available> rooms, int targetRooms, int targetAdults)
+    private static bool HasSuitableCombination(IReadOnlyList<int> roomCapacities, int targetRooms, int targetAdults)
     {
-        if (rooms.Count < targetRooms)
+        if (roomCapacities.Count < targetRooms)
             return false;
 
-        return Combinatorics.GetCombinations(rooms, targetRooms)
-            .Any(combo => combo.Sum(r => r.MaxGuests) >= targetAdults);
+        // ? the biggest rooms together are the best combination, no need to try them all
+        return roomCapacities.OrderDescending().Take(targetRooms).Sum() >= targetAdults;
     }
 
     /// <summary>
