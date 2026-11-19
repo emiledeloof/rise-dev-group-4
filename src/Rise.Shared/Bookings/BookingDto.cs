@@ -184,6 +184,11 @@ public static class BookingDto
         public required AdminGuestDto Guest { get; set; }
         public required List<AdminRoomDto> Rooms { get; set; } = [];
         public required List<AdminPaymentDto> Payments { get; set; } = [];
+
+        /// <summary>
+        /// Optional remarks or special requests the guest entered at booking time, null when none.
+        /// </summary>
+        public string? Remarks { get; set; }
     }
 
     /// <summary>

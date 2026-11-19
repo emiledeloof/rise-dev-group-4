@@ -886,3 +886,10 @@
         top: var(--space-lg);
     }
 }
+
+.booking-detail-remarks-text {
+    margin: 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: var(--color-text);
+}

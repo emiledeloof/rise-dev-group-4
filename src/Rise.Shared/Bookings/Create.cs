@@ -36,6 +36,11 @@ public static partial class BookingRequest
         public List<ExtraSelection> Extras { get; set; } = [];
 
         /// <summary>
+        /// Optional free-text remarks or special requests, max 500 characters.
+        /// </summary>
+        public string? Remarks { get; set; }
+
+        /// <summary>
         /// A room of the booking with its chosen rate.
         /// </summary>
         public class RoomSelection
@@ -100,6 +105,11 @@ public static partial class BookingRequest
                 RuleFor(x => x.Guest)
                     .NotNull()
                     .SetValidator(new GuestRequest.Create.Validator());
+
+                RuleFor(x => x.Remarks)
+                    .MaximumLength(500)
+                    .WithMessage("Remarks can't be longer than 500 characters.")
+                    .When(x => x.Remarks is not null);
             }
         }
     }

@@ -17,6 +17,16 @@ public class Booking : Entity
     public DateOnly CheckOut { get; private set; }
 
     /// <summary>
+    /// Max length of <see cref="Remarks"/>.
+    /// </summary>
+    public const int RemarksMaxLength = 500;
+
+    /// <summary>
+    /// Optional free-text remarks or special requests the guest added at booking time.
+    /// </summary>
+    public string? Remarks { get; private set; }
+
+    /// <summary>
     /// Nb of guests of the stay, chosen in the search, at least 1.
     /// </summary>
     public int Adults { get; private set; }
@@ -118,6 +128,14 @@ public class Booking : Entity
 
         CheckIn = checkIn;
         CheckOut = checkOut;
+    }
+
+    public void SetRemarks(string? remarks)
+    {
+        var trimmed = string.IsNullOrWhiteSpace(remarks) ? null : remarks.Trim();
+        if (trimmed?.Length > RemarksMaxLength)
+            throw new ArgumentException($"Remarks can't be longer than {RemarksMaxLength} characters.", nameof(remarks));
+        Remarks = trimmed;
     }
 
     /// <summary>

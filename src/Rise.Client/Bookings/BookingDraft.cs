@@ -42,6 +42,11 @@ public class BookingDraft
     public GuestRequest.Create? Guest { get; private set; }
 
     /// <summary>
+    /// remarks the guest typed, null until set
+    /// </summary>
+    public string? Remarks { get; private set; }
+
+    /// <summary>
     /// nb of nights of the stay, 0 when the dates are missing
     /// </summary>
     public int Nights => CheckIn is { } checkIn && CheckOut is { } checkOut ? checkOut.DayNumber - checkIn.DayNumber : 0;
@@ -101,6 +106,14 @@ public class BookingDraft
     }
 
     /// <summary>
+    /// stores the special requests/remarks entered by the guest
+    /// </summary>
+    public void SetRemarks(string? remarks)
+    {
+        Remarks = remarks;
+    }
+
+    /// <summary>
     /// forgets everything, called once the booking is saved
     /// </summary>
     public void Clear()
@@ -111,6 +124,7 @@ public class BookingDraft
         Rooms = [];
         Extras = [];
         Guest = null;
+        Remarks = null;
     }
 
     /// <summary>
@@ -129,6 +143,7 @@ public class BookingDraft
             Guest = Guest!,
             Rooms = Rooms.Select(r => new BookingRequest.Create.RoomSelection { RoomId = r.RoomId, RateId = r.RateId }).ToList(),
             Extras = Extras.Select(e => new BookingRequest.Create.ExtraSelection { ExtraServiceId = e.ExtraServiceId, Quantity = e.Quantity }).ToList(),
+            Remarks = Remarks,
         };
     }
 }

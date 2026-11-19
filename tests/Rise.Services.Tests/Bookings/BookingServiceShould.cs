@@ -1257,4 +1257,49 @@ public class BookingServiceShould
         // assert
         result.IsSuccess.ShouldBeTrue();
     }
+
+    [Fact]
+    public async Task SaveRemarks()
+    {
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(SaveRemarks));
+        var (roomId, rateId) = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = Request(15, 18, "guest@example.com", (roomId, rateId));
+        request.Remarks = "Early check-in requested if possible.";
+
+        var result = await CreateService(dbContext).CreateAsync(request);
+
+        result.IsSuccess.ShouldBeTrue();
+        var booking = await dbContext.Bookings.SingleAsync(b => b.Id == result.Value.BookingId);
+        booking.Remarks.ShouldBe("Early check-in requested if possible.");
+    }
+
+    [Fact]
+    public async Task SaveNullWhenNoRemarks()
+    {
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(SaveNullWhenNoRemarks));
+        var (roomId, rateId) = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = Request(15, 18, "guest@example.com", (roomId, rateId));
+        request.Remarks = null;
+
+        var result = await CreateService(dbContext).CreateAsync(request);
+
+        result.IsSuccess.ShouldBeTrue();
+        var booking = await dbContext.Bookings.SingleAsync(b => b.Id == result.Value.BookingId);
+        booking.Remarks.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task MapRemarksToAdminDetail()
+    {
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(MapRemarksToAdminDetail), b =>
+        {
+            b.SetRemarks("Baby cot needed");
+        });
+        var existingBooking = await dbContext.Bookings.FirstAsync();
+
+        var result = await CreateService(dbContext).GetDetailAsync(existingBooking.Id);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Remarks.ShouldBe("Baby cot needed");
+    }
 }

@@ -204,6 +204,7 @@ public sealed class BookingService(
 
         var bookingNumber = await GenerateBookingNumberAsync(ctx);
         var booking = new Booking(bookingNumber, guest, request.CheckIn, request.CheckOut, request.Adults);
+        booking.SetRemarks(request.Remarks);
 
         foreach (var (room, rate) in selections)
         {
@@ -438,6 +439,7 @@ public sealed class BookingService(
                     Reference = x.Reference,
                 })
                 .ToList(),
+            Remarks = booking.Remarks,
         };
     }
 

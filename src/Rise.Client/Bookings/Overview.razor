@@ -129,6 +129,22 @@
                         </div>
                     </dl>
                 </section>
+
+                <section class="overview-section overview-remarks" aria-labelledby="overview-remarks-title">
+                    <header class="overview-section-header">
+                        <h2 id="overview-remarks-title" class="overview-section-title">Special requests</h2>
+                    </header>
+                    <p class="overview-muted">Not guaranteed, but the accommodation will do its best.</p>
+                    <textarea class="textarea overview-remarks-input"
+                              maxlength="500"
+                              placeholder="E.g. late check-in, ground floor room, cot needed…"
+                              value="@Draft.Remarks"
+                              @oninput="OnRemarksInput">
+                    </textarea>
+                    <p class="overview-remarks-count @(RemarksNearLimit ? "is-warning" : "")">
+                        @(Draft.Remarks?.Length ?? 0) / 500
+                    </p>
+                </section>
             </div>
 
             @* total and pay btn, on the right on big screens, under the details on phones *@

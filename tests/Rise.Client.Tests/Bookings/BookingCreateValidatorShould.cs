@@ -115,4 +115,34 @@ public class BookingCreateValidatorShould
 
         _validator.Validate(request).IsValid.ShouldBeFalse();
     }
+
+    [Fact]
+    public void AcceptNullRemarks()
+    {
+        var request = ValidRequest();
+        request.Remarks = null;
+
+        _validator.Validate(request).IsValid.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void AcceptMaxLengthRemarks()
+    {
+        var request = ValidRequest();
+        request.Remarks = new string('a', 500);
+
+        _validator.Validate(request).IsValid.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void RejectRemarksTooLong()
+    {
+        var request = ValidRequest();
+        request.Remarks = new string('a', 501);
+
+        var result = _validator.Validate(request);
+
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == nameof(BookingRequest.Create.Remarks));
+    }
 }
