@@ -18,9 +18,9 @@ controllerServiceAccount:
   namespace: arc-systems
   name: arc-controller-gha-rs-controller
 
-# Scale to one when idle, never run more than 2 jobs at once.
+# Scale to one when idle, never run more than 1 job at once.
 minRunners: 1
-maxRunners: 2
+maxRunners: 1
 
 # containerMode is deliberately left empty: we need a custom runner image, and the chart
 # only lets you change the dind setup when the full template is written out below.
@@ -28,6 +28,14 @@ maxRunners: 2
 # image and resource limits filled in.
 template:
   spec:
+    # Never have more than 1 runner per node
+    affinity:
+      podAntiAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+        - topologyKey: kubernetes.io/hostname
+          labelSelector:
+            matchLabels:
+              actions.github.com/scale-set-name: rise-build
     # docker-registry Secret in arc-runners for the private ghcr.io/emiledeloof/rise-runner
     # image (classic PAT with read:packages). See README.md, step 3.
     imagePullSecrets:
