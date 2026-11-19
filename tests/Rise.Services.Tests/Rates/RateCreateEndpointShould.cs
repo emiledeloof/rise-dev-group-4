@@ -29,21 +29,13 @@ public class RateCreateEndpointShould
             {
                 Id = 3,
                 Name = request.Name,
-                RoomName = request.RoomName,
-                PricePerNight = request.PricePerNight,
-                IsActive = request.IsActive,
-                Description = request.Description,
-                StartDate = request.StartDate,
-                EndDate = request.EndDate,
             }));
 
         var result = await new Create(rateService).ExecuteAsync(request, CancellationToken.None);
 
         result.IsSuccess.ShouldBeTrue();
+        result.Value.Id.ShouldBe(3);
         result.Value.Name.ShouldBe("Standard");
-        result.Value.RoomName.ShouldBe("Deluxe Room");
-        result.Value.StartDate.ShouldBe(new DateOnly(2026, 10, 1));
-        result.Value.EndDate.ShouldBe(new DateOnly(2026, 10, 31));
         await rateService.Received(1).CreateAsync(request, CancellationToken.None);
     }
 

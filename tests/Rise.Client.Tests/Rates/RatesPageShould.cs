@@ -194,10 +194,6 @@ public class RatesPageShould : BunitContext
         {
             Id = 3,
             Name = "Standard",
-            RoomName = "Deluxe Room",
-            PricePerNight = 79m,
-            IsActive = true,
-            Description = "Flexible cancellation",
         });
 
         var cut = Render<Rates>();
@@ -408,10 +404,6 @@ public class RatesPageShould : BunitContext
         {
             Id = 3,
             Name = "Standard",
-            RoomName = "Deluxe Room",
-            PricePerNight = 79m,
-            IsActive = true,
-            Description = "Flexible cancellation",
         });
         var cut = Render<Rates>();
         OpenAndFillCreateForm(cut);
@@ -434,10 +426,6 @@ public class RatesPageShould : BunitContext
         {
             Id = 3,
             Name = "Standard",
-            RoomName = "Deluxe Room",
-            PricePerNight = 79m,
-            IsActive = true,
-            Description = "Flexible cancellation",
         });
         var cut = Render<Rates>();
         OpenAndFillCreateForm(cut);
