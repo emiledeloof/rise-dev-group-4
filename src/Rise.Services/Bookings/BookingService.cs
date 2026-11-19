@@ -387,6 +387,54 @@ public sealed class BookingService(
         return Result.Success(ToAdminDetailDto(booking));
     }
 
+    /// <summary>
+    /// Loads only what the booking popup of the matrix shows, a projection so the refund rules, payments and address stay in the db.
+    /// A deleted booking is treated as not found.
+    /// </summary>
+    public async Task<Result<BookingDto.Summary>> GetSummaryAsync(int bookingId, CancellationToken ctx = default)
+    {
+        var row = await dbContext.Bookings
+            .AsNoTracking()
+            .Where(x => x.Id == bookingId && !x.IsDeleted)
+            .Select(b => new
+            {
+                b.BookingNumber,
+                b.CheckIn,
+                b.CheckOut,
+                GuestName = b.Guest.Name,
+                GuestEmail = b.Guest.Email,
+                GuestPhone = b.Guest.Phone,
+                Rooms = b.Rooms
+                    .Where(r => !r.IsDeleted)
+                    .OrderBy(r => r.Room.RoomNumber)
+                    .Select(r => new { r.Room.RoomNumber, IsCancelled = r.CancelledAt != null })
+                    .ToList(),
+                IsBillSettled = b.SettledAt != null,
+                HasSettledPayment = b.Payments.AsQueryable().Any(BookingStatusRule.IsSettled),
+            })
+            .SingleOrDefaultAsync(ctx);
+
+        if (row is null)
+        {
+            return Result.NotFound($"Booking with ID '{bookingId}' was not found.");
+        }
+
+        // same rule as Booking.IsCancelled, all rooms that are not deleted are cancelled
+        var isCancelled = row.Rooms.Count > 0 && row.Rooms.All(r => r.IsCancelled);
+        return Result.Success(new BookingDto.Summary
+        {
+            BookingNumber = row.BookingNumber,
+            Status = BookingStatusRule.For(isCancelled, row.IsBillSettled, row.HasSettledPayment),
+            CheckIn = row.CheckIn,
+            CheckOut = row.CheckOut,
+            Nights = row.CheckOut.DayNumber - row.CheckIn.DayNumber,
+            GuestName = row.GuestName,
+            GuestEmail = row.GuestEmail,
+            GuestPhone = row.GuestPhone,
+            RoomNumbers = row.Rooms.Select(r => r.RoomNumber).ToList(),
+        });
+    }
+
     private static BookingDto.AdminDetail ToAdminDetailDto(Booking booking)
     {
         var nights = booking.CheckOut.DayNumber - booking.CheckIn.DayNumber;

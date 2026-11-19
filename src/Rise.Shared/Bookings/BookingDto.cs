@@ -337,6 +337,32 @@ public static class BookingDto
         public string? Reference { get; set; }
     }
 
+    /// <summary>
+    /// The few facts the booking popup of the matrix shows, without the refund rules, payments and address of the admin detail.
+    /// </summary>
+    public class Summary
+    {
+        public required string BookingNumber { get; set; }
+
+        /// <summary>
+        /// One of <see cref="BookingStatus"/>.
+        /// </summary>
+        public required string Status { get; set; }
+        public required DateOnly CheckIn { get; set; }
+        public required DateOnly CheckOut { get; set; }
+        public required int Nights { get; set; }
+        public required string GuestName { get; set; }
+        [LogMasked]
+        public required string GuestEmail { get; set; }
+        [LogMasked]
+        public required string GuestPhone { get; set; }
+
+        /// <summary>
+        /// Room numbers of the booking, cancelled ones included, e.g. ["101", "103"].
+        /// </summary>
+        public required List<string> RoomNumbers { get; set; }
+    }
+
     public class MatrixClosure
     {
         public required int Id { get; set; }

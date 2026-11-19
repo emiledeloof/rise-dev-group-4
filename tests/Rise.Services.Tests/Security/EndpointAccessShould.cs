@@ -44,6 +44,7 @@ public class EndpointAccessShould
             ["bill delete line"] = Configured<BillingEndpoints.DeleteLine>(Substitute.For<IBillingService>()),
             ["booking list"] = Configured<BookingsEndpoints.Index>(Substitute.For<IBookingService>()),
             ["booking detail"] = Configured<BookingsEndpoints.Detail>(Substitute.For<IBookingService>()),
+            ["booking summary"] = Configured<BookingsEndpoints.Summary>(Substitute.For<IBookingService>()),
             ["booking cancel"] = Configured<BookingsEndpoints.Cancel>(Substitute.For<IBookingService>()),
             ["booking matrix"] = Configured<BookingsEndpoints.Matrix>(Substitute.For<IBookingService>()),
             ["invoice list"] = Configured<InvoicesEndpoints.Index>(Substitute.For<IInvoiceService>()),

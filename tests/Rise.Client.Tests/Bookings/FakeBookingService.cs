@@ -92,6 +92,14 @@ public class FakeBookingService : IBookingService
         => Task.FromResult(AdminDetailAnswer);
 
     /// <summary>
+    /// what GetSummaryAsync sends back, the booking of <see cref="TestAdminDetails.Summary"/> by default
+    /// </summary>
+    public Result<BookingDto.Summary> SummaryAnswer { get; set; } = Result.Success(TestAdminDetails.Summary());
+
+    public Task<Result<BookingDto.Summary>> GetSummaryAsync(int bookingId, CancellationToken ctx = default)
+        => Task.FromResult(SummaryAnswer);
+
+    /// <summary>
     /// what GetGuestDetailAsync sends back, NotFound by default like a wrong email address
     /// </summary>
     public Result<BookingDto.GuestDetail> GuestDetailAnswer { get; set; } = Result.NotFound();
