@@ -139,6 +139,7 @@ try
 catch (Exception ex)
 {
     Log.Fatal(ex, "An unhandled exception occured during bootstrapping");
+    Environment.ExitCode = 1;
 }
 finally
 {
