@@ -335,6 +335,7 @@ public sealed class BookingService(
             .Include(x => x.Guest)
             .Include(x => x.Rooms)
                 .ThenInclude(x => x.Room)
+                    .ThenInclude(x => x.RoomType)
             .Include(x => x.Payments)
             .Include(x => x.BillLines)
             .SingleOrDefaultAsync(
