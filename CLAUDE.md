@@ -16,7 +16,7 @@ dotnet test Rise.sln                                                     # all t
 dotnet test tests/Rise.Services.Tests                                    # one project
 dotnet test --filter "FullyQualifiedName~RoomServiceShould.IgnoreDeletedBookings"  # one test
 
-# Run the app (from src/Rise.Server) — serves API + Blazor client on https://localhost:5001, Swagger at /swagger
+# Run the app (from src/Rise.Server) — serves API + Blazor client on https://localhost:5001, Swagger at /swagger (Development only)
 dotnet watch --non-interactive
 dotnet run
 
