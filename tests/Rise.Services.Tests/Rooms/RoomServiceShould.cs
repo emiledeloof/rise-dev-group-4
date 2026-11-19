@@ -669,6 +669,25 @@ public class RoomServiceShould
     }
 
     /// <summary>
+    /// take 0 sends no rooms but still the totals, the search bar only needs the limits
+    /// </summary>
+    [Fact]
+    public async Task ReturnOnlyTheTotalsWhenTakeIsZero()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnOnlyTheTotalsWhenTakeIsZero));
+
+        // act
+        var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetListAsync(new RoomRequest.List { Take = 0 });
+
+        // assert
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Rooms.ShouldBeEmpty();
+        result.Value.TotalCount.ShouldBe(2);
+        result.Value.TotalCapacity.ShouldBeGreaterThan(0);
+    }
+
+    /// <summary>
     /// a deleted room is not in the list and not in the total
     /// </summary>
     [Fact]
