@@ -55,7 +55,7 @@ public class BookingServiceRefundShould
 
         var dbContext = CreateContext(databaseName);
         var rooms = await dbContext.BookingRooms.AsNoTracking().Include(x => x.Room).ToListAsync();
-        var service = new BookingService(dbContext, Substitute.For<IStripePaymentGateway>(), Substitute.For<IConfiguration>());
+        var service = new BookingService(dbContext, Substitute.For<IStripePaymentGateway>(), Substitute.For<IConfiguration>(), new BookingLinkSigner("rise-test-signing-key-of-at-least-32-chars"));
 
         return new Seed(
             service,

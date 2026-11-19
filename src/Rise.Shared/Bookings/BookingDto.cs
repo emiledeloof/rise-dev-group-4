@@ -62,9 +62,9 @@ public static class BookingDto
         public required string BookingNumber { get; set; }
 
         /// <summary>
-        /// For the link to the guest booking page, /booking/details/{AccessToken}.
+        /// For the link to the guest booking page, /booking/details/{BookingNumber}/{LinkSignature}.
         /// </summary>
-        public required string AccessToken { get; set; }
+        public required string LinkSignature { get; set; }
         public required DateOnly CheckIn { get; set; }
         public required DateOnly CheckOut { get; set; }
 

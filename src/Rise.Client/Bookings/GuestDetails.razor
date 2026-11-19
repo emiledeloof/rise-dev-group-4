@@ -1,10 +1,11 @@
 ﻿@inherits LocalizedComponentBase
 @page "/booking/details"
-@page "/booking/details/{Token}"
+@page "/booking/details/{BookingNumber}"
+@page "/booking/details/{BookingNumber}/{Signature}"
 @using Rise.Client.Common
 @using Rise.Shared.Bookings
 @* booking detail for the guest, styles in GuestDetails.razor.css *@
-@* only opens from the link in the confirmation, /booking/details/{token}, then the guest types the email they booked with *@
+@* only opens from the signed link in the confirmation, /booking/details/{number}/{signature}, then the guest types the email they booked with *@
 @* one box at a time: the error without a valid link, the email form, then the booking *@
 
 <PageTitle>@(_booking is null ? Text["Booking"] : $"{Text["Booking"]} {_booking.BookingNumber}")</PageTitle>

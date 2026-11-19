@@ -61,7 +61,7 @@ public class BookingServiceCancelRoomsShould
 
         var dbContext = CreateContext(databaseName, interceptor);
         var rooms = await dbContext.BookingRooms.AsNoTracking().Include(x => x.Room).ThenInclude(x => x.RoomType).ToListAsync();
-        var service = new BookingService(dbContext, stripe ?? Substitute.For<IStripePaymentGateway>(), configuration ?? Substitute.For<IConfiguration>());
+        var service = new BookingService(dbContext, stripe ?? Substitute.For<IStripePaymentGateway>(), configuration ?? Substitute.For<IConfiguration>(), new BookingLinkSigner("rise-test-signing-key-of-at-least-32-chars"));
 
         return new Seed(
             dbContext,
