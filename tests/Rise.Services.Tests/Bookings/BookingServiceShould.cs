@@ -305,6 +305,23 @@ public class BookingServiceShould
         (await dbContext.Bookings.CountAsync()).ShouldBe(1);
     }
 
+    [Fact]
+    public async Task ReturnConflictWhenTheRoomTypeIsClosedForSale()
+    {
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnConflictWhenTheRoomTypeIsClosedForSale));
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        // the admin closes the type while the guest is still on the booking page
+        var room = await dbContext.Rooms.Include(x => x.RoomType).SingleAsync(x => x.Id == single.RoomId);
+        room.RoomType.Deactivate();
+        await dbContext.SaveChangesAsync();
+
+        var result = await CreateService(dbContext)
+            .CreateAsync(Request(20, 22, "marie@example.com", single));
+
+        result.Status.ShouldBe(ResultStatus.Conflict);
+        (await dbContext.Bookings.CountAsync()).ShouldBe(1);
+    }
+
     // ── GetIndexAsync ──────────────────────────────────────────────────────────
 
     [Fact]
