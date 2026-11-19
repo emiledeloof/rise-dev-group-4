@@ -12,6 +12,13 @@ public class Booking : Entity
     /// Readable booking number with booking date and hotel initials, e.g. 20261007-SVM-000042.
     /// </summary>
     public string BookingNumber { get; private set; } = default!;
+
+    /// <summary>
+    /// Secret in the link the guest gets, /booking/details/{AccessToken}, whoever has the link sees the booking.
+    /// A random UUID as 32 hex chars without dashes, unlike the booking number it can't be guessed.
+    /// </summary>
+    public string AccessToken { get; private set; } = Guid.NewGuid().ToString("N");
+
     public Guest Guest { get; private set; } = default!;
     public DateOnly CheckIn { get; private set; }
     public DateOnly CheckOut { get; private set; }
@@ -20,6 +27,11 @@ public class Booking : Entity
     /// Nb of guests of the stay, chosen in the search, at least 1.
     /// </summary>
     public int Adults { get; private set; }
+
+    /// <summary>
+    /// Two letter code of the site language the guest booked in, eg nl, for the admin and the emails to the guest.
+    /// </summary>
+    public string Language { get; private set; } = Common.Language.Default;
 
     private readonly List<BookingRoom> _rooms = [];
     public IReadOnlyList<BookingRoom> Rooms => _rooms.AsReadOnly();
@@ -103,11 +115,14 @@ public class Booking : Entity
     {
     }
 
-    public Booking(string bookingNumber, Guest guest, DateOnly checkIn, DateOnly checkOut, int adults)
+    /// <param name="language">site language of the guest, must be supported, english when not given</param>
+    public Booking(string bookingNumber, Guest guest, DateOnly checkIn, DateOnly checkOut, int adults,
+        string language = Common.Language.Default)
     {
         BookingNumber = Guard.Against.NullOrWhiteSpace(bookingNumber).Trim();
         Guest = Guard.Against.Null(guest);
         Adults = Guard.Against.NegativeOrZero(adults);
+        Language = Common.Language.EnsureSupported(language);
         ChangeDates(checkIn, checkOut);
     }
 

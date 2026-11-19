@@ -91,6 +91,22 @@ public class FakeBookingService : IBookingService
     public Task<Result<BookingDto.AdminDetail>> GetDetailAsync(int bookingId, CancellationToken ctx = default)
         => Task.FromResult(AdminDetailAnswer);
 
+    /// <summary>
+    /// what GetGuestDetailAsync sends back, NotFound by default like a wrong email address
+    /// </summary>
+    public Result<BookingDto.GuestDetail> GuestDetailAnswer { get; set; } = Result.NotFound();
+
+    /// <summary>
+    /// every email check the page sent
+    /// </summary>
+    public List<BookingRequest.GuestDetail> GuestDetailRequests { get; } = [];
+
+    public Task<Result<BookingDto.GuestDetail>> GetGuestDetailAsync(BookingRequest.GuestDetail request, CancellationToken ctx = default)
+    {
+        GuestDetailRequests.Add(new BookingRequest.GuestDetail { Token = request.Token, Email = request.Email });
+        return Task.FromResult(GuestDetailAnswer);
+    }
+
     public Task<Result<BookingDto.Detail>> GetDetailByCheckoutSessionAsync(string checkoutSessionId, CancellationToken ctx = default)
     {
         DetailRequests++;
