@@ -129,6 +129,32 @@ public class BookingServiceShould
     }
 
     [Fact]
+    public async Task OpenCheckoutInLanguageOfGuest()
+    {
+        // arrange, the guest books in Dutch
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(OpenCheckoutInLanguageOfGuest));
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var stripe = Substitute.For<IStripePaymentGateway>();
+        stripe.CreateCheckoutSessionAsync(Arg.Any<StripeCheckoutSessionRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new StripeCheckoutSession("cs_new", "https://checkout.stripe.com/cs_new"));
+        var configuration = Substitute.For<IConfiguration>();
+        configuration["Stripe:SuccessUrl"].Returns("https://localhost/success");
+        configuration["Stripe:CancelUrl"].Returns("https://localhost/cancel");
+        var service = new BookingService(dbContext, stripe, configuration, new FakeLanguageProvider("nl"));
+        var created = await service.CreateAsync(Request(20, 23, "marie@example.com", single));
+
+        // act
+        var result = await service.CreateCheckoutSessionAsync(
+            new BookingRequest.CreateCheckoutSession { BookingId = created.Value.BookingId });
+
+        // assert
+        result.IsSuccess.ShouldBeTrue();
+        await stripe.Received(1).CreateCheckoutSessionAsync(
+            Arg.Is<StripeCheckoutSessionRequest>(x => x.Locale == "nl"),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task ReturnLanguageInDetail()
     {
         // arrange, the seeded booking was made in German

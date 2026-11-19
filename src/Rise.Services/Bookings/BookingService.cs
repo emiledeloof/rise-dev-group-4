@@ -90,7 +90,9 @@ public sealed class BookingService(
                 configuration["Stripe:SuccessUrl"]
                     ?? throw new InvalidOperationException("Stripe:SuccessUrl is not configured."),
                 cancelUrl,
-                booking.Guest.Email),
+                booking.Guest.Email,
+                // the checkout page is shown in the language the guest booked in
+                booking.Language),
             cancellationToken);
 
         payment.SetStripeCheckoutSession(stripeSession.SessionId);
