@@ -250,5 +250,8 @@
   "NoRoomDetails": "Szczegóły pokoju nie są jeszcze dostępne.",
   "NoRoomPolicies": "Brak jeszcze informacji o zwierzętach i łóżeczkach dla tego pokoju.",
   "NoRoomPhotos": "Zdjęcia tego pokoju nie są jeszcze dostępne.",
-  "NotEnoughRoomsForGroup": "W tych terminach nie ma wystarczającej liczby wolnych pokoi dla Państwa grupy."
+  "NotEnoughRoomsForGroup": "W tych terminach nie ma wystarczającej liczby wolnych pokoi dla Państwa grupy.",
+  "SpecialRequests": "Życzenia specjalne",
+  "SpecialRequestsSubtitle": "Niegwarantowane, ale obiekt dołoży wszelkich starań, aby je spełnić.",
+  "SpecialRequestsPlaceholder": "Np. późne zameldowanie, pokój na parterze, łóżeczko dziecięce…"
 }

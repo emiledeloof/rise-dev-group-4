@@ -259,5 +259,8 @@
   "NoRoomDetails": "No room details are available yet.",
   "NoRoomPolicies": "No pet or cot information is available for this room yet.",
   "NoRoomPhotos": "No photos are available for this room yet.",
-  "NotEnoughRoomsForGroup": "Not enough rooms are free for your group on these dates."
+  "NotEnoughRoomsForGroup": "Not enough rooms are free for your group on these dates.",
+  "SpecialRequests": "Special requests",
+  "SpecialRequestsSubtitle": "Not guaranteed, but the accommodation will do its best.",
+  "SpecialRequestsPlaceholder": "E.g. late check-in, ground floor room, cot needed…"
 }
