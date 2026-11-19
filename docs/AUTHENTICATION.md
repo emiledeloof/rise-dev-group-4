@@ -39,13 +39,14 @@ The relevant code:
 
 ### Login logging
 
-`Login.cs` writes a security log entry for every login attempt, with the entered email and the client IP (the real IP behind the proxy, thanks to `UseForwardedHeaders`). Passwords and 2FA codes are never logged. The entries go through Serilog to the console, the `Logs/` file and, when `Loki:Url` is set, to Grafana Loki.
+`Login.cs` writes a security log entry for every login attempt (and `Logout.cs` for every logout), with the entered email and the client IP (the real IP behind the proxy, thanks to `UseForwardedHeaders`). Passwords and 2FA codes are never logged. The entries go through Serilog to the console, the `Logs/` file and, when `Loki:Url` is set, to Grafana Loki.
 
 | Event | Level | Message |
 | --- | --- | --- |
 | Failed login (wrong password, unknown user, …) | Warning | `Failed login for {Email} from {RemoteIp}: {Reason}` |
 | Account locked out | Warning | `Login rejected, account locked out for {Email} from {RemoteIp}` |
 | Successful login | Information | `Successful admin login for {Email} from {RemoteIp}` |
+| Logout (`Logout.cs`) | Information | `Admin logout for {Email} from {RemoteIp}` |
 
 Every successful login is an admin login, because Administrator is the only role. Identity also reports a lockout for each further attempt while the account is still locked, so one lockout can produce several entries. In Grafana, filter for example with `{app="rise"} |= "Failed login"`.
 
