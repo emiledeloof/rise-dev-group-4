@@ -71,6 +71,9 @@ public static class BookingDto
         /// The bill lines, eg the extras booked with the rooms, empty when there are none.
         /// </summary>
         public List<ExtraDto> Extras { get; set; } = [];
+
+        public string? PromotionCode { get; set; }
+        public decimal PromotionDiscount { get; set; }
     }
 
     /// <summary>
@@ -184,6 +187,9 @@ public static class BookingDto
         public required AdminGuestDto Guest { get; set; }
         public required List<AdminRoomDto> Rooms { get; set; } = [];
         public required List<AdminPaymentDto> Payments { get; set; } = [];
+
+        public string? PromotionCode { get; set; }
+        public decimal PromotionDiscount { get; set; }
     }
 
     /// <summary>
