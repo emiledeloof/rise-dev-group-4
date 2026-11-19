@@ -8,7 +8,8 @@ namespace Rise.Server.Endpoints.Identity.Accounts;
 /// See https://fast-endpoints.com/
 /// </summary>
 /// <param name="signInManager"></param>
-public class Login(SignInManager<IdentityUser> signInManager) : Endpoint<AccountRequest.Login, Result>
+/// <param name="logger"></param>
+public class Login(SignInManager<IdentityUser> signInManager, ILogger<Login> logger) : Endpoint<AccountRequest.Login, Result>
 {
     private const bool UseCookies = true;
     private const bool UseSessionCookies = true;
@@ -39,10 +40,23 @@ public class Login(SignInManager<IdentityUser> signInManager) : Endpoint<Account
             }
         }
 
-        if (!result.Succeeded)
+        // * security log for Loki, never log the password or 2FA codes
+        var remoteIp = HttpContext.Connection.RemoteIpAddress?.ToString();
+
+        if (result.IsLockedOut)
         {
+            logger.LogWarning("Login rejected, account locked out for {Email} from {RemoteIp}", req.Email, remoteIp);
             return Result.Unauthorized(result.ToString());
         }
+
+        if (!result.Succeeded)
+        {
+            logger.LogWarning("Failed login for {Email} from {RemoteIp}: {Reason}", req.Email, remoteIp, result.ToString());
+            return Result.Unauthorized(result.ToString());
+        }
+
+        // Administrator is the only role and there is no self-registration, so every login is an admin login.
+        logger.LogInformation("Successful admin login for {Email} from {RemoteIp}", req.Email, remoteIp);
 
         // The signInManager already produced the needed response in the form of a cookie or bearer token.
 
