@@ -42,6 +42,21 @@ public class BookingDraft
     public GuestRequest.Create? Guest { get; private set; }
 
     /// <summary>
+    /// channel entered by the admin when starting a manual booking (e.g. Phone, E-mail), null for regular website bookings
+    /// </summary>
+    public string? Source { get; private set; }
+
+    /// <summary>
+    /// true when the admin started a manual booking from the admin booking list
+    /// </summary>
+    public bool IsManualBooking => !string.IsNullOrWhiteSpace(Source);
+
+    /// <summary>
+    /// payment option chosen by the admin for a manual booking, defaults to Stripe
+    /// </summary>
+    public string PaymentOption { get; private set; } = BookingPaymentOptions.Stripe;
+
+    /// <summary>
     /// nb of nights of the stay, 0 when the dates are missing
     /// </summary>
     public int Nights => CheckIn is { } checkIn && CheckOut is { } checkOut ? checkOut.DayNumber - checkIn.DayNumber : 0;
@@ -101,6 +116,30 @@ public class BookingDraft
     }
 
     /// <summary>
+    /// starts a fresh manual booking with the required booking source
+    /// </summary>
+    public void StartManualBooking(string source)
+    {
+        if (string.IsNullOrWhiteSpace(source))
+            throw new ArgumentException("A booking source is required for a manual booking.", nameof(source));
+
+        Clear();
+        Source = source.Trim();
+        PaymentOption = BookingPaymentOptions.Stripe;
+    }
+
+    /// <summary>
+    /// sets the payment choice of the manual booking on the overview page
+    /// </summary>
+    public void SetPaymentOption(string paymentOption)
+    {
+        if (!BookingPaymentOptions.All.Contains(paymentOption))
+            throw new ArgumentException("Please choose a valid payment option.", nameof(paymentOption));
+
+        PaymentOption = paymentOption;
+    }
+
+    /// <summary>
     /// forgets everything, called once the booking is saved
     /// </summary>
     public void Clear()
@@ -111,6 +150,8 @@ public class BookingDraft
         Rooms = [];
         Extras = [];
         Guest = null;
+        Source = null;
+        PaymentOption = BookingPaymentOptions.Stripe;
     }
 
     /// <summary>
@@ -127,6 +168,8 @@ public class BookingDraft
             CheckOut = CheckOut!.Value,
             Adults = Adults,
             Guest = Guest!,
+            Source = Source,
+            PaymentOption = PaymentOption,
             Rooms = Rooms.Select(r => new BookingRequest.Create.RoomSelection { RoomId = r.RoomId, RateId = r.RateId }).ToList(),
             Extras = Extras.Select(e => new BookingRequest.Create.ExtraSelection { ExtraServiceId = e.ExtraServiceId, Quantity = e.Quantity }).ToList(),
         };
