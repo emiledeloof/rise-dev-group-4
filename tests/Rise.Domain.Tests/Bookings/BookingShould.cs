@@ -1,5 +1,6 @@
 using Rise.Domain.Bookings;
 using Rise.Domain.Guests;
+using Rise.Domain.Promotions;
 using Rise.Domain.Rooms;
 
 namespace Rise.Domain.Tests.Bookings;
@@ -809,5 +810,53 @@ public class BookingShould
         Action act = () => booking.UndoRefundPayment(b);
 
         act.ShouldThrow<InvalidOperationException>();
+    }
+
+    [Fact]
+    public void ApplyPromotionCodeAndDeductFromAmountDue()
+    {
+        var room = new Room("101", "Single Room", 1, new RoomType("Standard"));
+        var rate = room.AddRate("Standard", 100m);
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 1);
+        booking.AddRoom(room, rate);
+
+        var promo = new PromotionCode("PROMO20", PromotionDiscountType.Percentage, 20m, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), null, PromotionAppliesTo.AllRates);
+
+        booking.ActiveAmount.ShouldBe(200m);
+        booking.AmountDue.ShouldBe(200m);
+
+        booking.ApplyPromotionCode(promo, 40m);
+
+        booking.PromotionCode.ShouldBe(promo);
+        booking.AppliedPromotionCode.ShouldBe("PROMO20");
+        booking.PromotionDiscount.ShouldBe(40m);
+        booking.ActiveAmount.ShouldBe(200m);
+        booking.AmountDue.ShouldBe(160m);
+    }
+
+    [Fact]
+    public void CapAmountDueAtZeroWhenDiscountExceedsTotal()
+    {
+        var room = new Room("101", "Single Room", 1, new RoomType("Standard"));
+        var rate = room.AddRate("Standard", 50m);
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 1);
+        booking.AddRoom(room, rate);
+
+        var promo = new PromotionCode("BIGDISCOUNT", PromotionDiscountType.Fixed, 200m, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), null, PromotionAppliesTo.AllRates);
+
+        booking.ApplyPromotionCode(promo, 150m);
+
+        booking.AmountDue.ShouldBe(0m);
+    }
+
+    [Fact]
+    public void RejectNegativeDiscountOnApplyPromotionCode()
+    {
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 1);
+        var promo = new PromotionCode("PROMO", PromotionDiscountType.Fixed, 10m, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), null, PromotionAppliesTo.AllRates);
+
+        Action act = () => booking.ApplyPromotionCode(promo, -10m);
+
+        act.ShouldThrow<ArgumentException>();
     }
 }

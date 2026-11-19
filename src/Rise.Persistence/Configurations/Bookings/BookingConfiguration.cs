@@ -29,6 +29,15 @@ internal class BookingConfiguration : EntityConfiguration<Booking>
         // sort by checkout on the admin booking list, low gain
         builder.HasIndex(x => x.CheckOut);
 
+        builder.Property(x => x.AppliedPromotionCode).HasMaxLength(50);
+        builder.Property(x => x.PromotionDiscount).HasPrecision(18, 2).HasDefaultValue(0m);
+
+        builder.HasOne(x => x.PromotionCode)
+            .WithMany()
+            .HasForeignKey(x => x.PromotionCodeId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
+
         builder.HasOne(x => x.Guest)
             .WithMany(x => x.Bookings)
             .IsRequired()

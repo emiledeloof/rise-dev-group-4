@@ -1,4 +1,5 @@
 using Rise.Domain.Guests;
+using Rise.Domain.Promotions;
 using Rise.Domain.Rooms;
 
 namespace Rise.Domain.Bookings;
@@ -60,10 +61,18 @@ public class Booking : Entity
     public decimal ActiveAmount => ActiveRooms.Sum(x => x.TotalPrice);
 
     /// <summary>
-    /// What a new checkout charges: the rooms still part of the stay and the bill lines, eg the extras the guest booked with the rooms.
+    /// What a new checkout charges: the rooms still part of the stay and the bill lines, minus any promotion discount.
     /// The rooms and the bill lines must be loaded.
     /// </summary>
-    public decimal AmountDue => ActiveAmount + _billLines.Where(x => !x.IsDeleted).Sum(x => x.Total);
+    public decimal AmountDue => Math.Max(0m, ActiveAmount + _billLines.Where(x => !x.IsDeleted).Sum(x => x.Total) - PromotionDiscount);
+
+    /// <summary>
+    /// Optional promotion code applied to this booking.
+    /// </summary>
+    public int? PromotionCodeId { get; private set; }
+    public PromotionCode? PromotionCode { get; private set; }
+    public string? AppliedPromotionCode { get; private set; }
+    public decimal PromotionDiscount { get; private set; }
 
     /// <summary>
     /// Sum of the refunds of the cancelled rooms, paid or still open, the rooms must be loaded.
@@ -335,5 +344,19 @@ public class Booking : Entity
         var line = new BillLine(this, description, quantity, unitPrice, vatPercentage, extraServiceId);
         _billLines.Add(line);
         return line;
+    }
+
+    /// <summary>
+    /// Applies a promotion code and its discount amount to this booking.
+    /// </summary>
+    public void ApplyPromotionCode(PromotionCode promo, decimal discount)
+    {
+        Guard.Against.Null(promo);
+        Guard.Against.Negative(discount);
+
+        PromotionCode = promo;
+        PromotionCodeId = promo.Id == 0 ? null : promo.Id;
+        AppliedPromotionCode = promo.Code;
+        PromotionDiscount = discount;
     }
 }
