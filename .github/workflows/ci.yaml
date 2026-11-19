@@ -7,7 +7,33 @@ on:
       - main
 
 jobs:
+  # Skips the build for config-only PRs; a skipped job still satisfies a required check.
+  changes:
+    runs-on: rise-build
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+    - uses: dorny/paths-filter@v3
+      id: filter
+      with:
+        filters: |
+          code:
+            - 'src/**'
+            - 'tests/**'
+            - '*.sln'
+            - '**/*.props'
+            - '**/*.targets'
+            - '**/global.json'
+            - '**/[Nn]u[Gg]et.config'
+            - '**/.editorconfig'
+            - '.github/workflows/ci.yaml'
+
   ci:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: rise-build
     steps:
     - name: Check out repo
