@@ -67,18 +67,21 @@
                                     </label>
                                     <span class="room-type-status-label">@(roomType.IsActive ? "Open" : "Closed")</span>
                                 </td>
-                                <td class="room-type-actions">
-                                    @* ! second click needed to delete, no browser dialog *@
-                                    @if (_pendingDeleteId == roomType.Id)
-                                    {
-                                        <Button Variant="ButtonVariant.Danger" OnClick="() => DeleteAsync(roomType)">Confirm delete</Button>
-                                        <Button Variant="ButtonVariant.Secondary" OnClick="CancelDelete">Cancel</Button>
-                                    }
-                                    else
-                                    {
-                                        <Button Variant="ButtonVariant.Secondary" OnClick="() => OpenEditFormAsync(roomType)" Class="room-type-edit">Edit</Button>
-                                        <Button Variant="ButtonVariant.Danger" OnClick="() => AskDeleteAsync(roomType)">Delete</Button>
-                                    }
+                                @* ! the flex sits on an inner div, a flex td is no table cell anymore and leaves the row height *@
+                                <td>
+                                    <div class="room-type-actions">
+                                        @* ! second click needed to delete, no browser dialog *@
+                                        @if (_pendingDeleteId == roomType.Id)
+                                        {
+                                            <Button Variant="ButtonVariant.Danger" OnClick="() => DeleteAsync(roomType)">Confirm delete</Button>
+                                            <Button Variant="ButtonVariant.Secondary" OnClick="CancelDelete">Cancel</Button>
+                                        }
+                                        else
+                                        {
+                                            <Button Variant="ButtonVariant.Secondary" OnClick="() => OpenEditFormAsync(roomType)" Class="room-type-edit">Edit</Button>
+                                            <Button Variant="ButtonVariant.Danger" OnClick="() => AskDeleteAsync(roomType)">Delete</Button>
+                                        }
+                                    </div>
                                 </td>
                             </tr>
                         }
