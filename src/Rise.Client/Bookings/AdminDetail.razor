@@ -35,6 +35,7 @@
                 <span class="eyebrow">Booking</span>
                 <h1 class="booking-detail-number">@_booking.BookingNumber</h1>
                 <p class="booking-detail-muted booking-detail-created">Booked on @Format.Date(_booking.CreatedAt)</p>
+                <p class="booking-detail-muted booking-detail-source">Source: <span class="booking-detail-source-value">@(_booking.Source ?? "Website")</span></p>
             </div>
             <span class="booking-detail-status">
                 <BookingStatusTag Status="@_booking.Status" />

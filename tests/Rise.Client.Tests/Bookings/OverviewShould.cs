@@ -207,4 +207,58 @@ public class OverviewShould : BunitContext
         // assert
         cut.Find(".overview-error").TextContent.ShouldContain("Check-in can't be in the past.");
     }
+
+    [Fact]
+    public void ShowSourceAndPaymentOptionsForManualBooking()
+    {
+        var draft = new BookingDraft();
+        draft.StartManualBooking("Phone");
+        draft.SetRooms(TestDrafts.CheckIn, TestDrafts.CheckOut, TestDrafts.Adults, [TestDrafts.DoubleRoom]);
+        draft.SetGuest(TestDrafts.Guest);
+
+        var cut = RenderWith(draft);
+
+        cut.Find(".overview-manual-source").TextContent.ShouldContain("Phone");
+        cut.FindAll(".overview-payment-option").Count.ShouldBe(3);
+    }
+
+    [Fact]
+    public void CreateManualBookingWithPayOnSiteWithoutStartingStripeCheckout()
+    {
+        var draft = new BookingDraft();
+        draft.StartManualBooking("Phone");
+        draft.SetRooms(TestDrafts.CheckIn, TestDrafts.CheckOut, TestDrafts.Adults, [TestDrafts.DoubleRoom]);
+        draft.SetGuest(TestDrafts.Guest);
+        draft.SetPaymentOption(BookingPaymentOptions.PayOnSite);
+        var cut = RenderWith(draft);
+
+        cut.Find(".pay-btn").Click();
+
+        var request = _bookingService.CreateRequests.ShouldHaveSingleItem();
+        request.Source.ShouldBe("Phone");
+        request.PaymentOption.ShouldBe(BookingPaymentOptions.PayOnSite);
+        _bookingService.CheckoutRequests.ShouldBeEmpty();
+        draft.IsManualBooking.ShouldBeFalse();
+        Navigation.Uri.ShouldEndWith("/admin/bookings/1");
+    }
+
+    [Fact]
+    public void CreateManualBookingWithNoPaymentYetWithoutStartingStripeCheckout()
+    {
+        var draft = new BookingDraft();
+        draft.StartManualBooking("E-mail");
+        draft.SetRooms(TestDrafts.CheckIn, TestDrafts.CheckOut, TestDrafts.Adults, [TestDrafts.DoubleRoom]);
+        draft.SetGuest(TestDrafts.Guest);
+        draft.SetPaymentOption(BookingPaymentOptions.NoPaymentYet);
+        var cut = RenderWith(draft);
+
+        cut.Find(".pay-btn").Click();
+
+        var request = _bookingService.CreateRequests.ShouldHaveSingleItem();
+        request.Source.ShouldBe("E-mail");
+        request.PaymentOption.ShouldBe(BookingPaymentOptions.NoPaymentYet);
+        _bookingService.CheckoutRequests.ShouldBeEmpty();
+        draft.IsManualBooking.ShouldBeFalse();
+        Navigation.Uri.ShouldEndWith("/admin/bookings/1");
+    }
 }

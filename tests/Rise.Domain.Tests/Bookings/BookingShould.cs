@@ -824,4 +824,31 @@ public class BookingShould
 
         act.ShouldThrow<InvalidOperationException>();
     }
+
+    [Fact]
+    public void StoreTrimmedSourceWhenProvided()
+    {
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2, "  Phone  ");
+
+        booking.Source.ShouldBe("Phone");
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void LeaveSourceNullWhenNotProvided(string? source)
+    {
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2, source);
+
+        booking.Source.ShouldBeNull();
+    }
+
+    [Fact]
+    public void RejectASourceLongerThanTheMaxLength()
+    {
+        Action act = () => new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2, new string('x', Booking.SourceMaxLength + 1));
+
+        act.ShouldThrow<ArgumentException>();
+    }
 }

@@ -115,4 +115,23 @@ public class BookingCreateValidatorShould
 
         _validator.Validate(request).IsValid.ShouldBeFalse();
     }
+
+    [Fact]
+    public void RequireSourceWhenStartingAManualBooking()
+    {
+        var validator = new BookingRequest.StartManual.Validator();
+
+        validator.Validate(new BookingRequest.StartManual { Source = "" }).IsValid.ShouldBeFalse();
+        validator.Validate(new BookingRequest.StartManual { Source = "   " }).IsValid.ShouldBeFalse();
+        validator.Validate(new BookingRequest.StartManual { Source = "Phone" }).IsValid.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void RejectAnUnknownPaymentOption()
+    {
+        var request = ValidRequest();
+        request.PaymentOption = "Bitcoin";
+
+        _validator.Validate(request).IsValid.ShouldBeFalse();
+    }
 }

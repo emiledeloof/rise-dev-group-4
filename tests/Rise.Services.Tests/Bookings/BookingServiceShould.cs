@@ -1257,4 +1257,24 @@ public class BookingServiceShould
         // assert
         result.IsSuccess.ShouldBeTrue();
     }
+
+    [Fact]
+    public async Task SaveAndReturnTheSourceOfAManualBooking()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(SaveAndReturnTheSourceOfAManualBooking));
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = Request(20, 23, "marie@example.com", single);
+        request.Source = "  Phone  ";
+        request.PaymentOption = BookingPaymentOptions.PayOnSite;
+
+        // act
+        var created = await CreateService(dbContext).CreateAsync(request);
+        var detail = await CreateService(dbContext).GetDetailAsync(created.Value.BookingId);
+
+        // assert
+        created.Status.ShouldBe(ResultStatus.Created);
+        detail.Status.ShouldBe(ResultStatus.Ok);
+        detail.Value.Source.ShouldBe("Phone");
+    }
 }

@@ -948,4 +948,24 @@ public class AdminDetailShould : BunitContext
 
         cut.Find(".booking-refund-error").TextContent.ShouldBe("The refund of room 103 is not paid.");
     }
+
+    [Fact]
+    public void ShowTheBookingSourceOnTheDetailPage()
+    {
+        var booking = TestAdminDetails.Full();
+        booking.Source = "Phone";
+        _bookingService.AdminDetailAnswer = Result.Success(booking);
+
+        var cut = RenderPage();
+
+        cut.Find(".booking-detail-source-value").TextContent.ShouldBe("Phone");
+    }
+
+    [Fact]
+    public void ShowWebsiteSourceWhenBookingHasNoManualSource()
+    {
+        var cut = RenderPage();
+
+        cut.Find(".booking-detail-source-value").TextContent.ShouldBe("Website");
+    }
 }
