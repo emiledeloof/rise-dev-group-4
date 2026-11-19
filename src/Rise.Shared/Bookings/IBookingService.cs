@@ -14,13 +14,9 @@ public interface IBookingService
     /// </summary>
     Task<Result<BookingDto.AdminDetail>> GetDetailAsync(int bookingId, CancellationToken ctx = default);
     /// <summary>
-    /// Returns the booking for the guest when the email address matches the guest of the booking, otherwise NotFound.
+    /// Returns the booking for the guest when the token from the link and the email address both match, otherwise NotFound.
     /// </summary>
     Task<Result<BookingDto.GuestDetail>> GetGuestDetailAsync(BookingRequest.GuestDetail request, CancellationToken ctx = default);
-    /// <summary>
-    /// Returns the booking for the guest who opened the link with its access token, otherwise NotFound.
-    /// </summary>
-    Task<Result<BookingDto.GuestDetail>> GetGuestDetailByTokenAsync(BookingRequest.GuestDetailByToken request, CancellationToken ctx = default);
     Task<Result<BookingDto.Detail>> GetDetailByCheckoutSessionAsync(
         string checkoutSessionId,
         CancellationToken ctx = default);

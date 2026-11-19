@@ -103,18 +103,7 @@ public class FakeBookingService : IBookingService
 
     public Task<Result<BookingDto.GuestDetail>> GetGuestDetailAsync(BookingRequest.GuestDetail request, CancellationToken ctx = default)
     {
-        GuestDetailRequests.Add(new BookingRequest.GuestDetail { BookingNumber = request.BookingNumber, Email = request.Email });
-        return Task.FromResult(GuestDetailAnswer);
-    }
-
-    /// <summary>
-    /// every token the page sent, the answer is <see cref="GuestDetailAnswer"/> too
-    /// </summary>
-    public List<string> GuestDetailTokens { get; } = [];
-
-    public Task<Result<BookingDto.GuestDetail>> GetGuestDetailByTokenAsync(BookingRequest.GuestDetailByToken request, CancellationToken ctx = default)
-    {
-        GuestDetailTokens.Add(request.Token);
+        GuestDetailRequests.Add(new BookingRequest.GuestDetail { Token = request.Token, Email = request.Email });
         return Task.FromResult(GuestDetailAnswer);
     }
 

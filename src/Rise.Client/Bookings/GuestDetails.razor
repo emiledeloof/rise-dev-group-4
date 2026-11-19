@@ -4,7 +4,8 @@
 @using Rise.Client.Common
 @using Rise.Shared.Bookings
 @* booking detail for the guest, styles in GuestDetails.razor.css *@
-@* the link from the confirmation carries a token that opens the booking, without it the guest types the booking number and email *@
+@* only opens from the link in the confirmation, /booking/details/{token}, then the guest types the email they booked with *@
+@* one box at a time: the error without a valid link, the email form, then the booking *@
 
 <PageTitle>@(_booking is null ? Text["Booking"] : $"{Text["Booking"]} {_booking.BookingNumber}")</PageTitle>
 
@@ -12,26 +13,25 @@
     <span class="eyebrow">@Text["YourBooking"]</span>
     <h1 class="guest-booking-title">@Text["ManageYourBooking"]</h1>
 
-    <div class="guest-booking-layout">
-        @if (_isLoadingLink)
-        {
-            <p class="guest-booking-muted">@Text["LoadingBooking"]</p>
-        }
-        else if (ShowSearch)
-        {
+    @if (!HasValidLink)
+    {
+        <section class="box guest-booking-card guest-booking-link-error" role="alert" aria-labelledby="guest-booking-link-error-title">
+            <h2 id="guest-booking-link-error-title" class="guest-booking-card-title">@Text["BookingLinkMissingTitle"]</h2>
+            <p class="guest-booking-muted">@Text["BookingLinkMissing"]</p>
+            <div class="buttons">
+                <Button Href="contact">@Text["ContactUs"]</Button>
+                <Button Variant="ButtonVariant.Secondary" Href="">@Text["BackToHome"]</Button>
+            </div>
+        </section>
+    }
+    else if (_booking is null)
+    {
         <section class="box guest-booking-card" aria-labelledby="guest-booking-find-title">
             <h2 id="guest-booking-find-title" class="guest-booking-card-title">@Text["FindYourBooking"]</h2>
-            <p class="guest-booking-muted guest-booking-hint">@(Token is null ? Text["FindYourBookingByNumberHint"] : Text["BookingLinkInvalid"])</p>
+            <p class="guest-booking-muted">@Text["FindYourBookingHint"]</p>
 
             <EditForm Model="_form" OnValidSubmit="FindBookingAsync">
                 <FluentValidationValidator />
-                <div class="field">
-                    <label class="label" for="guest-booking-number">@Text["BookingId"]</label>
-                    <div class="control">
-                        <InputText @bind-Value="_form.BookingNumber" id="guest-booking-number" class="input" placeholder="20261012-SVM-000042" />
-                    </div>
-                    <ValidationMessage For="() => _form.BookingNumber" class="help is-danger" />
-                </div>
                 <div class="field">
                     <label class="label" for="guest-booking-email">@Text["EmailAddress"]</label>
                     <div class="control">
@@ -48,81 +48,75 @@
                 <Button Type="submit" IsFullWidth="true" IsLoading="_isLoading">@Text["FindBooking"]</Button>
             </EditForm>
         </section>
-        }
-        else if (_errorMessage is not null)
-        {
-            <p class="notification is-danger guest-booking-error" role="alert">@_errorMessage</p>
-        }
+    }
+    else
+    {
+        <section class="box guest-booking-card guest-booking-details" aria-labelledby="guest-booking-details-title">
+            <header class="guest-booking-header">
+                <h2 id="guest-booking-details-title" class="guest-booking-card-title">@Text["Booking"] @_booking.BookingNumber</h2>
+                @if (_booking.Status == BookingStatus.Cancelled)
+                {
+                    <span class="guest-booking-status is-cancelled">@Text["Cancelled"]</span>
+                }
+                else if (_booking.Status == BookingStatus.Pending)
+                {
+                    <span class="guest-booking-status is-pending">@Text["Pending"]</span>
+                }
+                else
+                {
+                    <span class="guest-booking-status">@Text["Confirmed"]</span>
+                }
+            </header>
 
-        @if (_booking is not null)
-        {
-            <section class="box guest-booking-card guest-booking-details" aria-labelledby="guest-booking-details-title">
-                <header class="guest-booking-header">
-                    <h2 id="guest-booking-details-title" class="guest-booking-card-title">@Text["Booking"] @_booking.BookingNumber</h2>
-                    @if (_booking.Status == BookingStatus.Cancelled)
-                    {
-                        <span class="guest-booking-status is-cancelled">@Text["Cancelled"]</span>
-                    }
-                    else if (_booking.Status == BookingStatus.Pending)
-                    {
-                        <span class="guest-booking-status is-pending">@Text["Pending"]</span>
-                    }
-                    else
-                    {
-                        <span class="guest-booking-status">@Text["Confirmed"]</span>
-                    }
-                </header>
+            <dl class="guest-booking-list">
+                <div class="guest-booking-row">
+                    <dt>@Text["Stay"]</dt>
+                    <dd class="guest-booking-stay">
+                        @Format.Date(_booking.CheckIn) – @Format.Date(_booking.CheckOut) ·
+                        @Nights @(Nights == 1 ? Text["Night"] : Text["Nights"])
+                    </dd>
+                </div>
+                <div class="guest-booking-row">
+                    <dt>@Text["GuestsLabel"]</dt>
+                    <dd class="guest-booking-guests">@_booking.Adults @(_booking.Adults == 1 ? Text["Guest"] : Text["Guests"])</dd>
+                </div>
 
-                <dl class="guest-booking-list">
-                    <div class="guest-booking-row">
-                        <dt>@Text["Stay"]</dt>
-                        <dd class="guest-booking-stay">
-                            @Format.Date(_booking.CheckIn) – @Format.Date(_booking.CheckOut) ·
-                            @Nights @(Nights == 1 ? Text["Night"] : Text["Nights"])
+                <div class="guest-booking-group">
+                    <dt>@Text["RoomsLabel"]</dt>
+                    @foreach (var room in _booking.Rooms)
+                    {
+                        <dd @key="room.Id" class="guest-booking-line guest-booking-room">
+                            <span>@room.RoomName</span>
+                            <span>@Format.Amount(room.Total)</span>
                         </dd>
-                    </div>
-                    <div class="guest-booking-row">
-                        <dt>@Text["GuestsLabel"]</dt>
-                        <dd class="guest-booking-guests">@_booking.Adults @(_booking.Adults == 1 ? Text["Guest"] : Text["Guests"])</dd>
-                    </div>
+                    }
+                </div>
 
+                @if (_booking.Extras.Count > 0)
+                {
                     <div class="guest-booking-group">
-                        <dt>@Text["RoomsLabel"]</dt>
-                        @foreach (var room in _booking.Rooms)
+                        <dt>@Text["Extras"]</dt>
+                        @foreach (var extra in _booking.Extras)
                         {
-                            <dd @key="room.Id" class="guest-booking-line guest-booking-room">
-                                <span>@room.RoomName</span>
-                                <span>@Format.Amount(room.Total)</span>
+                            <dd class="guest-booking-line guest-booking-extra">
+                                <span>@extra.Description</span>
+                                <span>@Format.Amount(extra.Total)</span>
                             </dd>
                         }
                     </div>
+                }
 
-                    @if (_booking.Extras.Count > 0)
-                    {
-                        <div class="guest-booking-group">
-                            <dt>@Text["Extras"]</dt>
-                            @foreach (var extra in _booking.Extras)
-                            {
-                                <dd class="guest-booking-line guest-booking-extra">
-                                    <span>@extra.Description</span>
-                                    <span>@Format.Amount(extra.Total)</span>
-                                </dd>
-                            }
-                        </div>
-                    }
-
-                    <div class="guest-booking-row guest-booking-total">
-                        <dt>@(IncludesVat ? Text["TotalInclVat"] : Text["Total"])</dt>
-                        <dd>@Format.Amount(Total)</dd>
-                    </div>
-                    <div class="guest-booking-row">
-                        <dt>@Text["Payment"]</dt>
-                        <dd class="guest-booking-payment">
-                            @(_booking.PaidAmount > 0 ? $"{Text["Paid"]} · {Format.Amount(_booking.PaidAmount)}" : Text["Pending"])
-                        </dd>
-                    </div>
-                </dl>
-            </section>
-        }
-    </div>
+                <div class="guest-booking-row guest-booking-total">
+                    <dt>@(IncludesVat ? Text["TotalInclVat"] : Text["Total"])</dt>
+                    <dd>@Format.Amount(Total)</dd>
+                </div>
+                <div class="guest-booking-row">
+                    <dt>@Text["Payment"]</dt>
+                    <dd class="guest-booking-payment">
+                        @(_booking.PaidAmount > 0 ? $"{Text["Paid"]} · {Format.Amount(_booking.PaidAmount)}" : Text["Pending"])
+                    </dd>
+                </div>
+            </dl>
+        </section>
+    }
 </div>

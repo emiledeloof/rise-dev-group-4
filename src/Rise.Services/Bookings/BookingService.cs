@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Linq.Expressions;
 using System.Security.Cryptography;
 using Microsoft.Extensions.Configuration;
 using Microsoft.EntityFrameworkCore;
@@ -319,32 +318,16 @@ public sealed class BookingService(
     }
 
     /// <summary>
-    /// Loads the booking for the guest by its booking number.
-    /// Only returned when the email matches the guest of the booking, a wrong email and an unknown booking
-    /// both give the same NotFound, so nobody learns which bookings exist.
+    /// Loads the booking for the guest who opened the link from the confirmation, by the access token in the link.
+    /// Only returned when the email matches the guest of the booking too, a wrong email and an unknown token
+    /// both give the same NotFound, so nobody learns which tokens exist.
     /// </summary>
     public async Task<Result<BookingDto.GuestDetail>> GetGuestDetailAsync(BookingRequest.GuestDetail request, CancellationToken ctx = default)
     {
-        // Postgres compares case-sensitively, the guest may type Marie@ or a lowercase svm
-        var email = request.Email.Trim().ToLowerInvariant();
-        var bookingNumber = request.BookingNumber.Trim().ToUpperInvariant();
-
-        return await FindGuestDetailAsync(x => x.BookingNumber == bookingNumber && x.Guest.Email.ToLower() == email, ctx);
-    }
-
-    /// <summary>
-    /// Loads the booking for the guest who opened the link from the confirmation, the token alone is enough.
-    /// </summary>
-    public async Task<Result<BookingDto.GuestDetail>> GetGuestDetailByTokenAsync(BookingRequest.GuestDetailByToken request, CancellationToken ctx = default)
-    {
-        // the domain makes lowercase hex, a guest who copies the link by hand may change the case
+        // Postgres compares case-sensitively, the guest may type Marie@, the domain makes lowercase hex tokens
         var token = request.Token.Trim().ToLowerInvariant();
+        var email = request.Email.Trim().ToLowerInvariant();
 
-        return await FindGuestDetailAsync(x => x.AccessToken == token, ctx);
-    }
-
-    private async Task<Result<BookingDto.GuestDetail>> FindGuestDetailAsync(Expression<Func<Booking, bool>> filter, CancellationToken ctx)
-    {
         var booking = await dbContext.Bookings
             .AsNoTracking()
             .AsSplitQuery()
@@ -353,8 +336,9 @@ public sealed class BookingService(
                 .ThenInclude(x => x.Room)
             .Include(x => x.Payments)
             .Include(x => x.BillLines)
-            .Where(x => !x.IsDeleted)
-            .SingleOrDefaultAsync(filter, ctx);
+            .SingleOrDefaultAsync(
+                x => !x.IsDeleted && x.AccessToken == token && x.Guest.Email.ToLower() == email,
+                ctx);
         if (booking is null)
         {
             return Result.NotFound();

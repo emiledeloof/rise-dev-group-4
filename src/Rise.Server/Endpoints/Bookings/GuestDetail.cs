@@ -3,7 +3,7 @@ using Rise.Shared.Bookings;
 namespace Rise.Server.Endpoints.Bookings;
 
 /// <summary>
-/// Returns a booking to the guest who knows its email address, guests have no account.
+/// Returns a booking to the guest who has the link and knows its email address, guests have no account.
 /// </summary>
 public sealed class GuestDetail(IBookingService bookingService)
     : Endpoint<BookingRequest.GuestDetail, Result<BookingDto.GuestDetail>>

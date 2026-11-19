@@ -1259,16 +1259,17 @@ public class BookingServiceShould
     }
 
     [Fact]
-    public async Task FindTheBookingOfTheGuestByBookingNumberAndEmail()
+    public async Task FindTheBookingOfTheGuestByAccessTokenAndEmail()
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(FindTheBookingOfTheGuestByBookingNumberAndEmail));
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(FindTheBookingOfTheGuestByAccessTokenAndEmail));
+        var token = dbContext.Bookings.Single().AccessToken;
 
-        // act, typed in other case and with spaces like a guest might
+        // act, token copied by hand in upper case, email typed in other case and with spaces like a guest might
         var result = await CreateService(dbContext).GetGuestDetailAsync(new BookingRequest.GuestDetail
         {
-            BookingNumber = " 20261001-svm-000001 ",
-            Email = "Jan.Janssens@Example.com",
+            Token = token.ToUpperInvariant(),
+            Email = " Jan.Janssens@Example.com ",
         });
 
         // assert
@@ -1281,51 +1282,16 @@ public class BookingServiceShould
     }
 
     [Fact]
-    public async Task NotShowABookingForAnUnknownBookingNumber()
-    {
-        // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(NotShowABookingForAnUnknownBookingNumber));
-
-        // act
-        var result = await CreateService(dbContext).GetGuestDetailAsync(new BookingRequest.GuestDetail
-        {
-            BookingNumber = "20261001-SVM-999999",
-            Email = ExistingEmail,
-        });
-
-        // assert
-        result.Status.ShouldBe(ResultStatus.NotFound);
-    }
-
-    [Fact]
-    public async Task FindTheBookingOfTheGuestByAccessToken()
-    {
-        // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(FindTheBookingOfTheGuestByAccessToken));
-        var token = dbContext.Bookings.Single().AccessToken;
-
-        // act, copied by hand in upper case
-        var result = await CreateService(dbContext).GetGuestDetailByTokenAsync(new BookingRequest.GuestDetailByToken
-        {
-            Token = token.ToUpperInvariant(),
-        });
-
-        // assert
-        result.IsSuccess.ShouldBeTrue();
-        result.Value.BookingNumber.ShouldBe("20261001-SVM-000001");
-        result.Value.Rooms.ShouldHaveSingleItem().RoomName.ShouldBe("Double Room");
-    }
-
-    [Fact]
     public async Task NotShowABookingForAnUnknownAccessToken()
     {
         // arrange
         await using var dbContext = await CreateSeededDbContextAsync(nameof(NotShowABookingForAnUnknownAccessToken));
 
         // act
-        var result = await CreateService(dbContext).GetGuestDetailByTokenAsync(new BookingRequest.GuestDetailByToken
+        var result = await CreateService(dbContext).GetGuestDetailAsync(new BookingRequest.GuestDetail
         {
             Token = "0123456789abcdef0123456789abcdef",
+            Email = ExistingEmail,
         });
 
         // assert
@@ -1337,11 +1303,12 @@ public class BookingServiceShould
     {
         // arrange
         await using var dbContext = await CreateSeededDbContextAsync(nameof(NotShowTheBookingForAnotherEmail));
+        var token = dbContext.Bookings.Single().AccessToken;
 
         // act
         var result = await CreateService(dbContext).GetGuestDetailAsync(new BookingRequest.GuestDetail
         {
-            BookingNumber = "20261001-SVM-000001",
+            Token = token,
             Email = "someone.else@example.com",
         });
 
