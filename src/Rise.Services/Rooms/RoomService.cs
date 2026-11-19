@@ -35,7 +35,7 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
             .AsNoTracking()
             .SingleAsync(item => item.Id == GeneralSettings.SingletonId, ctx);
 
-        var totalCapacity = await ActiveRooms.SumAsync(r => r.MaxGuests, ctx);
+        var totalCapacity = await ActiveRooms.SumAsync(r => r.RoomType.MaxGuests, ctx);
         var totalRooms = await ActiveRooms.CountAsync(ctx);
 
         // if requested rooms exceeds total estate rooms, return empty rooms
@@ -53,23 +53,25 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
 
         var rows = await ActiveRooms
             .Where(r => !unavailableRoomIds.Contains(r.Id))
-            .OrderBy(r => r.Name)
+            .OrderBy(r => r.RoomType.Name)
             .Select(r => new
             {
                 r.Id,
-                r.Name,
-                r.Description,
-                r.MaxGuests,
+                // ! the guest sees the name of the type, so renaming the type shows everywhere at once
+                r.RoomType.Name,
+                r.RoomType.Description,
+                r.RoomType.MaxGuests,
                 // same order as the detail page
-                PhotoUrl = r.Photos
+                PhotoUrl = r.RoomType.Photos
                     .Where(p => !p.IsDeleted)
-                    .OrderBy(p => p.Id)
+                    .OrderBy(p => p.Position)
                     .Select(p => p.Url)
                     .FirstOrDefault(),
                 // only the rates valid on the stay dates
                 // the rates that fit the stay first, then the ones that need more nights, cheapest first in each group
                 // so the 1st rate is the cheapest one the guest can book
-                Rates = r.Rates
+                // the rates belong to the type, each free room of the type offers them
+                Rates = r.RoomType.Rates
                     .Where(x => !x.IsDeleted
                         && x.IsActive
                         && (x.StartDate == null || x.StartDate <= checkIn)
@@ -194,8 +196,8 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
             .Select(r => new
             {
                 r.Id,
-                r.MaxGuests,
-                Rates = r.Rates
+                r.RoomType.MaxGuests,
+                Rates = r.RoomType.Rates
                     .Where(x => !x.IsDeleted && x.IsActive)
                     .Select(x => new
                     {
@@ -297,18 +299,18 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
                 Detail = new RoomDto.Detail
                 {
                     Id = r.Id,
-                    Name = r.Name,
-                    Description = r.Description,
-                    MaxGuests = r.MaxGuests,
-                    // RoomPhoto has no position yet, the photos are added in display order so the id keeps that order
-                    PhotoUrls = r.Photos
+                    Name = r.RoomType.Name,
+                    Description = r.RoomType.Description,
+                    MaxGuests = r.RoomType.MaxGuests,
+                    // the gallery order chosen by the admin, the first photo is the one of the room card
+                    PhotoUrls = r.RoomType.Photos
                         .Where(p => !p.IsDeleted)
-                        .OrderBy(p => p.Id)
+                        .OrderBy(p => p.Position)
                         .Select(p => p.Url)
                         .ToList(),
-                    SizeInSquareMeters = r.SizeInSquareMeters,
-                    View = r.View,
-                    Policies = r.Policies,
+                    SizeInSquareMeters = r.RoomType.SizeInSquareMeters,
+                    View = r.RoomType.View,
+                    Policies = r.RoomType.Policies,
                 },
                 // the beds and amenities belong to the room type, shared by all its rooms
                 // all languages are read, the one of the guest is picked below with the default language as fallback
@@ -352,7 +354,7 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
     {
         // all the rooms, not only the ones sent back, so the page can link to the others
         var totalCount = await ActiveRooms.CountAsync(ctx);
-        var totalCapacity = await ActiveRooms.SumAsync(r => r.MaxGuests, ctx);
+        var totalCapacity = await ActiveRooms.SumAsync(r => r.RoomType.MaxGuests, ctx);
 
         // the rooms are seeded in display order, so the id keeps that order
         var rooms = await ActiveRooms
@@ -361,19 +363,19 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
             .Select(r => new RoomDto.Summary
             {
                 Id = r.Id,
-                Name = r.Name,
-                Description = r.Description,
-                MaxGuests = r.MaxGuests,
+                Name = r.RoomType.Name,
+                Description = r.RoomType.Description,
+                MaxGuests = r.RoomType.MaxGuests,
                 // "from" price = cheapest rate, the cast to decimal? gives null when the room has no rate instead of 0
-                FromPrice = r.Rates
+                FromPrice = r.RoomType.Rates
                     .Where(x => !x.IsDeleted && x.IsActive)
                     .OrderBy(x => x.PricePerNight)
                     .Select(x => (decimal?)x.PricePerNight)
                     .FirstOrDefault(),
                 // same order as the detail page
-                PhotoUrls = r.Photos
+                PhotoUrls = r.RoomType.Photos
                     .Where(p => !p.IsDeleted)
-                    .OrderBy(p => p.Id)
+                    .OrderBy(p => p.Position)
                     .Select(p => p.Url)
                     .ToList()
             })

@@ -82,6 +82,14 @@
     box-shadow: 0 0 0 0.125em rgba(122, 46, 46, 0.25);
 }
 
+.promotion-code-field ::deep .validation-message,
+.promotion-code-field ::deep .help.is-danger {
+    color: var(--color-accent) !important;
+    font-size: 0.85rem;
+    font-weight: 500;
+    margin-top: 0.25rem;
+}
+
 .promotion-code-field ::deep select {
     padding-right: 2.25rem;
     background-image: linear-gradient(45deg, transparent 50%, var(--color-text-muted) 50%),
@@ -130,12 +138,14 @@
     background: var(--color-bg-alt);
     color: var(--color-text);
     font-size: 0.875rem;
+    cursor: pointer;
 }
 
 .promotion-code-active ::deep input {
     width: 1.15rem;
     height: 1.15rem;
     margin: 0;
+    cursor: pointer;
     accent-color: var(--color-primary);
 }
 
@@ -171,3 +181,197 @@
         flex-direction: column;
     }
 }
+
+/* ---------- list, mobile first: one card per promotion code ---------- */
+.promotion-codes-list {
+    overflow: hidden;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+}
+
+.promotion-codes-empty {
+    padding: var(--space-md);
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+}
+
+.promotion-codes-table-scroll {
+    overflow-x: auto;
+}
+
+.promotion-codes-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.promotion-codes-table thead {
+    display: none;
+}
+
+.promotion-codes-table tr {
+    display: grid;
+    gap: var(--space-xs);
+    padding: var(--space-md);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.promotion-codes-table tbody tr:last-child {
+    border-bottom: 0;
+}
+
+.promotion-codes-table td {
+    display: block;
+    color: var(--color-text);
+    font-size: 0.875rem;
+}
+
+.promotion-codes-table td[data-label]::before {
+    content: attr(data-label) ": ";
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.promotion-code-badge {
+    display: inline-block;
+    padding: 0.2rem 0.5rem;
+    background: var(--color-bg-alt);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    font-family: monospace, monospace;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    color: var(--color-primary-dark);
+}
+
+.promotion-code-row.is-inactive {
+    background-color: var(--color-surface-inactive);
+    opacity: 0.75;
+}
+
+.promotion-code-status-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-sm);
+}
+
+.promotion-code-switch {
+    position: relative;
+    display: inline-flex;
+    width: 2.2rem;
+    height: 1.25rem;
+    cursor: pointer;
+    vertical-align: middle;
+}
+
+.promotion-code-switch input {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    cursor: inherit;
+    opacity: 0;
+}
+
+.promotion-code-switch span {
+    width: 100%;
+    border-radius: 999px;
+    background: var(--color-control-off);
+    transition: background-color 180ms ease;
+}
+
+.promotion-code-switch span::after {
+    position: absolute;
+    top: 0.15rem;
+    left: 0.15rem;
+    width: 0.95rem;
+    height: 0.95rem;
+    border-radius: 50%;
+    background: white;
+    content: "";
+    transition: transform 180ms ease;
+}
+
+.promotion-code-switch input:checked + span {
+    background: var(--color-primary-dark);
+}
+
+.promotion-code-switch input:checked + span::after {
+    transform: translateX(0.95rem);
+}
+
+.promotion-code-switch input:focus-visible + span {
+    outline: 2px solid var(--color-primary-dark);
+    outline-offset: 2px;
+}
+
+.promotion-code-switch input:disabled + span {
+    cursor: wait;
+    opacity: 0.65;
+}
+
+.promotion-code-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: var(--space-xs);
+}
+
+.promotion-code-edit-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    border-radius: var(--radius);
+    color: var(--color-primary-dark);
+}
+
+.promotion-code-edit-btn:hover {
+    color: var(--color-primary);
+}
+
+@media (min-width: 768px) {
+    .promotion-codes-table thead {
+        display: table-header-group;
+    }
+
+    .promotion-codes-table tr {
+        display: table-row;
+        padding: 0;
+    }
+
+    .promotion-codes-table th {
+        padding: 0.75rem 1rem;
+        background: var(--color-bg);
+        color: var(--color-text-muted);
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        border-bottom: 1px solid var(--color-border);
+    }
+
+    .promotion-codes-table td {
+        display: table-cell;
+        padding: 0.85rem 1rem;
+        border-bottom: 1px solid var(--color-border);
+        vertical-align: middle;
+    }
+
+    .promotion-codes-table td[data-label]::before {
+        content: none;
+    }
+
+    .promotion-codes-table td.promotion-code-actions {
+        text-align: right;
+    }
+
+    .promotion-codes-table tbody tr:last-child td {
+        border-bottom: 0;
+    }
+}
+

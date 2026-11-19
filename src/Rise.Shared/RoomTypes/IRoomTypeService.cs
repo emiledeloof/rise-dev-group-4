@@ -21,7 +21,7 @@ public interface IRoomTypeService
     Task<Result<RoomTypeResponse.Create>> CreateAsync(RoomTypeRequest.Create request, CancellationToken ctx = default);
 
     /// <summary>
-    /// changes the name, description, amenities and bed configurations of a room type
+    /// changes the name, description, capacity, characteristics, photos, amenities and bed configurations of a room type
     /// </summary>
     Task<Result> EditAsync(RoomTypeRequest.Edit request, CancellationToken ctx = default);
 

@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rise-maintenance
+  labels:
+    app: rise-maintenance
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: rise-maintenance
+  template:
+    metadata:
+      labels:
+        app: rise-maintenance
+    spec:
+      topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels:
+            app: rise-maintenance
+      containers:
+      - name: nginx
+        image: nginxinc/nginx-unprivileged:1.27-alpine
+        ports:
+        - name: http
+          containerPort: 8080
+        readinessProbe:
+          httpGet:
+            path: /index.html
+            port: http
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /index.html
+            port: http
+          periodSeconds: 30
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            memory: 64Mi
+        securityContext:
+          runAsNonRoot: true
+          readOnlyRootFilesystem: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+        volumeMounts:
+        - name: page
+          mountPath: /usr/share/nginx/html
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: page
+        configMap:
+          name: rise-maintenance-page
+      - name: tmp
+        emptyDir:
+          sizeLimit: 16Mi
