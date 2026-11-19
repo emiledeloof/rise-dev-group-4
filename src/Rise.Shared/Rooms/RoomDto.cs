@@ -8,12 +8,17 @@ namespace Rise.Shared.Rooms;
 public static class RoomDto
 {
     /// <summary>
-    /// one room free for the searched dates, what a RoomCard needs to display
+    /// one room type with at least one room free for the searched dates, what a RoomCard needs to display
+    /// the guest picks how many rooms of the type he wants, the page books the free rooms of RoomIds
     /// </summary>
     public class Available
     {
-        // id of the room in the db, needed later to book it
-        public required int Id { get; set; }
+        // id of the room type in the db, one card per type
+        public required int RoomTypeId { get; set; }
+
+        // ids of the rooms of this type free for the whole stay, sorted by room number, never empty
+        // the page books the first ones, so the number of rooms left is RoomIds.Count
+        public required IReadOnlyList<int> RoomIds { get; set; }
 
         // name shown as the card title
         public required string Name { get; set; }
