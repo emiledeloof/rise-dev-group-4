@@ -137,9 +137,8 @@ For example a `uat` environment:
 2. Set the image, either with a patch (like staging) or with `images:` (like production).
 3. Add a DNS record for the host pointing to the cluster.
 4. Create `rise-secrets` and `regcred` in the new namespace, with a database of its own.
-5. Add an Argo CD Application (copy one from `../argo-applications.yaml`, use the SSH
-   `repoURL`), apply it with `kubectl apply -f`, and add it to `argo-applications.yaml` so it
-   can be recreated.
+5. Add a list entry (`env: uat`, `branch: <branch>`) to the ApplicationSet in the ops repo
+   (`kubernetes/rise-applications.yaml`). The folder name must match the namespace.
 6. Check that the nodes can reach the database (the ops repo's `db_allowed_clients`, generated from the inventory group `k3s_cluster`, covers the
    existing databases only if you reuse `devops`/`devops-test`; a new database needs a
    `pg_hba.conf` rule too).

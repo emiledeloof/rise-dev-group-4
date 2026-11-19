@@ -71,7 +71,7 @@ public class PromotionCode : Entity
 
     public string? EmailRestriction { get; set; }
     public PromotionAppliesTo AppliesTo { get; set; }
-    public bool IsActive { get; set; } = true;
+    public bool IsActive { get; private set; } = true;
 
     private PromotionCode()
     {
@@ -84,7 +84,8 @@ public class PromotionCode : Entity
         DateOnly validFrom,
         DateOnly validTo,
         string? emailRestriction,
-        PromotionAppliesTo appliesTo)
+        PromotionAppliesTo appliesTo,
+        bool isActive = true)
     {
         DiscountType = discountType;
         Code = code;
@@ -93,5 +94,36 @@ public class PromotionCode : Entity
         ValidTo = validTo;
         EmailRestriction = emailRestriction;
         AppliesTo = appliesTo;
+        IsActive = isActive;
+    }
+
+    public void Activate() => IsActive = true;
+    public void Deactivate() => IsActive = false;
+
+    public void Update(
+        string code,
+        PromotionDiscountType discountType,
+        decimal value,
+        DateOnly validFrom,
+        DateOnly validTo,
+        string? emailRestriction,
+        PromotionAppliesTo appliesTo,
+        bool isActive)
+    {
+        Guard.Against.InvalidInput(validTo, nameof(validTo), to => to >= validFrom, "ValidTo must be on or after ValidFrom.");
+        Guard.Against.NegativeOrZero(value);
+        if (discountType == PromotionDiscountType.Percentage)
+        {
+            Guard.Against.OutOfRange(value, nameof(value), 0.0001m, 100m, "A percentage discount cannot exceed 100.");
+        }
+
+        Code = code;
+        _discountType = discountType;
+        _value = value;
+        _validFrom = validFrom;
+        _validTo = validTo;
+        EmailRestriction = emailRestriction;
+        AppliesTo = appliesTo;
+        IsActive = isActive;
     }
 }

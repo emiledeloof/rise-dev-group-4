@@ -24,6 +24,7 @@ public class ConfirmationShould : BunitContext
     {
         Id = 1,
         BookingNumber = "20261012-SVM-000042",
+        AccessToken = "0123456789abcdef0123456789abcdef",
         CheckIn = new DateOnly(2026, 11, 2),
         CheckOut = new DateOnly(2026, 11, 5),
         Guest = new BookingDto.GuestDto { Id = 1, Name = "Marie Peeters", Email = "marie@example.com", Phone = "+32 499 99 99 99" },
@@ -63,6 +64,20 @@ public class ConfirmationShould : BunitContext
         cut.Find(".confirmation-status").TextContent.ShouldBe("Confirmed");
         cut.Find(".booking-email").TextContent.ShouldContain("marie@example.com");
         _bookingService.DetailRequests.ShouldBe(1);
+    }
+
+    [Fact]
+    public void LinkToTheGuestBookingPageByAccessToken()
+    {
+        // arrange
+        _bookingService.DetailAnswers.Enqueue(Result.Success(Booking(paid: true)));
+
+        // act
+        var cut = RenderWith("cs_test_123");
+
+        // assert
+        cut.WaitForAssertion(() => cut.Find("a[href='booking/details/0123456789abcdef0123456789abcdef']")
+            .TextContent.ShouldContain("Manage your booking"));
     }
 
     [Fact]

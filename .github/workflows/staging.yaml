@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE_NAME: gussderuss/rise-staging
+  IMAGE_NAME: emiledeloofhg/devops
 
 jobs:
   build-test-env:
@@ -26,15 +26,18 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
 
     outputs:
-      images_tag: ${{ steps.vars.outputs.sha_short }}
+      images_tag: ${{ steps.vars.outputs.src_tag }}
 
     steps:
       - name: Check out repo
         uses: actions/checkout@v7
 
-      - name: Compute short SHA tag
+      # Hash of the build input (what the Dockerfile copies): same source, same tag. uat.yaml computes it the same way.
+      - name: Compute source tag
         id: vars
-        run: echo "sha_short=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
+        run: |
+          HASH=$(git rev-parse HEAD:src HEAD:Dockerfile HEAD:.dockerignore | sha256sum | cut -c1-12)
+          echo "src_tag=src-$HASH" >> "$GITHUB_OUTPUT"
 
       # Run BuildKit and its RUN steps on the runner pod's own network. BuildKit's default
       # build network uses MTU 1500, above the cluster's 1450, which makes downloads such
@@ -48,11 +51,19 @@ jobs:
       - name: Log in to Docker Hub
         uses: docker/login-action@v4
         with:
-          username: ${{ secrets.DOCKERHUB_STAGING_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_STAGING_TOKEN }}
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      # Only the unique SHA tag: the staging overlay pins it, so `latest` isn't used.
+      - name: Check if this source is already built
+        id: exists
+        run: |
+          if docker buildx imagetools inspect "$IMAGE_NAME:${{ steps.vars.outputs.src_tag }}" >/dev/null 2>&1; then
+            echo "Image for this source already exists, skipping the build."
+            echo "built=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build and push image
+        if: steps.exists.outputs.built != 'true'
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -60,14 +71,14 @@ jobs:
           network: host
           push: true
           tags: |
-            ${{ env.IMAGE_NAME }}:${{ steps.vars.outputs.sha_short }}
+            ${{ env.IMAGE_NAME }}:${{ steps.vars.outputs.src_tag }}
 
   # Pin the new image in the staging overlay on `main`. Argo CD (application rise-staging)
   # syncs `main` and rolls the new version out. Roll back by reverting this commit.
   update-manifest:
     name: Update staging manifest
     needs: build-test-env
-    runs-on: [self-hosted, build-server]
+    runs-on: rise-build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     environment: staging
     permissions:

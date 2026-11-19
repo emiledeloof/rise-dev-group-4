@@ -36,7 +36,7 @@ public class RoomTypeShould
     public void BeLinkedToARoom()
     {
         var roomType = new RoomType("Deluxe Room");
-        var room = new Room("102", "Deluxe Room", 2, roomType);
+        var room = new Room("102", roomType);
 
         room.RoomType.ShouldBe(roomType);
     }
@@ -127,5 +127,164 @@ public class RoomTypeShould
         Action act = () => roomType.SetBedConfiguration("es", "2 camas");
 
         act.ShouldThrow<ArgumentException>();
+    }
+
+    [Fact]
+    public void SleepTwoGuestsByDefault()
+    {
+        var roomType = new RoomType("Deluxe Room");
+
+        roomType.MaxGuests.ShouldBe(RoomType.DefaultMaxGuests);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void NotBeCreatedWithInvalidMaxGuests(int maxGuests)
+    {
+        Action act = () => new RoomType("Deluxe Room", maxGuests: maxGuests);
+
+        act.ShouldThrow<ArgumentException>();
+    }
+
+    [Fact]
+    public void HaveNoCharacteristicsAndNoPhotosByDefault()
+    {
+        var roomType = new RoomType("Deluxe Room");
+
+        roomType.SizeInSquareMeters.ShouldBeNull();
+        roomType.View.ShouldBeNull();
+        roomType.Policies.ShouldBeNull();
+        roomType.Photos.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
+    public void NotAcceptAnInvalidSize(int size)
+    {
+        var roomType = new RoomType("Deluxe Room");
+
+        Action act = () => roomType.SizeInSquareMeters = size;
+
+        act.ShouldThrow<ArgumentException>();
+    }
+
+    /// <summary>an empty text is stored as unknown, so the page shows no blank value</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData(null)]
+    public void StoreAnEmptyViewAndEmptyPoliciesAsUnknown(string? value)
+    {
+        var roomType = new RoomType("Deluxe Room")
+        {
+            View = value,
+            Policies = value,
+        };
+
+        roomType.View.ShouldBeNull();
+        roomType.Policies.ShouldBeNull();
+    }
+
+    [Fact]
+    public void TrimThePolicies()
+    {
+        var roomType = new RoomType("Deluxe Room")
+        {
+            Policies = "  No pets allowed.  ",
+        };
+
+        roomType.Policies.ShouldBe("No pets allowed.");
+    }
+
+    [Fact]
+    public void AddAPhoto()
+    {
+        var roomType = new RoomType("Deluxe Room");
+
+        var photo = roomType.AddPhoto("images/rooms/deluxe-room-1.jpg");
+
+        roomType.Photos.ShouldHaveSingleItem().ShouldBe(photo);
+        photo.Position.ShouldBe(0);
+        photo.Url.ShouldBe("images/rooms/deluxe-room-1.jpg");
+        photo.RoomType.ShouldBe(roomType);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("   ")]
+    [InlineData("")]
+    public void NotAddAPhotoWithAnInvalidUrl(string? url)
+    {
+        var roomType = new RoomType("Deluxe Room");
+
+        Action act = () => roomType.AddPhoto(url!);
+
+        act.ShouldThrow<ArgumentException>();
+    }
+
+    [Fact]
+    public void FollowTheOrderOfTheListWhenReplacingThePhotos()
+    {
+        var roomType = new RoomType("Deluxe Room");
+        var kept = roomType.AddPhoto("images/rooms/deluxe-room-1.jpg");
+        roomType.AddPhoto("images/rooms/deluxe-room-2.jpg");
+
+        roomType.ReplacePhotos(["images/rooms/deluxe-room-3.jpg", " images/rooms/deluxe-room-1.jpg "]);
+
+        roomType.Photos.Select(p => p.Url).ShouldBe(["images/rooms/deluxe-room-3.jpg", "images/rooms/deluxe-room-1.jpg"]);
+        roomType.Photos.Select(p => p.Position).ShouldBe([0, 1]);
+        // same object, so the database keeps the row instead of creating a new one
+        roomType.Photos[1].ShouldBeSameAs(kept);
+    }
+
+    [Fact]
+    public void IgnoreEmptyAndDuplicatePhotosWhenReplacingThem()
+    {
+        var roomType = new RoomType("Deluxe Room");
+
+        roomType.ReplacePhotos(["images/rooms/deluxe-room-1.jpg", "", "   ", "images/rooms/deluxe-room-1.jpg"]);
+
+        roomType.Photos.ShouldHaveSingleItem().Url.ShouldBe("images/rooms/deluxe-room-1.jpg");
+    }
+
+    [Fact]
+    public void AddARateSharedByAllItsRooms()
+    {
+        var roomType = new RoomType("Deluxe Room");
+        var room104 = new Room("104", roomType);
+        var room105 = new Room("105", roomType);
+
+        var rate = roomType.AddRate("Standard", 79m);
+
+        roomType.Rates.ShouldHaveSingleItem().ShouldBe(rate);
+        rate.RoomType.ShouldBe(roomType);
+        // the two rooms of the type are booked with the same rate
+        room104.RoomType.Rates.ShouldContain(rate);
+        room105.RoomType.Rates.ShouldContain(rate);
+    }
+
+    [Fact]
+    public void AddARateWithConditions()
+    {
+        var roomType = new RoomType("Deluxe Room");
+
+        var rate = roomType.AddRate("Non-refundable", 79m, "No refund after booking");
+
+        rate.Description.ShouldBe("No refund after booking");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-10)]
+    public void NotAddARateWithAnInvalidPrice(decimal pricePerNight)
+    {
+        var roomType = new RoomType("Deluxe Room");
+
+        Action act = () => roomType.AddRate("Standard", pricePerNight);
+
+        act.ShouldThrow<ArgumentException>();
+        roomType.Rates.ShouldBeEmpty();
     }
 }
