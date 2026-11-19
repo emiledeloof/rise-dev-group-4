@@ -1,3 +1,5 @@
+using Destructurama.Attributed;
+
 namespace Rise.Shared.Bookings;
 
 public static partial class BookingRequest
@@ -9,13 +11,15 @@ public static partial class BookingRequest
     public sealed class GuestDetail
     {
         /// <summary>
-        /// The access token from the link, 32 hex chars, sent in the body so it doesn't end up in the server logs.
+        /// The access token from the link, 32 hex chars, sent in the body and masked in the logs, GlobalRequestLogger writes every request body at debug level.
         /// </summary>
+        [LogMasked]
         public string Token { get; set; } = string.Empty;
 
         /// <summary>
-        /// Sent in the body and not in the url, so it doesn't end up in logs or the browser history.
+        /// Sent in the body and not in the url, so it stays out of the browser history, masked in the logs as personal data.
         /// </summary>
+        [LogMasked]
         public string Email { get; set; } = string.Empty;
 
         public class Validator : AbstractValidator<GuestDetail>
