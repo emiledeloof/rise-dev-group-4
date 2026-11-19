@@ -90,6 +90,10 @@ Roles(AppRoles.Administrator);
 
 Public endpoints are marked `AllowAnonymous()`. The `[Authorize]` attributes in the Blazor client only hide UI. They are not a security boundary, because anyone can change code that runs in their own browser. The server always makes the decision.
 
+### Swagger only in Development
+
+The Swagger UI and the OpenAPI document (`/swagger`) are only registered in Development (`IsDevelopment()` in `Program.cs`). In deployed environments the full API map is not public.
+
 ## What the cookie does not protect against
 
 | Risk | Why | Mitigation |
