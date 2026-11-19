@@ -1257,4 +1257,62 @@ public class BookingServiceShould
         // assert
         result.IsSuccess.ShouldBeTrue();
     }
+
+    [Fact]
+    public async Task FindTheBookingOfTheGuestByAccessTokenAndEmail()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(FindTheBookingOfTheGuestByAccessTokenAndEmail));
+        var token = dbContext.Bookings.Single().AccessToken;
+
+        // act, token copied by hand in upper case, email typed in other case and with spaces like a guest might
+        var result = await CreateService(dbContext).GetGuestDetailAsync(new BookingRequest.GuestDetail
+        {
+            Token = token.ToUpperInvariant(),
+            Email = " Jan.Janssens@Example.com ",
+        });
+
+        // assert
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.BookingNumber.ShouldBe("20261001-SVM-000001");
+        result.Value.Adults.ShouldBe(2);
+        result.Value.Rooms.ShouldHaveSingleItem().RoomName.ShouldBe("Double Room");
+        result.Value.Rooms[0].Total.ShouldBe(218m);
+        result.Value.Status.ShouldBe(BookingStatus.Pending);
+    }
+
+    [Fact]
+    public async Task NotShowABookingForAnUnknownAccessToken()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(NotShowABookingForAnUnknownAccessToken));
+
+        // act
+        var result = await CreateService(dbContext).GetGuestDetailAsync(new BookingRequest.GuestDetail
+        {
+            Token = "0123456789abcdef0123456789abcdef",
+            Email = ExistingEmail,
+        });
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.NotFound);
+    }
+
+    [Fact]
+    public async Task NotShowTheBookingForAnotherEmail()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(NotShowTheBookingForAnotherEmail));
+        var token = dbContext.Bookings.Single().AccessToken;
+
+        // act
+        var result = await CreateService(dbContext).GetGuestDetailAsync(new BookingRequest.GuestDetail
+        {
+            Token = token,
+            Email = "someone.else@example.com",
+        });
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.NotFound);
+    }
 }

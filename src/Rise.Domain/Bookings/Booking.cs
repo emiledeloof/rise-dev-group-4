@@ -12,6 +12,13 @@ public class Booking : Entity
     /// Readable booking number with booking date and hotel initials, e.g. 20261007-SVM-000042.
     /// </summary>
     public string BookingNumber { get; private set; } = default!;
+
+    /// <summary>
+    /// Secret in the link the guest gets, /booking/details/{AccessToken}, whoever has the link sees the booking.
+    /// A random UUID as 32 hex chars without dashes, unlike the booking number it can't be guessed.
+    /// </summary>
+    public string AccessToken { get; private set; } = Guid.NewGuid().ToString("N");
+
     public Guest Guest { get; private set; } = default!;
     public DateOnly CheckIn { get; private set; }
     public DateOnly CheckOut { get; private set; }
