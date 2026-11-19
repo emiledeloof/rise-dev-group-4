@@ -119,4 +119,40 @@ public class RoomTypesPageShould : BunitContext
         cut.FindAll(".unsaved-dialog").ShouldBeEmpty();
         cut.FindAll(".room-type-panel").ShouldBeEmpty();
     }
+
+    [Fact]
+    public void FillTheCharacteristicsAndPhotosOfTheRoomType()
+    {
+        var cut = RenderAndEditDeluxe();
+
+        cut.Find("#room-type-max-guests").GetAttribute("value").ShouldBe("2");
+        cut.Find("#room-type-view").GetAttribute("value").ShouldBe("Garden view");
+        cut.Find("#room-type-photo-0").GetAttribute("value").ShouldBe("images/rooms/deluxe-room-1.jpg");
+        cut.Find("#room-type-photo-1").GetAttribute("value").ShouldBe("images/rooms/deluxe-room-2.jpg");
+    }
+
+    [Fact]
+    public void SaveTheNewCapacityAndPhotos()
+    {
+        var cut = RenderAndEditDeluxe();
+
+        cut.Find("#room-type-max-guests").Change("3");
+        // the first photo goes, a new one is added at the end
+        cut.FindAll(".room-type-remove-photo")[0].Click();
+        cut.Find(".room-type-add-photo").Click();
+        cut.Find("#room-type-photo-1").Input("images/rooms/deluxe-room-6.jpg");
+        cut.Find("form").Submit();
+
+        var saved = _roomTypeService.LastEdit.ShouldNotBeNull();
+        saved.MaxGuests.ShouldBe(3);
+        saved.PhotoUrls.ShouldBe(["images/rooms/deluxe-room-2.jpg", "images/rooms/deluxe-room-6.jpg"]);
+    }
+
+    [Fact]
+    public void ShowTheCapacityOfEachRoomTypeInTheTable()
+    {
+        var cut = Render<RoomTypes>();
+
+        cut.Find(".room-type-guests").TextContent.ShouldBe("2");
+    }
 }

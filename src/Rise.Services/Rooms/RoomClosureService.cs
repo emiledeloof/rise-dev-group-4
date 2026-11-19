@@ -19,7 +19,7 @@ public class RoomClosureService(ApplicationDbContext dbContext) : IRoomClosureSe
             {
                 Id = d.Id,
                 RoomId = d.Room.Id,
-                RoomName = d.Room.Name,
+                RoomName = d.Room.RoomType.Name,
                 From = d.From,
                 To = d.To,
                 Reason = d.Reason,
