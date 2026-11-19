@@ -134,9 +134,9 @@ public class BookingServiceShould
         // arrange, the seeded booking was made in German
         await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnLanguageInDetail));
         var guest = await dbContext.Guests.SingleAsync();
-        var single = await dbContext.Rooms.Include(x => x.Rates).SingleAsync(x => x.Name == "Single Room");
+        var single = await dbContext.Rooms.Include(x => x.RoomType).ThenInclude(x => x.Rates).SingleAsync(x => x.RoomType.Name == "Single Room");
         var booking = new Booking("20261001-SVM-000099", guest, new DateOnly(2026, 11, 10), new DateOnly(2026, 11, 12), 1, "de");
-        booking.AddRoom(single, single.Rates.First());
+        booking.AddRoom(single, single.RoomType.Rates.First());
         dbContext.Bookings.Add(booking);
         await dbContext.SaveChangesAsync();
 
