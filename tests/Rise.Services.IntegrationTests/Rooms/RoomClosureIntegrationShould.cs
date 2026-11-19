@@ -46,7 +46,7 @@ public class RoomClosureIntegrationShould(PostgresFixture database) : IAsyncLife
             var roomService = new RoomService(dbContext, new FakeLanguageProvider());
             var available = await roomService.GetAvailableAsync(stay);
             available.IsSuccess.ShouldBeTrue();
-            available.Value.Rooms.ShouldContain(r => r.Id == roomId);
+            available.Value.Rooms.ShouldContain(r => r.RoomIds.Contains(roomId));
         }
 
         // 2. Create closure for that period
@@ -71,7 +71,7 @@ public class RoomClosureIntegrationShould(PostgresFixture database) : IAsyncLife
             var roomService = new RoomService(dbContext, new FakeLanguageProvider());
             var available = await roomService.GetAvailableAsync(stay);
             available.IsSuccess.ShouldBeTrue();
-            available.Value.Rooms.ShouldNotContain(r => r.Id == roomId);
+            available.Value.Rooms.ShouldNotContain(r => r.RoomIds.Contains(roomId));
         }
 
         // 4. Deactivate closure
@@ -88,7 +88,7 @@ public class RoomClosureIntegrationShould(PostgresFixture database) : IAsyncLife
             var roomService = new RoomService(dbContext, new FakeLanguageProvider());
             var available = await roomService.GetAvailableAsync(stay);
             available.IsSuccess.ShouldBeTrue();
-            available.Value.Rooms.ShouldContain(r => r.Id == roomId);
+            available.Value.Rooms.ShouldContain(r => r.RoomIds.Contains(roomId));
         }
     }
 
