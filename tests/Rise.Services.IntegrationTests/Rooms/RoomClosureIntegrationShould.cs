@@ -25,8 +25,8 @@ public class RoomClosureIntegrationShould(PostgresFixture database) : IAsyncLife
         {
             seedContext.GeneralSettings.Add(new GeneralSettings(false, 0m));
             var roomType = new RoomType("Standard");
-            var room = new Room("101", "Standard Room", 2, roomType);
-            room.AddRate("Standard", 100m);
+            var room = new Room("101", roomType);
+            room.RoomType.AddRate("Standard", 100m);
             seedContext.Rooms.Add(room);
             await seedContext.SaveChangesAsync();
             roomId = room.Id;

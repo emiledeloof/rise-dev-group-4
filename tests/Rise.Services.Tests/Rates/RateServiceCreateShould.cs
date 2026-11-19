@@ -17,7 +17,7 @@ public class RateServiceCreateShould
             .UseInMemoryDatabase(nameof(CreateRateForAnExistingRoom))
             .Options;
         await using var dbContext = new ApplicationDbContext(options);
-        var room = new Room("101", "Single Room", 1, new RoomType("Standard"));
+        var room = new Room("101", new RoomType("Single Room", maxGuests: 1));
         dbContext.Rooms.Add(room);
         await dbContext.SaveChangesAsync();
 
@@ -42,7 +42,7 @@ public class RateServiceCreateShould
         result.Value.EndDate.ShouldBe(new DateOnly(2026, 10, 31));
 
         var savedRate = await dbContext.Rates.SingleAsync();
-        savedRate.Room.Id.ShouldBe(room.Id);
+        savedRate.RoomType.Id.ShouldBe(room.RoomType.Id);
         savedRate.StartDate.ShouldBe(new DateOnly(2026, 10, 1));
         savedRate.EndDate.ShouldBe(new DateOnly(2026, 10, 31));
         savedRate.IsActive.ShouldBeFalse();
@@ -74,7 +74,7 @@ public class RateServiceCreateShould
             .UseInMemoryDatabase(databaseName)
             .Options;
         var dbContext = new ApplicationDbContext(options);
-        dbContext.Rooms.Add(new Room("101", "Single Room", 1, new RoomType("Standard")));
+        dbContext.Rooms.Add(new Room("101", new RoomType("Single Room", maxGuests: 1)));
         await dbContext.SaveChangesAsync();
         return dbContext;
     }
