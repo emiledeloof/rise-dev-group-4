@@ -21,7 +21,7 @@ public class PromotionCodesPageShould : BunitContext
                 PromotionCodes = []
             })));
         Services.AddSingleton(_promotionCodeService);
-        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 
     [Fact]

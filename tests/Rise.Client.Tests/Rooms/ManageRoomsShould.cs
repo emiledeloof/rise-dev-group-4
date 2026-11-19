@@ -21,7 +21,7 @@ public class ManageRoomsShould : BunitContext
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton(_roomAdminService);
         Services.AddSingleton(_roomTypeService);
-        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
 
         // default answers, a test overrides them when it needs something else
         RoomsAre(Room(1, "101", "Deluxe Room"), Room(2, "102", null));

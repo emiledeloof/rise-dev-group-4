@@ -26,7 +26,7 @@ namespace Rise.Services.Tests.Security;
 
 /// <summary>
 /// checks the access rights written in the Configure method of every endpoint,
-/// so removing Roles or adding AllowAnonymous by mistake makes a test fail
+/// so removing the policy or adding AllowAnonymous by mistake makes a test fail
 /// </summary>
 public class EndpointAccessShould
 {
@@ -63,8 +63,8 @@ public class EndpointAccessShould
         foreach (var (name, definition) in adminEndpoints)
         {
             // * the endpoint name in the message tells which file to open when it fails
-            definition.AllowedRoles.ShouldNotBeNull($"{name} should be admin only");
-            definition.AllowedRoles.Distinct().ShouldBe(new[] { AppRoles.Administrator }, customMessage: $"{name} should be admin only");
+            definition.PreBuiltUserPolicies.ShouldNotBeNull($"{name} should be admin only");
+            definition.PreBuiltUserPolicies.Distinct().ShouldBe(new[] { AppPolicies.AdministratorsOnly }, customMessage: $"{name} should be admin only");
             definition.AnonymousVerbs.ShouldBeNull($"{name} should not allow anonymous calls");
         }
     }

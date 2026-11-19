@@ -10,6 +10,7 @@ using Rise.Server.Identity;
 using Rise.Server.Processors;
 using Rise.Services;
 using Rise.Services.Common;
+using Rise.Shared.Identity;
 using Serilog.Events;
 using Serilog.Sinks.Grafana.Loki;
 
@@ -70,7 +71,7 @@ try
         .AddHttpContextAccessor()
         .AddScoped<ILanguageProvider, AcceptLanguageProvider>() // Language of the guest from the Accept-Language header.
         .AddApplicationServices() // You'll need to add your own services in this function call.
-        .AddAuthorization()
+        .AddAuthorization(o => o.AddPolicy(AppPolicies.AdministratorsOnly, p => p.RequireRole(AppRoles.Administrator)))
         .AddFastEndpoints(o =>
         {
             o.IncludeAbstractValidators = true; // Include validators from abstract classes (see https://docs.fluentvalidation.net/en/latest/).

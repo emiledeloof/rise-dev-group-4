@@ -9,6 +9,7 @@ using Rise.Client.Bookings;
 using Rise.Client.Guests;
 using Rise.Client.Identity;
 using Rise.Client.Invoice;
+using Rise.Shared.Identity;
 using Rise.Shared.Invoice;
 using Rise.Client.Rooms;
 using Rise.Shared.Billing;
@@ -55,7 +56,7 @@ try
     builder.Services.AddScoped<IAppTextProvider, AppTextProvider>();
 
     // set up authorization
-    builder.Services.AddAuthorizationCore();
+    builder.Services.AddAuthorizationCore(o => o.AddPolicy(AppPolicies.AdministratorsOnly, p => p.RequireRole(AppRoles.Administrator)));
 
     // register the custom state provider
     builder.Services.AddScoped<AuthenticationStateProvider, CookieAuthenticationStateProvider>();

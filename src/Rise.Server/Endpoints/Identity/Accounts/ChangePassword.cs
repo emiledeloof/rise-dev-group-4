@@ -13,7 +13,7 @@ public class ChangePassword(UserManager<IdentityUser> userManager, SignInManager
     public override void Configure()
     {
         Post("/api/identity/accounts/change-password");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override async Task<Result> ExecuteAsync(AccountRequest.ChangePassword req, CancellationToken ct)

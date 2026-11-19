@@ -25,7 +25,7 @@ public class RatesPageShould : BunitContext
         Services.AddSingleton<IRoomService>(new FakeRoomService());
         Services.AddSingleton<IRatePricingService>(_ratePricingService);
         Services.AddSingleton<IExtraServiceService>(_extraServiceService);
-        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 
     [Fact]

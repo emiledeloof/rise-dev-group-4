@@ -12,7 +12,7 @@ public class Index(IBookingService bookingService)
     public override void Configure()
     {
         Get("/api/bookings");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result<BookingResponse.Index>> ExecuteAsync(BookingRequest.Index req, CancellationToken ct)

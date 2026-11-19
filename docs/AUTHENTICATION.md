@@ -82,10 +82,10 @@ Identity stores passwords as salted hashes, never in plain text. The hash is in 
 
 ### Authorization is checked on the server
 
-Being logged in is not enough to use the admin API. Every admin endpoint requires the role in its `Configure` method:
+Being logged in is not enough to use the admin API. Every admin endpoint requires the `AdministratorsOnly` policy (which requires the Administrator role) in its `Configure` method:
 
 ```csharp
-Roles(AppRoles.Administrator);
+Policies(AppPolicies.AdministratorsOnly);
 ```
 
 Public endpoints are marked `AllowAnonymous()`. The `[Authorize]` attributes in the Blazor client only hide UI. They are not a security boundary, because anyone can change code that runs in their own browser. The server always makes the decision.
