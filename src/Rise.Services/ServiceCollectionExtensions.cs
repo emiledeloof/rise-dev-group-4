@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Rise.Persistence;
 
@@ -33,6 +34,8 @@ public static class ServiceCollectionExtensions
     {
         services.AddScoped<IBillingService, BillingService>();
         services.AddScoped<IBookingService, BookingService>();
+        // the key never changes while the app runs, one signer for all requests
+        services.AddSingleton(sp => BookingLinkSigner.FromConfiguration(sp.GetRequiredService<IConfiguration>()));
         services.AddScoped<IGuestService, GuestService>();
         services.AddScoped<IInvoiceService, InvoiceService>();
         services.AddScoped<IStripePaymentGateway, StripePaymentGateway>();
