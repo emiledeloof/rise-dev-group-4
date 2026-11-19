@@ -18,6 +18,13 @@ internal sealed class TestAppTextProvider : IAppTextProvider
     public event EventHandler? LanguageChanged;
 
     /// <summary>
+    /// language the guest picked on the site, English unless a test sets an other one
+    /// </summary>
+    public string CurrentLanguage { get; set; } = "en";
+
+    public Task<string> GetCurrentLanguageAsync() => Task.FromResult(CurrentLanguage);
+
+    /// <summary>
     /// lets a test act as if the guest picked an other language
     /// </summary>
     public void RaiseLanguageChanged() => LanguageChanged?.Invoke(this, EventArgs.Empty);
