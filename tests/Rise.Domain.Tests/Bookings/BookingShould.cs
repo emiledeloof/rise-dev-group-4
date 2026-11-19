@@ -26,6 +26,47 @@ public class BookingShould
         booking.Adults.ShouldBe(2);
     }
 
+    [Fact]
+    public void DefaultToEnglishLanguage()
+    {
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2);
+
+        booking.Language.ShouldBe("en");
+    }
+
+    [Theory]
+    [InlineData("nl", "nl")]
+    [InlineData("DE", "de")]
+    [InlineData(" fr ", "fr")]
+    public void StoreLanguageInLowerCase(string language, string expected)
+    {
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2, language);
+
+        booking.Language.ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData("es")]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData(null)]
+    public void RejectUnsupportedLanguage(string? language)
+    {
+        Action act = () => new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2, language!);
+
+        act.ShouldThrow<ArgumentException>();
+    }
+
+    [Fact]
+    public void GetAnUnguessableAccessToken()
+    {
+        var first = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2);
+        var second = new Booking("20261006-0043", CreateGuest(), CheckIn, CheckOut, 2);
+
+        first.AccessToken.ShouldMatch("^[0-9a-f]{32}$");
+        first.AccessToken.ShouldNotBe(second.AccessToken);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
@@ -828,7 +869,7 @@ public class BookingShould
     [Fact]
     public void StoreTrimmedSourceWhenProvided()
     {
-        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2, "  Phone  ");
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2, source: "  Phone  ");
 
         booking.Source.ShouldBe("Phone");
     }
@@ -839,7 +880,7 @@ public class BookingShould
     [InlineData("   ")]
     public void LeaveSourceNullWhenNotProvided(string? source)
     {
-        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2, source);
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2, source: source);
 
         booking.Source.ShouldBeNull();
     }
@@ -847,7 +888,7 @@ public class BookingShould
     [Fact]
     public void RejectASourceLongerThanTheMaxLength()
     {
-        Action act = () => new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2, new string('x', Booking.SourceMaxLength + 1));
+        Action act = () => new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2, source: new string('x', Booking.SourceMaxLength + 1));
 
         act.ShouldThrow<ArgumentException>();
     }

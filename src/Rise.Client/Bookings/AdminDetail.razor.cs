@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using Rise.Client.Common;
 using Rise.Shared.Bookings;
+using Rise.Shared.Common;
 
 namespace Rise.Client.Bookings;
 
@@ -49,6 +50,11 @@ public partial class AdminDetail
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
 
     // rooms still booked, only these can be cancelled
+    /// <summary>
+    /// name of the language the guest booked in, eg German, the code itself for a language the site no longer has
+    /// </summary>
+    private string LanguageName => Languages.Names.GetValueOrDefault(_booking!.Language, _booking.Language.ToUpperInvariant());
+
     private List<BookingDto.AdminRoomDto> ActiveRooms => _booking!.Rooms.Where(x => x.Cancellation is null).ToList();
 
     private List<BookingDto.AdminRoomDto> CancelledRooms => _booking!.Rooms.Where(x => x.Cancellation is not null).ToList();

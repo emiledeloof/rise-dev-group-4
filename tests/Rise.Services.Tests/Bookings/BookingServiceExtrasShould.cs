@@ -1,3 +1,4 @@
+using Rise.Services.Tests.Fakers;
 using Ardalis.Result;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -47,7 +48,7 @@ public class BookingServiceExtrasShould
         configuration["Stripe:SuccessUrl"].Returns("https://localhost/success");
         configuration["Stripe:CancelUrl"].Returns("https://localhost/cancel");
 
-        return new Seed(dbContext, new BookingService(dbContext, stripe, configuration), stripe,
+        return new Seed(dbContext, new BookingService(dbContext, stripe, configuration, new FakeLanguageProvider()), stripe,
             room.Id, rate.Id, breakfast.Id, wine.Id, spa.Id);
     }
 

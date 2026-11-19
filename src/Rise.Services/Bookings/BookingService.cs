@@ -8,6 +8,7 @@ using Rise.Domain.Guests;
 using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
 using Rise.Persistence;
+using Rise.Services.Common;
 using Rise.Services.Payments;
 using Rise.Services.Pricing;
 using Rise.Shared.Bookings;
@@ -25,7 +26,8 @@ namespace Rise.Services.Bookings;
 public sealed class BookingService(
     ApplicationDbContext dbContext,
     IStripePaymentGateway stripePaymentGateway,
-    IConfiguration configuration) : IBookingService
+    IConfiguration configuration,
+    ILanguageProvider languageProvider) : IBookingService
 {
     public async Task<Result<BookingResponse.CheckoutSession>> CreateCheckoutSessionAsync(
         BookingRequest.CreateCheckoutSession request,
@@ -88,7 +90,9 @@ public sealed class BookingService(
                 configuration["Stripe:SuccessUrl"]
                     ?? throw new InvalidOperationException("Stripe:SuccessUrl is not configured."),
                 cancelUrl,
-                booking.Guest.Email),
+                booking.Guest.Email,
+                // the checkout page is shown in the language the guest booked in
+                booking.Language),
             cancellationToken);
 
         payment.SetStripeCheckoutSession(stripeSession.SessionId);
@@ -203,7 +207,8 @@ public sealed class BookingService(
             .SingleAsync(item => item.Id == GeneralSettings.SingletonId, ctx);
 
         var bookingNumber = await GenerateBookingNumberAsync(ctx);
-        var booking = new Booking(bookingNumber, guest, request.CheckIn, request.CheckOut, request.Adults, request.Source);
+        // the site language of the guest, from the Accept-Language header the client sends
+        var booking = new Booking(bookingNumber, guest, request.CheckIn, request.CheckOut, request.Adults, languageProvider.Language, request.Source);
 
         foreach (var (room, rate) in selections)
         {
@@ -319,6 +324,49 @@ public sealed class BookingService(
     }
 
     /// <summary>
+    /// Loads the booking for the guest who opened the link from the confirmation, by the access token in the link.
+    /// Only returned when the email matches the guest of the booking too, a wrong email and an unknown token
+    /// both give the same NotFound, so nobody learns which tokens exist.
+    /// </summary>
+    public async Task<Result<BookingDto.GuestDetail>> GetGuestDetailAsync(BookingRequest.GuestDetail request, CancellationToken ctx = default)
+    {
+        // Postgres compares case-sensitively, the guest may type Marie@, the domain makes lowercase hex tokens
+        var token = request.Token.Trim().ToLowerInvariant();
+        var email = request.Email.Trim().ToLowerInvariant();
+
+        var booking = await dbContext.Bookings
+            .AsNoTracking()
+            .AsSplitQuery()
+            .Include(x => x.Guest)
+            .Include(x => x.Rooms)
+                .ThenInclude(x => x.Room)
+                    .ThenInclude(x => x.RoomType)
+            .Include(x => x.Payments)
+            .Include(x => x.BillLines)
+            .SingleOrDefaultAsync(
+                x => !x.IsDeleted && x.AccessToken == token && x.Guest.Email.ToLower() == email,
+                ctx);
+        if (booking is null)
+        {
+            return Result.NotFound();
+        }
+
+        // same rooms and extras as the confirmation page
+        var detail = ToDetailDto(booking);
+        return Result.Success(new BookingDto.GuestDetail
+        {
+            BookingNumber = booking.BookingNumber,
+            Status = BookingStatusRule.For(booking),
+            CheckIn = booking.CheckIn,
+            CheckOut = booking.CheckOut,
+            Adults = booking.Adults,
+            Rooms = detail.Rooms,
+            Extras = detail.Extras,
+            PaidAmount = booking.PaidAmount,
+        });
+    }
+
+    /// <summary>
     /// Loads one booking with its guest, rooms and payments for the admin detail page.
     /// The rate and cancellation policy come from the copy on the booked room, not from the current rate.
     /// A deleted booking is treated as not found, a cancelled one is still returned with its cancelled rooms.
@@ -405,6 +453,7 @@ public sealed class BookingService(
             CheckOut = booking.CheckOut,
             Nights = nights,
             Adults = booking.Adults,
+            Language = booking.Language,
             TotalAmount = rooms.Sum(x => x.Total),
             ActiveAmount = rooms.Where(x => x.Cancellation is null).Sum(x => x.Total),
             OtherServicesAmount = booking.BillLines.Where(x => !x.IsDeleted).Sum(x => x.Total),
@@ -710,6 +759,7 @@ public sealed class BookingService(
         {
             Id = booking.Id,
             BookingNumber = booking.BookingNumber,
+            AccessToken = booking.AccessToken,
             CheckIn = booking.CheckIn,
             CheckOut = booking.CheckOut,
             Guest = new BookingDto.GuestDto
