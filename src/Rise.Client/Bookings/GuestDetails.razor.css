@@ -1,4 +1,4 @@
-﻿/* guest booking detail, mobile first: one column, the form and the booking side by side from 1024px */
+﻿/* guest booking detail, mobile first: one box at a time over the full width of the page */
 
 .guest-booking-title {
     margin: 0 0 var(--space-lg);
@@ -6,13 +6,6 @@
     font-size: clamp(2rem, 7vw, 3rem);
     font-weight: 500;
     line-height: 1.1;
-}
-
-.guest-booking-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-md);
-    align-items: start;
 }
 
 .guest-booking-card {
@@ -110,11 +103,5 @@
 
     .guest-booking-row dd {
         text-align: right;
-    }
-}
-
-@media (min-width: 1024px) {
-    .guest-booking-layout {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
