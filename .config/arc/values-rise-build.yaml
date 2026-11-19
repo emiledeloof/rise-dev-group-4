@@ -20,7 +20,7 @@ controllerServiceAccount:
 
 # Scale to one when idle, never run more than 1 job at once.
 minRunners: 1
-maxRunners: 1
+maxRunners: 2
 
 # containerMode is deliberately left empty: we need a custom runner image, and the chart
 # only lets you change the dind setup when the full template is written out below.
