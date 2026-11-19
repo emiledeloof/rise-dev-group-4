@@ -152,6 +152,31 @@ try
     if (app.Configuration.GetValue("UseHttpsRedirection", true))
         app.UseHttpsRedirection();
 
+    // Security headers on every response (static files, index.html fallback, API). See docs/AUTHENTICATION.md.
+    var contentSecurityPolicy = string.Join("; ",
+        "default-src 'self'",
+        "script-src 'self' 'wasm-unsafe-eval'", // Blazor WASM needs to compile WebAssembly
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", // inline style attributes + Google Fonts CSS
+        "font-src 'self' https://fonts.gstatic.com",
+        "img-src 'self' data:",
+        app.Environment.IsDevelopment() ? "connect-src 'self' ws: wss:" : "connect-src 'self'", // dotnet watch hot reload
+        "worker-src 'self'", // planned PWA service worker
+        "manifest-src 'self'", // planned PWA manifest
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "frame-ancestors 'none'");
+    app.Use(async (context, next) =>
+    {
+        var headers = context.Response.Headers;
+        headers.XContentTypeOptions = "nosniff";
+        headers.XFrameOptions = "DENY"; // older browsers; frame-ancestors in the CSP is the modern version
+        headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+        if (!context.Request.Path.StartsWithSegments("/swagger")) // Swagger UI (Development only) uses inline scripts
+            headers.ContentSecurityPolicy = contentSecurityPolicy;
+        await next();
+    });
+
     // Theses middlewares are strict in order of calling!
     app.UseBlazorFrameworkFiles() // Blazor is also served from the API.
         .UseStaticFiles()

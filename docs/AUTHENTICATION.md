@@ -72,6 +72,28 @@ The login also creates a session cookie (`isPersistent: false` in `Login.cs`). T
 
 TLS is terminated at the reverse proxy in front of the container. The app reads the original scheme from the `X-Forwarded-Proto` header (`UseForwardedHeaders`), so it knows a request arrived over HTTPS. Outside Development the app also sends an HSTS header (`UseHsts`). After the first visit the browser then only uses HTTPS for our domain, even if someone types or clicks an `http://` link.
 
+### Security headers
+
+A small middleware in `Program.cs` adds these headers to every response (API, static files and `index.html`):
+
+| Header | What it does |
+| --- | --- |
+| `X-Content-Type-Options: nosniff` | The browser must not guess the file type, so a text file is never run as a script |
+| `X-Frame-Options: DENY` | No other site can show our pages in an `<iframe>` (stops clickjacking on the admin pages and "Pay now") |
+| `Referrer-Policy: strict-origin-when-cross-origin` | Links to other sites (e.g. Stripe receipts) only send our domain, not the full URL with IDs |
+| `Content-Security-Policy` | A whitelist of where the page may load code and files from. Injected script from anywhere else is blocked |
+
+The CSP allows only what the app really uses:
+
+- `script-src 'self' 'wasm-unsafe-eval'`: our own scripts. Blazor WebAssembly needs `'wasm-unsafe-eval'` to start .NET in the browser.
+- `style-src 'self' 'unsafe-inline' https://fonts.googleapis.com`: our CSS, inline `style` attributes and the Google Fonts CSS. `font-src` allows `fonts.gstatic.com`.
+- `img-src 'self' data:`: our own images and small inline icons.
+- `connect-src 'self'`: API calls only go to our own origin.
+- `worker-src 'self'` and `manifest-src 'self'`: ready for the planned PWA (service worker and manifest).
+- `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`: no framing, no plugins, and no changed base URL or form targets.
+
+In Development, `connect-src` also allows `ws:`/`wss:` for the `dotnet watch` hot reload, and `/swagger` gets no CSP because the Swagger UI uses inline scripts. Stripe needs no entry, because we redirect to Stripe Checkout and do not load Stripe.js. If we add a new external source later (a CDN, Stripe.js, analytics), it has to be added to the CSP in `Program.cs`, or the browser blocks it. Look for CSP errors in the browser console.
+
 ### Why SameSite works for us
 
 The Blazor client and the API are served from the same origin, so every legitimate API call is a same-site request and gets the cookie. A request started by another website does not. This is also why we do not need CORS: no other origin is allowed to call the API with the cookie.
@@ -98,11 +120,11 @@ The Swagger UI and the OpenAPI document (`/swagger`) are only registered in Deve
 
 | Risk | Why | Mitigation |
 | --- | --- | --- |
-| XSS acting as the user | `HttpOnly` stops the cookie being read, but injected script can still send requests from inside the page | Blazor encodes output by default; a Content-Security-Policy is planned |
+| XSS acting as the user | `HttpOnly` stops the cookie being read, but injected script can still send requests from inside the page | Blazor encodes output by default; the Content-Security-Policy only allows our own scripts (see Security headers) |
 | A stolen cookie in use | Logout removes the cookie from the browser, but a copied cookie stays valid until it expires | The 8-hour idle timeout; Identity re-validates the user's security stamp every 30 minutes (a password change invalidates old cookies) |
 | Lockout abuse | Anyone who knows the admin email can keep the account locked | Login is rate-limited per IP (5 requests per minute) |
 
 ## Known limitations
 
 - Data Protection keys are not configured. By default they are stored in the container's own file system, so they are lost whenever the container is recreated (every deploy), which logs out all admins. With several replicas, each one has its own keys and a cookie from one replica is rejected by another. Persisting the keys in a shared place (for example the database or a mounted volume) fixes both.
-- Further hardening ideas (password policy, security headers, 2FA) are listed in `docs/AUTH-HARDENING.md`.
+- Further hardening ideas (password policy, 2FA) are listed in `docs/AUTH-HARDENING.md`.
