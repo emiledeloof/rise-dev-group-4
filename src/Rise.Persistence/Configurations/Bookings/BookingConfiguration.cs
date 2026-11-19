@@ -18,9 +18,6 @@ internal class BookingConfiguration : EntityConfiguration<Booking>
 
         builder.Property(x => x.BookingNumber).IsRequired().HasMaxLength(20);
         builder.HasIndex(x => x.BookingNumber).IsUnique();
-        // * unique and indexed, the guest link looks the booking up by it
-        builder.Property(x => x.AccessToken).IsRequired().HasMaxLength(32);
-        builder.HasIndex(x => x.AccessToken).IsUnique();
         builder.Property(x => x.CheckIn).IsRequired();
         builder.Property(x => x.CheckOut).IsRequired();
 
