@@ -17,15 +17,25 @@ namespace Rise.Persistence;
 public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> roleManager, UserManager<IdentityUser> userManager)
 {
     const string PasswordDefault = "A1b2C3!";
-    public async Task SeedAsync()
+    /// <summary>
+    /// Seeds the static data the customer needs from day one, optionally followed by the demo data.
+    /// </summary>
+    /// <param name="includeDemoData">true in Development: also adds the fake guests and bookings.</param>
+    public async Task SeedAsync(bool includeDemoData)
     {
+        // static data: roles, admin, the real rooms and the extra services
         await RolesAsync();
         await UsersAsync();
         await AdminsAsync();
         await RoomsAsync();
+        await ExtraServicesAsync();
+
+        if (!includeDemoData)
+            return;
+
+        // demo data for development only
         await GuestsAsync();
         await BookingsAsync();
-        await ExtraServicesAsync();
     }
 
     private async Task RolesAsync()
