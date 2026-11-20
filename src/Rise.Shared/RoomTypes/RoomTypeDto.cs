@@ -29,6 +29,11 @@ public static class RoomTypeDto
         public required int MaxGuests { get; set; }
 
         /// <summary>
+        /// false when the type is closed for sale, its rooms are then hidden from the guests
+        /// </summary>
+        public bool IsActive { get; set; } = true;
+
+        /// <summary>
         /// numbers of the physical rooms of this type, for example 101, empty when no room uses it
         /// </summary>
         public IReadOnlyList<string> RoomNumbers { get; set; } = [];
