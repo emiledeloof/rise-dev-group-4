@@ -10,9 +10,10 @@ patches:
 - path: patch-ingress.yaml
 
 # The staging pipeline (.github/workflows/staging.yaml, job "Update staging manifest") sets
-# newTag to the short SHA of every build of `main` and commits it to `main`; Argo CD then
-# rolls it out. Roll back by reverting that commit. Don't use `latest` here.
+# newTag to the source tag (src-<hash>) of every build of `main` and commits it to `main`; Argo CD
+# then rolls it out. Roll back by reverting that commit. Don't use `latest` here.
 images:
 - name: emiledeloofhg/devops
-  newName: gussderuss/rise-staging
-  newTag: "c642a57"
+  newTag: "src-8d1b4eabe56f"
+
+# replicas: [{name: rise-server, count: 0}]

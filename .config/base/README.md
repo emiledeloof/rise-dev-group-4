@@ -10,11 +10,13 @@ kubectl kustomize .config/overlays/staging   # base + staging changes
 
 | File | Resource | Name |
 | --- | --- | --- |
-| `kustomization.yaml` | Kustomize entry point | lists the four files below |
+| `kustomization.yaml` | Kustomize entry point | lists the files below |
 | `deployment.yaml` | Deployment | `rise-server` |
 | `service.yaml` | Service (ClusterIP) | `rise-server-service` |
 | `pdb.yaml` | PodDisruptionBudget | `rise-server` |
 | `ingress.yaml` | Ingress (Traefik) | `rise-server-ingress` |
+| `migrate-job.yaml` | Job (Argo CD PreSync hook) | `rise-migrate` |
+| `maintenance/` | Deployment, Service, Middleware | `rise-maintenance` (see `maintenance/README.md`) |
 
 Every resource is selected by the label `app: rise`. Keep that label consistent: the Service,
 the PDB and the topology spread constraint all find the pods through it.
@@ -87,10 +89,11 @@ Every key of the `rise-secrets` Secret becomes an environment variable. ASP.NET 
 `ConnectionStrings:DatabaseConnection` from `appsettings.json`. The list of keys is in
 `../README.md`.
 
-Two variables are set directly in the manifest because they are the same everywhere:
+These variables are set directly in the manifest because they are the same everywhere:
 
 | Variable | Value | Why |
 | --- | --- | --- |
+| `Database__MigrateOnStartup` | `false` | overrides the secret: migrations run in the `rise-migrate` Job, not in the pods |
 | `Serilog__WriteTo__1__Args__fileSizeLimitBytes` | `20971520` (20 MB) | `appsettings.json` allows 100 MB per log file |
 | `Serilog__WriteTo__1__Args__retainedFileCountLimit` | `10` | `appsettings.json` keeps 14 files |
 
@@ -106,12 +109,12 @@ requests. It does **not** check the database.
 
 | Probe | Settings | Effect |
 | --- | --- | --- |
-| startup | every 5 s, 30 failures allowed | the app gets up to 150 s to start (migrations run at startup); liveness and readiness only begin after it succeeds |
+| startup | every 5 s, 12 failures allowed | the app gets up to 60 s to start; liveness and readiness only begin after it succeeds |
 | readiness | every 10 s, 3 failures | a pod that fails 3 times in a row is taken out of the Service (no traffic) but not restarted |
 | liveness | every 20 s, 5 s timeout, 3 failures | a pod that hangs for about a minute is restarted |
 
-If startup takes longer (large migration), raise the startup probe's `failureThreshold`
-rather than the liveness settings.
+If startup takes longer, raise the startup probe's `failureThreshold` rather than the
+liveness settings. Migrations don't count here: they run in the `rise-migrate` Job.
 
 ### Resources
 
@@ -179,6 +182,38 @@ kubectl exec -n production <pod> -- tail -n 100 /app/Logs/log_<date>.txt
 
 For logs that must survive a pod, use `kubectl logs` (console sink, **Warning** and above in
 production) or configure Loki.
+
+## `migrate-job.yaml`
+
+Database migrations run **once per sync** in a Job, not in each of the 3 pods.
+
+```
+Argo CD sync ──▶ PreSync: Job rise-migrate (new image, Database__MigrateOnly=true)
+                   ├─ fails  ─▶ sync stops, the old pods keep running
+                   └─ succeeds ─▶ Deployment rise-server rolls out the new image
+```
+
+- The Job uses the same image as the Deployment (the overlays' `images:` rewrites both) and
+  the same `rise-secrets`. With `Database__MigrateOnly=true` the app applies the migrations,
+  seeds when `Database__Seed=true`, and exits instead of serving.
+- `hook-delete-policy: BeforeHookCreation`: the previous Job stays until the next sync, so its
+  logs remain readable. A new Job is created on every sync (also self-heal syncs); with no
+  pending migrations it does nothing.
+- `backoffLimit: 1` (one retry), `activeDeadlineSeconds: 600`: a migration that takes longer
+  than 10 minutes fails the sync. Raise it before deploying a known long migration.
+- On failure the app exits with code 1, so the Job (and the sync) fails instead of rolling out
+  a version whose schema isn't there.
+
+**Migrations must stay backward-compatible.** The Job migrates *before* the rolling update,
+so the old pods serve on the new schema until they're replaced. Add columns and tables first
+and remove old ones in a later release (expand/contract). For a change that breaks the old
+version, use planned maintenance (`maintenance/README.md`): scale to 0 in one commit, deploy the
+new version in the next. The Job then migrates while no pods are running.
+
+```bash
+kubectl -n staging get jobs,pods -l app=rise-migrate
+kubectl -n staging logs job/rise-migrate
+```
 
 ## `service.yaml`
 

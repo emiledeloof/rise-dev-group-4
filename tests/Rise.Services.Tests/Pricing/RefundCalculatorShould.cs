@@ -14,11 +14,18 @@ public class RefundCalculatorShould
     private static readonly DateOnly CheckIn = new(2026, 10, 31);
 
     // a booked room with a copy of the policy of its rate
-    private static BookingRoom CreateBookingRoom(CancellationPolicy policy = CancellationPolicy.Refundable)
+    private static BookingRoom CreateBookingRoom(
+        CancellationPolicy policy = CancellationPolicy.Refundable,
+        int fullRefundDays = 30,
+        int partialRefundDays = 7,
+        int partialRefundPercent = 50)
     {
-        var room = new Room("101", "Single Room", 1, new RoomType("Standard"));
-        var rate = room.AddRate("Flexible", 79m);
+        var room = new Room("101", new RoomType("Single Room", maxGuests: 1));
+        var rate = room.RoomType.AddRate("Flexible", 79m);
         rate.CancellationPolicy = policy;
+        rate.FullRefundDays = fullRefundDays;
+        rate.PartialRefundDays = partialRefundDays;
+        rate.PartialRefundPercent = partialRefundPercent;
 
         var guest = new Guest("Jan Janssens", "jan@example.com", "+32 470 12 34 56", new GuestAddress("Koningstraat 12", null, "Belgium"));
         var booking = new Booking("20261006-0042", guest, CheckIn, CheckIn.AddDays(2), 2);
@@ -80,6 +87,64 @@ public class RefundCalculatorShould
         RefundCalculator.RefundAmount(CreateBookingRoom(), CheckIn, 2, cancelledOn).ShouldBe(expected);
     }
 
+    /// <summary>
+    /// a guest who cancels on the arrival day or after it gets nothing back, even with a 0 day partial rule
+    /// </summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(5)]
+    public void GiveNothingWhenCancelledAfterTheArrival(int daysAfterArrival)
+    {
+        var bookingRoom = CreateBookingRoom(fullRefundDays: 30, partialRefundDays: 0, partialRefundPercent: 50);
+        var cancelledOn = CheckIn.AddDays(daysAfterArrival);
+
+        RefundCalculator.RefundPercent(bookingRoom, CheckIn, cancelledOn).ShouldBe(0);
+    }
+
+    /// <summary>
+    /// the admin can change the days and the pct, eg 100 up to 14 days and 25 up to 3 days
+    /// </summary>
+    [Theory]
+    [InlineData(14, 100)]
+    [InlineData(13, 25)]
+    [InlineData(3, 25)]
+    [InlineData(2, 0)]
+    public void FollowTheDaysAndPctChosenByTheAdmin(int daysBeforeArrival, int expected)
+    {
+        var bookingRoom = CreateBookingRoom(fullRefundDays: 14, partialRefundDays: 3, partialRefundPercent: 25);
+        var cancelledOn = CheckIn.AddDays(-daysBeforeArrival);
+
+        RefundCalculator.RefundPercent(bookingRoom, CheckIn, cancelledOn).ShouldBe(expected);
+    }
+
+    /// <summary>
+    /// a partial rule of 0 pct gives nothing between the two limits, the full refund still works before
+    /// </summary>
+    [Theory]
+    [InlineData(30, 100)]
+    [InlineData(10, 0)]
+    public void GiveNothingBetweenTheLimitsWithAPartialRuleOfZeroPct(int daysBeforeArrival, int expected)
+    {
+        var bookingRoom = CreateBookingRoom(fullRefundDays: 30, partialRefundDays: 7, partialRefundPercent: 0);
+        var cancelledOn = CheckIn.AddDays(-daysBeforeArrival);
+
+        RefundCalculator.RefundPercent(bookingRoom, CheckIn, cancelledOn).ShouldBe(expected);
+    }
+
+    /// <summary>
+    /// ! the booked room keeps the policy of the day it was booked, a later change on the rate gives the same refund
+    /// </summary>
+    [Fact]
+    public void KeepThePolicyOfTheBookingDayWhenTheRateChangesLater()
+    {
+        var bookingRoom = CreateBookingRoom(fullRefundDays: 30, partialRefundDays: 7, partialRefundPercent: 50);
+
+        bookingRoom.Rate.CancellationPolicy = CancellationPolicy.NonRefundable;
+        bookingRoom.Rate.FullRefundDays = 60;
+
+        RefundCalculator.RefundPercent(bookingRoom, CheckIn, CheckIn.AddDays(-30)).ShouldBe(100);
+    }
+
     [Fact]
     public void GiveNoAmountForANonRefundableRate()
     {
@@ -97,10 +162,10 @@ public class RefundCalculatorShould
     [Fact]
     public void RoundTheAmountToCents()
     {
-        var room = new Room("101", "Single Room", 1, new RoomType("Standard"));
+        var room = new Room("101", new RoomType("Single Room", maxGuests: 1));
         var guest = new Guest("Jan Janssens", "jan@example.com", "+32 470 12 34 56", new GuestAddress("Koningstraat 12", null, "Belgium"));
         var booking = new Booking("20261006-0042", guest, CheckIn, CheckIn.AddDays(1), 1);
-        var bookingRoom = booking.AddRoom(room, room.AddRate("Flexible", 33.33m));
+        var bookingRoom = booking.AddRoom(room, room.RoomType.AddRate("Flexible", 33.33m));
 
         RefundCalculator.RefundAmount(bookingRoom, CheckIn, 1, CheckIn.AddDays(-7)).ShouldBe(16.67m);
     }

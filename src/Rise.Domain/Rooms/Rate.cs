@@ -3,11 +3,12 @@ using Rise.Domain.ExtraServices;
 namespace Rise.Domain.Rooms;
 
 /// <summary>
-/// The price per night of a <see cref="Room"/> (e.g. Standard), created via <see cref="Room.AddRate"/>.
+/// The price per night of a <see cref="RoomType"/> (e.g. Standard), created via <see cref="RoomType.AddRate"/>.
 /// </summary>
 public class Rate : Entity
 {
-    public Room Room { get; private set; } = default!;
+    /// <summary>type the rate is sold for, every room of the type can be booked with it</summary>
+    public RoomType RoomType { get; private set; } = default!;
 
     private readonly List<ExtraService> _includedServices = [];
 
@@ -91,9 +92,9 @@ public class Rate : Entity
     {
     }
 
-    internal Rate(Room room, string name, decimal pricePerNight, string? description = null, DateOnly? startDate = null, DateOnly? endDate = null)
+    internal Rate(RoomType roomType, string name, decimal pricePerNight, string? description = null, DateOnly? startDate = null, DateOnly? endDate = null)
     {
-        Room = Guard.Against.Null(room);
+        RoomType = Guard.Against.Null(roomType);
         Name = name;
         PricePerNight = pricePerNight;
         Description = description;

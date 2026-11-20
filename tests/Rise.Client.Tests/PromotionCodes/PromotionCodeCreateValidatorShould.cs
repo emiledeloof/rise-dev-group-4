@@ -178,7 +178,8 @@ public class PromotionCodeCreateValidatorShould
 
         var result = _validator.Validate(request);
         result.IsValid.ShouldBeFalse();
-        result.Errors.ShouldContain(e => e.PropertyName == nameof(PromotionCodeRequest.Create.EmailRestriction));
+        result.Errors.ShouldContain(e => e.PropertyName == nameof(PromotionCodeRequest.Create.EmailRestriction)
+            && e.ErrorMessage == "'not-an-email' is not a valid email address.");
     }
 
     [Fact]

@@ -2,6 +2,8 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: rise-server-ingress
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: staging-maintenance@kubernetescrd
 spec:
   rules:
   - host: staging.bnb1-gent01.vichogent.be

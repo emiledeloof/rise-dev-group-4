@@ -1,3 +1,4 @@
+using Rise.Services.Tests.Fakers;
 using Ardalis.Result;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -29,8 +30,8 @@ public class BookingServiceExtrasShould
             .Options);
         dbContext.GeneralSettings.Add(new GeneralSettings(true, 10m));
 
-        var room = new Room("102", "Double Room", 2, new RoomType("Standard"));
-        var rate = room.AddRate("Non-refundable", 100m);
+        var room = new Room("102", new RoomType("Double Room"));
+        var rate = room.RoomType.AddRate("Non-refundable", 100m);
         var breakfast = new ExtraService("Breakfast", 15m, ChargeCadence.PerNight, isPerPerson: true);
         var wine = new ExtraService("Wine tasting", 45m, ChargeCadence.Once, isPerPerson: true);
         var spa = new ExtraService("Spa", 30m, ChargeCadence.Once);
@@ -47,7 +48,7 @@ public class BookingServiceExtrasShould
         configuration["Stripe:SuccessUrl"].Returns("https://localhost/success");
         configuration["Stripe:CancelUrl"].Returns("https://localhost/cancel");
 
-        return new Seed(dbContext, new BookingService(dbContext, stripe, configuration), stripe,
+        return new Seed(dbContext, new BookingService(dbContext, stripe, configuration, new FakeLanguageProvider()), stripe,
             room.Id, rate.Id, breakfast.Id, wine.Id, spa.Id);
     }
 
@@ -170,9 +171,9 @@ public class BookingServiceExtrasShould
         // arrange, the rate becomes a bed and breakfast package
         var seed = await SeedAsync(nameof(RefuseAnExtraAlreadyIncludedInTheRate));
         await using var _ = seed.DbContext;
-        var room = await seed.DbContext.Rooms.Include(x => x.Rates).ThenInclude(x => x.IncludedServices).SingleAsync(x => x.Id == seed.RoomId);
+        var room = await seed.DbContext.Rooms.Include(x => x.RoomType).ThenInclude(x => x.Rates).ThenInclude(x => x.IncludedServices).SingleAsync(x => x.Id == seed.RoomId);
         var breakfast = await seed.DbContext.ExtraServices.SingleAsync(x => x.Id == seed.BreakfastId);
-        room.Rates.Single(x => x.Id == seed.RateId).AddIncludedService(breakfast);
+        room.RoomType.Rates.Single(x => x.Id == seed.RateId).AddIncludedService(breakfast);
         await seed.DbContext.SaveChangesAsync();
 
         // act

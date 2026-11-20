@@ -137,7 +137,7 @@ public class BookingStatusRuleShould
 
     private static BookingRoom AddRoom(Booking booking, string roomNumber)
     {
-        var room = new Room(roomNumber, "Twin Room", 2, new RoomType("Standard"));
-        return booking.AddRoom(room, room.AddRate("Standard", 100m));
+        var room = new Room(roomNumber, new RoomType("Twin Room"));
+        return booking.AddRoom(room, room.RoomType.AddRate("Standard", 100m));
     }
 }
