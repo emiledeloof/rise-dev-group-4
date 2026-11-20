@@ -1,4 +1,5 @@
 using Ardalis.Result;
+using Microsoft.AspNetCore.Components;
 using Rise.Client.Pages;
 using Rise.Shared.Bookings;
 using Rise.Shared.Identity;
@@ -340,6 +341,21 @@ public class BookingListShould : BunitContext
         // assert
         cut.WaitForAssertion(() => cut.Find(".booking-list-number").TextContent.ShouldEndWith("2"));
         cut.FindAll(".tag.is-danger").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void StartSimulationAndNavigateToSearchWhenSimulateButtonIsClicked()
+    {
+        var draft = new BookingDraft();
+        Services.AddSingleton(draft);
+        var navigation = Services.GetRequiredService<NavigationManager>();
+        var cut = Render<BookingList>();
+
+        cut.Find(".booking-simulate-btn").Click();
+
+        draft.IsSimulation.ShouldBeTrue();
+        draft.HasRooms.ShouldBeFalse();
+        navigation.Uri.ShouldEndWith("/search");
     }
 
     /// <summary>

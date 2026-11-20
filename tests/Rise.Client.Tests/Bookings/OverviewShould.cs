@@ -207,4 +207,68 @@ public class OverviewShould : BunitContext
         // assert
         cut.Find(".overview-error").TextContent.ShouldContain("Check-in can't be in the past.");
     }
+
+    [Fact]
+    public void ShowPriceSimulationWithoutGuestDetailsAndWithoutPayButton()
+    {
+        // arrange
+        var draft = new BookingDraft();
+        draft.StartSimulation();
+        draft.SetRooms(TestDrafts.CheckIn, TestDrafts.CheckOut, TestDrafts.Adults, [TestDrafts.DoubleRoomWithVat]);
+        draft.SetExtras([new DraftExtra(1, "Breakfast × 2 nights", 2, 60m)]);
+
+        // act
+        var cut = RenderWith(draft);
+
+        // assert
+        Navigation.Uri.ShouldEndWith("/booking/overview");
+        cut.Find(".simulation-banner").TextContent.ShouldContain("Simulation mode");
+        cut.FindAll(".overview-guest").ShouldBeEmpty();
+        cut.FindAll(".pay-btn").ShouldBeEmpty();
+        cut.Find(".overview-quote-breakdown").TextContent.ShouldContain("€392.40");
+        cut.Find(".overview-quote-breakdown").TextContent.ShouldContain("€60.00");
+        cut.Find(".overview-quote-breakdown").TextContent.ShouldContain("€327.00");
+        cut.Find(".overview-quote-breakdown").TextContent.ShouldContain("€65.40");
+        cut.Find(".overview-total-amount").TextContent.ShouldBe("€452.40");
+        _bookingService.CreateRequests.ShouldBeEmpty();
+        Should.Throw<InvalidOperationException>(() => draft.ToCreateRequest());
+    }
+
+    [Fact]
+    public void ResetDraftAndKeepSimulationModeWhenStartingNewSimulation()
+    {
+        // arrange
+        var draft = new BookingDraft();
+        draft.StartSimulation();
+        draft.SetRooms(TestDrafts.CheckIn, TestDrafts.CheckOut, TestDrafts.Adults, [TestDrafts.DoubleRoom]);
+        var cut = RenderWith(draft);
+
+        // act
+        cut.Find(".simulation-new-btn").Click();
+
+        // assert
+        draft.IsSimulation.ShouldBeTrue();
+        draft.HasRooms.ShouldBeFalse();
+        _bookingService.CreateRequests.ShouldBeEmpty();
+        Navigation.Uri.ShouldEndWith("/search");
+    }
+
+    [Fact]
+    public void ClearDraftAndNavigateToBookingListWhenEndingSimulation()
+    {
+        // arrange
+        var draft = new BookingDraft();
+        draft.StartSimulation();
+        draft.SetRooms(TestDrafts.CheckIn, TestDrafts.CheckOut, TestDrafts.Adults, [TestDrafts.DoubleRoom]);
+        var cut = RenderWith(draft);
+
+        // act
+        cut.Find(".simulation-end-btn").Click();
+
+        // assert
+        draft.IsSimulation.ShouldBeFalse();
+        draft.HasRooms.ShouldBeFalse();
+        _bookingService.CreateRequests.ShouldBeEmpty();
+        Navigation.Uri.ShouldEndWith("/admin/booking-list");
+    }
 }
