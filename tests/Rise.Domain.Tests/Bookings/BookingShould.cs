@@ -834,4 +834,44 @@ public class BookingShould
 
         act.ShouldThrow<InvalidOperationException>();
     }
+
+    [Theory]
+    [InlineData(8, true)]    // two days before
+    [InlineData(9, true)]    // the day before, last chance
+    [InlineData(10, false)]  // check-in day
+    [InlineData(11, false)]  // already staying
+    public void LetTheGuestCancelOnlyBeforeTheCheckInDay(int day, bool expected)
+    {
+        var (booking, a, _) = CreatePaidBookingWithTwoRooms();
+
+        booking.CanGuestCancel(a, new DateOnly(2026, 10, day)).ShouldBe(expected);
+    }
+
+    [Fact]
+    public void NotLetTheGuestCancelARoomThatIsAlreadyCancelled()
+    {
+        var (booking, a, b) = CreatePaidBookingWithTwoRooms();
+        booking.CancelRooms([new RoomCancellation(b, 40m)], CancelledAt, "Guest is ill");
+
+        booking.CanGuestCancel(b, new DateOnly(2026, 10, 8)).ShouldBeFalse();
+        booking.CanGuestCancel(a, new DateOnly(2026, 10, 8)).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void NotLetTheGuestCancelASettledBooking()
+    {
+        var (booking, a, _) = CreatePaidBookingWithTwoRooms();
+        booking.Settle(new DateTime(2026, 10, 2, 8, 0, 0, DateTimeKind.Utc));
+
+        booking.CanGuestCancel(a, new DateOnly(2026, 10, 8)).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void NotAnswerForARoomOfAnotherBooking()
+    {
+        var (booking, _, _) = CreatePaidBookingWithTwoRooms();
+        var (_, other, _) = CreatePaidBookingWithTwoRooms();
+
+        Should.Throw<ArgumentException>(() => booking.CanGuestCancel(other, new DateOnly(2026, 10, 8)));
+    }
 }

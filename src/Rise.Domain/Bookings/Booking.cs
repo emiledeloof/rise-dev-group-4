@@ -209,6 +209,22 @@ public class Booking : Entity
             room.Cancel(cancelledAt, trimmedReason, refund);
     }
 
+    /// <summary>
+    /// The guest can cancel a room until the day before check-in (estate time), never on the check-in day itself,
+    /// as long as the room isn't cancelled yet and the bill isn't settled. Non-refundable rooms can be cancelled too,
+    /// how much money comes back is RefundCalculator's job, not this rule's.
+    /// </summary>
+    public bool CanGuestCancel(BookingRoom room, DateOnly today)
+    {
+        Guard.Against.Null(room);
+
+        // ! a room of another booking is a bug in the caller, not a guest situation
+        if (!_rooms.Contains(room) || room.IsDeleted)
+            throw new ArgumentException("The room is not part of this booking.", nameof(room));
+
+        return !room.IsCancelled && !IsSettled && today < CheckIn;
+    }
+
     /// <summary>closes the bill, it can be settled before everything is paid and payments stay recorded by the admin</summary>
     public void Settle(DateTime settledAt)
     {
