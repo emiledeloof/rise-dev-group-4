@@ -24,6 +24,8 @@ internal class BookingConfiguration : EntityConfiguration<Booking>
         builder.Property(x => x.CheckIn).IsRequired();
         builder.Property(x => x.CheckOut).IsRequired();
         builder.Property(x => x.Remarks).HasMaxLength(Booking.RemarksMaxLength);
+        // two letter code, eg nl
+        builder.Property(x => x.Language).IsRequired().HasMaxLength(2);
 
         // * composite index on the stay dates, used by the availability search in RoomService
         // not unique, several bookings can start or end the same day
@@ -57,3 +59,4 @@ internal class BookingConfiguration : EntityConfiguration<Booking>
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
+s

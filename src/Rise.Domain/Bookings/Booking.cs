@@ -38,6 +38,11 @@ public class Booking : Entity
     /// </summary>
     public int Adults { get; private set; }
 
+    /// <summary>
+    /// Two letter code of the site language the guest booked in, eg nl, for the admin and the emails to the guest.
+    /// </summary>
+    public string Language { get; private set; } = Common.Language.Default;
+
     private readonly List<BookingRoom> _rooms = [];
     public IReadOnlyList<BookingRoom> Rooms => _rooms.AsReadOnly();
 
@@ -120,11 +125,14 @@ public class Booking : Entity
     {
     }
 
-    public Booking(string bookingNumber, Guest guest, DateOnly checkIn, DateOnly checkOut, int adults)
+    /// <param name="language">site language of the guest, must be supported, english when not given</param>
+    public Booking(string bookingNumber, Guest guest, DateOnly checkIn, DateOnly checkOut, int adults,
+        string language = Common.Language.Default)
     {
         BookingNumber = Guard.Against.NullOrWhiteSpace(bookingNumber).Trim();
         Guest = Guard.Against.Null(guest);
         Adults = Guard.Against.NegativeOrZero(adults);
+        Language = Common.Language.EnsureSupported(language);
         ChangeDates(checkIn, checkOut);
     }
 

@@ -90,10 +90,11 @@ try
     // the booking the guest is putting together, kept until "Pay now"
     builder.Services.AddScoped<BookingDraft>();
 
+    // the guest list needs the admin role, so send the auth cookie along
     builder.Services.AddHttpClient<IGuestService, GuestService>(client =>
     {
         client.BaseAddress = backendUrl;
-    });
+    }).AddHttpMessageHandler<CookieHandler>();
 
     // the invoice endpoint needs the admin role, so send the auth cookie along
     builder.Services.AddHttpClient<IInvoiceService, InvoiceService>(client =>
@@ -143,6 +144,11 @@ try
 
     // room closure endpoints need the admin role, so send the auth cookie along
     builder.Services.AddHttpClient<IRoomClosureService, RoomClosureService>(client =>
+    {
+        client.BaseAddress = backendUrl;
+    }).AddHttpMessageHandler<CookieHandler>();
+
+    builder.Services.AddHttpClient<Rise.Shared.Email.IEmailTemplateService, Rise.Client.Email.EmailTemplateService>(client =>
     {
         client.BaseAddress = backendUrl;
     }).AddHttpMessageHandler<CookieHandler>();

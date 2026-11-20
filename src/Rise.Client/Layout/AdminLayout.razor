@@ -1,4 +1,4 @@
-@inherits LayoutComponentBase
+﻿@inherits LayoutComponentBase
 @inject NavigationManager Navigation
 <div class="admin-shell">
     <aside class="admin-sidebar">
@@ -19,6 +19,7 @@
                 @* also active on a booking detail, eg /admin/bookings/3, the layout re-renders on every navigation *@
                 <NavLink href="/admin/booking-list" class="@(IsBookingDetail ? "active" : null)">Bookings</NavLink>
                 <NavLink href="/admin/invoice-list">Invoices</NavLink>
+                <NavLink href="/admin/guests">Guests</NavLink>
             }
 
             <button type="button" class="admin-nav-title" aria-expanded="@(IsCollapsed("accommodation") ? "false" : "true")" @onclick='() => Toggle("accommodation")'>
@@ -43,6 +44,15 @@
                 <NavLink href="/admin/rates">Rates</NavLink>
                 <NavLink href="/admin/extra-services">Extra services</NavLink>
                 <NavLink href="/admin/promotion-codes">Promotion codes</NavLink>
+            }
+
+            <button type="button" class="admin-nav-title" aria-expanded="@(IsCollapsed("emails") ? "false" : "true")" @onclick='() => Toggle("emails")'>
+                Emails
+                <i class="fas fa-chevron-down admin-nav-chevron" aria-hidden="true"></i>
+            </button>
+            @if (!IsCollapsed("emails"))
+            {
+                <NavLink href="/admin/email-templates">Email templates</NavLink>
             }
         </nav>
 

@@ -1,0 +1,73 @@
+using Rise.Shared.Common;
+
+namespace Rise.Shared.Guests;
+
+public static partial class GuestRequest
+{
+    /// <summary>
+    /// a page of the admin guest list, the search term looks in the name, email and phone
+    /// </summary>
+    public sealed class Index : QueryRequest.SkipTake
+    {
+        /// <summary>
+        /// limits of a page, the admin page asks for 10 at a time
+        /// </summary>
+        public class Validator : AbstractValidator<Index>
+        {
+            public Validator()
+            {
+                RuleFor(x => x.Skip).GreaterThanOrEqualTo(0);
+                RuleFor(x => x.Take).InclusiveBetween(1, 100);
+                RuleFor(x => x.SearchTerm)
+                    .MaximumLength(100)
+                    .WithMessage("The search cannot exceed 100 characters.");
+            }
+        }
+    }
+}
+
+public static partial class GuestResponse
+{
+    /// <summary>
+    /// a page of guests and how many guests match the search in total, for the paging
+    /// </summary>
+    public class Index
+    {
+        public IReadOnlyList<GuestDto.Index> Guests { get; init; } = [];
+
+        public int TotalCount { get; init; }
+    }
+}
+
+/// <summary>
+/// guest data sent from the server to the client
+/// </summary>
+public static class GuestDto
+{
+    /// <summary>
+    /// one row of the admin guest list
+    /// </summary>
+    public class Index
+    {
+        public required int Id { get; init; }
+
+        /// <summary>full name, first and last name together</summary>
+        public required string Name { get; init; }
+
+        public required string Email { get; init; }
+
+        public required string Phone { get; init; }
+
+        /// <summary>bookings that still have a room, a fully cancelled booking does not count</summary>
+        public int BookingCount { get; init; }
+
+        /// <summary>arrival of the latest of those bookings, null when the guest has none</summary>
+        public DateOnly? LastCheckIn { get; init; }
+
+        /// <summary>departure of the latest of those bookings, null when the guest has none</summary>
+        public DateOnly? LastCheckOut { get; init; }
+
+        /// <summary>true when one of those bookings covers today, the guest is at the estate now</summary>
+        public bool IsStaying { get; init; }
+    }
+}
