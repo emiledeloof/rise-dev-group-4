@@ -85,14 +85,52 @@ public class BookingDraft
     public decimal OriginalTotal => Rooms.Sum(r => r.TotalPrice) + Extras.Sum(e => e.TotalPrice);
 
     /// <summary>
-    /// total of all the picked rooms (using any admin price overrides) and extras for the whole stay
+    /// subtotal of all the picked rooms (using any admin price overrides) and extras for the whole stay before promotion discount
     /// </summary>
-    public decimal Total => Rooms.Sum(EffectiveTotalPriceOf) + Extras.Sum(e => e.TotalPrice);
+    public decimal Subtotal => Rooms.Sum(EffectiveTotalPriceOf) + Extras.Sum(e => e.TotalPrice);
+
+    /// <summary>
+    /// total of all the picked rooms (using any admin price overrides) and extras for the whole stay after promotion discount
+    /// </summary>
+    public decimal Total => Math.Max(0m, Subtotal - PromotionDiscount);
 
     /// <summary>
     /// sum of the net room prices (excl. VAT) for the whole stay, taking any admin price overrides into account
     /// </summary>
     public decimal RoomsNetTotal => Rooms.Sum(EffectiveTotalPriceExclVatOf);
+
+    /// <summary>
+    /// applied promotion code if any
+    /// </summary>
+    public string? AppliedPromotionCode { get; private set; }
+
+    /// <summary>
+    /// promotion discount amount if any
+    /// </summary>
+    public decimal PromotionDiscount { get; private set; }
+
+    /// <summary>
+    /// true when a promotion code has been applied
+    /// </summary>
+    public bool HasPromotion => !string.IsNullOrWhiteSpace(AppliedPromotionCode) && PromotionDiscount > 0;
+
+    /// <summary>
+    /// applies a promotion code and its discount amount
+    /// </summary>
+    public void ApplyPromotion(string code, decimal discount)
+    {
+        AppliedPromotionCode = code;
+        PromotionDiscount = discount;
+    }
+
+    /// <summary>
+    /// removes any applied promotion code
+    /// </summary>
+    public void RemovePromotion()
+    {
+        AppliedPromotionCode = null;
+        PromotionDiscount = 0m;
+    }
 
     /// <summary>
     /// true when the prices include VAT, the server only sends a VAT-exclusive amount when VAT is enabled and above 0
@@ -118,11 +156,12 @@ public class BookingDraft
         CheckOut = checkOut;
         Adults = adults;
         Rooms = rooms.ToList();
-
         // drop overrides for rooms that are no longer part of the selection
         var roomIds = Rooms.Select(r => r.RoomId).ToHashSet();
         foreach (var removedId in _netPriceOverrides.Keys.Where(id => !roomIds.Contains(id)).ToList())
             _netPriceOverrides.Remove(removedId);
+
+        RemovePromotion();
     }
 
     /// <summary>
@@ -244,6 +283,7 @@ public class BookingDraft
         Guest = null;
         _netPriceOverrides.Clear();
         _vatPercentage = null;
+        RemovePromotion();
     }
 
     /// <summary>
@@ -267,6 +307,7 @@ public class BookingDraft
                 CustomNetPricePerNight = GetNetPriceOverride(r.RoomId),
             }).ToList(),
             Extras = Extras.Select(e => new BookingRequest.Create.ExtraSelection { ExtraServiceId = e.ExtraServiceId, Quantity = e.Quantity }).ToList(),
+            PromotionCode = AppliedPromotionCode,
         };
     }
 }

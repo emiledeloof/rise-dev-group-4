@@ -138,4 +138,22 @@ public class BookingCreateValidatorShould
         result.IsValid.ShouldBeFalse();
         result.Errors.ShouldContain(e => e.ErrorMessage == "The custom net price must be greater than zero.");
     }
+
+    [Fact]
+    public void AcceptAValidPromotionCode()
+    {
+        var request = ValidRequest();
+        request.PromotionCode = "SUMMER2026";
+
+        _validator.Validate(request).IsValid.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void RejectAPromotionCodeExceedingFiftyCharacters()
+    {
+        var request = ValidRequest();
+        request.PromotionCode = new string('A', 51);
+
+        _validator.Validate(request).IsValid.ShouldBeFalse();
+    }
 }

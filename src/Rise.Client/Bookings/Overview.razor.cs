@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Rise.Client.Common;
 using Rise.Client.I18nText;
 using Rise.Shared.Bookings;
 using Rise.Shared.Identity;
+using Rise.Shared.PromotionCodes;
 using Rise.Shared.RatePricing;
 
 namespace Rise.Client.Bookings;
@@ -22,6 +24,8 @@ public partial class Overview : LocalizedComponentBase
 
     // client BookingService registered in Program.cs, calls the booking endpoint
     [Inject] public required IBookingService BookingService { get; set; }
+
+    [Inject] public required IPromotionCodeService PromotionCodeService { get; set; }
 
     [Inject] public required NavigationManager Navigation { get; set; }
 
@@ -50,6 +54,10 @@ public partial class Overview : LocalizedComponentBase
 
     // id of the booking once it is saved, set when only the checkout failed so a retry doesn't save it twice
     private int? _createdBookingId;
+
+    private string _promoCodeInput = string.Empty;
+    private bool _isValidatingPromo;
+    private string? _promoError;
 
     // results page with the dates of the draft, the picked rooms are shown again there
     private string RoomsUrl =>
@@ -185,5 +193,67 @@ public partial class Overview : LocalizedComponentBase
             errors.Add(fallback);
 
         return errors;
+    }
+
+    private async Task ApplyPromotionCodeAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_promoCodeInput) || _isValidatingPromo)
+            return;
+
+        _isValidatingPromo = true;
+        _promoError = null;
+
+        try
+        {
+            var request = new PromotionCodeRequest.Validate
+            {
+                Code = _promoCodeInput.Trim(),
+                GuestEmail = Draft.Guest?.Email,
+                CheckIn = Draft.CheckIn ?? DateOnly.FromDateTime(DateTime.Today),
+                CheckOut = Draft.CheckOut ?? DateOnly.FromDateTime(DateTime.Today.AddDays(1)),
+                Rooms = Draft.Rooms.Select(r => new PromotionCodeRequest.Validate.RoomSelection
+                {
+                    RoomId = r.RoomId,
+                    RateId = r.RateId,
+                }).ToList(),
+            };
+
+            var result = await PromotionCodeService.ValidateAsync(request);
+            if (result.IsSuccess)
+            {
+                Draft.ApplyPromotion(result.Value.Code, result.Value.DiscountAmount);
+                _promoCodeInput = string.Empty;
+                _promoError = null;
+            }
+            else
+            {
+                _promoError = result.Errors.FirstOrDefault()
+                    ?? result.ValidationErrors.FirstOrDefault()?.ErrorMessage
+                    ?? Text["PromotionCodeInvalid"];
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Failed to validate promotion code {Code}", _promoCodeInput);
+            _promoError = Text["PromotionCodeValidationError"];
+        }
+        finally
+        {
+            _isValidatingPromo = false;
+        }
+    }
+
+    private void RemovePromotionCode()
+    {
+        Draft.RemovePromotion();
+        _promoError = null;
+    }
+
+    private async Task HandlePromoKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await ApplyPromotionCodeAsync();
+        }
     }
 }

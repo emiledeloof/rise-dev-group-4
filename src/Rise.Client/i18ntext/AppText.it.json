@@ -260,5 +260,15 @@
   "FindBooking": "Trova prenotazione",
   "BookingNotFound": "Non abbiamo trovato la tua prenotazione con questi dati. Controllali e riprova.",
   "BookingLoadError": "Spiacenti, non siamo riusciti a caricare la tua prenotazione. Riprova più tardi.",
-  "Cancelled": "Annullata"
+  "Cancelled": "Annullata",
+  "PromotionCode": "Codice promozionale",
+  "EnterPromotionCode": "Inserisci codice",
+  "Apply": "Applica",
+  "RemovePromotionCode": "Rimuovi codice promozionale",
+  "Subtotal": "Subtotale",
+  "Discount": "Sconto",
+  "PromotionCodeInvalid": "Il codice promozionale non è valido.",
+  "PromotionCodeValidationError": "Impossibile convalidare il codice promozionale. Riprova.",
+  "OpenMenu": "Apri il menu",
+  "CloseMenu": "Chiudi il menu"
 }

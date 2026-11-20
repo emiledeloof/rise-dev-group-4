@@ -1,7 +1,9 @@
 using Ardalis.Result;
 using Microsoft.AspNetCore.Components;
+using NSubstitute;
 using Rise.Shared.Bookings;
 using Rise.Shared.Identity;
+using Rise.Shared.PromotionCodes;
 using Shouldly;
 using Xunit.Abstractions;
 
@@ -14,11 +16,13 @@ namespace Rise.Client.Bookings;
 public class OverviewShould : BunitContext
 {
     private readonly FakeBookingService _bookingService = new();
+    private readonly IPromotionCodeService _promotionCodeService = Substitute.For<IPromotionCodeService>();
 
     public OverviewShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IBookingService>(_bookingService);
+        Services.AddSingleton<IPromotionCodeService>(_promotionCodeService);
     }
 
     private NavigationManager Navigation => Services.GetRequiredService<NavigationManager>();
@@ -270,5 +274,82 @@ public class OverviewShould : BunitContext
         draft.HasPriceOverrides.ShouldBeFalse();
         cut.Find(".overview-total-amount").TextContent.ShouldBe("€327.00");
         cut.FindAll(".overview-override-badge").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ApplyPromotionCodeAndDisplayDiscountLine()
+    {
+        // arrange
+        _promotionCodeService.ValidateAsync(Arg.Any<PromotionCodeRequest.Validate>())
+            .Returns(Result.Success(new PromotionCodeResponse.Validate
+            {
+                Code = "SAVE20",
+                DiscountType = PromotionCodeDiscountType.Percentage,
+                Value = 20m,
+                DiscountAmount = 65.40m,
+                TotalAfterDiscount = 261.60m,
+            }));
+
+        var cut = RenderWith(TestDrafts.WithRooms(withGuest: true));
+
+        // act
+        var input = cut.Find("#promo-code-input");
+        input.Input("SAVE20");
+        await cut.Find(".overview-promo-apply-btn").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+
+        // assert
+        cut.Find(".overview-promo-tag").TextContent.ShouldContain("SAVE20");
+        cut.Find(".overview-discount-row").TextContent.ShouldContain("Discount (SAVE20)");
+        cut.Find(".overview-discount-amount").TextContent.ShouldContain("65.40");
+        cut.Find(".overview-total-amount").TextContent.ShouldBe("€261.60");
+    }
+
+    [Fact]
+    public async Task ShowErrorMessageWhenPromotionCodeIsInvalid()
+    {
+        // arrange
+        _promotionCodeService.ValidateAsync(Arg.Any<PromotionCodeRequest.Validate>())
+            .Returns(Result.Invalid(new ValidationError("Code", "Promotion code 'INVALID' is not active.")));
+
+        var cut = RenderWith(TestDrafts.WithRooms(withGuest: true));
+
+        // act
+        var input = cut.Find("#promo-code-input");
+        input.Input("INVALID");
+        await cut.Find(".overview-promo-apply-btn").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+
+        // assert
+        cut.Find(".overview-promo-error").TextContent.ShouldContain("not active");
+        cut.FindAll(".overview-promo-tag").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task RemoveAppliedPromotionCodeAndRestoreBasePrice()
+    {
+        // arrange
+        _promotionCodeService.ValidateAsync(Arg.Any<PromotionCodeRequest.Validate>())
+            .Returns(Result.Success(new PromotionCodeResponse.Validate
+            {
+                Code = "SAVE20",
+                DiscountType = PromotionCodeDiscountType.Percentage,
+                Value = 20m,
+                DiscountAmount = 65.40m,
+                TotalAfterDiscount = 261.60m,
+            }));
+
+        var cut = RenderWith(TestDrafts.WithRooms(withGuest: true));
+        var input = cut.Find("#promo-code-input");
+        input.Input("SAVE20");
+        await cut.Find(".overview-promo-apply-btn").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+
+        cut.Find(".overview-total-amount").TextContent.ShouldBe("€261.60");
+
+        // act
+        cut.Find(".overview-promo-remove").Click();
+
+        // assert
+        cut.FindAll(".overview-promo-tag").ShouldBeEmpty();
+        cut.FindAll(".overview-discount-row").ShouldBeEmpty();
+        cut.Find(".overview-total-amount").TextContent.ShouldBe("€327.00");
     }
 }

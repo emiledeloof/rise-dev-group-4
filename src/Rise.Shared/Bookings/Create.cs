@@ -36,6 +36,11 @@ public static partial class BookingRequest
         public List<ExtraSelection> Extras { get; set; } = [];
 
         /// <summary>
+        /// Optional promotion code applied to this booking.
+        /// </summary>
+        public string? PromotionCode { get; set; }
+
+        /// <summary>
         /// A room of the booking with its chosen rate and optional admin net price override.
         /// </summary>
         public class RoomSelection
@@ -109,6 +114,10 @@ public static partial class BookingRequest
                 RuleFor(x => x.Guest)
                     .NotNull()
                     .SetValidator(new GuestRequest.Create.Validator());
+
+                RuleFor(x => x.PromotionCode)
+                    .MaximumLength(50)
+                    .When(x => !string.IsNullOrWhiteSpace(x.PromotionCode));
             }
         }
     }

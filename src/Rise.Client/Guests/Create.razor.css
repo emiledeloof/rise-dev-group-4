@@ -1,0 +1,11 @@
+/* guest details page, scoped to Create.razor by blazor css isolation */
+
+/*
+  ! under 1024px the bulma container has no side padding and its columns pull 0.75rem out on each side,
+  the form was cut on the right and the page scrolled sideways on phones
+*/
+@media (max-width: 1023px) {
+    .guest-form-page {
+        padding-inline: var(--space-md);
+    }
+}
