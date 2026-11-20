@@ -44,14 +44,14 @@ public partial class Overview : LocalizedComponentBase
 
         if (!Draft.HasRooms)
             Navigation.NavigateTo("/search");
-        else if (Draft.Guest is null)
+        else if (!Draft.IsSimulation && Draft.Guest is null)
             Navigation.NavigateTo("/guests/create");
     }
 
     // saves the booking, then opens the Stripe checkout page
     private async Task PayAsync()
     {
-        if (_isPaying)
+        if (_isPaying || Draft.IsSimulation)
             return;
 
         _isPaying = true;
@@ -111,5 +111,17 @@ public partial class Overview : LocalizedComponentBase
             errors.Add(fallback);
 
         return errors;
+    }
+
+    private void StartNewSimulation()
+    {
+        Draft.StartSimulation();
+        Navigation.NavigateTo("/search");
+    }
+
+    private void EndSimulation()
+    {
+        Draft.EndSimulation();
+        Navigation.NavigateTo("/admin/booking-list");
     }
 }

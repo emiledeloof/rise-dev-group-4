@@ -6,14 +6,13 @@
 
 <PageTitle>@Text["BookingOverview"]</PageTitle>
 
-@if (Draft.IsComplete)
+@if (Draft.IsReadyForOverview)
 {
-    var guest = Draft.Guest!;
-
     <div class="page">
-        <span class="eyebrow">@Text["BookARoom"]</span>
-        <h1>@Text["ReviewYourBooking"]</h1>
-        <p class="subtitle">@Text["ReviewYourBookingSubtitle"]</p>
+        <SimulationBanner />
+        <span class="eyebrow">@(Draft.IsSimulation ? "Price simulation" : Text["BookARoom"])</span>
+        <h1>@(Draft.IsSimulation ? "Simulated booking price" : Text["ReviewYourBooking"])</h1>
+        <p class="subtitle">@(Draft.IsSimulation ? "Calculated price breakdown for a potential guest. No booking has been created." : Text["ReviewYourBookingSubtitle"])</p>
 
         @if (_conflictMessage is not null)
         {
@@ -107,37 +106,76 @@
                     }
                 </section>
 
-                <section class="overview-section overview-guest" aria-labelledby="overview-guest-title">
-                    <header class="overview-section-header">
-                        <h2 id="overview-guest-title" class="overview-section-title">@Text["GuestDetails"]</h2>
-                        <a class="overview-edit" href="/guests/create">@Text["Edit"]</a>
-                    </header>
-                    <dl class="overview-guest-list">
-                        <div><dt>@Text["Name"]</dt><dd>@guest.FirstName @guest.LastName</dd></div>
-                        <div><dt>@Text["Email"]</dt><dd>@guest.Email</dd></div>
-                        <div><dt>@Text["Phone"]</dt><dd>@guest.PhoneNumber</dd></div>
-                        <div>
-                            <dt>@Text["Address"]</dt>
-                            <dd>
-                                @guest.AddressLine1
-                                @if (!string.IsNullOrWhiteSpace(guest.AddressLine2))
-                                {
-                                    <br />@guest.AddressLine2
-                                }
-                                <br />@guest.Country
-                            </dd>
-                        </div>
-                    </dl>
-                </section>
+                @if (Draft.Guest is { } guest)
+                {
+                    <section class="overview-section overview-guest" aria-labelledby="overview-guest-title">
+                        <header class="overview-section-header">
+                            <h2 id="overview-guest-title" class="overview-section-title">@Text["GuestDetails"]</h2>
+                            <a class="overview-edit" href="/guests/create">@Text["Edit"]</a>
+                        </header>
+                        <dl class="overview-guest-list">
+                            <div><dt>@Text["Name"]</dt><dd>@guest.FirstName @guest.LastName</dd></div>
+                            <div><dt>@Text["Email"]</dt><dd>@guest.Email</dd></div>
+                            <div><dt>@Text["Phone"]</dt><dd>@guest.PhoneNumber</dd></div>
+                            <div>
+                                <dt>@Text["Address"]</dt>
+                                <dd>
+                                    @guest.AddressLine1
+                                    @if (!string.IsNullOrWhiteSpace(guest.AddressLine2))
+                                    {
+                                        <br />@guest.AddressLine2
+                                    }
+                                    <br />@guest.Country
+                                </dd>
+                            </div>
+                        </dl>
+                    </section>
+                }
             </div>
 
             @* total and pay btn, on the right on big screens, under the details on phones *@
             <aside class="overview-summary" aria-label="Total">
+                @if (Draft.IsSimulation)
+                {
+                    <dl class="overview-quote-breakdown">
+                        <div>
+                            <dt>@Text["RoomsLabel"]</dt>
+                            <dd>@Format.Amount(Draft.RoomsTotal)</dd>
+                        </div>
+                        @if (Draft.Extras.Count > 0)
+                        {
+                            <div>
+                                <dt>@Text["Extras"]</dt>
+                                <dd>@Format.Amount(Draft.ExtrasTotal)</dd>
+                            </div>
+                        }
+                        @if (Draft.IncludesVat && Draft.RoomsTotalExclVat is { } exclVat && Draft.RoomsVatAmount is { } vatAmount)
+                        {
+                            <div class="overview-quote-sub">
+                                <dt>Rooms (excl. VAT)</dt>
+                                <dd>@Format.Amount(exclVat)</dd>
+                            </div>
+                            <div class="overview-quote-sub">
+                                <dt>Room VAT</dt>
+                                <dd>@Format.Amount(vatAmount)</dd>
+                            </div>
+                        }
+                    </dl>
+                }
                 <p class="overview-total">
                     <span class="overview-total-label">@(Draft.IncludesVat ? Text["TotalInclVat"] : Text["Total"])</span>
                     <span class="overview-total-amount">@Format.Amount(Draft.Total)</span>
                 </p>
-                <Button IsFullWidth="true" IsLoading="_isPaying" OnClick="PayAsync" Class="pay-btn">@Text["PayNow"]</Button>
+                @if (Draft.IsSimulation)
+                {
+                    <p class="overview-muted overview-simulation-note">No booking is created or saved.</p>
+                    <Button IsFullWidth="true" OnClick="StartNewSimulation" Class="simulation-new-btn">Start new simulation</Button>
+                    <Button Variant="ButtonVariant.Secondary" IsFullWidth="true" OnClick="EndSimulation" Class="simulation-end-btn">End simulation</Button>
+                }
+                else
+                {
+                    <Button IsFullWidth="true" IsLoading="_isPaying" OnClick="PayAsync" Class="pay-btn">@Text["PayNow"]</Button>
+                }
             </aside>
         </div>
     </div>
