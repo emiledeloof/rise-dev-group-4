@@ -160,6 +160,71 @@
     margin-top: var(--space-xs);
 }
 
+.overview-promo-section {
+    padding-bottom: var(--space-sm);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.overview-promo-label {
+    display: block;
+    margin-bottom: var(--space-xs);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--color-text-muted);
+}
+
+.overview-promo-input-group {
+    display: flex;
+    gap: var(--space-xs);
+    align-items: stretch;
+}
+
+.overview-promo-input {
+    flex: 1;
+    min-width: 0;
+}
+
+.overview-promo-input-group ::deep .button {
+    margin-top: 0;
+}
+
+.overview-promo-apply-btn {
+    white-space: nowrap;
+}
+
+.overview-promo-error {
+    margin-top: 0.25rem;
+    font-size: 0.75rem;
+}
+
+.overview-promo-applied {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-xs);
+}
+
+.overview-promo-tag {
+    font-weight: 500;
+}
+
+.overview-summary-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+}
+
+.overview-discount-row {
+    color: var(--color-success, #2e7d32);
+    font-weight: 500;
+}
+
+.overview-discount-amount {
+    white-space: nowrap;
+}
+
 /* total of the stay, the main number of the page, in the title font */
 .overview-total {
     display: flex;
@@ -171,7 +236,9 @@
 }
 
 /* ::deep because the btn comes from the Button child component */
-.overview-summary ::deep .button {
+.overview-summary ::deep .pay-btn,
+.overview-summary ::deep .simulation-new-btn,
+.overview-summary ::deep .simulation-end-btn {
     margin-top: var(--space-sm);
 }
 

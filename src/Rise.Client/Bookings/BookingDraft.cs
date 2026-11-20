@@ -62,9 +62,47 @@ public class BookingDraft
     public decimal ExtrasTotal => Extras.Sum(e => e.TotalPrice);
 
     /// <summary>
-    /// total of all the picked rooms and extras for the whole stay
+    /// subtotal of all the picked rooms and extras for the whole stay before promotion discount
     /// </summary>
-    public decimal Total => RoomsTotal + ExtrasTotal;
+    public decimal Subtotal => RoomsTotal + ExtrasTotal;
+
+    /// <summary>
+    /// total of all the picked rooms and extras for the whole stay after promotion discount
+    /// </summary>
+    public decimal Total => Math.Max(0m, Subtotal - PromotionDiscount);
+
+    /// <summary>
+    /// applied promotion code if any
+    /// </summary>
+    public string? AppliedPromotionCode { get; private set; }
+
+    /// <summary>
+    /// promotion discount amount if any
+    /// </summary>
+    public decimal PromotionDiscount { get; private set; }
+
+    /// <summary>
+    /// true when a promotion code has been applied
+    /// </summary>
+    public bool HasPromotion => !string.IsNullOrWhiteSpace(AppliedPromotionCode) && PromotionDiscount > 0;
+
+    /// <summary>
+    /// applies a promotion code and its discount amount
+    /// </summary>
+    public void ApplyPromotion(string code, decimal discount)
+    {
+        AppliedPromotionCode = code;
+        PromotionDiscount = discount;
+    }
+
+    /// <summary>
+    /// removes any applied promotion code
+    /// </summary>
+    public void RemovePromotion()
+    {
+        AppliedPromotionCode = null;
+        PromotionDiscount = 0m;
+    }
 
     /// <summary>
     /// true when the prices include VAT, the server only sends a VAT-exclusive amount when VAT is enabled and above 0
@@ -105,6 +143,7 @@ public class BookingDraft
         CheckOut = checkOut;
         Adults = adults;
         Rooms = rooms.ToList();
+        RemovePromotion();
     }
 
     /// <summary>true when the extra is already in the rate of every picked room, the guest would pay it twice</summary>
@@ -159,6 +198,7 @@ public class BookingDraft
         Extras = [];
         Guest = null;
         IsSimulation = false;
+        RemovePromotion();
     }
 
     /// <summary>
@@ -180,6 +220,7 @@ public class BookingDraft
             Guest = Guest!,
             Rooms = Rooms.Select(r => new BookingRequest.Create.RoomSelection { RoomId = r.RoomId, RateId = r.RateId }).ToList(),
             Extras = Extras.Select(e => new BookingRequest.Create.ExtraSelection { ExtraServiceId = e.ExtraServiceId, Quantity = e.Quantity }).ToList(),
+            PromotionCode = AppliedPromotionCode,
         };
     }
 }
