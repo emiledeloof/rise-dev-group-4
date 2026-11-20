@@ -56,4 +56,54 @@ public class AdminLayoutShould : BunitContext
 
         cut.FindAll(".admin-sidebar nav a").Count.ShouldBe(12);
     }
+
+    [Fact]
+    public void StartWithTheMobileMenuClosed()
+    {
+        var cut = RenderLayout();
+
+        var burger = cut.Find(".admin-burger");
+        burger.GetAttribute("aria-expanded").ShouldBe("false");
+        burger.GetAttribute("aria-controls").ShouldBe("admin-menu");
+        burger.GetAttribute("aria-label").ShouldBe("Open the menu");
+        cut.Find("#admin-menu").ClassList.ShouldNotContain("is-open");
+    }
+
+    [Fact]
+    public void OpenTheMobileMenuWhenClickingTheBurger()
+    {
+        var cut = RenderLayout();
+
+        cut.Find(".admin-burger").Click();
+
+        cut.Find(".admin-burger").GetAttribute("aria-expanded").ShouldBe("true");
+        cut.Find(".admin-burger").GetAttribute("aria-label").ShouldBe("Close the menu");
+        cut.Find("#admin-menu").ClassList.ShouldContain("is-open");
+    }
+
+    [Fact]
+    public void CloseTheMobileMenuWhenClickingTheBurgerAgain()
+    {
+        var cut = RenderLayout();
+        cut.Find(".admin-burger").Click();
+
+        cut.Find(".admin-burger").Click();
+
+        cut.Find(".admin-burger").GetAttribute("aria-expanded").ShouldBe("false");
+        cut.Find("#admin-menu").ClassList.ShouldNotContain("is-open");
+    }
+
+    [Fact]
+    public void CloseTheMobileMenuAfterNavigating()
+    {
+        var cut = RenderLayout();
+        cut.Find(".admin-burger").Click();
+
+        // ? bunit does not follow a click on a link, navigating by code fires the same event
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/admin/rooms");
+
+        cut.WaitForAssertion(() =>
+            cut.Find(".admin-burger").GetAttribute("aria-expanded").ShouldBe("false"));
+        cut.Find("#admin-menu").ClassList.ShouldNotContain("is-open");
+    }
 }

@@ -253,8 +253,7 @@
   "NotEnoughRoomsForGroup": "Für Ihre Gruppe sind an diesen Daten nicht genügend Zimmer frei.",
   "SpecialRequests": "Besondere Wünsche",
   "SpecialRequestsSubtitle": "Nicht garantiert, aber die Unterkunft bemüht sich, diese zu erfüllen.",
-  "SpecialRequestsPlaceholder": "Z. B. später Check-in, Zimmer im Erdgeschoss, Babybett erforderlich…"
-  "NotEnoughRoomsForGroup": "Für Ihre Gruppe sind an diesen Daten nicht genügend Zimmer frei.",
+  "SpecialRequestsPlaceholder": "Z. B. später Check-in, Zimmer im Erdgeschoss, Babybett erforderlich…",
   "YourBooking": "Ihre Buchung",
   "ManageYourBooking": "Ihre Buchung verwalten",
   "FindYourBooking": "Ihre Buchung finden",
@@ -264,5 +263,7 @@
   "FindBooking": "Buchung finden",
   "BookingNotFound": "Wir konnten Ihre Buchung mit diesen Angaben nicht finden. Bitte prüfen Sie sie und versuchen Sie es erneut.",
   "BookingLoadError": "Leider konnten wir Ihre Buchung nicht laden. Bitte versuchen Sie es später erneut.",
-  "Cancelled": "Storniert"
+  "Cancelled": "Storniert",
+  "OpenMenu": "Menü öffnen",
+  "CloseMenu": "Menü schließen"
 }

@@ -260,7 +260,9 @@
   "FindBooking": "Boeking zoeken",
   "BookingNotFound": "We vonden geen boeking met deze gegevens. Controleer ze en probeer opnieuw.",
   "BookingLoadError": "Sorry, we konden uw boeking niet laden. Probeer het later opnieuw.",
-  "Cancelled": "Geannuleerd"
+  "Cancelled": "Geannuleerd",
+  "OpenMenu": "Menu openen",
+  "CloseMenu": "Menu sluiten",
   "NotEnoughRoomsForGroup": "Er zijn niet genoeg kamers vrij voor uw groep op deze data.",
   "SpecialRequests": "Speciale verzoeken",
   "SpecialRequestsSubtitle": "Niet gegarandeerd, maar de accommodatie doet haar uiterste best.",
