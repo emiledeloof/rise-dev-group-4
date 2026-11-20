@@ -1,10 +1,12 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Rise.Domain.Bookings;
 using Rise.Domain.ExtraServices;
 using Rise.Domain.Settings;
 using Rise.Persistence;
 using Rise.Services.Bookings;
+using Rise.Services.Payments;
 using Rise.Services.Pricing;
 using Rise.Shared.Billing;
 using ExtraServicePricing = Rise.Shared.ExtraServices.ExtraServicePricing;
@@ -17,7 +19,10 @@ namespace Rise.Services.Billing;
 /// Nothing is stored on the bill itself, it is worked out from the booking every time,
 /// the VAT comes from the pct saved on each line.
 /// </summary>
-public class BillingService(ApplicationDbContext dbContext) : IBillingService
+public class BillingService(
+    ApplicationDbContext dbContext,
+    IStripePaymentGateway? stripePaymentGateway = null,
+    IConfiguration? configuration = null) : IBillingService
 {
     /// <summary>
     /// A deleted booking is treated as not found, a cancelled one still has its bill.
@@ -58,12 +63,12 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
 
         if (booking.IsCancelled)
         {
-            return CancelledConflict(booking);
+            return Result.Conflict($"Booking {booking.BookingNumber} is cancelled, its bill can't be changed.");
         }
 
         if (booking.IsSettled)
         {
-            return SettledConflict(booking);
+            return Result.Conflict($"Booking {booking.BookingNumber} is settled, its bill can't be changed.");
         }
 
         booking.AddBillLine(request.Description, request.Quantity, request.UnitPrice, request.VatPercentage);
@@ -89,12 +94,12 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
 
         if (booking.IsCancelled)
         {
-            return CancelledConflict(booking);
+            return Result.Conflict($"Booking {booking.BookingNumber} is cancelled, its bill can't be changed.");
         }
 
         if (booking.IsSettled)
         {
-            return SettledConflict(booking);
+            return Result.Conflict($"Booking {booking.BookingNumber} is settled, its bill can't be changed.");
         }
 
         var extra = await dbContext.ExtraServices
@@ -283,12 +288,12 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
 
         if (booking.IsCancelled)
         {
-            return CancelledConflict(booking);
+            return Result.Conflict($"Booking {booking.BookingNumber} is cancelled, its bill can't be changed.");
         }
 
         if (booking.IsSettled)
         {
-            return SettledConflict(booking);
+            return Result.Conflict($"Booking {booking.BookingNumber} is settled, its bill can't be changed.");
         }
 
         var outstanding = ToBill(booking).OutstandingBalance;
@@ -347,6 +352,85 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
         await dbContext.SaveChangesAsync(ctx);
 
         return await GetBillAsync(request.BookingId, ctx);
+    }
+
+    public async Task<Result<BillingDto.PaymentLinkResult>> CreatePaymentLinkAsync(
+        BillingRequest.CreatePaymentLink request,
+        CancellationToken ctx = default)
+    {
+        var booking = await BookingsWithBill()
+            .SingleOrDefaultAsync(x => x.Id == request.BookingId && !x.IsDeleted, ctx);
+
+        if (booking is null)
+        {
+            return Result.NotFound($"Booking with ID '{request.BookingId}' was not found.");
+        }
+
+        if (booking.IsCancelled)
+        {
+            return Result.Conflict($"Booking {booking.BookingNumber} is cancelled, its bill can't be changed.");
+        }
+
+        if (booking.IsSettled)
+        {
+            return Result.Conflict($"Booking {booking.BookingNumber} is settled, its bill can't be changed.");
+        }
+
+        if (stripePaymentGateway is null || configuration is null)
+        {
+            throw new InvalidOperationException("Stripe is not configured for payment links.");
+        }
+
+        var payment = booking.AddPayment(request.Amount);
+        await dbContext.SaveChangesAsync(ctx);
+
+        var cancelUrl = configuration["Stripe:CancelUrl"]
+            ?? throw new InvalidOperationException("Stripe:CancelUrl is not configured.");
+        if (!cancelUrl.Contains("{CHECKOUT_SESSION_ID}"))
+        {
+            var separator = cancelUrl.Contains('?') ? "&" : "?";
+            cancelUrl = $"{cancelUrl}{separator}session_id={{CHECKOUT_SESSION_ID}}";
+        }
+
+        StripeCheckoutSession stripeSession;
+        try
+        {
+            stripeSession = await stripePaymentGateway.CreateCheckoutSessionAsync(
+                new StripeCheckoutSessionRequest(
+                    booking.Id.ToString(),
+                    payment.Id.ToString(),
+                    booking.BookingNumber,
+                    request.Amount,
+                    configuration["Stripe:Currency"] ?? "eur",
+                    configuration["Stripe:SuccessUrl"]
+                        ?? throw new InvalidOperationException("Stripe:SuccessUrl is not configured."),
+                    cancelUrl,
+                    booking.Guest.Email,
+                    booking.Language),
+                ctx);
+
+            payment.SetStripeCheckoutSession(stripeSession.SessionId, stripeSession.CheckoutUrl);
+            await dbContext.SaveChangesAsync(ctx);
+        }
+        catch
+        {
+            dbContext.Payments.Remove(payment);
+            await dbContext.SaveChangesAsync(CancellationToken.None);
+            throw;
+        }
+
+        var bill = ToBill(booking);
+        bill.IsVatEnabled = await dbContext.GeneralSettings
+            .AsNoTracking()
+            .Where(x => x.Id == GeneralSettings.SingletonId)
+            .Select(x => x.IsVatEnabled)
+            .SingleOrDefaultAsync(ctx);
+
+        return Result.Success(new BillingDto.PaymentLinkResult
+        {
+            PaymentLinkUrl = stripeSession.CheckoutUrl,
+            Bill = bill
+        });
     }
 
     /// <summary>
@@ -469,6 +553,7 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
                     StripeReceiptUrl = x.StripeReceiptUrl,
                     Method = x.Method.ToString(),
                     Reference = x.Reference,
+                    CheckoutUrl = x.StripeCheckoutUrl,
                 })
                 .ToList(),
             PaidAmount = paidAmount,

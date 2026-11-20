@@ -309,9 +309,9 @@ public class Booking : Entity
         room.UndoRefundPaid();
     }
 
-    public Payment AddPayment(decimal amount, string? stripeCheckoutSession = null)
+    public Payment AddPayment(decimal amount, string? stripeCheckoutSession = null, string? stripeCheckoutUrl = null)
     {
-        var payment = new Payment(this, amount, stripeCheckoutSession);
+        var payment = new Payment(this, amount, stripeCheckoutSession, stripeCheckoutUrl);
         _payments.Add(payment);
         return payment;
     }

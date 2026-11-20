@@ -160,6 +160,7 @@ public static class BillingDto
         /// </summary>
         public string Method { get; set; } = PaymentMethods.Online;
         public string? Reference { get; set; }
+        public string? CheckoutUrl { get; set; }
 
         public bool IsPaid => PaidAt is not null;
 
@@ -177,5 +178,14 @@ public static class BillingDto
         public required DateTime CancelledAt { get; set; }
         public required string Reason { get; set; }
         public required decimal RefundAmount { get; set; }
+    }
+
+    /// <summary>
+    /// Result of creating an additional Stripe payment link for a booking.
+    /// </summary>
+    public class PaymentLinkResult
+    {
+        public required string PaymentLinkUrl { get; set; }
+        public required Bill Bill { get; set; }
     }
 }

@@ -123,8 +123,15 @@
 }
 
 .bill-card-header ::deep .bill-add-line,
-.bill-card-header ::deep .bill-record-payment {
+.bill-card-header ::deep .bill-record-payment,
+.bill-card-header ::deep .bill-create-payment-link {
     gap: var(--space-xs);
+}
+
+.bill-payment-header-actions {
+    display: flex;
+    gap: var(--space-xs);
+    align-items: center;
 }
 
 .bill-muted {
@@ -779,4 +786,40 @@
         right: auto;
         left: 1rem;
     }
+}
+
+.bill-payment-link-url {
+    color: var(--color-primary);
+    text-decoration: underline;
+    font-size: 0.8125rem;
+}
+
+.bill-copy-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    padding: 0;
+    margin-left: 0.25rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    font-size: 0.75rem;
+    vertical-align: middle;
+}
+
+.bill-copy-link:hover {
+    color: var(--color-primary);
+    border-color: var(--color-primary);
+}
+
+.bill-link-text {
+    word-break: break-all;
+    user-select: all;
+    background: rgba(0, 0, 0, 0.05);
+    padding: 0.35rem 0.5rem;
+    border-radius: var(--radius);
 }

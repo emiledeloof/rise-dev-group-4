@@ -26,6 +26,28 @@ public class PaymentShould
         payment.PaidAt.ShouldBeNull();
     }
 
+    [Fact]
+    public void BeCreatedWithStripeCheckoutUrl()
+    {
+        var booking = CreateBooking();
+
+        var payment = booking.AddPayment(50m, "cs_test_456", "https://checkout.stripe.com/pay/cs_test_456");
+
+        payment.StripeCheckoutSession.ShouldBe("cs_test_456");
+        payment.StripeCheckoutUrl.ShouldBe("https://checkout.stripe.com/pay/cs_test_456");
+    }
+
+    [Fact]
+    public void SetStripeCheckoutSessionAndUrl()
+    {
+        var payment = CreateBooking().AddPayment(50m);
+
+        payment.SetStripeCheckoutSession("cs_test_789", "https://checkout.stripe.com/pay/cs_test_789");
+
+        payment.StripeCheckoutSession.ShouldBe("cs_test_789");
+        payment.StripeCheckoutUrl.ShouldBe("https://checkout.stripe.com/pay/cs_test_789");
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]

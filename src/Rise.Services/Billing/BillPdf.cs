@@ -116,6 +116,7 @@ public static class BillPdf
 
             ComposeLines(column, "Extra services", bill.ExtraServices, withVatDetails);
             ComposeLines(column, "Other services", bill.OtherServices, withVatDetails);
+            ComposePayments(column, bill.Payments);
 
             column.Item().AlignRight().Width(250).Element(totals => ComposeTotals(totals, bill, withVatDetails));
         });
@@ -148,6 +149,39 @@ public static class BillPdf
                     if (withVatDetails)
                         Cell(table, Percent(line.VatPercentage), alignRight: true);
                     Cell(table, Euro(Amount(line.Total, line.VatPercentage, withVatDetails)), alignRight: true);
+                }
+            });
+        }
+    }
+
+    private static void ComposePayments(ColumnDescriptor column, List<BillingDto.Payment> payments)
+    {
+        var paidPayments = payments.Where(p => p.IsPaid).OrderBy(p => p.PaidAt).ToList();
+        if (paidPayments.Count > 0)
+        {
+            column.Item().Text("Payments").SemiBold();
+            column.Item().Table(table =>
+            {
+                table.ColumnsDefinition(columns =>
+                {
+                    columns.RelativeColumn(2);
+                    columns.RelativeColumn(3);
+                    columns.RelativeColumn(2);
+                    columns.RelativeColumn(2);
+                });
+
+                HeaderRow(table, "Date", "Payment method", "Details", "Amount");
+                foreach (var payment in paidPayments)
+                {
+                    Cell(table, payment.PaidAt is { } paidAt ? Date(DateOnly.FromDateTime(paidAt)) : "-");
+                    Cell(table, PaymentMethods.Label(payment.Method));
+
+                    var details = payment.CardLast4 is not null
+                        ? $"{payment.CardBrand} •••• {payment.CardLast4}"
+                        : (payment.Reference ?? "-");
+                    Cell(table, details);
+
+                    Cell(table, Euro(payment.Amount), alignRight: true);
                 }
             });
         }

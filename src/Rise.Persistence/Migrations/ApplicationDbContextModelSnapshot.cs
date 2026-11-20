@@ -563,6 +563,10 @@ namespace Rise.Persistence.Migrations
                         .HasMaxLength(250)
                         .HasColumnType("character varying(250)");
 
+                    b.Property<string>("StripeCheckoutUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<string>("StripeInvoice")
                         .HasMaxLength(250)
                         .HasColumnType("character varying(250)");

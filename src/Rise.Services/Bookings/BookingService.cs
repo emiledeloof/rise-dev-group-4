@@ -95,7 +95,7 @@ public sealed class BookingService(
                 booking.Language),
             cancellationToken);
 
-        payment.SetStripeCheckoutSession(stripeSession.SessionId);
+        payment.SetStripeCheckoutSession(stripeSession.SessionId, stripeSession.CheckoutUrl);
         await dbContext.SaveChangesAsync(cancellationToken);
 
         return Result.Success(new BookingResponse.CheckoutSession
