@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using Rise.Client.Common;
 using Rise.Shared.Guests;
 
 namespace Rise.Client.Guests;
@@ -25,5 +26,14 @@ public class GuestService(HttpClient httpClient) : IGuestService
         var response = await httpClient.PostAsJsonAsync("/api/guests", request, ctx);
         var result = await response.Content.ReadFromJsonAsync<Result<GuestResponse.Create>>(cancellationToken: ctx);
         return result!;
+    }
+
+    /// <summary>
+    /// get on the guests url with the search and the page in the query string, admin only so the cookie is sent
+    /// </summary>
+    public async Task<Result<GuestResponse.Index>> GetIndexAsync(GuestRequest.Index request, CancellationToken ctx = default)
+    {
+        var response = await httpClient.GetAsync($"/api/guests{request}", ctx);
+        return await ResultReader.ReadAsync<GuestResponse.Index>(response, ctx);
     }
 }
