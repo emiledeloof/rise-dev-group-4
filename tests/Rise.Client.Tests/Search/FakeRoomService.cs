@@ -22,7 +22,7 @@ public class FakeRoomService : IRoomService
         [
             new RoomDto.Available
             {
-                Id = 1, Name = "Double Room", MaxGuests = 2, PricePerNight = 109m, Nights = 3, TotalPrice = 327m,
+                RoomTypeId = 1, RoomIds = [1], Name = "Double Room", MaxGuests = 2, PricePerNight = 109m, Nights = 3, TotalPrice = 327m,
                 Rates =
                 [
                     new RateDto.Available
@@ -37,7 +37,7 @@ public class FakeRoomService : IRoomService
                     },
                 ],
             },
-            new RoomDto.Available { Id = 2, Name = "Single Room", MaxGuests = 1, PricePerNight = 79m, Nights = 3, TotalPrice = 237m },
+            new RoomDto.Available { RoomTypeId = 2, RoomIds = [2], Name = "Single Room", MaxGuests = 1, PricePerNight = 79m, Nights = 3, TotalPrice = 237m },
         ],
     });
 

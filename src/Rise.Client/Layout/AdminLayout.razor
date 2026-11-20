@@ -19,6 +19,7 @@
                 @* also active on a booking detail, eg /admin/bookings/3, the layout re-renders on every navigation *@
                 <NavLink href="/admin/booking-list" class="@(IsBookingDetail ? "active" : null)">Bookings</NavLink>
                 <NavLink href="/admin/invoice-list">Invoices</NavLink>
+                <NavLink href="/admin/guests">Guests</NavLink>
             }
 
             <button type="button" class="admin-nav-title" aria-expanded="@(IsCollapsed("accommodation") ? "false" : "true")" @onclick='() => Toggle("accommodation")'>

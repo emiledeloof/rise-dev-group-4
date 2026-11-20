@@ -20,4 +20,9 @@ public interface IGuestService
     /// - Validation failure: Result.Invalid (mapped to HTTP 400).
     /// </returns>
     Task<Result<GuestResponse.Create>> CreateAsync(GuestRequest.Create request, CancellationToken ctx = default);
+
+    /// <summary>
+    /// a page of the previous and current guests for the admin, the guests staying now first, then the latest stays
+    /// </summary>
+    Task<Result<GuestResponse.Index>> GetIndexAsync(GuestRequest.Index request, CancellationToken ctx = default);
 }

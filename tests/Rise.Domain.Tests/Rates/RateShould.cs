@@ -149,4 +149,32 @@ public class RateShould
         rate.IncludedServices.ShouldContain(spa);
         rate.IncludedServices.ShouldContain(parking);
     }
+
+    /// <summary>
+    /// ! a rate that ends before it starts can never be booked, only the form refuses it today, not the entity
+    /// </summary>
+    [Fact(Skip = "known gap, Rate accepts an end date before the start date, remove Skip once the entity guards it")]
+    public void RejectAnEndDateBeforeTheStartDate()
+    {
+        var roomType = new RoomType("Single Room", maxGuests: 1);
+
+        Should.Throw<ArgumentException>(() => roomType.AddRate(
+            "Standard",
+            79m,
+            validFrom: new DateOnly(2026, 10, 31),
+            validTo: new DateOnly(2026, 10, 1)));
+    }
+
+    /// <summary>
+    /// ! the 50 pct period cannot start before the 100 pct one, only the form refuses it today, not the entity
+    /// eg 100 pct up to 30 days and 50 pct up to 40 days makes no sense for the guest
+    /// </summary>
+    [Fact(Skip = "known gap, Rate accepts a partial refund period longer than the full one, remove Skip once the entity guards it")]
+    public void RejectAPartialRefundPeriodLongerThanTheFullOne()
+    {
+        var rate = new RoomType("Single Room", maxGuests: 1).AddRate("Standard", 79m);
+        rate.FullRefundDays = 30;
+
+        Should.Throw<ArgumentException>(() => rate.PartialRefundDays = 40);
+    }
 }

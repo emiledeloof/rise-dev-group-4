@@ -1036,4 +1036,71 @@ public class RoomServiceShould
         result.Value.Rooms.Select(r => r.Name).ShouldBe(new[] { SingleRoom });
         result.Value.TotalCount.ShouldBe(1);
     }
+
+    // adds a second room of the double type, room 103, so the type has 2 rooms
+    private static async Task AddSecondDoubleRoomAsync(ApplicationDbContext dbContext)
+    {
+        var doubleType = await dbContext.RoomTypes.SingleAsync(t => t.Name == DoubleRoom);
+        dbContext.Rooms.Add(new Room("103", doubleType));
+        await dbContext.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// two free rooms of the same type give one result, with both rooms in it sorted by number
+    /// </summary>
+    [Fact]
+    public async Task GroupTheFreeRoomsOfATypeInOneResult()
+    {
+        // arrange, the double type gets a second room
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(GroupTheFreeRoomsOfATypeInOneResult));
+        await AddSecondDoubleRoomAsync(dbContext);
+        var roomIds = dbContext.Rooms.Where(r => r.RoomType.Name == DoubleRoom).OrderBy(r => r.RoomNumber).Select(r => r.Id).ToList();
+
+        // act, dates where both double rooms are free
+        var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(Stay(20, 22));
+
+        // assert, one result per type and the double one knows its 2 rooms
+        result.Value.Rooms.Select(r => r.Name).ShouldBe(new[] { DoubleRoom, SingleRoom });
+        var doubleType = result.Value.Rooms.Single(r => r.Name == DoubleRoom);
+        doubleType.RoomIds.ShouldBe(roomIds);
+        doubleType.RoomTypeId.ShouldBe(dbContext.RoomTypes.Single(t => t.Name == DoubleRoom).Id);
+    }
+
+    /// <summary>
+    /// a booked room of the type is left out of its rooms, the type stays in the results with the free one
+    /// </summary>
+    [Fact]
+    public async Task KeepOnlyTheFreeRoomsOfAType()
+    {
+        // arrange, room 102 is booked from the 10th to the 12th, room 103 is free
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(KeepOnlyTheFreeRoomsOfAType));
+        await AddSecondDoubleRoomAsync(dbContext);
+        var room103 = dbContext.Rooms.Single(r => r.RoomNumber == "103").Id;
+
+        // act, the booked nights
+        var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(Stay(10, 12));
+
+        // assert
+        result.Value.Rooms.Single(r => r.Name == DoubleRoom).RoomIds.ShouldBe(new[] { room103 });
+    }
+
+    /// <summary>
+    /// 2 rooms of the same type can host the group together, so no other dates are suggested
+    /// </summary>
+    [Fact]
+    public async Task CountEveryFreeRoomOfATypeToFitTheGroup()
+    {
+        // arrange, the 2 double rooms sleep 4, the single room 1
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(CountEveryFreeRoomOfATypeToFitTheGroup));
+        await AddSecondDoubleRoomAsync(dbContext);
+        var stay = Stay(20, 22);
+        stay.Adults = 4;
+        stay.Rooms = 2;
+
+        // act
+        var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(stay);
+
+        // assert
+        result.Value.AlternativePeriods.ShouldBeEmpty();
+    }
 }

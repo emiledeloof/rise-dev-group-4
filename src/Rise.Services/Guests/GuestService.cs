@@ -68,4 +68,62 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
             GuestId = guest.Id
         });
     }
+
+    /// <summary>
+    /// a page of the guests that are not deleted, the ones staying now first, then the latest arrival, then by name
+    /// the search term looks in the name, email and phone, case is ignored
+    /// </summary>
+    public async Task<Result<GuestResponse.Index>> GetIndexAsync(GuestRequest.Index request, CancellationToken ctx = default)
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var query = dbContext.Guests.AsNoTracking().Where(g => !g.IsDeleted);
+
+        if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+        {
+            // ? postgres compares strings with case, so both sides go to lower case
+            var term = request.SearchTerm.Trim().ToLower();
+            query = query.Where(g => g.Name.ToLower().Contains(term)
+                || g.Email.ToLower().Contains(term)
+                || g.Phone.Contains(term));
+        }
+
+        var totalCount = await query.CountAsync(ctx);
+
+        // ! only the bookings that still have a room, a fully cancelled booking is no stay
+        var rows = query.Select(g => new
+        {
+            g.Id,
+            g.Name,
+            g.Email,
+            g.Phone,
+            Bookings = g.Bookings.Where(b => !b.IsDeleted && b.Rooms.Any(r => !r.IsDeleted && r.CancelledAt == null)),
+        });
+
+        var guests = await rows
+            .Select(g => new GuestDto.Index
+            {
+                Id = g.Id,
+                Name = g.Name,
+                Email = g.Email,
+                Phone = g.Phone,
+                BookingCount = g.Bookings.Count(),
+                LastCheckIn = g.Bookings.Max(b => (DateOnly?)b.CheckIn),
+                LastCheckOut = g.Bookings.OrderByDescending(b => b.CheckIn).Select(b => (DateOnly?)b.CheckOut).FirstOrDefault(),
+                IsStaying = g.Bookings.Any(b => b.CheckIn <= today && b.CheckOut > today),
+            })
+            .OrderByDescending(g => g.IsStaying)
+            // ! postgres puts null first when sorting descending, the guests without a stay go last
+            .ThenByDescending(g => g.LastCheckIn.HasValue)
+            .ThenByDescending(g => g.LastCheckIn)
+            .ThenBy(g => g.Name)
+            .Skip(request.Skip)
+            .Take(request.Take)
+            .ToListAsync(ctx);
+
+        return Result.Success(new GuestResponse.Index
+        {
+            Guests = guests,
+            TotalCount = totalCount,
+        });
+    }
 }
