@@ -6,4 +6,5 @@ resources:
 - pdb.yaml
 - ingress.yaml
 - migrate-job.yaml
+- networkpolicy.yaml
 - maintenance

@@ -1,0 +1,82 @@
+# Deny everything in and out of this namespace; the policies below open what is needed.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+    ports:
+    - { protocol: UDP, port: 53 }
+    - { protocol: TCP, port: 53 }
+---
+# Visitors only arrive through k3s' Traefik (rise-server and the maintenance page).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-from-traefik
+spec:
+  podSelector:
+    matchExpressions:
+    - { key: app, operator: In, values: [rise, rise-maintenance] }
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: traefik
+    ports:
+    - { protocol: TCP, port: 8080 }
+---
+# rise-server and the rise-migrate Job.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: rise-egress
+spec:
+  podSelector:
+    matchExpressions:
+    - { key: app, operator: In, values: [rise, rise-migrate] }
+  policyTypes: [Egress]
+  egress:
+  # PostgreSQL on the db VM (inventory host `db` in the ops repo).
+  - to:
+    - ipBlock: { cidr: 10.11.2.113/32 }
+    ports:
+    - { protocol: TCP, port: 5432 }
+  # Serilog's Loki sink (Loki__Url).
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: monitoring
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: loki
+    ports:
+    - { protocol: TCP, port: 3100 }
+  # Stripe API. NetworkPolicies can't match hostnames, so: any public address on 443.
+  - to:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+        except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
+    ports:
+    - { protocol: TCP, port: 443 }
