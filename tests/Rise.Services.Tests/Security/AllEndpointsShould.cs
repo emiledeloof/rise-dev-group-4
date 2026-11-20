@@ -29,6 +29,7 @@ public class AllEndpointsShould
         typeof(BookingsEndpoints.CreateCheckoutSession),
         typeof(BookingsEndpoints.DetailByCheckoutSession),
         typeof(BookingsEndpoints.GuestDetail),
+        typeof(BookingsEndpoints.GuestCancel),
         typeof(PaymentsEndpoints.StripeWebhook),
         typeof(IdentityEndpoints.Login),
     ];
