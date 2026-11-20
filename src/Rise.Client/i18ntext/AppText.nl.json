@@ -268,7 +268,7 @@
   "Subtotal": "Subtotaal",
   "Discount": "Korting",
   "PromotionCodeInvalid": "Promotiecode is niet geldig.",
-  "PromotionCodeValidationError": "Kon promotiecode niet valideren. Probeer het opnieuw."
+  "PromotionCodeValidationError": "Kon promotiecode niet valideren. Probeer het opnieuw.",
   "OpenMenu": "Menu openen",
   "CloseMenu": "Menu sluiten"
 }
