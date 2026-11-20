@@ -60,8 +60,8 @@ public class AllEndpointsShould
             var definition = Configured(type);
 
             // * the full name in the message tells which file to open when it fails
-            definition.AllowedRoles.ShouldNotBeNull($"{type.FullName} should be admin only");
-            definition.AllowedRoles.Distinct().ShouldBe([AppRoles.Administrator], customMessage: $"{type.FullName} should be admin only");
+            definition.PreBuiltUserPolicies.ShouldNotBeNull($"{type.FullName} should be admin only");
+            definition.PreBuiltUserPolicies.Distinct().ShouldBe([AppPolicies.AdministratorsOnly], customMessage: $"{type.FullName} should be admin only");
             definition.AnonymousVerbs.ShouldBeNull($"{type.FullName} should not allow anonymous calls");
         }
     }

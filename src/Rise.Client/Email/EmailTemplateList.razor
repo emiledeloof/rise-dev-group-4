@@ -1,6 +1,6 @@
 @page "/admin/email-templates"
 @layout AdminLayout
-@attribute [Authorize(Roles = AppRoles.Administrator)]
+@attribute [Authorize(Policy = AppPolicies.AdministratorsOnly)]
 @using Rise.Shared.Email
 @using Rise.Shared.Identity
 
