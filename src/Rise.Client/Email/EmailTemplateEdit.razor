@@ -53,13 +53,13 @@
                     <div class="edit-field">
                         <label for="subject">Email subject</label>
                         <InputText id="subject" class="input" @bind-Value="_model.Subject" />
-                        <ValidationMessage For="@(() => _model.Subject)" />
+                        <ValidationMessage For="@(() => _model.Subject)" class="help is-danger" />
                     </div>
 
                     <div class="edit-field">
                         <label for="body">Email content (HTML)</label>
                         <InputTextArea id="body" class="textarea template-editor" rows="18" @bind-Value="_model.Body" />
-                        <ValidationMessage For="@(() => _model.Body)" />
+                        <ValidationMessage For="@(() => _model.Body)" class="help is-danger" />
                         <span class="field-hint">HTML and inline styles are supported. Placeholders will be replaced automatically before sending.</span>
                     </div>
 
