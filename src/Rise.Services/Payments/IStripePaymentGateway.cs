@@ -28,7 +28,8 @@ public sealed record StripeCheckoutSessionRequest(
     string Currency,
     string SuccessUrl,
     string CancelUrl,
-    string CustomerEmail);
+    string CustomerEmail,
+    string Locale);
 
 /// <summary>
 /// Stripe Checkout Session data needed by the application.

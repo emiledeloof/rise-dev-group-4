@@ -1,3 +1,4 @@
+using Rise.Services.Tests.Fakers;
 using Ardalis.Result;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -39,10 +40,10 @@ public class BookingServiceCancelRoomsShould
         {
             seedContext.GeneralSettings.Add(new GeneralSettings(false, 0m));
 
-            var flexible = new Room("201", "Flexible Room", 2, new RoomType("Standard"));
-            var flexibleRate = flexible.AddRate("Flexible", 100m);
-            var saver = new Room("202", "Saver Room", 1, new RoomType("Standard"));
-            var saverRate = saver.AddRate("Saver", 50m);
+            var flexible = new Room("201", new RoomType("Flexible Room"));
+            var flexibleRate = flexible.RoomType.AddRate("Flexible", 100m);
+            var saver = new Room("202", new RoomType("Saver Room", maxGuests: 1));
+            var saverRate = saver.RoomType.AddRate("Saver", 50m);
             saverRate.CancellationPolicy = CancellationPolicy.NonRefundable;
 
             var guest = new Guest("Jan Janssens", "jan@example.com", "+32 470 12 34 56", new GuestAddress("Koningstraat 12", null, "Belgium"));
@@ -60,15 +61,15 @@ public class BookingServiceCancelRoomsShould
         }
 
         var dbContext = CreateContext(databaseName, interceptor);
-        var rooms = await dbContext.BookingRooms.AsNoTracking().Include(x => x.Room).ToListAsync();
-        var service = new BookingService(dbContext, stripe ?? Substitute.For<IStripePaymentGateway>(), configuration ?? Substitute.For<IConfiguration>());
+        var rooms = await dbContext.BookingRooms.AsNoTracking().Include(x => x.Room).ThenInclude(x => x.RoomType).ToListAsync();
+        var service = new BookingService(dbContext, stripe ?? Substitute.For<IStripePaymentGateway>(), configuration ?? Substitute.For<IConfiguration>(), new FakeLanguageProvider());
 
         return new Seed(
             dbContext,
             service,
             (await dbContext.Bookings.AsNoTracking().SingleAsync()).Id,
-            rooms.Single(x => x.Room.Name == "Flexible Room").Id,
-            rooms.Single(x => x.Room.Name == "Saver Room").Id);
+            rooms.Single(x => x.Room.RoomType.Name == "Flexible Room").Id,
+            rooms.Single(x => x.Room.RoomType.Name == "Saver Room").Id);
     }
 
     private static ApplicationDbContext CreateContext(string databaseName, IInterceptor? interceptor = null)
@@ -92,7 +93,7 @@ public class BookingServiceCancelRoomsShould
     {
         await using var dbContext = CreateContext(databaseName);
         return await dbContext.Bookings.AsNoTracking()
-            .Include(x => x.Rooms).ThenInclude(x => x.Room)
+            .Include(x => x.Rooms).ThenInclude(x => x.Room).ThenInclude(x => x.RoomType)
             .SingleAsync();
     }
 
@@ -211,7 +212,7 @@ public class BookingServiceCancelRoomsShould
         var seed = await SeedAsync(databaseName, daysUntilCheckIn: 10);
         await using var _ = seed.DbContext;
         var booking = await seed.DbContext.Bookings
-            .Include(x => x.Rooms).ThenInclude(x => x.Room)
+            .Include(x => x.Rooms).ThenInclude(x => x.Room).ThenInclude(x => x.RoomType)
             .Include(x => x.Payments)
             .SingleAsync();
         var earlier = booking.CheckIn.AddDays(-40).ToDateTime(new TimeOnly(9, 0), DateTimeKind.Utc);
@@ -463,11 +464,11 @@ public class BookingServiceCancelRoomsShould
         {
             await using var other = CreateContext(databaseName);
             var booking = await other.Bookings
-                .Include(x => x.Rooms).ThenInclude(x => x.Room)
+                .Include(x => x.Rooms).ThenInclude(x => x.Room).ThenInclude(x => x.RoomType)
                 .Include(x => x.Payments)
                 .SingleAsync(cancellationToken);
             booking.CancelRooms(
-                [new RoomCancellation(booking.Rooms.Single(x => x.Room.Name == "Saver Room"), 5m)],
+                [new RoomCancellation(booking.Rooms.Single(x => x.Room.RoomType.Name == "Saver Room"), 5m)],
                 DateTime.UtcNow,
                 "Other admin",
                 adults: 2);
@@ -504,13 +505,13 @@ public class BookingServiceCancelRoomsShould
         await using var _ = seed.DbContext;
         await seed.Service.CancelAsync(Request(seed.BookingId, adults: 2, (seed.SaverId, 0m)));
         var checkIn = (await seed.DbContext.Bookings.AsNoTracking().SingleAsync()).CheckIn;
-        var rooms = await seed.DbContext.Rooms.AsNoTracking().Include(x => x.Rates).ToListAsync();
-        var saver = rooms.Single(x => x.Name == "Saver Room");
-        var flexible = rooms.Single(x => x.Name == "Flexible Room");
+        var rooms = await seed.DbContext.Rooms.AsNoTracking().Include(x => x.RoomType).ThenInclude(x => x.Rates).ToListAsync();
+        var saver = rooms.Single(x => x.RoomType.Name == "Saver Room");
+        var flexible = rooms.Single(x => x.RoomType.Name == "Flexible Room");
 
         // act
-        var cancelledRoom = await seed.Service.CreateAsync(NewBooking(checkIn, saver.Id, saver.Rates.Single().Id));
-        var keptRoom = await seed.Service.CreateAsync(NewBooking(checkIn, flexible.Id, flexible.Rates.Single().Id));
+        var cancelledRoom = await seed.Service.CreateAsync(NewBooking(checkIn, saver.Id, saver.RoomType.Rates.Single().Id));
+        var keptRoom = await seed.Service.CreateAsync(NewBooking(checkIn, flexible.Id, flexible.RoomType.Rates.Single().Id));
 
         // assert
         cancelledRoom.Status.ShouldBe(ResultStatus.Created);

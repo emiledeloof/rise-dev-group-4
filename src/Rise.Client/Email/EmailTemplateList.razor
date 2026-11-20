@@ -1,0 +1,62 @@
+@page "/admin/email-templates"
+@layout AdminLayout
+@attribute [Authorize(Roles = AppRoles.Administrator)]
+@using Rise.Shared.Email
+@using Rise.Shared.Identity
+
+<PageTitle>Email templates</PageTitle>
+
+<div class="page">
+    <div class="template-heading">
+        <h1 class="title">Email templates</h1>
+    </div>
+
+    @if (_loading)
+    {
+        <p><em>Loading...</em></p>
+    }
+    else if (_errorMessage is not null)
+    {
+        <p class="notification is-danger is-light">@_errorMessage</p>
+    }
+    else if (_templates is null || !_templates.Any())
+    {
+        <div class="box template-list">
+            <p class="template-muted">No email templates available.</p>
+        </div>
+    }
+    else
+    {
+        <div class="box template-list">
+            <div class="template-table-scroll">
+                <table class="template-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Name</th>
+                            <th scope="col">Description</th>
+                            <th scope="col">Subject</th>
+                            <th scope="col"><span class="is-sr-only">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var template in _templates)
+                        {
+                            <tr @key="template.Id">
+                                <td class="template-name">@template.Name</td>
+                                <td>@template.Description</td>
+                                <td>@template.Subject</td>
+                                <td class="template-actions">
+                                    <Button Variant="ButtonVariant.Secondary"
+                                            Href="@($"/admin/email-templates/{template.Key}/edit")"
+                                            Class="is-small">
+                                        <i class="fas fa-edit mr-1" aria-hidden="true"></i> Edit
+                                    </Button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>
