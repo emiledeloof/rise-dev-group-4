@@ -17,8 +17,9 @@ namespace Rise.Services.Rooms;
 /// </summary>
 public class RoomService(ApplicationDbContext dbContext, ILanguageProvider languageProvider) : IRoomService
 {
-    // starting point of every query, the rooms that are not deleted, read only
-    private IQueryable<Room> ActiveRooms => dbContext.Rooms.AsNoTracking().Where(r => !r.IsDeleted);
+    // starting point of every query, the rooms that are not deleted and whose type is open for sale, read only
+    // ! every guest page goes through here, so closing a type hides its rooms from the search, the detail and the home page at once
+    private IQueryable<Room> ActiveRooms => dbContext.Rooms.AsNoTracking().Where(r => !r.IsDeleted && r.RoomType.IsActive);
 
     /// <summary>
     /// rooms free for the whole stay, each with all its rates
@@ -35,7 +36,7 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
             .AsNoTracking()
             .SingleAsync(item => item.Id == GeneralSettings.SingletonId, ctx);
 
-        var totalCapacity = await ActiveRooms.SumAsync(r => r.MaxGuests, ctx);
+        var totalCapacity = await ActiveRooms.SumAsync(r => r.RoomType.MaxGuests, ctx);
         var totalRooms = await ActiveRooms.CountAsync(ctx);
 
         // if requested rooms exceeds total estate rooms, return empty rooms
@@ -53,23 +54,27 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
 
         var rows = await ActiveRooms
             .Where(r => !unavailableRoomIds.Contains(r.Id))
-            .OrderBy(r => r.Name)
+            .OrderBy(r => r.RoomType.Name)
+            .ThenBy(r => r.RoomNumber)
             .Select(r => new
             {
                 r.Id,
-                r.Name,
-                r.Description,
-                r.MaxGuests,
+                RoomTypeId = r.RoomType.Id,
+                // ! the guest sees the name of the type, so renaming the type shows everywhere at once
+                r.RoomType.Name,
+                r.RoomType.Description,
+                r.RoomType.MaxGuests,
                 // same order as the detail page
-                PhotoUrl = r.Photos
+                PhotoUrl = r.RoomType.Photos
                     .Where(p => !p.IsDeleted)
-                    .OrderBy(p => p.Id)
+                    .OrderBy(p => p.Position)
                     .Select(p => p.Url)
                     .FirstOrDefault(),
                 // only the rates valid on the stay dates
                 // the rates that fit the stay first, then the ones that need more nights, cheapest first in each group
                 // so the 1st rate is the cheapest one the guest can book
-                Rates = r.Rates
+                // the rates belong to the type, each free room of the type offers them
+                Rates = r.RoomType.Rates
                     .Where(x => !x.IsDeleted
                         && x.IsActive
                         && (x.StartDate == null || x.StartDate <= checkIn)
@@ -117,45 +122,56 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
         }
 
         // a room without a rate valid on the stay dates cant be booked, so it is left out
+        // * one card per room type, the rates and texts belong to the type so all its free rooms share them
         // from price = 1st rate, ie the cheapest bookable for the stay, or the cheapest one when none fits
-        var rooms = rows
+        var roomTypes = rows
             .Where(r => r.Rates.Count > 0)
-            .Select(r => new RoomDto.Available
+            .GroupBy(r => r.RoomTypeId)
+            .Select(group =>
             {
-                Id = r.Id,
-                Name = r.Name,
-                Description = r.Description,
-                MaxGuests = r.MaxGuests,
-                PricePerNight = r.Rates[0].PricePerNight,
-                PhotoUrl = r.PhotoUrl,
-                Nights = nights,
-                TotalPrice = r.Rates[0].TotalPrice,
-                Rates = r.Rates
+                var first = group.First();
+                return new RoomDto.Available
+                {
+                    RoomTypeId = group.Key,
+                    // already sorted by room number by the query
+                    RoomIds = group.Select(r => r.Id).ToList(),
+                    Name = first.Name,
+                    Description = first.Description,
+                    MaxGuests = first.MaxGuests,
+                    PricePerNight = first.Rates[0].PricePerNight,
+                    PhotoUrl = first.PhotoUrl,
+                    Nights = nights,
+                    TotalPrice = first.Rates[0].TotalPrice,
+                    Rates = first.Rates
+                };
             }).ToList();
 
         // suitable rooms means there exists at least one combination of request.Rooms whose capacity >= request.Adults
-        var suitableRooms = rooms.Count >= request.Rooms
-            && HasSuitableCombination(rooms, request.Rooms, request.Adults);
+        // each free room counts, two free rooms of the same type are two rooms
+        var freeRoomCapacities = roomTypes
+            .SelectMany(t => t.RoomIds.Select(_ => t.MaxGuests))
+            .ToList();
+        var suitableRooms = HasSuitableCombination(freeRoomCapacities, request.Rooms, request.Adults);
         var alternativePeriods = !suitableRooms
             ? await FindAlternativeStayPeriodsAsync(request, settings, ctx)
             : [];
 
         return Result.Success(new RoomResponse.Available
         {
-            Rooms = rooms,
+            Rooms = roomTypes,
             TotalCapacity = totalCapacity,
             TotalRooms = totalRooms,
             AlternativePeriods = alternativePeriods
         });
     }
 
-    private static bool HasSuitableCombination(IReadOnlyList<RoomDto.Available> rooms, int targetRooms, int targetAdults)
+    private static bool HasSuitableCombination(IReadOnlyList<int> roomCapacities, int targetRooms, int targetAdults)
     {
-        if (rooms.Count < targetRooms)
+        if (roomCapacities.Count < targetRooms)
             return false;
 
-        return Combinatorics.GetCombinations(rooms, targetRooms)
-            .Any(combo => combo.Sum(r => r.MaxGuests) >= targetAdults);
+        // ? the biggest rooms together are the best combination, no need to try them all
+        return roomCapacities.OrderDescending().Take(targetRooms).Sum() >= targetAdults;
     }
 
     /// <summary>
@@ -194,8 +210,8 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
             .Select(r => new
             {
                 r.Id,
-                r.MaxGuests,
-                Rates = r.Rates
+                r.RoomType.MaxGuests,
+                Rates = r.RoomType.Rates
                     .Where(x => !x.IsDeleted && x.IsActive)
                     .Select(x => new
                     {
@@ -297,18 +313,18 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
                 Detail = new RoomDto.Detail
                 {
                     Id = r.Id,
-                    Name = r.Name,
-                    Description = r.Description,
-                    MaxGuests = r.MaxGuests,
-                    // RoomPhoto has no position yet, the photos are added in display order so the id keeps that order
-                    PhotoUrls = r.Photos
+                    Name = r.RoomType.Name,
+                    Description = r.RoomType.Description,
+                    MaxGuests = r.RoomType.MaxGuests,
+                    // the gallery order chosen by the admin, the first photo is the one of the room card
+                    PhotoUrls = r.RoomType.Photos
                         .Where(p => !p.IsDeleted)
-                        .OrderBy(p => p.Id)
+                        .OrderBy(p => p.Position)
                         .Select(p => p.Url)
                         .ToList(),
-                    SizeInSquareMeters = r.SizeInSquareMeters,
-                    View = r.View,
-                    Policies = r.Policies,
+                    SizeInSquareMeters = r.RoomType.SizeInSquareMeters,
+                    View = r.RoomType.View,
+                    Policies = r.RoomType.Policies,
                 },
                 // the beds and amenities belong to the room type, shared by all its rooms
                 // all languages are read, the one of the guest is picked below with the default language as fallback
@@ -352,7 +368,7 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
     {
         // all the rooms, not only the ones sent back, so the page can link to the others
         var totalCount = await ActiveRooms.CountAsync(ctx);
-        var totalCapacity = await ActiveRooms.SumAsync(r => r.MaxGuests, ctx);
+        var totalCapacity = await ActiveRooms.SumAsync(r => r.RoomType.MaxGuests, ctx);
 
         // the rooms are seeded in display order, so the id keeps that order
         var rooms = await ActiveRooms
@@ -361,19 +377,19 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
             .Select(r => new RoomDto.Summary
             {
                 Id = r.Id,
-                Name = r.Name,
-                Description = r.Description,
-                MaxGuests = r.MaxGuests,
+                Name = r.RoomType.Name,
+                Description = r.RoomType.Description,
+                MaxGuests = r.RoomType.MaxGuests,
                 // "from" price = cheapest rate, the cast to decimal? gives null when the room has no rate instead of 0
-                FromPrice = r.Rates
+                FromPrice = r.RoomType.Rates
                     .Where(x => !x.IsDeleted && x.IsActive)
                     .OrderBy(x => x.PricePerNight)
                     .Select(x => (decimal?)x.PricePerNight)
                     .FirstOrDefault(),
                 // same order as the detail page
-                PhotoUrls = r.Photos
+                PhotoUrls = r.RoomType.Photos
                     .Where(p => !p.IsDeleted)
-                    .OrderBy(p => p.Id)
+                    .OrderBy(p => p.Position)
                     .Select(p => p.Url)
                     .ToList()
             })

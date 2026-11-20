@@ -61,7 +61,7 @@ public partial class Results : LocalizedComponentBase
     // booking the guest is putting together, the continue btn stores the selection in it
     [Inject] public required BookingDraft Draft { get; set; }
 
-    // free rooms from the api, null while the page is still loading
+    // room types with free rooms from the api, one card each, null while the page is still loading
     private IReadOnlyList<RoomDto.Available>? _rooms;
     private IReadOnlyList<RoomResponse.AlternativeStayPeriodDto> _alternativePeriods = [];
     private int? _totalCapacity;
@@ -70,9 +70,12 @@ public partial class Results : LocalizedComponentBase
     // msg shown when the api call fails, null when all is fine
     private string? _errorMessage;
 
-    // rooms the guest picked, key = id of the room, value = id of the chosen rate
-    // one selected rate per room; the room can still offer multiple rates to choose from
-    private readonly Dictionary<int, int> _selection = [];
+    // room types the guest picked, key = id of the room type, value = chosen rate and nb of rooms of that type
+    // one rate per type, all the rooms of the type picked by the guest are booked with it
+    private readonly Dictionary<int, TypeSelection> _selection = [];
+
+    /// <summary>rate and nb of rooms chosen for one room type</summary>
+    private sealed record TypeSelection(int RateId, int Count);
 
     // computed Booking.com style recommendation based on available rooms and search criteria
     private RecommendedCombination? Recommendation =>
@@ -80,9 +83,14 @@ public partial class Results : LocalizedComponentBase
 
     // true when the current selection matches the recommended combination
     private bool IsRecommendationSelected =>
-        Recommendation is not null &&
-        Recommendation.Items.Count == _selection.Count &&
-        Recommendation.Items.All(item => _selection.TryGetValue(item.Room.Id, out var rateId) && rateId == item.Rate.Id);
+        Recommendation is not null && SelectionOf(Recommendation).SequenceEqual(_selection.OrderBy(s => s.Key));
+
+    // the recommendation as a selection, sorted by type id so two selections can be compared
+    private static IEnumerable<KeyValuePair<int, TypeSelection>> SelectionOf(RecommendedCombination recommendation)
+        => recommendation.Items
+            .GroupBy(item => item.Room.RoomTypeId)
+            .OrderBy(group => group.Key)
+            .Select(group => KeyValuePair.Create(group.Key, new TypeSelection(group.First().Rate.Id, group.Count())));
 
     /// <summary>
     /// runs when the page opens and each time the dates in the url change, checks the dates then loads the free rooms
@@ -139,7 +147,7 @@ public partial class Results : LocalizedComponentBase
     }
 
     // puts the rooms of the draft back in the selection, only when the dates are the same
-    // and only the room and rate pairs the api still sends, a room booked meanwhile is dropped
+    // and only the rooms the api still sends as free, a room booked meanwhile is dropped
     // a rate that needs a longer stay is dropped too, eg its min nb of nights was raised meanwhile
     private void RestoreSelectionFromDraft()
     {
@@ -148,9 +156,13 @@ public partial class Results : LocalizedComponentBase
 
         foreach (var picked in Draft.Rooms)
         {
-            var room = _rooms!.FirstOrDefault(r => r.Id == picked.RoomId);
-            if (room is not null && room.Rates.Any(x => x.Id == picked.RateId && MinStayText.IsBookable(x, Stay.Nights)))
-                _selection[picked.RoomId] = picked.RateId;
+            // the draft keeps the physical rooms, the page shows their type
+            var type = _rooms!.FirstOrDefault(t => t.RoomIds.Contains(picked.RoomId));
+            if (type is null || !type.Rates.Any(x => x.Id == picked.RateId && MinStayText.IsBookable(x, Stay.Nights)))
+                continue;
+
+            var count = _selection.TryGetValue(type.RoomTypeId, out var current) ? current.Count + 1 : 1;
+            _selection[type.RoomTypeId] = new TypeSelection(picked.RateId, count);
         }
     }
 
@@ -161,54 +173,69 @@ public partial class Results : LocalizedComponentBase
             return;
 
         _selection.Clear();
-        foreach (var item in Recommendation.Items)
-        {
-            _selection[item.Room.Id] = item.Rate.Id;
-        }
+        foreach (var (roomTypeId, selection) in SelectionOf(Recommendation))
+            _selection[roomTypeId] = selection;
     }
 
     // called by the continue btn of the summary, stores the stay and the picked rooms then goes to the extras
+    // ! the booking needs physical rooms, so each type gives its first free rooms
     private void Continue()
     {
         if (_rooms is null || _selection.Count == 0)
             return;
 
-        var rooms = _selection.Select(s =>
+        var rooms = _selection.SelectMany(s =>
         {
-            var room = _rooms.First(r => r.Id == s.Key);
-            var rate = room.Rates.First(x => x.Id == s.Value);
-            return new DraftRoom(room.Id, room.Name, rate.Id, rate.Name, rate.Description, rate.PricePerNight, rate.TotalPrice, CancellationPolicyText.Of(rate), rate.TotalPriceExclVat,
-                rate.IncludedServices.Select(x => x.Id).ToList());
+            var type = _rooms.First(t => t.RoomTypeId == s.Key);
+            var rate = type.Rates.First(x => x.Id == s.Value.RateId);
+            return type.RoomIds.Take(s.Value.Count).Select(roomId =>
+                new DraftRoom(roomId, type.Name, rate.Id, rate.Name, rate.Description, rate.PricePerNight, rate.TotalPrice, CancellationPolicyText.Of(rate), rate.TotalPriceExclVat,
+                    rate.IncludedServices.Select(x => x.Id).ToList()));
         });
 
         Draft.SetRooms(CheckIn!.Value, CheckOut!.Value, Stay.Adults, rooms);
         Navigation.NavigateTo("/booking/extras");
     }
 
-    // called by a card when the guest picks a rate, adds the room or changes its rate
-    private void SelectRate(int roomId, int rateId)
+    // called by a card when the guest picks a rate, adds one room of the type or changes the rate of its rooms
+    private void SelectRate(int roomTypeId, int rateId)
     {
-        _selection[roomId] = rateId;
+        var count = _selection.TryGetValue(roomTypeId, out var current) ? current.Count : 1;
+        _selection[roomTypeId] = new TypeSelection(rateId, count);
+    }
+
+    // called by the + and - of a card, 0 rooms takes the type out of the selection
+    private void ChangeCount(RoomDto.Available type, int count)
+    {
+        if (!_selection.TryGetValue(type.RoomTypeId, out var current))
+            return;
+
+        if (count <= 0)
+            _selection.Remove(type.RoomTypeId);
+        else
+            // never more rooms than the type has free
+            _selection[type.RoomTypeId] = current with { Count = Math.Min(count, type.RoomIds.Count) };
     }
 
     // called by a card when the guest clicks remove
-    private void RemoveRoom(int roomId)
+    private void RemoveRoomType(int roomTypeId)
     {
-        _selection.Remove(roomId);
+        _selection.Remove(roomTypeId);
     }
 
-    // lines of the summary, built from the selection and the rooms of the api
+    // lines of the summary, one per picked room, built from the selection and the room types of the api
     private IReadOnlyList<SelectedRoom> SelectedRooms => _rooms is null ? [] :
-        _selection.Select(s =>
+        _selection.SelectMany(s =>
         {
-            // the room and the rate behind the 2 ids of the selection
-            var room = _rooms.First(r => r.Id == s.Key);
-            var rate = room.Rates.First(x => x.Id == s.Value);
-            return new SelectedRoom(room.Name, rate.Name, rate.TotalPrice, rate.TotalPriceExclVat);
+            // the type and the rate behind the ids of the selection
+            var type = _rooms.First(t => t.RoomTypeId == s.Key);
+            var rate = type.Rates.First(x => x.Id == s.Value.RateId);
+            return Enumerable.Repeat(new SelectedRoom(type.Name, rate.Name, rate.TotalPrice, rate.TotalPriceExclVat), s.Value.Count);
         }).ToList();
 
-    // url of the detail page of a room, keeps the dates, guests and rooms so its back btn returns to these results
-    private string DetailsUrlOf(int roomId) => $"rooms/{roomId}?checkIn={CheckIn:yyyy-MM-dd}&checkOut={CheckOut:yyyy-MM-dd}&adults={Stay.Adults}&rooms={Stay.Rooms}";
+    // url of the detail page, the first free room of the type shows the same texts as the others
+    // keeps the dates, guests and rooms so its back btn returns to these results
+    private string DetailsUrlOf(RoomDto.Available type) => $"rooms/{type.RoomIds[0]}?checkIn={CheckIn:yyyy-MM-dd}&checkOut={CheckOut:yyyy-MM-dd}&adults={Stay.Adults}&rooms={Stay.Rooms}";
 
     // navigates to the results page with the alternative stay period dates
     private void SelectAlternativePeriod(RoomResponse.AlternativeStayPeriodDto alternative)
@@ -216,8 +243,11 @@ public partial class Results : LocalizedComponentBase
         Navigation.NavigateTo($"/search/results?checkIn={alternative.CheckIn:yyyy-MM-dd}&checkOut={alternative.CheckOut:yyyy-MM-dd}&adults={Stay.Adults}&rooms={Stay.Rooms}");
     }
 
-    // rate chosen for a room, null when the room is not in the selection
+    // rate chosen for a room type, null when the type is not in the selection
     // TryGetValue gives true and the value when the key is there, false otherwise
-    private int? SelectedRateOf(int roomId) => _selection.TryGetValue(roomId, out var rateId) ? rateId : null;
+    private int? SelectedRateOf(int roomTypeId) => _selection.TryGetValue(roomTypeId, out var selection) ? selection.RateId : null;
+
+    // nb of rooms picked for a room type, 0 when the type is not in the selection
+    private int SelectedCountOf(int roomTypeId) => _selection.TryGetValue(roomTypeId, out var selection) ? selection.Count : 0;
 }
 

@@ -1,5 +1,6 @@
 ﻿using System.Net.Http.Json;
 using System.Text.Json;
+using Rise.Client.Common;
 using Rise.Shared.Common;
 using Rise.Shared.Rates;
 
@@ -34,8 +35,8 @@ public sealed class RateService(HttpClient httpClient) : IRateService
         RateRequest.Index request,
         CancellationToken ctx = default)
     {
-        return (await httpClient.GetFromJsonAsync<Result<RateResponse.Index>>(
-            $"/api/rates{request}",
-            cancellationToken: ctx))!;
+        var response = await httpClient.GetAsync($"/api/rates{request}", ctx);
+
+        return await ResultReader.ReadAsync<RateResponse.Index>(response, ctx);
     }
 }

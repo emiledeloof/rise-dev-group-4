@@ -71,6 +71,26 @@ public partial class RoomCard : LocalizedComponentBase
     /// </summary>
     [Parameter] public EventCallback OnRemove { get; set; }
 
+    /// <summary>
+    /// nb of rooms of this type free for the stay, the guest can pick up to this many
+    /// </summary>
+    [Parameter] public int AvailableCount { get; set; } = 1;
+
+    /// <summary>
+    /// nb of rooms of this type in the selection, 0 when the type is not picked
+    /// </summary>
+    [Parameter] public int SelectedCount { get; set; }
+
+    /// <summary>
+    /// called with the new nb of rooms when the guest clicks + or -
+    /// </summary>
+    [Parameter] public EventCallback<int> OnCountChanged { get; set; }
+
+    // eg 2 rooms available, singular when only one is left
+    private string AvailableText => AvailableCount == 1
+        ? Text["OneRoomAvailable"]
+        : string.Format(Text["RoomsAvailable"], AvailableCount);
+
     // rates the stay is long enough for, the others are shown greyed out
     private IEnumerable<RateDto.Available> BookableRates => Rates.Where(r => MinStayText.IsBookable(r, Nights));
 

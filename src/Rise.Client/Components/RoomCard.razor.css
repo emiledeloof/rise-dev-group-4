@@ -203,3 +203,57 @@
     margin-top: auto;
     align-self: flex-start;
 }
+
+/* how many rooms of the type are still free, in the accent colour so it stands out */
+.room-card-available {
+    color: var(--color-primary-dark);
+    font-weight: 600;
+}
+
+/* + and - next to the remove btn once the type is picked */
+.room-card-selected {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+    align-items: center;
+    margin-top: auto;
+}
+
+.room-card-selected ::deep .select-btn {
+    margin-top: 0;
+}
+
+.room-card-count {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+}
+
+/* 44px so it is easy to tap on a phone */
+.room-card-count-btn {
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: transparent;
+    color: var(--color-text);
+    font-size: 1.1rem;
+    cursor: pointer;
+}
+
+.room-card-count-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+}
+
+.room-card-count-btn:focus-visible {
+    outline: 2px solid var(--color-primary-dark);
+    outline-offset: -2px;
+    border-radius: 999px;
+}
+
+.room-card-count-value {
+    min-width: 1.5rem;
+    font-weight: 600;
+    text-align: center;
+}

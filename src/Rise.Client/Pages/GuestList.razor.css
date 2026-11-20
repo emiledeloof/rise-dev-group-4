@@ -1,0 +1,120 @@
+/* guest list, same card style as the booking list */
+
+.guest-search {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-md);
+}
+
+.guest-search-field {
+    display: flex;
+    flex: 1 1 16rem;
+    flex-direction: column;
+    gap: 0.35rem;
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+}
+
+.guest-search-field input {
+    width: 100%;
+    height: 2.5rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.4rem;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 1rem;
+}
+
+.guest-search-field input:focus-visible {
+    outline: 2px solid var(--color-primary-dark);
+    outline-offset: 1px;
+}
+
+.guest-list {
+    background-color: var(--color-surface);
+    padding: var(--space-md) var(--space-lg);
+}
+
+.guest-list-title {
+    font-family: var(--font-body);
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: var(--space-sm);
+}
+
+.guest-list > ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+/* one guest per row, name, contact and stays under each other */
+.guest-row {
+    padding: var(--space-sm) 0;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.guest-row:last-child {
+    border-bottom: none;
+}
+
+.guest-info {
+    min-width: 0;
+}
+
+.guest-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs);
+    color: var(--color-text);
+    font-weight: 600;
+}
+
+.guest-muted {
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+}
+
+/* a long email breaks instead of making the page scroll sideways */
+.guest-contact {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-xs);
+    overflow-wrap: anywhere;
+}
+
+.guest-contact a {
+    color: inherit;
+}
+
+.guest-contact a:hover {
+    color: var(--color-primary-dark);
+}
+
+.guest-stays {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-xs);
+}
+
+.guest-booking-count {
+    color: var(--color-text);
+    font-weight: 600;
+}
+
+.guest-count,
+.guest-empty {
+    text-align: center;
+    margin-top: var(--space-sm);
+}
+
+@media (max-width: 599px) {
+    .guest-list {
+        padding: var(--space-md);
+    }
+}
