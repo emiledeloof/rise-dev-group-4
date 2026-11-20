@@ -920,7 +920,6 @@ public sealed class BookingService(
                 b.CheckIn,
                 b.CheckOut,
                 GuestName = b.Guest.Name,
-                GuestEmail = b.Guest.Email,
                 Rooms = b.Rooms
                     .Where(r => !r.IsDeleted)
                     .Select(r => new
@@ -952,7 +951,6 @@ public sealed class BookingService(
                 CheckIn = x.CheckIn,
                 CheckOut = x.CheckOut,
                 GuestName = x.GuestName,
-                GuestEmail = x.GuestEmail,
                 TotalAmount = shownRooms.Sum(r => PriceCalculator.Total(r.PricePerNight, nights)),
                 RoomNumbers = shownRooms.Select(r => r.RoomNumber).ToList(),
                 Status = BookingStatusRule.For(isCancelled, x.IsBillSettled, x.HasSettledPayment),

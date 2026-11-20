@@ -32,7 +32,6 @@ public static class BookingDto
         public required DateOnly CheckIn { get; set; }
         public required DateOnly CheckOut { get; set; }
         public required string GuestName { get; set; }
-        public required string GuestEmail { get; set; }
         public required decimal TotalAmount { get; set; }
         /// <summary>
         /// Room numbers of the rooms still booked, or of all rooms when the whole booking is cancelled, e.g. ["101", "102"].

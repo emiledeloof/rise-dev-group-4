@@ -64,7 +64,6 @@ public class FakeBookingService : IBookingService
             Id = i,
             BookingNumber = $"20261001-SVM-00000{i}",
             GuestName = $"Guest {i}",
-            GuestEmail = $"guest{i}@example.com",
             CheckIn = new DateOnly(2026, 10, i + 1),
             CheckOut = new DateOnly(2026, 10, i + 3),
             TotalAmount = i * 100m,
