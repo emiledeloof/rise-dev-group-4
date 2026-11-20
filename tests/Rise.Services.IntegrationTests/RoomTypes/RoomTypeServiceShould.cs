@@ -468,4 +468,58 @@ public class RoomTypeServiceShould(PostgresFixture database) : IAsyncLifetime
 
         result.IsSuccess.ShouldBeTrue();
     }
+
+    [Fact]
+    public async Task CloseARoomTypeForSaleAndOpenItAgain()
+    {
+        var roomType = new RoomType("Deluxe Room");
+        await ArrangeAsync(roomType);
+
+        await using (var dbContext = database.CreateDbContext())
+        {
+            (await new RoomTypeService(dbContext).DeactivateAsync(roomType.Id)).IsSuccess.ShouldBeTrue();
+        }
+
+        await using (var assertContext = database.CreateDbContext())
+        {
+            (await assertContext.RoomTypes.SingleAsync()).IsActive.ShouldBeFalse();
+        }
+
+        await using (var dbContext = database.CreateDbContext())
+        {
+            (await new RoomTypeService(dbContext).ActivateAsync(roomType.Id)).IsSuccess.ShouldBeTrue();
+        }
+
+        await using var finalContext = database.CreateDbContext();
+        (await finalContext.RoomTypes.SingleAsync()).IsActive.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ListAClosedRoomTypeAsInactive()
+    {
+        var deluxe = new RoomType("Deluxe Room");
+        deluxe.Deactivate();
+        var standard = new RoomType("Standard Room");
+        await ArrangeAsync(deluxe, standard);
+
+        await using var dbContext = database.CreateDbContext();
+        var result = await new RoomTypeService(dbContext).GetIndexAsync();
+
+        // the admin still sees the closed type, only the guests do not
+        result.Value.RoomTypes.Single(t => t.Name == "Deluxe Room").IsActive.ShouldBeFalse();
+        result.Value.RoomTypes.Single(t => t.Name == "Standard Room").IsActive.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReturnNotFoundWhenChangingTheSaleOfAnUnknownRoomType(bool isActive)
+    {
+        await using var dbContext = database.CreateDbContext();
+        var service = new RoomTypeService(dbContext);
+
+        var result = isActive ? await service.ActivateAsync(999) : await service.DeactivateAsync(999);
+
+        result.Status.ShouldBe(ResultStatus.NotFound);
+    }
 }

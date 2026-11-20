@@ -58,6 +58,27 @@
     border-bottom: 0;
 }
 
+/* a type closed for sale stays in the list, faded so the admin sees it at a glance */
+.room-type-table tr.is-inactive .room-type-name,
+.room-type-table tr.is-inactive .room-type-description {
+    opacity: 0.6;
+}
+
+.room-type-status {
+    white-space: nowrap;
+}
+
+.room-type-status-label {
+    margin-left: var(--space-xs);
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+}
+
+/* the switch itself is the global .rate-switch of theme.css, only lined up with the label here */
+.room-type-status .rate-switch {
+    vertical-align: middle;
+}
+
 .room-type-name {
     font-weight: 600;
     white-space: nowrap;

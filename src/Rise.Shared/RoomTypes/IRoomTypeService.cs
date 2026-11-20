@@ -26,6 +26,16 @@ public interface IRoomTypeService
     Task<Result> EditAsync(RoomTypeRequest.Edit request, CancellationToken ctx = default);
 
     /// <summary>
+    /// opens a room type for sale, its rooms come back in the search of the guests
+    /// </summary>
+    Task<Result> ActivateAsync(int roomTypeId, CancellationToken ctx = default);
+
+    /// <summary>
+    /// closes a room type for sale, its rooms are hidden from the guests, the existing bookings are kept
+    /// </summary>
+    Task<Result> DeactivateAsync(int roomTypeId, CancellationToken ctx = default);
+
+    /// <summary>
     /// deletes a room type, conflict when a room still uses it
     /// </summary>
     Task<Result> DeleteAsync(int roomTypeId, CancellationToken ctx = default);
