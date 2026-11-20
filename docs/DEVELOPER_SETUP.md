@@ -2,6 +2,8 @@
 
 > Portfolio question 13: *Explain your developer setup. How do you spin up the database (for dev/testing), what is the difference compared to the production environment? Explain the configuration files.*
 
+> Code links point to a fixed commit (permalinks), so the highlighted lines stay correct even when the files change later.
+
 ## In short
 
 - The app runs **natively** with `dotnet watch`. Only the database runs in **Docker**.
@@ -36,16 +38,16 @@ docker compose --profile tools up -d   # optional: + pgAdmin on http://localhost
 cd src/Rise.Server && dotnet watch --non-interactive
 ```
 
-How [`docker-compose.yml`](../docker-compose.yml) is set up:
-- It uses **`postgres:17-alpine`**, the same engine and version as production and the integration tests. Behaviour that only exists in Postgres shows up locally: case-sensitive string comparisons, and `timestamp with time zone` accepting only UTC.
-- It runs on **port 5433** instead of 5432, so it doesn't clash with a Postgres already installed on the laptop.
-- `POSTGRES_PASSWORD` uses the `:?` syntax, so **compose refuses to start without a password**. No default password can end up in git by accident.
-- A **healthcheck** (`pg_isready`) runs, and pgAdmin waits for it.
-- **pgAdmin** sits behind a compose *profile* (`tools`), so it only starts when you ask for it. The server is pre-registered via [`docker/pgadmin/servers.json`](../docker/pgadmin/servers.json), and a small entrypoint writes the password into a `pgpass` file, so you never have to type it.
-- Data lives in the named volume `rise-db-data`. `docker compose down -v` deletes it. That is needed after changing the password, because Postgres only applies it when the volume is first created.
+How [`docker-compose.yml`](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/docker-compose.yml) is set up:
+- It uses **`postgres:17-alpine`** ([db service](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/docker-compose.yml#L7-L23)), the same engine and version as production and the integration tests. Behaviour that only exists in Postgres shows up locally: case-sensitive string comparisons, and `timestamp with time zone` accepting only UTC.
+- It runs on **port 5433** instead of 5432 ([ports](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/docker-compose.yml#L15-L16)), so it doesn't clash with a Postgres already installed on the laptop.
+- `POSTGRES_PASSWORD` uses the `:?` syntax ([line](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/docker-compose.yml#L14)), so **compose refuses to start without a password**. No default password can end up in git by accident.
+- A **[healthcheck](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/docker-compose.yml#L19-L23)** (`pg_isready`) runs, and pgAdmin [waits for it](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/docker-compose.yml#L51-L53).
+- **pgAdmin** sits behind a compose [*profile*](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/docker-compose.yml#L28) (`tools`), so it only starts when you ask for it. The server is pre-registered via [`docker/pgadmin/servers.json`](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/docker/pgadmin/servers.json) ([mount](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/docker-compose.yml#L48)), and a small [entrypoint](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/docker-compose.yml#L38-L44) writes the password into a `pgpass` file, so you never have to type it.
+- Data lives in the named volume [`rise-db-data`](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/docker-compose.yml#L55-L56). `docker compose down -v` deletes it. That is needed after changing the password, because Postgres only applies it when the volume is first created.
 
 ### What happens when the server starts in Development
-See [`src/Rise.Server/Program.cs`](../src/Rise.Server/Program.cs):
+See [`src/Rise.Server/Program.cs`, lines 96–107](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/src/Rise.Server/Program.cs#L96-L107) (shortened):
 
 ```csharp
 if (app.Environment.IsDevelopment())
@@ -58,11 +60,11 @@ if (app.Environment.IsDevelopment())
 
 Every developer and every run starts from the **same known state**. A broken migration fails immediately on startup. You never have to think about leftover test data.
 
-[`DbSeeder`](../src/Rise.Persistence/DbSeeder.cs) is split into two parts:
-- **Static data** (all environments): the Administrator role, the admin user, the 3 real rooms with room types, rates, photos, bed configurations and amenities in 6 languages, and the extra services.
-- **Demo data** (Development only): 3 guests and 7 bookings that cover the interesting cases: paid, open, deposit plus remainder, bill lines with a cash payment, fully cancelled and refunded, and partly cancelled with the refund still pending.
+[`DbSeeder.SeedAsync`](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/src/Rise.Persistence/DbSeeder.cs#L20-L39) is split into two parts:
+- **Static data** (all environments): the [Administrator role](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/src/Rise.Persistence/DbSeeder.cs#L41-L47), the [admin user](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/src/Rise.Persistence/DbSeeder.cs#L49-L80), the [3 real rooms](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/src/Rise.Persistence/DbSeeder.cs#L82-L159) with room types, rates, photos, bed configurations and amenities in 6 languages, and the [extra services](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/src/Rise.Persistence/DbSeeder.cs#L270).
+- **Demo data** (Development only): [3 guests](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/src/Rise.Persistence/DbSeeder.cs#L176-L190) and [7 bookings](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/src/Rise.Persistence/DbSeeder.cs#L192-L268) that cover the interesting cases: paid, open, deposit plus remainder, bill lines with a cash payment, fully cancelled and refunded, and partly cancelled with the refund still pending.
 
-Every step checks whether its table is already filled, so running the seeder again on an existing database is safe.
+Every step [checks whether its table is already filled](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/src/Rise.Persistence/DbSeeder.cs#L84-L85), so running the seeder again on an existing database is safe.
 
 ## 3. Databases for testing
 
@@ -73,7 +75,7 @@ Every step checks whether its table is already filled, so running the seeder aga
 | `Rise.Services.IntegrationTests` | **Real PostgreSQL via Testcontainers** | Catches what InMemory can't: real SQL, constraints, case-sensitivity, UTC timestamps, migrations |
 | `Rise.Client.Tests` | none (bUnit + fake services) | UI components only |
 
-[`PostgresFixture`](../tests/Rise.Services.IntegrationTests/Infrastructure/PostgresFixture.cs) starts **one** `postgres:17-alpine` container for the whole test run. It applies the **real migrations**, not `EnsureCreated`, so a broken migration also breaks the tests. Between tests, **Respawn** empties all tables except `__EFMigrationsHistory`. That is much faster than creating a new database per test. The only requirement is that Docker runs. CI runs all four projects with `dotnet test` and also checks `dotnet format` and the build with strict code analysis ([`.github/workflows/ci.yaml`](../.github/workflows/ci.yaml)).
+[`PostgresFixture`](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/tests/Rise.Services.IntegrationTests/Infrastructure/PostgresFixture.cs) starts [**one** `postgres:17-alpine` container](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/tests/Rise.Services.IntegrationTests/Infrastructure/PostgresFixture.cs#L13) for the whole test run. It [applies the **real migrations**](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/tests/Rise.Services.IntegrationTests/Infrastructure/PostgresFixture.cs#L18-L37), not `EnsureCreated`, so a broken migration also breaks the tests. Between tests, [**Respawn**](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/tests/Rise.Services.IntegrationTests/Infrastructure/PostgresFixture.cs#L49-L54) empties all tables except `__EFMigrationsHistory`. That is much faster than creating a new database per test. The only requirement is that Docker runs. CI runs all four projects with [`dotnet test`](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/.github/workflows/ci.yaml#L78-L85) and also checks [`dotnet format`](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/.github/workflows/ci.yaml#L67-L70) and the build with strict code analysis ([`.github/workflows/ci.yaml`](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/.github/workflows/ci.yaml)).
 
 ## 4. Local test deployment (production-like on the laptop)
 
@@ -82,20 +84,20 @@ docker compose -f docker-compose.local.yml up -d --build    # http://localhost:8
 docker compose -f docker-compose.local.yml down -v          # stop and wipe its database
 ```
 
-This builds the **real production image** from the [`Dockerfile`](../Dockerfile) and starts it with its **own** Postgres container. It runs next to the dev database without touching it. Use it to check things that only differ in production before pushing: `Production` environment, plain HTTP behind a proxy (`UseHttpsRedirection=false`), migrations without wiping data, and the non-root container user. Details: [`docs/DEPLOYMENT.md`](DEPLOYMENT.md).
+This [builds the **real production image**](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/docker-compose.local.yml#L27-L29) from the [`Dockerfile`](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/Dockerfile) and starts it with its **own** Postgres container. It runs next to the dev database without touching it. Use it to check things that only differ in production before pushing: `Production` environment, [plain HTTP behind a proxy](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/src/Rise.Server/Program.cs#L118-L128) (`UseHttpsRedirection=false`), [migrations without wiping data](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/src/Rise.Server/Program.cs#L108-L116), and the non-root container user. Details: [`docs/DEPLOYMENT.md`](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/docs/DEPLOYMENT.md).
 
 ## 5. Differences compared to production
 
 | Topic | Development | Production |
 |---|---|---|
-| Database lifetime | Deleted on every start | Persistent; backed up before each release (`uat.yaml`) |
-| Who migrates | The app itself on startup | A dedicated Kubernetes Job (`.config/base/migrate-job.yaml`) before the new pods start. Three replicas never run the same migration at once |
+| Database lifetime | Deleted on every start | Persistent; backed up before each release ([`uat.yaml`](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/.github/workflows/uat.yaml#L76-L92)) |
+| Who migrates | The app itself on startup | A dedicated Kubernetes Job ([`migrate-job.yaml`](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/.config/base/migrate-job.yaml#L25-L30), handled in [`Program.cs`](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/src/Rise.Server/Program.cs#L84-L93)) before the new pods start. Three replicas never run the same migration at once |
 | Seed | Static + demo data | Static data only, opt-in with `Database__Seed`, so the customer can start right away without fake bookings |
-| Secrets | `.env` + User Secrets on the developer's machine | Kubernetes Secret `rise-secrets`, injected as environment variables (`envFrom`) |
-| HTTPS | Kestrel with the dev certificate on :5001 | TLS terminated at the Traefik ingress. The container listens on HTTP :8080 and reads `X-Forwarded-*` |
-| Logging | Console at `Information` + `Logs/` files | Console at `Warning`, a per-pod log volume, optionally Grafana Loki (`Loki__Url`) |
+| Secrets | `.env` + User Secrets on the developer's machine | Kubernetes Secret `rise-secrets`, injected as environment variables ([`envFrom`](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/.config/base/deployment.yaml#L40-L46)) |
+| HTTPS | Kestrel with the dev certificate on :5001 | TLS terminated at the Traefik ingress. The container [listens on HTTP :8080](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/Dockerfile#L25-L27) and [reads `X-Forwarded-*`](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/src/Rise.Server/Program.cs#L118-L125) |
+| Logging | Console at `Information` + `Logs/` files | Console at `Warning`, a per-pod log volume, optionally Grafana Loki ([`Loki__Url`](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/src/Rise.Server/Program.cs#L34-L41)) |
 | Stripe | Test keys from User Secrets + `stripe listen` | Keys from the secret, real webhook endpoint |
-| Deployment | — | Push to `main` → `staging.yaml` builds the image → Argo CD syncs `overlays/staging`. Tag `vX.Y.Z` → `uat.yaml` → `release` branch → `overlays/production` |
+| Deployment | — | Push to `main` → [`staging.yaml`](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/.github/workflows/staging.yaml#L97-L100) builds the image → Argo CD syncs `overlays/staging`. Tag `vX.Y.Z` → `uat.yaml` → `release` branch → `overlays/production` |
 
 What stays **the same** everywhere: the code, the Postgres engine (17), the migrations, and the configuration *keys*. Only the values differ per environment.
 
@@ -111,33 +113,43 @@ An environment variable uses `__` as the section separator, so `Database__Seed=t
 
 | File | Committed | Purpose |
 |---|---|---|
-| [`src/Rise.Server/appsettings.json`](../src/Rise.Server/appsettings.json) | yes | Base config for all environments: an **empty** `DatabaseConnection` placeholder, `Database:MigrateOnStartup` / `Database:Seed` (both `false`), Serilog sinks and levels, Stripe currency and redirect URLs, `Loki:Url` |
-| [`src/Rise.Server/appsettings.Development.json`](../src/Rise.Server/appsettings.Development.json) | yes | Only the differences for Development, e.g. more verbose console logging |
-| [`src/Rise.Server/Properties/launchSettings.json`](../src/Rise.Server/Properties/launchSettings.json) | yes | `dotnet run` / `watch` profile: URL `https://localhost:5001` and `ASPNETCORE_ENVIRONMENT=Development` |
-| User Secrets (`%APPDATA%\Microsoft\UserSecrets\<UserSecretsId>\secrets.json`) | **no**, outside the repo | Developer's connection string and Stripe test keys. Bound to the project via `UserSecretsId` in `Rise.Server.csproj` |
-| [`.env.example`](../.env.example) → `.env` | example yes, `.env` **no** | Values for the compose files: Postgres DB, user, password and port, and for the Docker deployments `APP_PORT`, `APP_SEED`, Stripe keys |
-| [`docker-compose.yml`](../docker-compose.yml) | yes | Dev infrastructure: Postgres + optional pgAdmin |
-| [`docker-compose.local.yml`](../docker-compose.local.yml) | yes | Production image + own DB on the laptop, sets the `Database__*` / `Stripe__*` environment variables |
-| [`docker-compose.prod.yml`](../docker-compose.prod.yml) | yes | Preparation for a Docker-only server deployment. Every Stripe value is *required* (`:?`), seeding is off by default |
-| [`Dockerfile`](../Dockerfile) | yes | Multi-stage build (SDK → slim ASP.NET runtime). It restores first for layer caching, then sets `Production`, port 8080, `UseHttpsRedirection=false` and a non-root user |
-| [`.config/base`](../.config/base) + [`.config/overlays/{staging,production}`](../.config/overlays) | yes | Kubernetes manifests (Kustomize). The base sets `Database__MigrateOnStartup=false` in the pods and `Database__MigrateOnly=true` in the Job. The overlays set the namespace, the image tag and the ingress host. Secrets come from `rise-secrets`, which is not in git |
+| [`src/Rise.Server/appsettings.json`](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/src/Rise.Server/appsettings.json#L1-L13) | yes | Base config for all environments: an **empty** `DatabaseConnection` placeholder, `Database:MigrateOnStartup` / `Database:Seed` (both `false`), Serilog sinks and levels, Stripe currency and redirect URLs, `Loki:Url` |
+| [`src/Rise.Server/appsettings.Development.json`](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/src/Rise.Server/appsettings.Development.json) | yes | Only the differences for Development, e.g. more verbose console logging |
+| [`src/Rise.Server/Properties/launchSettings.json`](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/src/Rise.Server/Properties/launchSettings.json#L4-L12) | yes | `dotnet run` / `watch` profile: URL `https://localhost:5001` and `ASPNETCORE_ENVIRONMENT=Development` |
+| User Secrets (`%APPDATA%\Microsoft\UserSecrets\<UserSecretsId>\secrets.json`) | **no**, outside the repo | Developer's connection string and Stripe test keys. Bound to the project via [`UserSecretsId` in `Rise.Server.csproj`](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/src/Rise.Server/Rise.Server.csproj#L7) |
+| [`.env.example`](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/.env.example) → `.env` | example yes, `.env` **no** | Values for the compose files: Postgres DB, user, password and port, and for the Docker deployments `APP_PORT`, `APP_SEED`, Stripe keys |
+| [`docker-compose.yml`](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/docker-compose.yml) | yes | Dev infrastructure: Postgres + optional pgAdmin |
+| [`docker-compose.local.yml`](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/docker-compose.local.yml) | yes | Production image + own DB on the laptop, [sets the `Database__*` / `Stripe__*` environment variables](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/docker-compose.local.yml#L36-L44) |
+| [`docker-compose.prod.yml`](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/docker-compose.prod.yml) | yes | Preparation for a Docker-only server deployment. Every Stripe value is [*required* (`:?`)](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/docker-compose.prod.yml#L17-L25), seeding is off by default |
+| [`Dockerfile`](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/Dockerfile) | yes | Multi-stage build ([SDK](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/Dockerfile#L4-L18) → [slim ASP.NET runtime](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/Dockerfile#L20-L35)). It [restores first for layer caching](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/Dockerfile#L7-L14), then [sets `Production`, port 8080, `UseHttpsRedirection=false`](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/Dockerfile#L25-L28) and a [non-root user](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/Dockerfile#L33) |
+| [`.config/base`](https://github.com/emiledeloof/rise-dev-group-4/tree/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/.config/base) + [`.config/overlays/{staging,production}`](https://github.com/emiledeloof/rise-dev-group-4/tree/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/.config/overlays) | yes | Kubernetes manifests (Kustomize). The base sets [`Database__MigrateOnStartup=false` in the pods](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/.config/base/deployment.yaml#L44-L46) and [`Database__MigrateOnly=true` in the Job](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/.config/base/migrate-job.yaml#L29-L30). The overlays set the namespace, the image tag and the ingress host. Secrets come from `rise-secrets`, which is not in git |
 
 The most important flags in the code:
 
 | Key | Effect |
 |---|---|
-| `ConnectionStrings:DatabaseConnection` | PostgreSQL connection (`UseNpgsql` in `Program.cs`) |
-| `Database:MigrateOnStartup` | Outside Development: migrate on startup without deleting data |
-| `Database:MigrateOnly` | Migrate (and optionally seed), then **exit**. Used by the Kubernetes Job |
-| `Database:Seed` | Outside Development: run the static part of `DbSeeder` |
-| `UseHttpsRedirection` | `false` behind the reverse proxy |
+| `ConnectionStrings:DatabaseConnection` | PostgreSQL connection ([`UseNpgsql` in `Program.cs`](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/src/Rise.Server/Program.cs#L50-L57)) |
+| `Database:MigrateOnStartup` | Outside Development: [migrate on startup without deleting data](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/src/Rise.Server/Program.cs#L108-L116) |
+| `Database:MigrateOnly` | [Migrate (and optionally seed), then **exit**](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/src/Rise.Server/Program.cs#L84-L93). Used by the Kubernetes Job |
+| `Database:Seed` | Outside Development: run the [static part of `DbSeeder`](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/src/Rise.Server/Program.cs#L113-L115) |
+| `UseHttpsRedirection` | [`false` behind the reverse proxy](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/src/Rise.Server/Program.cs#L126-L128) |
 | `Stripe:*`, `Loki:Url` | External services |
 
-## 7. Links to the code
+## 7. Important code blocks
 
-- Dev database: [`docker-compose.yml`](https://github.com/emiledeloof/rise-dev-group-4/blob/main/docker-compose.yml) and [`.env.example`](https://github.com/emiledeloof/rise-dev-group-4/blob/main/.env.example)
-- Startup logic (Development vs. MigrateOnStartup vs. MigrateOnly): [`src/Rise.Server/Program.cs`](https://github.com/emiledeloof/rise-dev-group-4/blob/main/src/Rise.Server/Program.cs)
-- Seeder split into static and demo data: commit [`bd39747`](https://github.com/emiledeloof/rise-dev-group-4/commit/bd39747) on branch `feat/RI2627G12-779-seeddata-optimization`
-- Integration tests on real Postgres: [`PostgresFixture.cs`](https://github.com/emiledeloof/rise-dev-group-4/blob/main/tests/Rise.Services.IntegrationTests/Infrastructure/PostgresFixture.cs)
-- Production image: [`Dockerfile`](https://github.com/emiledeloof/rise-dev-group-4/blob/main/Dockerfile)
-- Kubernetes migrate Job: [`.config/base/migrate-job.yaml`](https://github.com/emiledeloof/rise-dev-group-4/blob/main/.config/base/migrate-job.yaml)
+| What | Link |
+|---|---|
+| Dev database + pgAdmin | [`docker-compose.yml` L6–53](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/docker-compose.yml#L6-L53) |
+| Template for local secrets | [`.env.example`](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/.env.example) |
+| Connection string check and `UseNpgsql` | [`Program.cs` L50–57](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/src/Rise.Server/Program.cs#L50-L57) |
+| Kubernetes migrate-only mode | [`Program.cs` L84–93](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/src/Rise.Server/Program.cs#L84-L93) |
+| Development startup: delete, migrate, seed | [`Program.cs` L96–107](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/src/Rise.Server/Program.cs#L96-L107) |
+| Docker startup: migrate without wiping | [`Program.cs` L108–116](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/src/Rise.Server/Program.cs#L108-L116) |
+| Reverse proxy: forwarded headers, HTTPS redirect | [`Program.cs` L118–128](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/src/Rise.Server/Program.cs#L118-L128) |
+| Seed split into static and demo data | [`DbSeeder.cs` L20–39](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/src/Rise.Persistence/DbSeeder.cs#L20-L39), commit [`bd39747`](https://github.com/emiledeloof/rise-dev-group-4/commit/bd39747) |
+| Integration tests on real Postgres | [`PostgresFixture.cs` L13–54](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/tests/Rise.Services.IntegrationTests/Infrastructure/PostgresFixture.cs#L13-L54) |
+| Production image | [`Dockerfile` L4–35](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/Dockerfile#L4-L35) |
+| Local test deployment environment | [`docker-compose.local.yml` L36–44](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/docker-compose.local.yml#L36-L44) |
+| Kubernetes pods: secret, no migrations | [`deployment.yaml` L40–46](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/.config/base/deployment.yaml#L40-L46) |
+| Kubernetes migrate Job | [`migrate-job.yaml` L25–30](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/.config/base/migrate-job.yaml#L25-L30) |
+| CI: format check and tests | [`ci.yaml` L67–85](https://github.com/emiledeloof/rise-dev-group-4/blob/2d42504a31ccbaab9fd3c7dd04108e8a0feda5f6/.github/workflows/ci.yaml#L67-L85) |
