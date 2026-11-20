@@ -267,5 +267,7 @@
   "FindBooking": "Trouver la réservation",
   "BookingNotFound": "Nous n'avons pas trouvé votre réservation avec ces informations. Vérifiez-les et réessayez.",
   "BookingLoadError": "Désolé, nous n'avons pas pu charger votre réservation. Veuillez réessayer plus tard.",
-  "Cancelled": "Annulée"
+  "Cancelled": "Annulée",
+  "OpenMenu": "Ouvrir le menu",
+  "CloseMenu": "Fermer le menu"
 }
