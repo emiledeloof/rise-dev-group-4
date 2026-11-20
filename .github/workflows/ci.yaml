@@ -9,14 +9,14 @@ on:
 jobs:
   # `ci` is a required check, so the workflow must always run; a skipped job counts as passed.
   changes:
-    runs-on: ubuntu-latest
+    runs-on: rise-build
     permissions:
       contents: read
       pull-requests: read
     outputs:
       code: ${{ steps.filter.outputs.code }}
     steps:
-    - uses: dorny/paths-filter@v3
+    - uses: dorny/paths-filter@v4
       id: filter
       with:
         filters: |
