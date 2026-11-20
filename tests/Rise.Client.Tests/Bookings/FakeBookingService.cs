@@ -107,6 +107,22 @@ public class FakeBookingService : IBookingService
         return Task.FromResult(GuestDetailAnswer);
     }
 
+    /// <summary>
+    /// what GuestCancelAsync sends back, the booking after the cancellation when set
+    /// </summary>
+    public Result<BookingDto.GuestDetail> GuestCancelAnswer { get; set; } = Result.Error("not set in this test");
+
+    /// <summary>
+    /// every cancellation the page sent
+    /// </summary>
+    public List<BookingRequest.GuestCancel> GuestCancelRequests { get; } = [];
+
+    public Task<Result<BookingDto.GuestDetail>> GuestCancelAsync(BookingRequest.GuestCancel request, CancellationToken ctx = default)
+    {
+        GuestCancelRequests.Add(request);
+        return Task.FromResult(GuestCancelAnswer);
+    }
+
     public Task<Result<BookingDto.Detail>> GetDetailByCheckoutSessionAsync(string checkoutSessionId, CancellationToken ctx = default)
     {
         DetailRequests++;

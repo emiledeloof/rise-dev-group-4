@@ -1,0 +1,259 @@
+using Rise.Services.Tests.Fakers;
+using Ardalis.Result;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using NSubstitute;
+using Rise.Domain.Bookings;
+using Rise.Domain.Guests;
+using Rise.Domain.Rooms;
+using Rise.Domain.Settings;
+using Rise.Persistence;
+using Rise.Services.Bookings;
+using Rise.Services.Payments;
+using Rise.Shared.Bookings;
+using Rise.Shared.Common;
+
+namespace Rise.Services.Tests.Bookings;
+
+/// <summary>
+/// tests for a guest cancelling rooms from the booking page with <see cref="BookingService.GuestCancelAsync"/>
+/// same booking as BookingServiceCancelRoomsShould, for 3 guests and 2 nights, starting in the given nb of days from today in estate time:
+/// the flexible room (fits 2, total 200, 100 pct from 30 days, 50 pct from 7 days)
+/// the saver room (fits 1, total 100, non-refundable)
+/// </summary>
+public class BookingServiceGuestCancelShould
+{
+    private const string Email = "jan@example.com";
+
+    private sealed record Seed(ApplicationDbContext DbContext, BookingService Service, string Token, int FlexibleId, int SaverId);
+
+    private static async Task<Seed> SeedAsync(string databaseName, int daysUntilCheckIn = 60, decimal paid = 300m, int adults = 3)
+    {
+        await using (var seedContext = CreateContext(databaseName))
+        {
+            seedContext.GeneralSettings.Add(new GeneralSettings(false, 0m));
+
+            var flexible = new Room("201", new RoomType("Flexible Room"));
+            var flexibleRate = flexible.RoomType.AddRate("Flexible", 100m);
+            var saver = new Room("202", new RoomType("Saver Room", maxGuests: 1));
+            var saverRate = saver.RoomType.AddRate("Saver", 50m);
+            saverRate.CancellationPolicy = CancellationPolicy.NonRefundable;
+
+            var guest = new Guest("Jan Janssens", Email, "+32 470 12 34 56", new GuestAddress("Koningstraat 12", null, "Belgium"));
+            var checkIn = EstateClock.Today().AddDays(daysUntilCheckIn);
+            var booking = new Booking("20261001-SVM-000001", guest, checkIn, checkIn.AddDays(2), adults);
+            booking.AddRoom(flexible, flexibleRate);
+            booking.AddRoom(saver, saverRate);
+            if (paid > 0)
+                booking.AddPayment(paid).MarkAsPaid(DateTime.UtcNow.AddDays(-1));
+
+            seedContext.Rooms.AddRange(flexible, saver);
+            seedContext.Guests.Add(guest);
+            seedContext.Bookings.Add(booking);
+            await seedContext.SaveChangesAsync();
+        }
+
+        var dbContext = CreateContext(databaseName);
+        var rooms = await dbContext.BookingRooms.AsNoTracking().Include(x => x.Room).ThenInclude(x => x.RoomType).ToListAsync();
+        var service = new BookingService(dbContext, Substitute.For<IStripePaymentGateway>(), Substitute.For<IConfiguration>(), new FakeLanguageProvider());
+
+        return new Seed(
+            dbContext,
+            service,
+            (await dbContext.Bookings.AsNoTracking().SingleAsync()).AccessToken,
+            rooms.Single(x => x.Room.RoomType.Name == "Flexible Room").Id,
+            rooms.Single(x => x.Room.RoomType.Name == "Saver Room").Id);
+    }
+
+    private static ApplicationDbContext CreateContext(string databaseName)
+        => new(new DbContextOptionsBuilder<ApplicationDbContext>().UseInMemoryDatabase(databaseName).Options);
+
+    private static BookingRequest.GuestCancel Request(Seed seed, int? adults = null, params int[] roomIds) => new()
+    {
+        Token = seed.Token,
+        Email = Email,
+        BookingRoomIds = [.. roomIds],
+        Adults = adults,
+    };
+
+    // a fresh context, so the assert reads what was saved and not what the service still holds in memory
+    private static async Task<Booking> SavedBookingAsync(string databaseName)
+    {
+        await using var dbContext = CreateContext(databaseName);
+        return await dbContext.Bookings.Include(x => x.Rooms).Include(x => x.Payments).SingleAsync();
+    }
+
+    [Fact]
+    public async Task CancelARoomWithTheRefundOfItsPolicy()
+    {
+        // arrange, 40 days before check-in the flexible room gives everything back
+        var seed = await SeedAsync(nameof(CancelARoomWithTheRefundOfItsPolicy), daysUntilCheckIn: 40);
+
+        // act, the saver room fits the 1 guest left
+        var result = await seed.Service.GuestCancelAsync(Request(seed, adults: 1, seed.FlexibleId));
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Ok);
+        result.Value.Rooms.ShouldHaveSingleItem().RoomName.ShouldBe("Saver Room");
+        result.Value.CancellableRoomIds.ShouldBe([seed.SaverId]);
+        result.Value.Adults.ShouldBe(1);
+        var room = (await SavedBookingAsync(nameof(CancelARoomWithTheRefundOfItsPolicy))).Rooms.Single(x => x.Id == seed.FlexibleId);
+        room.IsCancelled.ShouldBeTrue();
+        room.RefundAmount.ShouldBe(200m);
+        room.CancellationReason.ShouldBe(BookingService.GuestCancelReason);
+    }
+
+    [Fact]
+    public async Task ShowAnOpenRefundToTheAdmin()
+    {
+        // arrange
+        var seed = await SeedAsync(nameof(ShowAnOpenRefundToTheAdmin), daysUntilCheckIn: 40);
+
+        // act
+        await seed.Service.GuestCancelAsync(Request(seed, adults: 1, seed.FlexibleId));
+
+        // assert, the admin sees it must still pay 200 back
+        var booking = await SavedBookingAsync(nameof(ShowAnOpenRefundToTheAdmin));
+        BookingStatusRule.RefundStatusFor(booking).ShouldBe(BookingRefundStatus.RefundPending);
+        booking.RefundOpenAmount.ShouldBe(200m);
+    }
+
+    [Theory]
+    [InlineData(10, 100)] // between 30 and 7 days: 50 pct of 200
+    [InlineData(1, 0)]    // the day before check-in: still allowed, nothing back
+    public async Task FollowTheRefundDaysOfThePolicy(int daysUntilCheckIn, decimal refund)
+    {
+        // arrange
+        var name = $"{nameof(FollowTheRefundDaysOfThePolicy)}{daysUntilCheckIn}";
+        var seed = await SeedAsync(name, daysUntilCheckIn);
+
+        // act
+        var result = await seed.Service.GuestCancelAsync(Request(seed, adults: 1, seed.FlexibleId));
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Ok);
+        (await SavedBookingAsync(name)).Rooms.Single(x => x.Id == seed.FlexibleId).RefundAmount.ShouldBe(refund);
+    }
+
+    [Fact]
+    public async Task LetTheGuestCancelANonRefundableRoomWithoutRefund()
+    {
+        // arrange
+        var seed = await SeedAsync(nameof(LetTheGuestCancelANonRefundableRoomWithoutRefund));
+
+        // act, the flexible room left fits 2 of the 3 guests
+        var result = await seed.Service.GuestCancelAsync(Request(seed, adults: 2, seed.SaverId));
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Ok);
+        var room = (await SavedBookingAsync(nameof(LetTheGuestCancelANonRefundableRoomWithoutRefund))).Rooms.Single(x => x.Id == seed.SaverId);
+        room.IsCancelled.ShouldBeTrue();
+        room.RefundAmount.ShouldBe(0m);
+    }
+
+    [Fact]
+    public async Task GiveNothingBackForAnUnpaidBooking()
+    {
+        // arrange
+        var seed = await SeedAsync(nameof(GiveNothingBackForAnUnpaidBooking), daysUntilCheckIn: 40, paid: 0m);
+
+        // act, both rooms, so nobody has to fit anywhere
+        var result = await seed.Service.GuestCancelAsync(Request(seed, null, seed.FlexibleId, seed.SaverId));
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Ok);
+        result.Value.Status.ShouldBe(BookingStatus.Cancelled);
+        var booking = await SavedBookingAsync(nameof(GiveNothingBackForAnUnpaidBooking));
+        booking.IsCancelled.ShouldBeTrue();
+        booking.Rooms.ShouldAllBe(x => x.RefundAmount == 0m);
+    }
+
+    [Fact]
+    public async Task NotRefundMoreThanWasPaid()
+    {
+        // arrange, the policy says 200 but only 120 was paid
+        var seed = await SeedAsync(nameof(NotRefundMoreThanWasPaid), daysUntilCheckIn: 40, paid: 120m);
+
+        // act
+        var result = await seed.Service.GuestCancelAsync(Request(seed, adults: 1, seed.FlexibleId));
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Ok);
+        (await SavedBookingAsync(nameof(NotRefundMoreThanWasPaid))).Rooms.Single(x => x.Id == seed.FlexibleId).RefundAmount.ShouldBe(120m);
+    }
+
+    [Fact]
+    public async Task NotCancelOnTheCheckInDay()
+    {
+        // arrange
+        var seed = await SeedAsync(nameof(NotCancelOnTheCheckInDay), daysUntilCheckIn: 0);
+
+        // act
+        var result = await seed.Service.GuestCancelAsync(Request(seed, adults: 1, seed.FlexibleId));
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Conflict);
+        (await SavedBookingAsync(nameof(NotCancelOnTheCheckInDay))).Rooms.ShouldAllBe(x => !x.IsCancelled);
+    }
+
+    [Fact]
+    public async Task NotCancelWithAnotherEmail()
+    {
+        // arrange
+        var seed = await SeedAsync(nameof(NotCancelWithAnotherEmail));
+        var request = Request(seed, adults: 1, seed.FlexibleId);
+        request.Email = "someone.else@example.com";
+
+        // act
+        var result = await seed.Service.GuestCancelAsync(request);
+
+        // assert, the same answer as an unknown link, nobody learns the link is real
+        result.Status.ShouldBe(ResultStatus.NotFound);
+        (await SavedBookingAsync(nameof(NotCancelWithAnotherEmail))).Rooms.ShouldAllBe(x => !x.IsCancelled);
+    }
+
+    [Fact]
+    public async Task AskForTheNewNumberOfGuestsWhenTheyNoLongerFit()
+    {
+        // arrange
+        var seed = await SeedAsync(nameof(AskForTheNewNumberOfGuestsWhenTheyNoLongerFit));
+
+        // act, the saver room alone fits 1 of the 3 guests
+        var result = await seed.Service.GuestCancelAsync(Request(seed, null, seed.FlexibleId));
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        result.ValidationErrors.ShouldHaveSingleItem().Identifier.ShouldBe(nameof(BookingRequest.GuestCancel.Adults));
+        (await SavedBookingAsync(nameof(AskForTheNewNumberOfGuestsWhenTheyNoLongerFit))).Rooms.ShouldAllBe(x => !x.IsCancelled);
+    }
+
+    [Fact]
+    public async Task NotLetTheGuestAddGuests()
+    {
+        // arrange
+        var seed = await SeedAsync(nameof(NotLetTheGuestAddGuests), adults: 1);
+
+        // act, 2 would fit in the flexible room left, but more than booked is never allowed
+        var result = await seed.Service.GuestCancelAsync(Request(seed, adults: 2, seed.SaverId));
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Invalid);
+    }
+
+    [Fact]
+    public async Task ListTheRoomsTheGuestCanStillCancel()
+    {
+        // arrange
+        var before = await SeedAsync(nameof(ListTheRoomsTheGuestCanStillCancel), daysUntilCheckIn: 1);
+        var onTheDay = await SeedAsync($"{nameof(ListTheRoomsTheGuestCanStillCancel)}OnTheDay", daysUntilCheckIn: 0);
+
+        // act
+        var detailBefore = await before.Service.GetGuestDetailAsync(new BookingRequest.GuestDetail { Token = before.Token, Email = Email });
+        var detailOnTheDay = await onTheDay.Service.GetGuestDetailAsync(new BookingRequest.GuestDetail { Token = onTheDay.Token, Email = Email });
+
+        // assert
+        detailBefore.Value.CancellableRoomIds.ShouldBe([before.FlexibleId, before.SaverId], ignoreOrder: true);
+        detailBefore.Value.Rooms.Single(x => x.Id == before.SaverId).MaxGuests.ShouldBe(1);
+        detailOnTheDay.Value.CancellableRoomIds.ShouldBeEmpty();
+    }
+}

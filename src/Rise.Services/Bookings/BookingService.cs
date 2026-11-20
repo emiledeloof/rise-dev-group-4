@@ -337,12 +337,108 @@ public sealed class BookingService(
     /// </summary>
     public async Task<Result<BookingDto.GuestDetail>> GetGuestDetailAsync(BookingRequest.GuestDetail request, CancellationToken ctx = default)
     {
-        // Postgres compares case-sensitively, the guest may type Marie@, the domain makes lowercase hex tokens
+        var booking = await GuestBooking(request).AsNoTracking().SingleOrDefaultAsync(ctx);
+        if (booking is null)
+        {
+            return Result.NotFound();
+        }
+
+        return Result.Success(ToGuestDetailDto(booking, EstateClock.Today()));
+    }
+
+    /// <summary>
+    /// The guest cancels rooms of their booking. Allowed until the day before check-in in estate time, see <see cref="Booking.CanGuestCancel"/>.
+    /// The refund of each room follows its policy (<see cref="RefundCalculator"/>), never more than what is still paid and not refunded,
+    /// so an unpaid booking gets 0. It shows as RefundPending for the admin, who pays it back by hand.
+    /// </summary>
+    public async Task<Result<BookingDto.GuestDetail>> GuestCancelAsync(BookingRequest.GuestCancel request, CancellationToken ctx = default)
+    {
+        // ! tracked, unlike the detail: EF only saves what it tracks
+        var booking = await GuestBooking(request).SingleOrDefaultAsync(ctx);
+        if (booking is null)
+        {
+            return Result.NotFound();
+        }
+
+        var today = EstateClock.Today();
+        var nights = booking.CheckOut.DayNumber - booking.CheckIn.DayNumber;
+
+        // ! these checks repeat Booking.CanGuestCancel and Booking.CancelRooms so the guest gets a Result with a clear msg,
+        // the domain checks everything again and throws, it stays the backstop
+        var rooms = new List<BookingRoom>();
+        foreach (var id in request.BookingRoomIds)
+        {
+            var bookingRoom = booking.Rooms.SingleOrDefault(x => x.Id == id && !x.IsDeleted);
+            if (bookingRoom is null)
+            {
+                return Result.NotFound();
+            }
+
+            if (!booking.CanGuestCancel(bookingRoom, today))
+            {
+                return Result.Conflict("This room can no longer be cancelled online, please contact us.");
+            }
+
+            rooms.Add(bookingRoom);
+        }
+
+        var remainingRooms = booking.ActiveRooms.Except(rooms).ToList();
+        if (remainingRooms.Count > 0)
+        {
+            // a guest may lower the nb of guests to make them fit, not raise it, extras per person were paid for the old nb
+            if (request.Adults > booking.Adults)
+            {
+                return Result.Invalid(new ValidationError(nameof(request.Adults), $"Please enter at most {booking.Adults} guests."));
+            }
+
+            var capacity = remainingRooms.Sum(x => x.Room.RoomType.MaxGuests);
+            if ((request.Adults ?? booking.Adults) > capacity)
+            {
+                return Result.Invalid(new ValidationError(nameof(request.Adults),
+                    $"The remaining rooms fit at most {capacity} guests, please enter the new number of guests."));
+            }
+        }
+
+        // the policy says how much, what is still paid and not refunded caps it, an unpaid booking gets nothing back
+        var refundable = Math.Max(booking.PaidAmount - booking.RefundedAmount, 0m);
+        var cancellations = new List<RoomCancellation>();
+        foreach (var bookingRoom in rooms)
+        {
+            var refund = Math.Min(RefundCalculator.RefundAmount(bookingRoom, booking.CheckIn, nights, today), refundable);
+            refundable -= refund;
+            cancellations.Add(new RoomCancellation(bookingRoom, refund));
+        }
+
+        booking.CancelRooms(cancellations, DateTime.UtcNow, GuestCancelReason, request.Adults);
+
+        try
+        {
+            await dbContext.SaveChangesAsync(ctx);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // the admin cancelled one of these rooms between loading and saving
+            return Result.Conflict("Your booking was changed in the meantime, please reload the page.");
+        }
+
+        return Result.Success(ToGuestDetailDto(booking, today));
+    }
+
+    /// <summary>
+    /// Kept on each room the guest cancels, the admin sees it on the booking detail page.
+    /// </summary>
+    public const string GuestCancelReason = "Cancelled by the guest online.";
+
+    /// <summary>
+    /// ! the only way in for a guest: the token from the link AND the email of the guest, every guest action starts here
+    /// Postgres compares case-sensitively, the guest may type Marie@, the domain makes lowercase hex tokens
+    /// </summary>
+    private IQueryable<Booking> GuestBooking(BookingRequest.GuestDetail request)
+    {
         var token = request.Token.Trim().ToLowerInvariant();
         var email = request.Email.Trim().ToLowerInvariant();
 
-        var booking = await dbContext.Bookings
-            .AsNoTracking()
+        return dbContext.Bookings
             .AsSplitQuery()
             .Include(x => x.Guest)
             .Include(x => x.Rooms)
@@ -350,17 +446,14 @@ public sealed class BookingService(
                     .ThenInclude(x => x.RoomType)
             .Include(x => x.Payments)
             .Include(x => x.BillLines)
-            .SingleOrDefaultAsync(
-                x => !x.IsDeleted && x.AccessToken == token && x.Guest.Email.ToLower() == email,
-                ctx);
-        if (booking is null)
-        {
-            return Result.NotFound();
-        }
+            .Where(x => !x.IsDeleted && x.AccessToken == token && x.Guest.Email.ToLower() == email);
+    }
 
+    private static BookingDto.GuestDetail ToGuestDetailDto(Booking booking, DateOnly today)
+    {
         // same rooms and extras as the confirmation page
         var detail = ToDetailDto(booking);
-        return Result.Success(new BookingDto.GuestDetail
+        return new BookingDto.GuestDetail
         {
             BookingNumber = booking.BookingNumber,
             Status = BookingStatusRule.For(booking),
@@ -370,7 +463,8 @@ public sealed class BookingService(
             Rooms = detail.Rooms,
             Extras = detail.Extras,
             PaidAmount = booking.PaidAmount,
-        });
+            CancellableRoomIds = booking.ActiveRooms.Where(x => booking.CanGuestCancel(x, today)).Select(x => x.Id).ToList(),
+        };
     }
 
     /// <summary>
@@ -790,6 +884,7 @@ public sealed class BookingService(
                     Total = total,
                     // from the VAT pct stored at booking time, so a later VAT change doesn't alter the breakdown
                     TotalExclVat = x.VatPercentage > 0m ? PriceCalculator.ExclusiveOfVat(total, x.VatPercentage) : null,
+                    MaxGuests = x.Room.RoomType.MaxGuests,
                 };
             }).ToList(),
             Payments = booking.Payments.Select(x => new BookingDto.PaymentDto
