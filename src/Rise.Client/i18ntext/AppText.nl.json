@@ -260,5 +260,7 @@
   "FindBooking": "Boeking zoeken",
   "BookingNotFound": "We vonden geen boeking met deze gegevens. Controleer ze en probeer opnieuw.",
   "BookingLoadError": "Sorry, we konden uw boeking niet laden. Probeer het later opnieuw.",
-  "Cancelled": "Geannuleerd"
+  "Cancelled": "Geannuleerd",
+  "OpenMenu": "Menu openen",
+  "CloseMenu": "Menu sluiten"
 }

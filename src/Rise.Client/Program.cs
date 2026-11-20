@@ -47,6 +47,10 @@ try
     // register the cookie handler
     builder.Services.AddTransient<CookieHandler>();
 
+    // pwa, every api client answers "offline" instead of throwing when the network is gone
+    builder.Services.AddTransient<OfflineHandler>();
+    builder.Services.ConfigureHttpClientDefaults(client => client.AddHttpMessageHandler<OfflineHandler>());
+
     // register i18n localization
     builder.Services.AddI18nText(options =>
     {
