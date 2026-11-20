@@ -125,6 +125,13 @@ public sealed class BookingService(
             return Result.NotFound("One or more selected rooms were not found.");
         }
 
+        // ! the admin can close a type while the guest is still on the booking page
+        var closedRoom = rooms.FirstOrDefault(x => !x.RoomType.IsActive);
+        if (closedRoom is not null)
+        {
+            return Result.Conflict($"'{closedRoom.RoomType.Name}' is no longer available for booking.");
+        }
+
         // pair every room with the rate the guest chose, the rate must belong to the type of that room
         var selections = new List<(Room Room, Rate Rate)>();
         foreach (var selection in request.Rooms)
