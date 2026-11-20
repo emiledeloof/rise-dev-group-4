@@ -59,4 +59,3 @@ internal class BookingConfiguration : EntityConfiguration<Booking>
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
-s
