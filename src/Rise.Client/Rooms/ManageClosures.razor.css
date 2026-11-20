@@ -18,7 +18,9 @@
     color: var(--color-text-muted);
 }
 
+/* ! relative so the hidden sr-only texts and the switches stay inside the scroll box, without it the whole page scrolled sideways on phones */
 .closure-table-scroll {
+    position: relative;
     overflow-x: auto;
 }
 

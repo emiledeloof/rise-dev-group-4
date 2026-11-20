@@ -51,6 +51,11 @@ public static partial class BookingRequest
         public string PaymentOption { get; set; } = BookingPaymentOptions.Stripe;
 
         /// <summary>
+        /// Optional promotion code applied to this booking.
+        /// </summary>
+        public string? PromotionCode { get; set; }
+
+        /// <summary>
         /// A room of the booking with its chosen rate.
         /// </summary>
         public class RoomSelection
@@ -126,6 +131,10 @@ public static partial class BookingRequest
                     .NotEmpty()
                     .Must(p => BookingPaymentOptions.All.Contains(p))
                     .WithMessage("Please choose a valid payment option.");
+
+                RuleFor(x => x.PromotionCode)
+                    .MaximumLength(50)
+                    .When(x => !string.IsNullOrWhiteSpace(x.PromotionCode));
             }
         }
     }

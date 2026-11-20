@@ -24,7 +24,9 @@
     color: var(--color-text-muted);
 }
 
+/* ! relative so the hidden sr-only texts and the switches stay inside the scroll box, without it the whole page scrolled sideways on phones */
 .room-type-table-scroll {
+    position: relative;
     overflow-x: auto;
 }
 
@@ -54,6 +56,27 @@
 
 .room-type-table tbody tr:last-child td {
     border-bottom: 0;
+}
+
+/* a type closed for sale stays in the list, faded so the admin sees it at a glance */
+.room-type-table tr.is-inactive .room-type-name,
+.room-type-table tr.is-inactive .room-type-description {
+    opacity: 0.6;
+}
+
+.room-type-status {
+    white-space: nowrap;
+}
+
+.room-type-status-label {
+    margin-left: var(--space-xs);
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+}
+
+/* the switch itself is the global .rate-switch of theme.css, only lined up with the label here */
+.room-type-status .rate-switch {
+    vertical-align: middle;
 }
 
 .room-type-name {

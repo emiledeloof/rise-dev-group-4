@@ -287,4 +287,24 @@ public class RoomTypeShould
         act.ShouldThrow<ArgumentException>();
         roomType.Rates.ShouldBeEmpty();
     }
+
+    [Fact]
+    public void BeOpenForSaleWhenCreated()
+    {
+        var roomType = new RoomType("Deluxe Room");
+
+        roomType.IsActive.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void CloseAndOpenAgainForSale()
+    {
+        var roomType = new RoomType("Deluxe Room");
+
+        roomType.Deactivate();
+        roomType.IsActive.ShouldBeFalse();
+
+        roomType.Activate();
+        roomType.IsActive.ShouldBeTrue();
+    }
 }

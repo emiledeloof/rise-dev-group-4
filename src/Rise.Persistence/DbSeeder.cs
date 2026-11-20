@@ -26,6 +26,7 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         await GuestsAsync();
         await BookingsAsync();
         await ExtraServicesAsync();
+        await EmailTemplatesAsync();
     }
 
     private async Task RolesAsync()
@@ -284,6 +285,22 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
             "City bicycle rental per day.");
 
         dbContext.ExtraServices.AddRange(breakfast, extraCleaning, bikeRental);
+        await dbContext.SaveChangesAsync();
+    }
+
+    private async Task EmailTemplatesAsync()
+    {
+        if (dbContext.EmailTemplates.Any())
+            return;
+
+        var confirmationTemplate = new Rise.Domain.Email.EmailTemplate(
+            Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationKey,
+            Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationName,
+            Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationSubject,
+            Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationBody,
+            Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationDescription);
+
+        dbContext.EmailTemplates.Add(confirmationTemplate);
         await dbContext.SaveChangesAsync();
     }
 }

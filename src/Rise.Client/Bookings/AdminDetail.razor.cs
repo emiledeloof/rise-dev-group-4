@@ -66,7 +66,7 @@ public partial class AdminDetail
         .Where(x => x.PaidAt is not null)
         .Sum(payment => Math.Max(payment.Amount - _booking.OtherServicesAmount - _booking.Rooms
             .Where(room => room.Cancellation is null || room.Cancellation.CancelledAt >= payment.PaidAt)
-            .Sum(room => room.Total), 0m));
+            .Sum(room => room.Total - room.DiscountAmount), 0m));
 
     private bool AllActiveRoomsSelected => _cancelForm!.Rooms.Count == ActiveRooms.Count;
 

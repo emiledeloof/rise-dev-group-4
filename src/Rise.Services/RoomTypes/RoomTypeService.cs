@@ -26,6 +26,7 @@ public class RoomTypeService(ApplicationDbContext dbContext) : IRoomTypeService
                 Name = t.Name,
                 Description = t.Description,
                 MaxGuests = t.MaxGuests,
+                IsActive = t.IsActive,
                 // ! compared on the id, the == of Entity is a custom operator that sql does not know
                 // a room without type gives null in sql so it is never listed
                 RoomNumbers = dbContext.Rooms
@@ -137,6 +138,37 @@ public class RoomTypeService(ApplicationDbContext dbContext) : IRoomTypeService
         await dbContext.SaveChangesAsync(ctx);
 
         Log.Information("Room type {RoomTypeId} updated", roomType.Id);
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// opens the room type for sale, its rooms come back in the search of the guests
+    /// </summary>
+    public Task<Result> ActivateAsync(int roomTypeId, CancellationToken ctx = default)
+        => ChangeActiveAsync(roomTypeId, true, ctx);
+
+    /// <summary>
+    /// closes the room type for sale, its rooms are hidden from the guests, the bookings already made are kept
+    /// </summary>
+    public Task<Result> DeactivateAsync(int roomTypeId, CancellationToken ctx = default)
+        => ChangeActiveAsync(roomTypeId, false, ctx);
+
+    private async Task<Result> ChangeActiveAsync(int roomTypeId, bool isActive, CancellationToken ctx)
+    {
+        var roomType = await dbContext.RoomTypes
+            .FirstOrDefaultAsync(t => t.Id == roomTypeId && !t.IsDeleted, ctx);
+
+        if (roomType is null)
+            return Result.NotFound($"Room type with id '{roomTypeId}' was not found.");
+
+        if (isActive)
+            roomType.Activate();
+        else
+            roomType.Deactivate();
+        await dbContext.SaveChangesAsync(ctx);
+
+        Log.Information("Room type {RoomTypeId} {State}", roomType.Id, isActive ? "activated" : "deactivated");
 
         return Result.Success();
     }

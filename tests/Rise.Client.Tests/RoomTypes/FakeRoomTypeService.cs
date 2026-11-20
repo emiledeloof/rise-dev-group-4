@@ -48,5 +48,23 @@ public class FakeRoomTypeService : IRoomTypeService
         return Task.FromResult(Result.Success());
     }
 
+    public int? LastActivated { get; private set; }
+    public int? LastDeactivated { get; private set; }
+
+    /// <summary>answer of activate and deactivate, a test can make them fail</summary>
+    public Result StatusAnswer { get; set; } = Result.Success();
+
+    public Task<Result> ActivateAsync(int roomTypeId, CancellationToken ctx = default)
+    {
+        LastActivated = roomTypeId;
+        return Task.FromResult(StatusAnswer);
+    }
+
+    public Task<Result> DeactivateAsync(int roomTypeId, CancellationToken ctx = default)
+    {
+        LastDeactivated = roomTypeId;
+        return Task.FromResult(StatusAnswer);
+    }
+
     public Task<Result> DeleteAsync(int roomTypeId, CancellationToken ctx = default) => Task.FromResult(Result.Success());
 }

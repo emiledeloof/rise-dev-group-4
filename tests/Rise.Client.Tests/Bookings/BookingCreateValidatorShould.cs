@@ -134,4 +134,22 @@ public class BookingCreateValidatorShould
 
         _validator.Validate(request).IsValid.ShouldBeFalse();
     }
+
+    [Fact]
+    public void AcceptAValidPromotionCode()
+    {
+        var request = ValidRequest();
+        request.PromotionCode = "SUMMER2026";
+
+        _validator.Validate(request).IsValid.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void RejectAPromotionCodeExceedingFiftyCharacters()
+    {
+        var request = ValidRequest();
+        request.PromotionCode = new string('A', 51);
+
+        _validator.Validate(request).IsValid.ShouldBeFalse();
+    }
 }
