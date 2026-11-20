@@ -77,6 +77,7 @@ jobs:
     # 6. Unit & Integration Tests (with hang protection & coverage)
     - name: Run Tests with Coverage
       run: |
+        mkdir -p "/run/user/$(id -u)" && chmod 700 "/run/user/$(id -u)"
         dotnet test --no-build --configuration Release --verbosity normal \
           --blame-hang-timeout 2m \
           --collect:"XPlat Code Coverage" \

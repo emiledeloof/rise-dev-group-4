@@ -23,6 +23,9 @@ public class AcceptLanguageProviderShould
     [InlineData("es-ES,es;q=0.9,pl;q=0.5", "pl")]
     [InlineData("es-ES", "en")]
     [InlineData("", "en")]
+    [InlineData("IT-it", "it")]
+    [InlineData("*", "en")]
+    [InlineData("not a language", "en")]
     public void PickTheSupportedLanguageWithTheHighestQuality(string header, string expected)
     {
         // arrange

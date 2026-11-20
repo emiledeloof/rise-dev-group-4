@@ -154,7 +154,7 @@ Ansible in the ops repo already writes them to env files on the prod VM (role `a
 | --- | --- |
 | `ASPNETCORE_ENVIRONMENT` | `Production`, `Staging` for staging (also the `env` label of the logs in Loki) |
 | `ConnectionStrings__DatabaseConnection` | `Host=10.11.2.113;Port=5432;Database=devops;Username=devops;Password=…` |
-| `Database__MigrateOnStartup` | `true` |
+| `Database__MigrateOnStartup` | `true`; overridden to `false` in the Deployment (migrations run in the `rise-migrate` Job) |
 | `Database__Seed` | `false` |
 | `Stripe__SecretKey` | Stripe secret key |
 | `Stripe__WebhookSecret` | Stripe webhook signing secret |
@@ -307,7 +307,8 @@ undone by Argo CD; change the file instead (or add a `replicas` patch in an over
 | --- | --- | --- |
 | Pods `ImagePullBackOff` | `regcred` missing or wrong, or the tag doesn't exist | `kubectl describe pod`, `kubectl get secret regcred -n <ns>` |
 | Pods `CreateContainerConfigError` | `rise-secrets` missing | `kubectl get secret rise-secrets -n <ns>` |
-| Pods restart, `Startup probe failed` | app needs more than 150 s to start (migrations), or crashes at startup | `kubectl logs --previous`; raise `failureThreshold` of the startup probe |
+| Pods restart, `Startup probe failed` | app needs more than 60 s to start, or crashes at startup | `kubectl logs --previous`; raise `failureThreshold` of the startup probe |
+| Argo CD sync stuck or failed at `PreSync` | `rise-migrate` Job failed (migration error, DB unreachable) or ran over 10 min | `kubectl logs job/rise-migrate -n <ns>`; fix and sync again, the old pods keep running |
 | Pods `Running` but `0/1` ready | app answers `/` with an error | `kubectl logs`, `kubectl describe pod` (readiness probe events) |
 | App logs `no pg_hba.conf entry for host "10.11.x.x"` | the node's IP isn't allowed on the DB server | add the node to the `k3s_cluster` group in the ops repo's `ansible/inventory.yaml` and run Ansible |
 | App logs connection timeouts to `10.11.2.113` | DB server firewall or network | `nc -zv 10.11.2.113 5432` from the node |
@@ -345,9 +346,8 @@ Still open before the VM deployment can be switched off:
 
 - The app has no health endpoint. The probes request `/`, which proves the server is up but not
   that the database is reachable.
-- `Database__MigrateOnStartup=true` with 3 replicas means every new pod tries to migrate.
-  EF Core takes a lock during migrations, so this should be safe, but a migration Job would be
-  cleaner. That needs the app to support a "migrate and exit" mode.
+- Migrations run in the `rise-migrate` PreSync Job before each rollout and must stay
+  backward-compatible with the previous version (see `base/README.md`, `migrate-job.yaml`).
 - File logs live in a per-pod `emptyDir` and disappear with the pod. Logs that must be kept
   go to Loki in the cluster (`Loki__Url`, see the ops repo's `kubernetes/README.md`).
 - The ingress uses both `ingressClassName: traefik` and the deprecated

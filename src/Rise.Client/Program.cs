@@ -94,10 +94,11 @@ try
     // the booking the guest is putting together, kept until "Pay now"
     builder.Services.AddScoped<BookingDraft>();
 
+    // the guest list needs the admin role, so send the auth cookie along
     builder.Services.AddHttpClient<IGuestService, GuestService>(client =>
     {
         client.BaseAddress = backendUrl;
-    });
+    }).AddHttpMessageHandler<CookieHandler>();
 
     // the invoice endpoint needs the admin role, so send the auth cookie along
     builder.Services.AddHttpClient<IInvoiceService, InvoiceService>(client =>
