@@ -170,8 +170,6 @@
     align-items: center;
     gap: var(--space-md);
     margin-top: var(--space-md);
-    padding-top: var(--space-sm);
-    border-top: 1px solid var(--color-border);
 }
 
 /* hint under the calendar, eg select your check out date */
@@ -184,20 +182,21 @@
 .drp-reset-btn {
     background: none;
     border: none;
-    padding: var(--space-xs) var(--space-sm);
+    padding: 0.125rem 0.25rem;
     border-radius: var(--radius);
     font-family: var(--font-body);
     font-size: 0.8125rem;
-    font-weight: 600;
-    color: var(--color-primary);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    font-weight: 500;
+    color: var(--color-text-muted);
     white-space: nowrap;
     cursor: pointer;
+    transition: color 0.15s ease;
 }
 
 .drp-reset-btn:hover {
-    background-color: var(--color-hover-tint);
+    color: var(--color-primary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }
 
 /* ---------- small screens ---------- */
