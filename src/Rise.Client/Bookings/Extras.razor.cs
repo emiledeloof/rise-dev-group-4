@@ -112,6 +112,6 @@ public partial class Extras : LocalizedComponentBase
     private void Continue()
     {
         Draft.SetExtras(Picked);
-        Navigation.NavigateTo("/guests/create");
+        Navigation.NavigateTo(Draft.IsSimulation ? "/booking/overview" : "/guests/create");
     }
 }

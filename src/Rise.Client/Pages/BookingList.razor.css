@@ -1,5 +1,18 @@
 /* booking list, same card style as the invoice list */
 
+.booking-list-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-md);
+}
+
+.booking-list-heading .title {
+    margin-bottom: 0;
+}
+
 .booking-list {
     background-color: var(--color-surface);
     padding: var(--space-md) var(--space-lg);

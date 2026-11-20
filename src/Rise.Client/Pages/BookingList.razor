@@ -8,7 +8,12 @@
 <PageTitle>Bookings</PageTitle>
 
 <div class="page">
-    <h1 class="title">Bookings</h1>
+    <div class="booking-list-heading">
+        <h1 class="title">Bookings</h1>
+        <Button Variant="ButtonVariant.Secondary" OnClick="StartSimulation" Class="booking-simulate-btn">
+            Simulate booking
+        </Button>
+    </div>
 
     @* outside the loading branch, so it stays available when a filter finds nothing *@
     <FilterBar>

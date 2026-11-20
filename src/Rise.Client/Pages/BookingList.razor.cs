@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Rise.Client.Bookings;
 using Rise.Shared.Bookings;
 
 namespace Rise.Client.Pages;
@@ -46,6 +47,15 @@ public partial class BookingList
     };
 
     [Inject] public required IBookingService BookingService { get; set; }
+    [Inject] public required NavigationManager Navigation { get; set; }
+    [Inject] public required IServiceProvider ServiceProvider { get; set; }
+
+    private void StartSimulation()
+    {
+        var draft = ServiceProvider.GetService<BookingDraft>();
+        draft?.StartSimulation();
+        Navigation.NavigateTo("/search");
+    }
 
     protected override async Task OnInitializedAsync()
         => await LoadPageAsync();

@@ -1,0 +1,48 @@
+/* visual indicator shown across the booking flow during an admin price simulation */
+
+.simulation-banner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-sm) var(--space-md);
+    padding: var(--space-sm) var(--space-md);
+    margin-bottom: var(--space-md);
+    background-color: var(--color-warning-bg);
+    border: 1px solid var(--color-border);
+    border-left: 4px solid var(--color-primary);
+    border-radius: var(--radius);
+}
+
+.simulation-banner-info {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+}
+
+.simulation-banner-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-xs);
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    background-color: var(--color-primary);
+    color: var(--color-surface);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.simulation-banner-text {
+    font-size: 0.875rem;
+    color: var(--color-text);
+}
+
+@media (max-width: 640px) {
+    .simulation-banner {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
