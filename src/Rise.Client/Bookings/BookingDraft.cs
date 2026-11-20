@@ -42,19 +42,44 @@ public class BookingDraft
     public GuestRequest.Create? Guest { get; private set; }
 
     /// <summary>
+    /// true when an admin is simulating a booking to calculate a price quote without creating a booking
+    /// </summary>
+    public bool IsSimulation { get; private set; }
+
+    /// <summary>
     /// nb of nights of the stay, 0 when the dates are missing
     /// </summary>
     public int Nights => CheckIn is { } checkIn && CheckOut is { } checkOut ? checkOut.DayNumber - checkIn.DayNumber : 0;
 
     /// <summary>
+    /// total of all picked rooms for the whole stay
+    /// </summary>
+    public decimal RoomsTotal => Rooms.Sum(r => r.TotalPrice);
+
+    /// <summary>
+    /// total of all picked extras for the whole stay
+    /// </summary>
+    public decimal ExtrasTotal => Extras.Sum(e => e.TotalPrice);
+
+    /// <summary>
     /// total of all the picked rooms and extras for the whole stay
     /// </summary>
-    public decimal Total => Rooms.Sum(r => r.TotalPrice) + Extras.Sum(e => e.TotalPrice);
+    public decimal Total => RoomsTotal + ExtrasTotal;
 
     /// <summary>
     /// true when the prices include VAT, the server only sends a VAT-exclusive amount when VAT is enabled and above 0
     /// </summary>
     public bool IncludesVat => Rooms.Any(r => r.TotalPriceExclVat is not null);
+
+    /// <summary>
+    /// VAT-exclusive total of all picked rooms when VAT applies, null otherwise
+    /// </summary>
+    public decimal? RoomsTotalExclVat => IncludesVat ? Rooms.Sum(r => r.TotalPriceExclVat ?? r.TotalPrice) : null;
+
+    /// <summary>
+    /// VAT portion included in the picked rooms when VAT applies, null otherwise
+    /// </summary>
+    public decimal? RoomsVatAmount => RoomsTotalExclVat is { } excl ? RoomsTotal - excl : null;
 
     /// <summary>
     /// true when the dates and at least one room are picked
@@ -65,6 +90,11 @@ public class BookingDraft
     /// true when everything needed for the booking is there
     /// </summary>
     public bool IsComplete => HasRooms && Guest is not null;
+
+    /// <summary>
+    /// true when the overview page can be shown (guest details are skipped in simulation mode)
+    /// </summary>
+    public bool IsReadyForOverview => HasRooms && (IsSimulation || Guest is not null);
 
     /// <summary>
     /// stores the stay and the picked rooms, called by the continue btn of the results page
@@ -101,6 +131,23 @@ public class BookingDraft
     }
 
     /// <summary>
+    /// starts a fresh price simulation without creating a booking
+    /// </summary>
+    public void StartSimulation()
+    {
+        Clear();
+        IsSimulation = true;
+    }
+
+    /// <summary>
+    /// ends the simulation and clears any selected stay, rooms or extras
+    /// </summary>
+    public void EndSimulation()
+    {
+        Clear();
+    }
+
+    /// <summary>
     /// forgets everything, called once the booking is saved
     /// </summary>
     public void Clear()
@@ -111,6 +158,7 @@ public class BookingDraft
         Rooms = [];
         Extras = [];
         Guest = null;
+        IsSimulation = false;
     }
 
     /// <summary>
@@ -118,6 +166,9 @@ public class BookingDraft
     /// </summary>
     public BookingRequest.Create ToCreateRequest()
     {
+        if (IsSimulation)
+            throw new InvalidOperationException("A simulated booking cannot be created.");
+
         if (!IsComplete)
             throw new InvalidOperationException("The booking draft is not complete.");
 
