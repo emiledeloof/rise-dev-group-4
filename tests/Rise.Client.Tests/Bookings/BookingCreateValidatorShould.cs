@@ -115,4 +115,27 @@ public class BookingCreateValidatorShould
 
         _validator.Validate(request).IsValid.ShouldBeFalse();
     }
+
+    [Fact]
+    public void AcceptAPositiveCustomNetPriceOverride()
+    {
+        var request = ValidRequest();
+        request.Rooms[0].CustomNetPricePerNight = 95m;
+
+        _validator.Validate(request).IsValid.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
+    public void RejectANonPositiveCustomNetPriceOverride(decimal customPrice)
+    {
+        var request = ValidRequest();
+        request.Rooms[0].CustomNetPricePerNight = customPrice;
+
+        var result = _validator.Validate(request);
+
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.ErrorMessage == "The custom net price must be greater than zero.");
+    }
 }

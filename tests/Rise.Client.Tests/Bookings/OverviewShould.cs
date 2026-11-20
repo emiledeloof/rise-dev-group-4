@@ -1,6 +1,7 @@
 using Ardalis.Result;
 using Microsoft.AspNetCore.Components;
 using Rise.Shared.Bookings;
+using Rise.Shared.Identity;
 using Shouldly;
 using Xunit.Abstractions;
 
@@ -206,5 +207,68 @@ public class OverviewShould : BunitContext
 
         // assert
         cut.Find(".overview-error").TextContent.ShouldContain("Check-in can't be in the past.");
+    }
+
+    [Fact]
+    public void HidePriceOverrideControlsForNonAdminUsers()
+    {
+        var cut = RenderWith(TestDrafts.WithRooms(withGuest: true));
+
+        cut.FindAll(".overview-override-open").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void AllowAdminToOverrideCalculatedNetPriceAndRecalculateVatLive()
+    {
+        // arrange: admin user, 3 nights with 20% VAT (109 net -> 130.80 incl. VAT -> 392.40 total)
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        var draft = TestDrafts.WithRooms(withGuest: true, withVat: true);
+        var cut = RenderWith(draft);
+
+        // act: override net price to 100 / night (100 * 1.20 = 120 / night * 3 nights = 360.00)
+        cut.Find(".overview-override-open").Click();
+        cut.Find("#override-net-price-1").Change("100");
+        cut.Find(".overview-override-apply").Click();
+
+        // assert: updated prices shown live and sent to server on submit
+        cut.Find(".overview-room-original-price").TextContent.ShouldBe("€392.40");
+        cut.Find(".overview-room-price").TextContent.ShouldBe("€360.00");
+        cut.Find(".overview-override-badge").TextContent.ShouldContain("€100.00");
+        cut.Find(".overview-total-amount").TextContent.ShouldBe("€360.00");
+
+        cut.Find(".pay-btn").Click();
+        _bookingService.CreateRequests.Single().Rooms.Single().CustomNetPricePerNight.ShouldBe(100m);
+    }
+
+    [Fact]
+    public void RejectNonPositiveNetPriceOverrideInOverview()
+    {
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        var draft = TestDrafts.WithRooms(withGuest: true);
+        var cut = RenderWith(draft);
+
+        cut.Find(".overview-override-open").Click();
+        cut.Find("#override-net-price-1").Change("0");
+        cut.Find(".overview-override-apply").Click();
+
+        cut.Find(".overview-override-error").TextContent.ShouldBe("The custom net price must be greater than zero.");
+        draft.HasPriceOverrides.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ResetOverriddenPriceBackToCalculatedPrice()
+    {
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        var draft = TestDrafts.WithRooms(withGuest: true);
+        draft.SetNetPriceOverride(1, 80m);
+        var cut = RenderWith(draft);
+
+        cut.Find(".overview-total-amount").TextContent.ShouldBe("€240.00");
+
+        cut.Find(".overview-override-reset").Click();
+
+        draft.HasPriceOverrides.ShouldBeFalse();
+        cut.Find(".overview-total-amount").TextContent.ShouldBe("€327.00");
+        cut.FindAll(".overview-override-badge").ShouldBeEmpty();
     }
 }
