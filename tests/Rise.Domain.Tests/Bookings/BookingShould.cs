@@ -916,4 +916,80 @@ public class BookingShould
 
         act.ShouldThrow<ArgumentException>();
     }
+
+    [Fact]
+    public void ExcludeDiscountOfCancelledRoomFromAmountDueOnPartialCancellation()
+    {
+        // 2 rooms at 100 EUR each, 1 night stay (e.g. Oct 10 to Oct 11)
+        var roomType = new RoomType("Standard", maxGuests: 2);
+        var rate = roomType.AddRate("Flexible", 100m);
+
+        var booking = new Booking("20261006-0042", CreateGuest(), new DateOnly(2026, 10, 10), new DateOnly(2026, 10, 11), 2);
+        var roomA = booking.AddRoom(new Room("101", roomType), rate);
+        var roomB = booking.AddRoom(new Room("102", roomType), rate);
+
+        var promo = new PromotionCode("PROMO20", PromotionDiscountType.Percentage, 20m, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), null, PromotionAppliesTo.AllRates);
+        booking.ApplyPromotionCode(promo, [(roomA, 20m), (roomB, 20m)]);
+
+        booking.PromotionDiscount.ShouldBe(40m);
+        booking.ActivePromotionDiscount.ShouldBe(40m);
+        booking.ActiveAmount.ShouldBe(200m);
+        booking.AmountDue.ShouldBe(160m);
+
+        // Guest pays 160 EUR
+        booking.AddPayment(160m).MarkAsPaid(DateTime.UtcNow);
+
+        // Cancel roomA with 80 EUR refund (100% refund of what was paid for this room)
+        booking.CancelRooms([new RoomCancellation(roomA, 80m)], DateTime.UtcNow, "Changed plans", adults: 1);
+
+        // Only roomB is active now: TotalPrice = 100 EUR, Discount = 20 EUR
+        booking.ActiveAmount.ShouldBe(100m);
+        booking.ActivePromotionDiscount.ShouldBe(20m);
+        booking.PromotionDiscount.ShouldBe(40m);
+        booking.AmountDue.ShouldBe(80m); // NOT 60 EUR!
+    }
+
+    [Fact]
+    public void AllowFreeCancellationWhenRefundsMatchDiscountedPaidAmount()
+    {
+        // 2 rooms at 100 EUR with a 20% code -> guest pays 160 EUR
+        var roomType = new RoomType("Standard", maxGuests: 2);
+        var rate = roomType.AddRate("Flexible", 100m);
+
+        var booking = new Booking("20261006-0042", CreateGuest(), new DateOnly(2026, 10, 10), new DateOnly(2026, 10, 11), 2);
+        var roomA = booking.AddRoom(new Room("101", roomType), rate);
+        var roomB = booking.AddRoom(new Room("102", roomType), rate);
+
+        var promo = new PromotionCode("PROMO20", PromotionDiscountType.Percentage, 20m, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), null, PromotionAppliesTo.AllRates);
+        booking.ApplyPromotionCode(promo, [(roomA, 20m), (roomB, 20m)]);
+
+        booking.AddPayment(160m).MarkAsPaid(DateTime.UtcNow);
+
+        // 100% refund on discounted price: 80 EUR for roomA, 80 EUR for roomB = 160 EUR total
+        booking.CancelRooms([new RoomCancellation(roomA, 80m), new RoomCancellation(roomB, 80m)], DateTime.UtcNow, "Cancelled stay");
+
+        booking.RefundedAmount.ShouldBe(160m);
+        booking.IsCancelled.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void RejectRefundHigherThanDiscountedPriceOfRoom()
+    {
+        var roomType = new RoomType("Standard", maxGuests: 1);
+        var rate = roomType.AddRate("Flexible", 100m);
+
+        var booking = new Booking("20261006-0042", CreateGuest(), new DateOnly(2026, 10, 10), new DateOnly(2026, 10, 11), 1);
+        var room = booking.AddRoom(new Room("101", roomType), rate);
+
+        var promo = new PromotionCode("PROMO20", PromotionDiscountType.Percentage, 20m, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), null, PromotionAppliesTo.AllRates);
+        booking.ApplyPromotionCode(promo, [(room, 20m)]);
+
+        booking.AddPayment(100m).MarkAsPaid(DateTime.UtcNow);
+
+        // Attempting to refund 90 EUR for a room whose discounted price is 80 EUR should fail
+        Action act = () => booking.CancelRooms([new RoomCancellation(room, 90m)], DateTime.UtcNow, "Too much refund");
+
+        act.ShouldThrow<ArgumentException>()
+            .Message.ShouldContain("The refund can't be more than the price of the room");
+    }
 }

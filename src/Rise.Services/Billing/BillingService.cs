@@ -410,7 +410,7 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
         var cancellationFeesTotal = accommodation.Sum(x => x.CancellationFee);
         var otherServicesTotal = otherServices.Sum(x => x.Total);
         var extraServicesTotal = extraServices.Sum(x => x.Total);
-        var promotionDiscount = booking.PromotionDiscount;
+        var promotionDiscount = booking.ActivePromotionDiscount;
         var total = Math.Max(0m, accommodationTotal + cancellationFeesTotal + extraServicesTotal + otherServicesTotal - promotionDiscount);
 
         // VAT per pct on the sum of its lines, so rounding happens once per group and not once per line
@@ -498,7 +498,7 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
     private static List<BillingDto.AccommodationLine> ToAccommodationLines(Booking booking, int nights)
     {
         var rooms = booking.Rooms.Where(x => !x.IsDeleted).OrderBy(x => x.Room.RoomNumber).ToList();
-        var activeTotal = rooms.Where(x => !x.IsCancelled).Sum(x => PriceCalculator.Total(x.PricePerNight, nights));
+        var activeTotal = rooms.Where(x => !x.IsCancelled).Sum(x => x.DiscountedTotal);
         var otherServicesTotal = booking.BillLines.Where(x => !x.IsDeleted).Sum(x => x.Total);
         var paidForRooms = booking.PaidAmount - Math.Min(booking.OnSitePaidAmount, otherServicesTotal);
         var paidAboveActiveRooms = Math.Max(paidForRooms - booking.RefundedAmount - activeTotal, 0m);
@@ -509,7 +509,7 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
             var total = PriceCalculator.Total(room.PricePerNight, nights);
             // a refund paid back with another amount counts with what was really paid
             var refund = room.EffectiveRefund;
-            var fee = room.IsCancelled ? Math.Min(total - refund, paidAboveActiveRooms) : 0m;
+            var fee = room.IsCancelled ? Math.Min(room.DiscountedTotal - refund, paidAboveActiveRooms) : 0m;
             paidAboveActiveRooms -= fee;
 
             lines.Add(new BillingDto.AccommodationLine

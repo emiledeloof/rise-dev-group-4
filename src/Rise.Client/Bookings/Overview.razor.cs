@@ -155,13 +155,13 @@ public partial class Overview : LocalizedComponentBase
             {
                 _promoError = result.Errors.FirstOrDefault()
                     ?? result.ValidationErrors.FirstOrDefault()?.ErrorMessage
-                    ?? "Promotion code is not valid.";
+                    ?? Text["PromotionCodeInvalid"];
             }
         }
         catch (Exception ex)
         {
             Log.Error(ex, "Failed to validate promotion code {Code}", _promoCodeInput);
-            _promoError = "Could not validate promotion code. Please try again.";
+            _promoError = Text["PromotionCodeValidationError"];
         }
         finally
         {

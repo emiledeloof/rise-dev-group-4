@@ -268,12 +268,12 @@ public sealed class BookingService(
                 }
             }
 
-            var eligibleSelections = selections.Where(s =>
+            var eligibleBookingRooms = booking.Rooms.Where(br =>
                 promo.AppliesTo == PromotionAppliesTo.AllRates
-                || (promo.AppliesTo == PromotionAppliesTo.NonRefundable && s.Rate.CancellationPolicy == CancellationPolicy.NonRefundable))
+                || (promo.AppliesTo == PromotionAppliesTo.NonRefundable && br.CancellationPolicy == CancellationPolicy.NonRefundable))
                 .ToList();
 
-            if (eligibleSelections.Count == 0)
+            if (eligibleBookingRooms.Count == 0)
             {
                 return Result.Invalid(new ValidationError(nameof(request.PromotionCode),
                     promo.AppliesTo == PromotionAppliesTo.NonRefundable
@@ -281,15 +281,19 @@ public sealed class BookingService(
                         : $"Promotion code '{promo.Code}' is not applicable to the selected rooms."));
             }
 
-            var eligibleAmountExclVat = eligibleSelections.Sum(s => s.Rate.PricePerNight * nights);
-            var grossDiscount = PriceCalculator.CalculatePromotionDiscount(
-                eligibleAmountExclVat,
+            var eligibleAmountsExclVat = eligibleBookingRooms
+                .Select(br => br.Rate.PricePerNight * nights)
+                .ToList();
+
+            var roomDiscounts = PriceCalculator.DistributePromotionDiscount(
+                eligibleAmountsExclVat,
                 promo.DiscountType,
                 promo.Value,
                 settings.IsVatEnabled,
                 settings.VatPercentage);
 
-            booking.ApplyPromotionCode(promo, grossDiscount);
+            var pairs = eligibleBookingRooms.Zip(roomDiscounts, (room, discount) => (room, discount)).ToList();
+            booking.ApplyPromotionCode(promo, pairs);
         }
 
         // guest and booking are saved together, one SaveChanges is atomic
@@ -467,6 +471,7 @@ public sealed class BookingService(
                     RateName = x.RateName,
                     PricePerNight = x.PricePerNight,
                     Total = PriceCalculator.Total(x.PricePerNight, nights),
+                    DiscountAmount = x.DiscountAmount,
                     IsRefundable = isRefundable,
                     FullRefundDays = x.FullRefundDays,
                     PartialRefundDays = x.PartialRefundDays,
@@ -594,10 +599,10 @@ public sealed class BookingService(
                 return Result.Conflict($"Room {bookingRoom.Room.RoomNumber} is already cancelled.");
             }
 
-            if (selection.RefundAmount > bookingRoom.TotalPrice)
+            if (selection.RefundAmount > bookingRoom.DiscountedTotal)
             {
                 return Result.Invalid(new ValidationError(
-                    $"The refund of room {bookingRoom.Room.RoomNumber} can't be more than its price ({Euro(bookingRoom.TotalPrice)})."));
+                    $"The refund of room {bookingRoom.Room.RoomNumber} can't be more than its price ({Euro(bookingRoom.DiscountedTotal)})."));
             }
 
             cancellations.Add(new RoomCancellation(bookingRoom, selection.RefundAmount));
@@ -692,10 +697,10 @@ public sealed class BookingService(
             return Result.Invalid(new ValidationError("Please enter the amount that was paid back."));
         }
 
-        if (request.Amount > bookingRoom.TotalPrice)
+        if (request.Amount > bookingRoom.DiscountedTotal)
         {
             return Result.Invalid(new ValidationError(
-                $"The refund of room {bookingRoom.Room.RoomNumber} can't be more than its price ({Euro(bookingRoom.TotalPrice)})."));
+                $"The refund of room {bookingRoom.Room.RoomNumber} can't be more than its price ({Euro(bookingRoom.DiscountedTotal)})."));
         }
 
         var refundable = booking.PaidAmount - (booking.RefundedAmount - bookingRoom.EffectiveRefund);

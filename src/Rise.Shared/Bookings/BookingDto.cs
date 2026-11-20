@@ -275,6 +275,7 @@ public static class BookingDto
         /// Price of this room for all nights.
         /// </summary>
         public required decimal Total { get; set; }
+        public decimal DiscountAmount { get; set; }
 
         /// <summary>
         /// Cancellation policy copied at booking time, later changes to the rate don't apply.

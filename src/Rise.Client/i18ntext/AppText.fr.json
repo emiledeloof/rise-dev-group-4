@@ -267,5 +267,13 @@
   "FindBooking": "Trouver la réservation",
   "BookingNotFound": "Nous n'avons pas trouvé votre réservation avec ces informations. Vérifiez-les et réessayez.",
   "BookingLoadError": "Désolé, nous n'avons pas pu charger votre réservation. Veuillez réessayer plus tard.",
-  "Cancelled": "Annulée"
+  "Cancelled": "Annulée",
+  "PromotionCode": "Code promotionnel",
+  "EnterPromotionCode": "Entrer le code",
+  "Apply": "Appliquer",
+  "RemovePromotionCode": "Supprimer le code promotionnel",
+  "Subtotal": "Sous-total",
+  "Discount": "Remise",
+  "PromotionCodeInvalid": "Le code promotionnel n'est pas valide.",
+  "PromotionCodeValidationError": "Impossible de valider le code promotionnel. Veuillez réessayer."
 }

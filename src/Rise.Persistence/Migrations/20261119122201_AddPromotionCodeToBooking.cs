@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
@@ -24,8 +24,8 @@ namespace Rise.Persistence.Migrations
                 nullable: true);
 
             migrationBuilder.AddColumn<decimal>(
-                name: "PromotionDiscount",
-                table: "Booking",
+                name: "DiscountAmount",
+                table: "BookingRoom",
                 type: "numeric(18,2)",
                 precision: 18,
                 scale: 2,
@@ -66,8 +66,8 @@ namespace Rise.Persistence.Migrations
                 table: "Booking");
 
             migrationBuilder.DropColumn(
-                name: "PromotionDiscount",
-                table: "Booking");
+                name: "DiscountAmount",
+                table: "BookingRoom");
         }
     }
 }

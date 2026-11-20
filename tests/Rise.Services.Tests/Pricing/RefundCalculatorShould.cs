@@ -104,4 +104,19 @@ public class RefundCalculatorShould
 
         RefundCalculator.RefundAmount(bookingRoom, CheckIn, 1, CheckIn.AddDays(-7)).ShouldBe(16.67m);
     }
+
+    [Fact]
+    public void CalculateRefundBasedOnDiscountedPrice()
+    {
+        var bookingRoom = CreateBookingRoom();
+        // 2 nights * 79 = 158. Apply 38 discount via promotion code so the guest paid 120.
+        var promo = new Rise.Domain.Promotions.PromotionCode("PROMO", Rise.Domain.Promotions.PromotionDiscountType.Fixed, 38m, CheckIn.AddDays(-60), CheckIn.AddDays(60), null, Rise.Domain.Promotions.PromotionAppliesTo.AllRates);
+        bookingRoom.Booking.ApplyPromotionCode(promo, 38m);
+
+        var cancelledOn = CheckIn.AddDays(-30); // 100% refund
+        RefundCalculator.RefundAmount(bookingRoom, CheckIn, 2, cancelledOn).ShouldBe(120m);
+
+        var partialCancelledOn = CheckIn.AddDays(-7); // 50% refund
+        RefundCalculator.RefundAmount(bookingRoom, CheckIn, 2, partialCancelledOn).ShouldBe(60m);
+    }
 }

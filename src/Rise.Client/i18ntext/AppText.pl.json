@@ -260,5 +260,13 @@
   "FindBooking": "Znajdź rezerwację",
   "BookingNotFound": "Nie znaleźliśmy rezerwacji z tymi danymi. Sprawdź je i spróbuj ponownie.",
   "BookingLoadError": "Niestety nie udało się wczytać rezerwacji. Spróbuj ponownie później.",
-  "Cancelled": "Anulowana"
+  "Cancelled": "Anulowana",
+  "PromotionCode": "Kod promocyjny",
+  "EnterPromotionCode": "Wpisz kod",
+  "Apply": "Zastosuj",
+  "RemovePromotionCode": "Usuń kod promocyjny",
+  "Subtotal": "Suma częściowa",
+  "Discount": "Zniżka",
+  "PromotionCodeInvalid": "Kod promocyjny jest nieprawidłowy.",
+  "PromotionCodeValidationError": "Nie udało się zweryfikować kodu promocyjnego. Spróbuj ponownie."
 }

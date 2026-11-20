@@ -35,7 +35,6 @@ internal class BookingConfiguration : EntityConfiguration<Booking>
         builder.HasIndex(x => x.CheckOut);
 
         builder.Property(x => x.AppliedPromotionCode).HasMaxLength(50);
-        builder.Property(x => x.PromotionDiscount).HasPrecision(18, 2).HasDefaultValue(0m);
 
         builder.HasOne(x => x.PromotionCode)
             .WithMany()
