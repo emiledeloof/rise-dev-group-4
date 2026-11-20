@@ -54,8 +54,8 @@
                                 <td class="room-type-guests">@roomType.MaxGuests</td>
                                 <td class="room-type-rooms">@(roomType.RoomNumbers.Count == 0 ? "—" : string.Join(", ", roomType.RoomNumbers))</td>
                                 <td class="room-type-status">
-                                    @* same switch as on the amenities page, the @key renders it again when the server refuses the change *@
-                                    <label class="room-type-switch">
+                                    @* global switch of theme.css, the @key renders it again when the server refuses the change *@
+                                    <label class="rate-switch">
                                         <input @key="(roomType.Id, _switchVersion)"
                                                type="checkbox"
                                                role="switch"
