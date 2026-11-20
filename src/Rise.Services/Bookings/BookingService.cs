@@ -8,6 +8,7 @@ using Rise.Domain.Guests;
 using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
 using Rise.Persistence;
+using Rise.Services.Common;
 using Rise.Services.Payments;
 using Rise.Services.Pricing;
 using Rise.Shared.Bookings;
@@ -25,7 +26,8 @@ namespace Rise.Services.Bookings;
 public sealed class BookingService(
     ApplicationDbContext dbContext,
     IStripePaymentGateway stripePaymentGateway,
-    IConfiguration configuration) : IBookingService
+    IConfiguration configuration,
+    ILanguageProvider languageProvider) : IBookingService
 {
     public async Task<Result<BookingResponse.CheckoutSession>> CreateCheckoutSessionAsync(
         BookingRequest.CreateCheckoutSession request,
@@ -88,7 +90,9 @@ public sealed class BookingService(
                 configuration["Stripe:SuccessUrl"]
                     ?? throw new InvalidOperationException("Stripe:SuccessUrl is not configured."),
                 cancelUrl,
-                booking.Guest.Email),
+                booking.Guest.Email,
+                // the checkout page is shown in the language the guest booked in
+                booking.Language),
             cancellationToken);
 
         payment.SetStripeCheckoutSession(stripeSession.SessionId);
@@ -119,6 +123,13 @@ public sealed class BookingService(
         if (rooms.Count != roomIds.Count)
         {
             return Result.NotFound("One or more selected rooms were not found.");
+        }
+
+        // ! the admin can close a type while the guest is still on the booking page
+        var closedRoom = rooms.FirstOrDefault(x => !x.RoomType.IsActive);
+        if (closedRoom is not null)
+        {
+            return Result.Conflict($"'{closedRoom.RoomType.Name}' is no longer available for booking.");
         }
 
         // pair every room with the rate the guest chose, the rate must belong to the type of that room
@@ -203,7 +214,8 @@ public sealed class BookingService(
             .SingleAsync(item => item.Id == GeneralSettings.SingletonId, ctx);
 
         var bookingNumber = await GenerateBookingNumberAsync(ctx);
-        var booking = new Booking(bookingNumber, guest, request.CheckIn, request.CheckOut, request.Adults);
+        // the site language of the guest, from the Accept-Language header the client sends
+        var booking = new Booking(bookingNumber, guest, request.CheckIn, request.CheckOut, request.Adults, languageProvider.Language);
 
         foreach (var (room, rate) in selections)
         {
@@ -447,6 +459,7 @@ public sealed class BookingService(
             CheckOut = booking.CheckOut,
             Nights = nights,
             Adults = booking.Adults,
+            Language = booking.Language,
             TotalAmount = rooms.Sum(x => x.Total),
             ActiveAmount = rooms.Where(x => x.Cancellation is null).Sum(x => x.Total),
             OtherServicesAmount = booking.BillLines.Where(x => !x.IsDeleted).Sum(x => x.Total),

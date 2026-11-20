@@ -1,3 +1,4 @@
+using Rise.Services.Tests.Fakers;
 using Ardalis.Result;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -58,8 +59,8 @@ public class BookingServiceShould
         return dbContext;
     }
 
-    private static BookingService CreateService(ApplicationDbContext dbContext) =>
-        new(dbContext, Substitute.For<IStripePaymentGateway>(), Substitute.For<IConfiguration>());
+    private static BookingService CreateService(ApplicationDbContext dbContext, string language = "en") =>
+        new(dbContext, Substitute.For<IStripePaymentGateway>(), Substitute.For<IConfiguration>(), new FakeLanguageProvider(language));
 
     private static async Task<(int RoomId, int RateId)> RoomAndRateAsync(ApplicationDbContext dbContext, string roomName, string rateName)
     {
@@ -109,6 +110,68 @@ public class BookingServiceShould
         booking.Guest.Email.ShouldBe("marie@example.com");
         booking.Rooms.Single().Room.RoomType.Name.ShouldBe("Single Room");
         (await dbContext.Guests.CountAsync()).ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task SaveLanguageOfGuest()
+    {
+        // arrange, the guest uses the site in Dutch
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(SaveLanguageOfGuest));
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+
+        // act
+        var result = await CreateService(dbContext, "nl").CreateAsync(Request(20, 23, "marie@example.com", single));
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Created);
+        var booking = await dbContext.Bookings.SingleAsync(x => x.Id == result.Value.BookingId);
+        booking.Language.ShouldBe("nl");
+    }
+
+    [Fact]
+    public async Task OpenCheckoutInLanguageOfGuest()
+    {
+        // arrange, the guest books in Dutch
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(OpenCheckoutInLanguageOfGuest));
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var stripe = Substitute.For<IStripePaymentGateway>();
+        stripe.CreateCheckoutSessionAsync(Arg.Any<StripeCheckoutSessionRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new StripeCheckoutSession("cs_new", "https://checkout.stripe.com/cs_new"));
+        var configuration = Substitute.For<IConfiguration>();
+        configuration["Stripe:SuccessUrl"].Returns("https://localhost/success");
+        configuration["Stripe:CancelUrl"].Returns("https://localhost/cancel");
+        var service = new BookingService(dbContext, stripe, configuration, new FakeLanguageProvider("nl"));
+        var created = await service.CreateAsync(Request(20, 23, "marie@example.com", single));
+
+        // act
+        var result = await service.CreateCheckoutSessionAsync(
+            new BookingRequest.CreateCheckoutSession { BookingId = created.Value.BookingId });
+
+        // assert
+        result.IsSuccess.ShouldBeTrue();
+        await stripe.Received(1).CreateCheckoutSessionAsync(
+            Arg.Is<StripeCheckoutSessionRequest>(x => x.Locale == "nl"),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ReturnLanguageInDetail()
+    {
+        // arrange, the seeded booking was made in German
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnLanguageInDetail));
+        var guest = await dbContext.Guests.SingleAsync();
+        var single = await dbContext.Rooms.Include(x => x.RoomType).ThenInclude(x => x.Rates).SingleAsync(x => x.RoomType.Name == "Single Room");
+        var booking = new Booking("20261001-SVM-000099", guest, new DateOnly(2026, 11, 10), new DateOnly(2026, 11, 12), 1, "de");
+        booking.AddRoom(single, single.RoomType.Rates.First());
+        dbContext.Bookings.Add(booking);
+        await dbContext.SaveChangesAsync();
+
+        // act
+        var result = await CreateService(dbContext).GetDetailAsync(booking.Id);
+
+        // assert
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Language.ShouldBe("de");
     }
 
     [Fact]
@@ -302,6 +365,23 @@ public class BookingServiceShould
             .CreateAsync(Request(20, 22, "marie@example.com", single));
 
         result.Status.ShouldBe(ResultStatus.Invalid);
+        (await dbContext.Bookings.CountAsync()).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task ReturnConflictWhenTheRoomTypeIsClosedForSale()
+    {
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnConflictWhenTheRoomTypeIsClosedForSale));
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        // the admin closes the type while the guest is still on the booking page
+        var room = await dbContext.Rooms.Include(x => x.RoomType).SingleAsync(x => x.Id == single.RoomId);
+        room.RoomType.Deactivate();
+        await dbContext.SaveChangesAsync();
+
+        var result = await CreateService(dbContext)
+            .CreateAsync(Request(20, 22, "marie@example.com", single));
+
+        result.Status.ShouldBe(ResultStatus.Conflict);
         (await dbContext.Bookings.CountAsync()).ShouldBe(1);
     }
 
@@ -824,7 +904,7 @@ public class BookingServiceShould
         var stripe = Substitute.For<IStripePaymentGateway>();
 
         // act
-        await new BookingService(dbContext, stripe, Substitute.For<IConfiguration>()).CancelAsync(await CancelRequestAsync(dbContext, bookingId, 218m));
+        await new BookingService(dbContext, stripe, Substitute.For<IConfiguration>(), new FakeLanguageProvider()).CancelAsync(await CancelRequestAsync(dbContext, bookingId, 218m));
 
         // assert, the refund is only recorded, the admin pays it back by hand
         stripe.ReceivedCalls().ShouldBeEmpty();

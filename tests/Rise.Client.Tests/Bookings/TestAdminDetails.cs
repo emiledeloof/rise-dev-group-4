@@ -24,6 +24,7 @@ public static class TestAdminDetails
         CheckOut = new DateOnly(2026, 10, 20),
         Nights = 3,
         Adults = 3,
+        Language = "de",
         TotalAmount = 720m,
         PaidAmount = 720m,
         ActiveAmount = 720m,

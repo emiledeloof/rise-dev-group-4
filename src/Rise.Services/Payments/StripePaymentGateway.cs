@@ -33,6 +33,7 @@ public sealed class StripePaymentGateway : IStripePaymentGateway
             SuccessUrl = request.SuccessUrl,
             CancelUrl = request.CancelUrl,
             CustomerEmail = request.CustomerEmail,
+            Locale = request.Locale,
             Metadata = new Dictionary<string, string>
             {
                 ["BookingId"] = request.BookingId,
