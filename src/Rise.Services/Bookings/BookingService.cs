@@ -9,11 +9,13 @@ using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
 using Rise.Persistence;
 using Rise.Services.Common;
+using Rise.Services.Identity;
 using Rise.Services.Payments;
 using Rise.Services.Pricing;
 using Rise.Shared.Bookings;
 using Rise.Shared.Common;
 using Rise.Shared.Guests;
+using Rise.Shared.Identity;
 using ExtraServicePricing = Rise.Shared.ExtraServices.ExtraServicePricing;
 using SharedCadence = Rise.Shared.ExtraServices.ChargeCadence;
 using System.Security.Cryptography.X509Certificates;
@@ -27,7 +29,8 @@ public sealed class BookingService(
     ApplicationDbContext dbContext,
     IStripePaymentGateway stripePaymentGateway,
     IConfiguration configuration,
-    ILanguageProvider languageProvider) : IBookingService
+    ILanguageProvider languageProvider,
+    ISessionContextProvider? sessionContextProvider = null) : IBookingService
 {
     public async Task<Result<BookingResponse.CheckoutSession>> CreateCheckoutSessionAsync(
         BookingRequest.CreateCheckoutSession request,
@@ -111,6 +114,17 @@ public sealed class BookingService(
     /// </summary>
     public async Task<Result<BookingResponse.Create>> CreateAsync(BookingRequest.Create request, CancellationToken ctx = default)
     {
+        var hasPriceOverride = request.Rooms.Any(x => x.CustomNetPricePerNight.HasValue);
+        if (hasPriceOverride && sessionContextProvider?.User?.IsInRole(AppRoles.Administrator) != true)
+        {
+            return Result.Forbidden("Only administrators can override the calculated price.");
+        }
+
+        if (request.Rooms.Any(x => x.CustomNetPricePerNight is <= 0m))
+        {
+            return Result.Invalid(new ValidationError("The custom net price must be greater than zero."));
+        }
+
         var roomIds = request.Rooms.Select(x => x.RoomId).ToList();
 
         var rooms = await dbContext.Rooms
@@ -126,7 +140,7 @@ public sealed class BookingService(
         }
 
         // pair every room with the rate the guest chose, the rate must belong to the type of that room
-        var selections = new List<(Room Room, Rate Rate)>();
+        var selections = new List<(Room Room, Rate Rate, decimal? CustomNetPricePerNight)>();
         foreach (var selection in request.Rooms)
         {
             var room = rooms.Single(x => x.Id == selection.RoomId);
@@ -152,7 +166,7 @@ public sealed class BookingService(
                     $"The selected rate is not available for room '{room.RoomType.Name}' on these dates."));
             }
 
-            selections.Add((room, rate));
+            selections.Add((room, rate, selection.CustomNetPricePerNight));
         }
 
         // server side check of the nb of guests, the search already hides rooms that are too small but it can be bypassed
@@ -210,10 +224,13 @@ public sealed class BookingService(
         // the site language of the guest, from the Accept-Language header the client sends
         var booking = new Booking(bookingNumber, guest, request.CheckIn, request.CheckOut, request.Adults, languageProvider.Language);
 
-        foreach (var (room, rate) in selections)
+        foreach (var (room, rate, customNetPricePerNight) in selections)
         {
+            var netPricePerNight = customNetPricePerNight.HasValue
+                ? PriceCalculator.RoundToCents(customNetPricePerNight.Value)
+                : rate.PricePerNight;
             var pricePerNight = PriceCalculator.InclusiveOfVat(
-                rate.PricePerNight,
+                netPricePerNight,
                 settings.IsVatEnabled,
                 settings.VatPercentage);
             // the VAT pct is kept on the room, so the bill still shows the right VAT after the setting changes
