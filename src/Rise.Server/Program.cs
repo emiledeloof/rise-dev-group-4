@@ -81,6 +81,16 @@ try
         });
 
     var app = builder.Build();
+    // Kubernetes migration Job: migrate (and optionally seed), then exit without serving.
+    if (app.Configuration.GetValue<bool>("Database:MigrateOnly"))
+    {
+        using var scope = app.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.MigrateAsync();
+        if (app.Configuration.GetValue<bool>("Database:Seed"))
+            await scope.ServiceProvider.GetRequiredService<DbSeeder>().SeedAsync();
+        Log.Information("Database migrated, exiting");
+        return;
+    }
     // apply Database migraticons on startup, not so wise in production (Use Generated SQL Scripts) 
     // See: https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/applying?tabs=dotnet-core-cli
     if (app.Environment.IsDevelopment())
@@ -139,6 +149,7 @@ try
 catch (Exception ex)
 {
     Log.Fatal(ex, "An unhandled exception occured during bootstrapping");
+    Environment.ExitCode = 1;
 }
 finally
 {
