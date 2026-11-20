@@ -48,6 +48,19 @@ We checked all endpoints in `src/Rise.Server/Endpoints` against the fields the B
 | 8 | Duplication | `GET /api/identity/accounts/info` | `Claims` repeated the email and the roles, and leaked the security stamp. | Those claims are left out. |
 | 9 | Unused fields | `GET /api/bookings`, `GET /api/invoices` | `GuestEmail` and `StripeInvoice` were never read by the client. | Removed. Searching bookings by email still works, because it happens on the server. |
 
+## Code examples
+
+The links point to commit `976949d`, so the line numbers stay correct when the code changes later.
+
+| What | Link |
+| --- | --- |
+| Lean DTO for the matrix popup (overfetching) | [BookingDto.cs#L359-L383](https://github.com/emiledeloof/rise-dev-group-4/blob/976949d843b44dba6fa2e7764a9522136ea0092d/src/Rise.Shared/Bookings/BookingDto.cs#L359-L383) |
+| Server-side projection with `Select` + `AsNoTracking()` | [BookingService.cs#L400-L442](https://github.com/emiledeloof/rise-dev-group-4/blob/976949d843b44dba6fa2e7764a9522136ea0092d/src/Rise.Services/Bookings/BookingService.cs#L400-L442) |
+| Public confirmation DTO with `IsPaid` instead of the payment list (overfetching + privacy) | [BookingDto.cs#L58-L82](https://github.com/emiledeloof/rise-dev-group-4/blob/976949d843b44dba6fa2e7764a9522136ea0092d/src/Rise.Shared/Bookings/BookingDto.cs#L58-L82) |
+| Lean guest and room DTOs of the confirmation page | [BookingDto.cs#L133-L161](https://github.com/emiledeloof/rise-dev-group-4/blob/976949d843b44dba6fa2e7764a9522136ea0092d/src/Rise.Shared/Bookings/BookingDto.cs#L133-L161) |
+| Totals only with `take=0` (underfetching) | [RoomRequest.cs#L13-L37](https://github.com/emiledeloof/rise-dev-group-4/blob/976949d843b44dba6fa2e7764a9522136ea0092d/src/Rise.Shared/Rooms/RoomRequest.cs#L13-L37) |
+| Server-side paging of the booking list | [BookingService.cs#L912-L916](https://github.com/emiledeloof/rise-dev-group-4/blob/976949d843b44dba6fa2e7764a9522136ea0092d/src/Rise.Services/Bookings/BookingService.cs#L912-L916) |
+
 ## Checking a new endpoint
 
 - Does the page read every field of the response? If not, slim the DTO or add a use-case DTO.
