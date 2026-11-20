@@ -100,14 +100,6 @@ public class AdminDetailShould : BunitContext
     }
 
     [Fact]
-    public void ShowBookingLanguage()
-    {
-        var cut = RenderPage();
-
-        cut.Find(".booking-detail-language").TextContent.ShouldBe("German");
-    }
-
-    [Fact]
     public void ShowEmptyStateWhenNoRooms()
     {
         var booking = TestAdminDetails.Full();

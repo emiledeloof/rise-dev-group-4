@@ -107,29 +107,3 @@
 .invoice-row:hover .invoice-view-bill {
     text-decoration: underline;
 }
-
-/*
-  ! on phones the amount, the tags and view bill did not fit next to the text and went out of the screen,
-  the amount goes under the text and its tags wrap
-*/
-@media (max-width: 640px) {
-    .invoice-list {
-        padding: var(--space-md);
-    }
-
-    .invoice-row {
-        flex-direction: column;
-        align-items: stretch;
-        gap: var(--space-sm);
-        padding: var(--space-md) 0;
-    }
-
-    .invoice-amount {
-        flex-wrap: wrap;
-    }
-
-    /* view bill stays at the right end of the amount line */
-    .invoice-view-bill {
-        margin-left: auto;
-    }
-}

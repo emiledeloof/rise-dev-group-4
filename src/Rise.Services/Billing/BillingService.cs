@@ -359,7 +359,6 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
             .Include(x => x.Guest)
             .Include(x => x.Rooms)
                 .ThenInclude(x => x.Room)
-                    .ThenInclude(x => x.RoomType)
             .Include(x => x.Payments)
             .Include(x => x.BillLines);
 
@@ -405,14 +404,6 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
         var extraServices = lines.Where(x => x.ExtraServiceId is not null).Select(x => x.Line).ToList();
         var otherServices = lines.Where(x => x.ExtraServiceId is null).Select(x => x.Line).ToList();
 
-        var payments = booking.Payments.Where(x => !x.IsDeleted).ToList();
-        var accommodationTotal = accommodation.Where(x => !x.IsCancelled).Sum(x => x.Total);
-        var cancellationFeesTotal = accommodation.Sum(x => x.CancellationFee);
-        var otherServicesTotal = otherServices.Sum(x => x.Total);
-        var extraServicesTotal = extraServices.Sum(x => x.Total);
-        var promotionDiscount = booking.ActivePromotionDiscount;
-        var total = Math.Max(0m, accommodationTotal + cancellationFeesTotal + extraServicesTotal + otherServicesTotal - promotionDiscount);
-
         // VAT per pct on the sum of its lines, so rounding happens once per group and not once per line
         // a cancelled room only carries VAT on its fee, one without a fee adds nothing
         var vatGroups = accommodation.Where(x => x.ChargedAmount > 0).Select(x => (x.VatPercentage, Total: x.ChargedAmount))
@@ -422,10 +413,6 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
             .Select(group =>
             {
                 var gross = group.Sum(x => x.Total);
-                if (promotionDiscount > 0 && accommodation.Any(x => x.VatPercentage == group.Key))
-                {
-                    gross = Math.Max(0m, gross - promotionDiscount);
-                }
                 var vat = PriceCalculator.VatIncluded(gross, group.Key);
                 return new BillingDto.VatGroup
                 {
@@ -437,6 +424,12 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
             })
             .ToList();
 
+        var payments = booking.Payments.Where(x => !x.IsDeleted).ToList();
+        var accommodationTotal = accommodation.Where(x => !x.IsCancelled).Sum(x => x.Total);
+        var cancellationFeesTotal = accommodation.Sum(x => x.CancellationFee);
+        var otherServicesTotal = otherServices.Sum(x => x.Total);
+        var extraServicesTotal = extraServices.Sum(x => x.Total);
+        var total = accommodationTotal + cancellationFeesTotal + extraServicesTotal + otherServicesTotal;
         var vatAmount = vatGroups.Sum(x => x.VatAmount);
         var paidAmount = booking.PaidAmount;
         var refundedAmount = booking.RefundedAmount;
@@ -458,8 +451,6 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
             CancellationFeesTotal = cancellationFeesTotal,
             ExtraServicesTotal = extraServicesTotal,
             OtherServicesTotal = otherServicesTotal,
-            PromotionCode = booking.AppliedPromotionCode,
-            PromotionDiscount = promotionDiscount,
             VatGroups = vatGroups,
             NetAmount = total - vatAmount,
             VatAmount = vatAmount,
@@ -498,7 +489,7 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
     private static List<BillingDto.AccommodationLine> ToAccommodationLines(Booking booking, int nights)
     {
         var rooms = booking.Rooms.Where(x => !x.IsDeleted).OrderBy(x => x.Room.RoomNumber).ToList();
-        var activeTotal = rooms.Where(x => !x.IsCancelled).Sum(x => x.DiscountedTotal);
+        var activeTotal = rooms.Where(x => !x.IsCancelled).Sum(x => PriceCalculator.Total(x.PricePerNight, nights));
         var otherServicesTotal = booking.BillLines.Where(x => !x.IsDeleted).Sum(x => x.Total);
         var paidForRooms = booking.PaidAmount - Math.Min(booking.OnSitePaidAmount, otherServicesTotal);
         var paidAboveActiveRooms = Math.Max(paidForRooms - booking.RefundedAmount - activeTotal, 0m);
@@ -509,13 +500,13 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
             var total = PriceCalculator.Total(room.PricePerNight, nights);
             // a refund paid back with another amount counts with what was really paid
             var refund = room.EffectiveRefund;
-            var fee = room.IsCancelled ? Math.Min(room.DiscountedTotal - refund, paidAboveActiveRooms) : 0m;
+            var fee = room.IsCancelled ? Math.Min(total - refund, paidAboveActiveRooms) : 0m;
             paidAboveActiveRooms -= fee;
 
             lines.Add(new BillingDto.AccommodationLine
             {
                 RoomNumber = room.Room.RoomNumber,
-                RoomName = room.Room.RoomType.Name,
+                RoomName = room.Room.Name,
                 RateName = room.RateName,
                 Nights = nights,
                 PricePerNight = room.PricePerNight,

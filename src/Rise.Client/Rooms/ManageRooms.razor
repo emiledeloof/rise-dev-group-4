@@ -95,6 +95,12 @@
                                 </InputSelect>
                                 <ValidationMessage For="() => _createModel.RoomTypeId" class="help is-danger" />
                             </label>
+
+                            <label class="room-field">
+                                <span>Max guests</span>
+                                <InputNumber @bind-Value="_createModel.MaxGuests" id="max-guests" />
+                                <ValidationMessage For="() => _createModel.MaxGuests" class="help is-danger" />
+                            </label>
                         </div>
 
                         @* the api refused, for example a room number that already exists *@

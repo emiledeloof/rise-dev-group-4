@@ -43,8 +43,6 @@ public class EndpointAccessShould
             ["bill edit line"] = Configured<BillingEndpoints.EditLine>(Substitute.For<IBillingService>()),
             ["bill delete line"] = Configured<BillingEndpoints.DeleteLine>(Substitute.For<IBillingService>()),
             ["booking list"] = Configured<BookingsEndpoints.Index>(Substitute.For<IBookingService>()),
-            // ! same url as the public guest create, only the get is for the admin
-            ["guest list"] = Configured<GuestsEndpoints.Index>(Substitute.For<IGuestService>()),
             ["booking detail"] = Configured<BookingsEndpoints.Detail>(Substitute.For<IBookingService>()),
             ["booking cancel"] = Configured<BookingsEndpoints.Cancel>(Substitute.For<IBookingService>()),
             ["booking matrix"] = Configured<BookingsEndpoints.Matrix>(Substitute.For<IBookingService>()),
@@ -60,8 +58,6 @@ public class EndpointAccessShould
             ["room type create"] = Configured<RoomTypesEndpoints.Create>(Substitute.For<IRoomTypeService>()),
             ["room type edit"] = Configured<RoomTypesEndpoints.Edit>(Substitute.For<IRoomTypeService>()),
             ["room type delete"] = Configured<RoomTypesEndpoints.Delete>(Substitute.For<IRoomTypeService>()),
-            ["room type activate"] = Configured<RoomTypesEndpoints.Activate>(Substitute.For<IRoomTypeService>()),
-            ["room type deactivate"] = Configured<RoomTypesEndpoints.Deactivate>(Substitute.For<IRoomTypeService>()),
         };
 
         foreach (var (name, definition) in adminEndpoints)
@@ -88,7 +84,6 @@ public class EndpointAccessShould
             ["booking create"] = Configured<BookingsEndpoints.Create>(Substitute.For<IBookingService>()),
             ["checkout session create"] = Configured<BookingsEndpoints.CreateCheckoutSession>(Substitute.For<IBookingService>()),
             ["booking after payment"] = Configured<BookingsEndpoints.DetailByCheckoutSession>(Substitute.For<IBookingService>()),
-            ["booking of a guest"] = Configured<BookingsEndpoints.GuestDetail>(Substitute.For<IBookingService>()),
         };
 
         foreach (var (name, definition) in publicEndpoints)

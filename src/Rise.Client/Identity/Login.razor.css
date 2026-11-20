@@ -43,9 +43,3 @@
     background-color: #9aa585;
     cursor: not-allowed;
 }
-/* ! under 1024px the bulma container has no padding, the title and the fields touched the screen edges and the navbar on phones */
-@media (max-width: 1023px) {
-    .login-page {
-        padding: var(--space-lg) var(--space-md);
-    }
-}

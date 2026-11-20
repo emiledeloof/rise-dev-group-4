@@ -51,9 +51,6 @@ public static class BillingDto
         public required decimal VatAmount { get; set; }
         public required decimal Total { get; set; }
 
-        public string? PromotionCode { get; set; }
-        public decimal PromotionDiscount { get; set; }
-
         public required List<Payment> Payments { get; set; } = [];
         /// <summary>
         /// Sum of the settled payments, online and on site, open Stripe sessions don't count.

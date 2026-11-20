@@ -37,20 +37,6 @@ public class RoomTypeService(HttpClient httpClient) : IRoomTypeService
         return await ResultReader.ReadAsync(response, ctx);
     }
 
-    /// <summary>post on the activate url of the type</summary>
-    public async Task<Result> ActivateAsync(int roomTypeId, CancellationToken ctx = default)
-    {
-        var response = await httpClient.PostAsync($"{Url}/{roomTypeId}/activate", null, ctx);
-        return await ResultReader.ReadAsync(response, ctx);
-    }
-
-    /// <summary>post on the deactivate url of the type</summary>
-    public async Task<Result> DeactivateAsync(int roomTypeId, CancellationToken ctx = default)
-    {
-        var response = await httpClient.PostAsync($"{Url}/{roomTypeId}/deactivate", null, ctx);
-        return await ResultReader.ReadAsync(response, ctx);
-    }
-
     /// <summary>delete with the id of the type in the url</summary>
     public async Task<Result> DeleteAsync(int roomTypeId, CancellationToken ctx = default)
     {

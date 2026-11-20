@@ -19,38 +19,6 @@
     border-right: 1px solid var(--color-border);
 }
 
-/* menu under the logo, a column that fills the sidebar so the back link can sit at the bottom */
-.admin-menu {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-}
-
-/* burger btn, hidden on bigger screens where the sidebar always shows the menu */
-.admin-burger {
-    display: none;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    width: 2.75rem;
-    height: 2.75rem;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius);
-    background: var(--color-surface);
-    color: var(--color-primary-dark);
-    font-size: 1.1rem;
-    cursor: pointer;
-}
-
-.admin-burger:hover {
-    background: var(--color-bg);
-}
-
-.admin-burger:focus-visible {
-    outline: 2px solid var(--color-primary);
-    outline-offset: 2px;
-}
-
 /* link back to the guest site, pushed to the bottom, softer than the menu */
 .admin-back {
     display: flex;
@@ -172,53 +140,14 @@
 @media (max-width: 640px) {
     .admin-shell {
         grid-template-columns: 1fr;
-        /* ! without it the grid stretches the top bar to fill the screen height */
-        grid-template-rows: auto 1fr;
     }
 
-    /* on phones the sidebar is a bar on top, it stays visible while scrolling */
+    /* on phones the sidebar is a block on top, not a full screen column */
     .admin-sidebar {
-        z-index: 20;
+        position: static;
         height: auto;
-        max-height: 100vh;
-        padding: 0.6rem var(--space-md);
         border-right: 0;
         border-bottom: 1px solid var(--color-border);
-        background: var(--color-surface);
-    }
-
-    /* logo on the left, burger on the right */
-    .admin-sidebar-top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--space-sm);
-    }
-
-    .admin-brand {
-        margin: 0;
-    }
-
-    .admin-burger {
-        display: flex;
-    }
-
-    /* the menu folds behind the burger, it scrolls when it is longer than the screen */
-    .admin-menu {
-        display: none;
-        min-height: 0;
-        overflow-y: auto;
-        padding: var(--space-sm) 0 var(--space-xs);
-    }
-
-    .admin-menu.is-open {
-        display: flex;
-    }
-
-    /* bigger links, easier to tap with a finger */
-    ::deep .admin-sidebar nav a {
-        padding: 0.7rem 0.6rem;
-        font-size: 0.9rem;
     }
 
     .admin-sidebar nav {

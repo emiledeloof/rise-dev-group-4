@@ -15,8 +15,4 @@ public interface IPromotionCodeService
     Task<Result> ActivateAsync(int id, CancellationToken ctx = default);
 
     Task<Result> DeactivateAsync(int id, CancellationToken ctx = default);
-
-    Task<Result<PromotionCodeResponse.Validate>> ValidateAsync(
-        PromotionCodeRequest.Validate request,
-        CancellationToken ctx = default);
 }

@@ -32,9 +32,8 @@
             <p class="room-card-description">@Description</p>
         }
 
-        @* capacity per room, eg up to 2 guests, and how many rooms of the type are still free *@
+        @* capacity, eg up to 2 guests *@
         <p class="room-card-meta">@Text["UpTo"] @MaxGuests @(MaxGuests == 1 ? Text["Guest"] : Text["Guests"])</p>
-        <p class="room-card-meta room-card-available">@AvailableText</p>
 
         @* link to the room detail page, only when the page gives a url *@
         @if (!string.IsNullOrWhiteSpace(DetailsUrl))
@@ -99,23 +98,7 @@
         }
         else if ((SelectedRateId != null))
         {
-            <div class="room-card-selected">
-                @* nb of rooms of this type, only when the type has more than one free room *@
-                @if (AvailableCount > 1)
-                {
-                    <div class="room-card-count" role="group" aria-label="@Name">
-                        <button type="button" class="room-card-count-btn"
-                                aria-label="@Text["RemoveOneRoom"]"
-                                @onclick="() => OnCountChanged.InvokeAsync(SelectedCount - 1)">−</button>
-                        <span class="room-card-count-value" aria-live="polite">@SelectedCount</span>
-                        <button type="button" class="room-card-count-btn"
-                                aria-label="@Text["AddOneRoom"]"
-                                disabled="@(SelectedCount >= AvailableCount)"
-                                @onclick="() => OnCountChanged.InvokeAsync(SelectedCount + 1)">+</button>
-                    </div>
-                }
-                <Button Variant="ButtonVariant.Secondary" OnClick="OnRemove" Class="select-btn">@Text["Remove"]</Button>
-            </div>
+            <Button Variant="ButtonVariant.Secondary" OnClick="OnRemove" Class="select-btn">@Text["Remove"]</Button>
         }
     </div>
 </article>

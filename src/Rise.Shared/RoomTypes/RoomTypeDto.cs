@@ -25,14 +25,6 @@ public static class RoomTypeDto
         /// </summary>
         public string? Description { get; set; }
 
-        /// <summary>how many guests can sleep in one room of this type</summary>
-        public required int MaxGuests { get; set; }
-
-        /// <summary>
-        /// false when the type is closed for sale, its rooms are then hidden from the guests
-        /// </summary>
-        public bool IsActive { get; set; } = true;
-
         /// <summary>
         /// numbers of the physical rooms of this type, for example 101, empty when no room uses it
         /// </summary>
@@ -58,21 +50,6 @@ public static class RoomTypeDto
         /// what the type offers, null when empty
         /// </summary>
         public string? Description { get; set; }
-
-        /// <summary>how many guests can sleep in one room of this type</summary>
-        public required int MaxGuests { get; set; }
-
-        /// <summary>floor area in square meters, null when unknown</summary>
-        public int? SizeInSquareMeters { get; set; }
-
-        /// <summary>for example garden view, null when unknown</summary>
-        public string? View { get; set; }
-
-        /// <summary>occupancy, pet and cot rules, null when empty</summary>
-        public string? Policies { get; set; }
-
-        /// <summary>image paths in display order, without the deleted photos</summary>
-        public IReadOnlyList<string> PhotoUrls { get; set; } = [];
 
         /// <summary>
         /// ids of the assigned amenities, also the inactive ones

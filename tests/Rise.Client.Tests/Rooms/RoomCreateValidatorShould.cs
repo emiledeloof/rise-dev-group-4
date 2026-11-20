@@ -11,6 +11,7 @@ public class RoomCreateValidatorShould
     {
         RoomNumber = "104",
         RoomTypeId = 2,
+        MaxGuests = 2,
     };
 
     [Fact]
@@ -50,5 +51,14 @@ public class RoomCreateValidatorShould
         var result = _validator.Validate(request);
 
         result.Errors.ShouldContain(e => e.ErrorMessage == "Select a room type.");
+    }
+
+    [Fact]
+    public void RefuseZeroGuests()
+    {
+        var request = ValidRequest();
+        request.MaxGuests = 0;
+
+        _validator.Validate(request).IsValid.ShouldBeFalse();
     }
 }

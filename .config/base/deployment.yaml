@@ -5,7 +5,7 @@ metadata:
   labels:
     app: rise
 spec:
-  replicas: 3
+  replicas: 1
   selector:
     matchLabels:
       app: rise
@@ -41,9 +41,6 @@ spec:
         - secretRef:
             name: rise-secrets
         env:
-        # Migrations run in the rise-migrate Job, never in the pods.
-        - name: Database__MigrateOnStartup
-          value: "false"
         # Keep Serilog's file sink (WriteTo index 1 in appsettings.json) well under the
         # emptyDir sizeLimit below: 10 files x 20 MB = 200 MB per pod.
         - name: Serilog__WriteTo__1__Args__fileSizeLimitBytes
@@ -52,12 +49,13 @@ spec:
           value: "10"
         # The app has no health endpoint; `/` serves the Blazor index page from the app
         # itself, so a 200 means Kestrel is up and serving.
+        # Startup allows up to 150 s for migrations on startup.
         startupProbe:
           httpGet:
             path: /
             port: http
           periodSeconds: 5
-          failureThreshold: 12
+          failureThreshold: 30
         readinessProbe:
           httpGet:
             path: /

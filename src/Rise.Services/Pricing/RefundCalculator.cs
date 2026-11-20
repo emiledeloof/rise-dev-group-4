@@ -43,5 +43,5 @@ public static class RefundCalculator
     /// <param name="cancelledOn">date the room is cancelled</param>
     public static decimal RefundAmount(BookingRoom bookingRoom, DateOnly checkIn, int nights, DateOnly cancelledOn)
         => PriceCalculator.RoundToCents(
-            bookingRoom.DiscountedTotal * RefundPercent(bookingRoom, checkIn, cancelledOn) / 100m);
+            PriceCalculator.Total(bookingRoom.PricePerNight, nights) * RefundPercent(bookingRoom, checkIn, cancelledOn) / 100m);
 }

@@ -14,16 +14,15 @@ public sealed class RateService(ApplicationDbContext dbContext) : IRateService
         RateRequest.Create request,
         CancellationToken cancellationToken = default)
     {
-        // ! RoomName keeps its name for the api, it holds the name of the room type since the rates belong to the type
-        var roomType = await dbContext.RoomTypes
-            .FirstOrDefaultAsync(t => t.Name == request.RoomName && !t.IsDeleted, cancellationToken);
+        var room = await dbContext.Rooms
+            .FirstOrDefaultAsync(r => r.Name == request.RoomName && !r.IsDeleted, cancellationToken);
 
-        if (roomType is null)
+        if (room is null)
         {
-            return Result.NotFound("Room type not found.");
+            return Result.NotFound("Room not found.");
         }
 
-        var rate = roomType.AddRate(
+        var rate = room.AddRate(
             request.Name,
             request.PricePerNight,
             request.Description,
@@ -59,7 +58,7 @@ public sealed class RateService(ApplicationDbContext dbContext) : IRateService
         {
             Id = rate.Id,
             Name = rate.Name,
-            RoomName = rate.RoomType.Name,
+            RoomName = rate.Room.Name,
             PricePerNight = rate.PricePerNight,
             IsActive = rate.IsActive,
             Description = rate.Description,
@@ -80,18 +79,18 @@ public sealed class RateService(ApplicationDbContext dbContext) : IRateService
     {
 
         var query = dbContext.Rates
-            .Where(rate => !rate.IsDeleted && !rate.RoomType.IsDeleted);
+            .Where(rate => !rate.IsDeleted && !rate.Room.IsDeleted);
 
         if (!string.IsNullOrWhiteSpace(request.SearchTerm))
         {
             var searchTerm = request.SearchTerm.Trim();
             query = query.Where(rate =>
                 rate.Name.Contains(searchTerm) ||
-                rate.RoomType.Name.Contains(searchTerm));
+                rate.Room.Name.Contains(searchTerm));
         }
 
         if (!string.IsNullOrWhiteSpace(request.RoomName))
-            query = query.Where(rate => rate.RoomType.Name == request.RoomName);
+            query = query.Where(rate => rate.Room.Name == request.RoomName);
 
         // * filter on the real cancellation policy, not on the description text
         if (request.Policy == RatePolicies.Refundable)
@@ -122,8 +121,8 @@ public sealed class RateService(ApplicationDbContext dbContext) : IRateService
                 ? query.OrderByDescending(rate => rate.Name)
                 : query.OrderBy(rate => rate.Name),
             "RoomName" => request.OrderDescending
-                ? query.OrderByDescending(rate => rate.RoomType.Name)
-                : query.OrderBy(rate => rate.RoomType.Name),
+                ? query.OrderByDescending(rate => rate.Room.Name)
+                : query.OrderBy(rate => rate.Room.Name),
             "PricePerNight" => request.OrderDescending
                 ? query.OrderByDescending(rate => rate.PricePerNight)
                 : query.OrderBy(rate => rate.PricePerNight),
@@ -137,10 +136,10 @@ public sealed class RateService(ApplicationDbContext dbContext) : IRateService
         };
 
         var allNonDeletedRates = dbContext.Rates
-            .Where(rate => !rate.IsDeleted && !rate.RoomType.IsDeleted);
+            .Where(rate => !rate.IsDeleted && !rate.Room.IsDeleted);
 
         var roomNames = await allNonDeletedRates
-            .Select(rate => rate.RoomType.Name)
+            .Select(rate => rate.Room.Name)
             .Distinct()
             .OrderBy(name => name)
             .ToListAsync(ctx);
@@ -175,7 +174,7 @@ public sealed class RateService(ApplicationDbContext dbContext) : IRateService
             {
                 Id = rate.Id,
                 Name = rate.Name,
-                RoomName = rate.RoomType.Name,
+                RoomName = rate.Room.Name,
                 PricePerNight = rate.PricePerNight,
                 IsActive = rate.IsActive,
                 Description = rate.Description,

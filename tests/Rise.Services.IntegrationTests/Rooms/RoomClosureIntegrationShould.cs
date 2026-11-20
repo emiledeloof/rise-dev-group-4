@@ -25,8 +25,8 @@ public class RoomClosureIntegrationShould(PostgresFixture database) : IAsyncLife
         {
             seedContext.GeneralSettings.Add(new GeneralSettings(false, 0m));
             var roomType = new RoomType("Standard");
-            var room = new Room("101", roomType);
-            room.RoomType.AddRate("Standard", 100m);
+            var room = new Room("101", "Standard Room", 2, roomType);
+            room.AddRate("Standard", 100m);
             seedContext.Rooms.Add(room);
             await seedContext.SaveChangesAsync();
             roomId = room.Id;
@@ -46,7 +46,7 @@ public class RoomClosureIntegrationShould(PostgresFixture database) : IAsyncLife
             var roomService = new RoomService(dbContext, new FakeLanguageProvider());
             var available = await roomService.GetAvailableAsync(stay);
             available.IsSuccess.ShouldBeTrue();
-            available.Value.Rooms.ShouldContain(r => r.RoomIds.Contains(roomId));
+            available.Value.Rooms.ShouldContain(r => r.Id == roomId);
         }
 
         // 2. Create closure for that period
@@ -71,7 +71,7 @@ public class RoomClosureIntegrationShould(PostgresFixture database) : IAsyncLife
             var roomService = new RoomService(dbContext, new FakeLanguageProvider());
             var available = await roomService.GetAvailableAsync(stay);
             available.IsSuccess.ShouldBeTrue();
-            available.Value.Rooms.ShouldNotContain(r => r.RoomIds.Contains(roomId));
+            available.Value.Rooms.ShouldNotContain(r => r.Id == roomId);
         }
 
         // 4. Deactivate closure
@@ -88,7 +88,7 @@ public class RoomClosureIntegrationShould(PostgresFixture database) : IAsyncLife
             var roomService = new RoomService(dbContext, new FakeLanguageProvider());
             var available = await roomService.GetAvailableAsync(stay);
             available.IsSuccess.ShouldBeTrue();
-            available.Value.Rooms.ShouldContain(r => r.RoomIds.Contains(roomId));
+            available.Value.Rooms.ShouldContain(r => r.Id == roomId);
         }
     }
 

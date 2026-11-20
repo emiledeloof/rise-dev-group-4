@@ -16,7 +16,7 @@ public static class RoomAdminDto
         // TODO: make it required once every room in the database has a type
         public string? RoomTypeName { get; set; }
 
-        /// <summary>maximum number of guests, comes from the room type</summary>
+        /// <summary>maximum number of guests</summary>
         public required int MaxGuests { get; set; }
     }
 }

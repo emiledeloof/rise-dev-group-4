@@ -102,26 +102,22 @@
                     </section>
                 }
 
-                @* one card per room type, styles of the list in Results.razor.css *@
+                @* one card per room, styles of the list in Results.razor.css *@
                 <div class="room-list">
-                    @foreach (var type in _rooms)
+                    @foreach (var room in _rooms)
                     {
-                        <RoomCard @key="type.RoomTypeId"
-                            Name="@type.Name"
-                            Description="@type.Description"
-                            MaxGuests="@type.MaxGuests"
-                            PricePerNight="@type.PricePerNight"
-                            Nights="@type.Nights"
-                            TotalPrice="@type.TotalPrice"
-                            Rates="@type.Rates"
-                            PhotoUrl="@type.PhotoUrl"
-                            DetailsUrl="@DetailsUrlOf(type)"
-                            AvailableCount="@type.RoomIds.Count"
-                            SelectedCount="@SelectedCountOf(type.RoomTypeId)"
-                            SelectedRateId="@SelectedRateOf(type.RoomTypeId)"
-                            OnRateSelected="rateId => SelectRate(type.RoomTypeId, rateId)"
-                            OnCountChanged="count => ChangeCount(type, count)"
-                            OnRemove="() => RemoveRoomType(type.RoomTypeId)"/>
+                        <RoomCard Name="@room.Name"
+                            Description="@room.Description"
+                            MaxGuests="@room.MaxGuests"
+                            PricePerNight="@room.PricePerNight"
+                            Nights="@room.Nights"
+                            TotalPrice="@room.TotalPrice"
+                            Rates="@room.Rates"
+                            PhotoUrl="@room.PhotoUrl"
+                            DetailsUrl="@DetailsUrlOf(room.Id)"
+                            SelectedRateId="@SelectedRateOf(room.Id)"
+                            OnRateSelected="rateId => SelectRate(room.Id, rateId)"
+                            OnRemove="() => RemoveRoom(room.Id)"/>
                     }
                 </div>
             </div>

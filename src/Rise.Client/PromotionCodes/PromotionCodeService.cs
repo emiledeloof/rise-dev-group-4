@@ -77,12 +77,4 @@ public class PromotionCodeService(HttpClient httpClient) : IPromotionCodeService
         var response = await httpClient.PostAsync($"/api/promotion-codes/{id}/deactivate", null, ctx);
         return await ResultReader.ReadAsync(response, ctx);
     }
-
-    public async Task<Result<PromotionCodeResponse.Validate>> ValidateAsync(
-        PromotionCodeRequest.Validate request,
-        CancellationToken ctx = default)
-    {
-        var response = await httpClient.PostAsJsonAsync("/api/promotion-codes/validate", request, ctx);
-        return await ResultReader.ReadAsync<PromotionCodeResponse.Validate>(response, ctx);
-    }
 }

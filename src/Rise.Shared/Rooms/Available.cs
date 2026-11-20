@@ -10,7 +10,7 @@ public static partial class RoomResponse
     /// </summary>
     public class Available
     {
-        // one entry per room type with free rooms, empty list by default so it's never null
+        // list of free rooms, empty list by default so it's never null
         public IEnumerable<RoomDto.Available> Rooms { get; set; } = [];
 
         // total guest capacity of all active rooms in the estate

@@ -197,9 +197,7 @@
     font-size: 0.875rem;
 }
 
-/* ! relative so the hidden sr-only texts and the switches stay inside the scroll box, without it the whole page scrolled sideways on phones */
 .promotion-codes-table-scroll {
-    position: relative;
     overflow-x: auto;
 }
 
@@ -377,12 +375,3 @@
     }
 }
 
-
-/* * on touch screens the invisible checkbox spreads around the switch, easier to hit with a finger */
-@media (pointer: coarse) {
-    .promotion-code-switch input {
-        inset: -0.75rem -0.5rem;
-        width: auto;
-        height: auto;
-    }
-}

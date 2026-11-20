@@ -78,15 +78,7 @@
             <div class="bill-main">
                 @* ---------- accommodation, the prices agreed at booking time ---------- *@
                 <section class="box bill-card bill-accommodation">
-                    <div class="bill-card-header">
-                        <span class="eyebrow">Accommodation</span>
-                        @if (!string.IsNullOrWhiteSpace(_bill.PromotionCode))
-                        {
-                            <span class="tag is-info is-light bill-promo-badge">
-                                <i class="fas fa-tag mr-1" aria-hidden="true"></i> Promotion: @_bill.PromotionCode
-                            </span>
-                        }
-                    </div>
+                    <span class="eyebrow">Accommodation</span>
 
                     @if (_bill.Accommodation.Count > 0)
                     {
@@ -310,13 +302,6 @@
                         <span>Other services</span>
                         <span class="bill-other-services-total">@Format.Amount(_bill.OtherServicesTotal)</span>
                     </div>
-                    @if (_bill.PromotionDiscount > 0)
-                    {
-                        <div class="bill-row bill-discount-row">
-                            <span>Promotion discount @(!string.IsNullOrWhiteSpace(_bill.PromotionCode) ? $"({_bill.PromotionCode})" : null)</span>
-                            <span class="bill-discount-amount">− @Format.Amount(_bill.PromotionDiscount)</span>
-                        </div>
-                    }
 
                     <div class="bill-total">
                         <span>Total</span>

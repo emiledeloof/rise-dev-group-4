@@ -10,8 +10,7 @@ public class RoomRecommendationShould
 {
     private static RoomDto.Available CreateRoom(int id, string name, int maxGuests, decimal price) => new()
     {
-        RoomTypeId = id,
-        RoomIds = [id],
+        Id = id,
         Name = name,
         MaxGuests = maxGuests,
         PricePerNight = price / 3,
@@ -103,36 +102,6 @@ public class RoomRecommendationShould
 
         // Act: trying to fit 3 guests in 2 rooms
         var result = RecommendedCombination.FindBest(rooms, targetGuests: 3, targetRooms: 2);
-
-        // Assert
-        result.ShouldBeNull();
-    }
-
-    [Fact]
-    public void TakeTwoRoomsOfTheSameTypeWhenItHasTwoFreeRooms()
-    {
-        // Arrange: the cheap type has 2 free rooms, the other type is more expensive
-        var cheap = CreateRoom(1, "Standard Room", 2, 200m);
-        cheap.RoomIds = [11, 12];
-        var rooms = new List<RoomDto.Available> { cheap, CreateRoom(2, "Deluxe Room", 2, 400m) };
-
-        // Act: 4 guests across 2 rooms
-        var result = RecommendedCombination.FindBest(rooms, targetGuests: 4, targetRooms: 2);
-
-        // Assert: twice the cheap type
-        result.ShouldNotBeNull();
-        result.Items.Select(x => x.Room.Name).ShouldBe(["Standard Room", "Standard Room"]);
-        result.TotalPrice.ShouldBe(400m);
-    }
-
-    [Fact]
-    public void NotTakeMoreRoomsOfATypeThanItHasFree()
-    {
-        // Arrange: one type with a single free room
-        var rooms = new List<RoomDto.Available> { CreateRoom(1, "Standard Room", 2, 200m) };
-
-        // Act: 2 rooms asked
-        var result = RecommendedCombination.FindBest(rooms, targetGuests: 2, targetRooms: 2);
 
         // Assert
         result.ShouldBeNull();

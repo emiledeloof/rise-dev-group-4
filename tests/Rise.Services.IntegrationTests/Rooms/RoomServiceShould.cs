@@ -24,17 +24,15 @@ public class RoomServiceShould(PostgresFixture database) : IAsyncLifetime
     // 2 rooms, the double one is booked from march 10 to march 12
     private async Task ArrangeTwoRoomsWithABookingAsync(bool isVatEnabled = false, decimal vatPercentage = 0m)
     {
-        var standard = new RoomType(DoubleRoom);
-        // ! own type, the capacity belongs to the type and this room only sleeps one
-        var single = new RoomType(SingleRoom, maxGuests: 1);
+        var standard = new RoomType("Standard");
 
         // the expensive rate first on purpose, the query must sort them cheapest first
-        var doubleRoom = new Room("102", standard);
-        doubleRoom.RoomType.AddRate("Fully refundable", 139m);
-        var doubleRate = doubleRoom.RoomType.AddRate("Non-refundable", 109m);
+        var doubleRoom = new Room("102", DoubleRoom, 2, standard);
+        doubleRoom.AddRate("Fully refundable", 139m);
+        var doubleRate = doubleRoom.AddRate("Non-refundable", 109m);
 
-        var singleRoom = new Room("101", single);
-        singleRoom.RoomType.AddRate("Standard", 79m);
+        var singleRoom = new Room("101", SingleRoom, 1, standard);
+        singleRoom.AddRate("Standard", 79m);
 
         var guest = new Guest("Jan Janssens", "jan.janssens@example.com", "+32 470 12 34 56",
             new GuestAddress("Koningstraat 12", null, "Belgium"));
@@ -43,7 +41,7 @@ public class RoomServiceShould(PostgresFixture database) : IAsyncLifetime
 
         await using var dbContext = database.CreateDbContext();
         dbContext.GeneralSettings.Add(new GeneralSettings(isVatEnabled, vatPercentage));
-        dbContext.AddRange(standard, single, doubleRoom, singleRoom, guest, booking);
+        dbContext.AddRange(standard, doubleRoom, singleRoom, guest, booking);
         await dbContext.SaveChangesAsync();
     }
 

@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Net.Http.Json;
-using Rise.Client.Common;
 using Rise.Shared.RatePricing;
 using Rise.Shared.Settings;
 
@@ -14,9 +13,10 @@ public class RatePricingService(HttpClient httpClient) : IRatePricingService
 {
     public async Task<Result<GeneralSettingsDto>> GetGeneralSettingsAsync(CancellationToken ctx = default)
     {
-        using var response = await httpClient.GetAsync("/api/rate-pricing/settings", ctx);
-
-        return await ResultReader.ReadAsync<GeneralSettingsDto>(response, ctx);
+        return await httpClient.GetFromJsonAsync<Result<GeneralSettingsDto>>(
+                   "/api/rate-pricing/settings",
+                   ctx)
+               ?? throw new JsonException("The rate-pricing settings response was empty.");
     }
 
     public async Task<Result<GeneralSettingsDto>> UpdateGeneralSettingsAsync(

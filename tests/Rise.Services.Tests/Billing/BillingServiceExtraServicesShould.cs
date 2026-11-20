@@ -30,8 +30,8 @@ public class BillingServiceExtraServicesShould
             .Options);
         dbContext.GeneralSettings.Add(new GeneralSettings(true, 10m));
 
-        var room = new Room("101", new RoomType("Double Room"));
-        var rate = room.RoomType.AddRate("Flexible", 100m);
+        var room = new Room("101", "Double Room", 2, new RoomType("Standard"));
+        var rate = room.AddRate("Flexible", 100m);
         var guest = new Guest("Jan Janssens", "jan@example.com", "+32 470 12 34 56",
             new GuestAddress("Koningstraat 12", null, "Belgium"));
         var booking = new Booking("20261001-SVM-000001", guest, new DateOnly(2026, 10, 10), new DateOnly(2026, 10, 12), 2);

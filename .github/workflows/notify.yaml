@@ -15,7 +15,7 @@ on:
 jobs:
   notify:
     name: Send result to Discord
-    runs-on: rise-build
+    runs-on: [self-hosted, build-server]
     steps:
       - name: Send pipeline result to Discord
         env:

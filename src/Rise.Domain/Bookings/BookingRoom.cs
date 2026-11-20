@@ -82,20 +82,9 @@ public class BookingRoom : Entity
     public decimal EffectiveRefund => RefundPaidAmount ?? RefundAmount ?? 0m;
 
     /// <summary>
-    /// Price of this room for the whole stay before discount.
+    /// Price of this room for the whole stay, the most that can be refunded for it.
     /// </summary>
     public decimal TotalPrice => PricePerNight * Booking.Nights;
-
-    /// <summary>
-    /// Promotion discount applied to this room, 0 when no promo was used or when the promo didn't apply to this room.
-    /// </summary>
-    public decimal DiscountAmount { get; private set; }
-
-    /// <summary>
-    /// Total price of this room after promotion discount, what the guest actually owes/pays for it.
-    /// The most that can be refunded for this room.
-    /// </summary>
-    public decimal DiscountedTotal => Math.Max(0m, TotalPrice - DiscountAmount);
 
     /// <summary>
     /// VAT pct included in <see cref="PricePerNight"/> at booking time, 0 when VAT was off.
@@ -123,11 +112,6 @@ public class BookingRoom : Entity
         FullRefundDays = rate.FullRefundDays;
         PartialRefundDays = rate.PartialRefundDays;
         PartialRefundPercent = rate.PartialRefundPercent;
-    }
-
-    internal void ApplyDiscount(decimal discountAmount)
-    {
-        DiscountAmount = Guard.Against.Negative(discountAmount);
     }
 
     /// <summary>

@@ -5,5 +5,4 @@ resources:
 - service.yaml
 - pdb.yaml
 - ingress.yaml
-- migrate-job.yaml
 - maintenance

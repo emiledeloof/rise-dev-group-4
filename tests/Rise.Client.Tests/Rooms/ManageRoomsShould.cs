@@ -28,7 +28,7 @@ public class ManageRoomsShould : BunitContext
         _roomTypeService.GetIndexAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(Result<RoomTypeResponse.Index>.Success(new RoomTypeResponse.Index
             {
-                RoomTypes = [new RoomTypeDto.Index { Id = 3, Name = "Deluxe Room", MaxGuests = 2 }],
+                RoomTypes = [new RoomTypeDto.Index { Id = 3, Name = "Deluxe Room" }],
             })));
     }
 
@@ -52,6 +52,7 @@ public class ManageRoomsShould : BunitContext
         cut.Find(".room-heading button").Click();
         cut.Find("#room-number").Change(number);
         cut.Find("#room-type").Change("3");
+        cut.Find("#max-guests").Change("2");
     }
 
     [Fact]
@@ -127,7 +128,7 @@ public class ManageRoomsShould : BunitContext
         cut.Find(".room-panel form").Submit();
 
         _roomAdminService.Received(1).CreateAsync(
-            Arg.Is<RoomRequest.Create>(r => r.RoomNumber == " 104 " && r.RoomTypeId == 3),
+            Arg.Is<RoomRequest.Create>(r => r.RoomNumber == " 104 " && r.RoomTypeId == 3 && r.MaxGuests == 2),
             Arg.Any<CancellationToken>());
         cut.Find(".room-success").TextContent.ShouldBe("Room 104 created.");
         cut.Find(".room-row-created").TextContent.ShouldContain("104");

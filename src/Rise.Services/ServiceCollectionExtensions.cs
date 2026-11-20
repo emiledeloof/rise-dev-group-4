@@ -46,7 +46,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRoomAdminService, RoomAdminService>();
         services.AddScoped<IRoomClosureService, RoomClosureService>();
         services.AddScoped<IAmenityService, AmenityService>();
-        services.AddScoped<Rise.Shared.Email.IEmailTemplateService, Rise.Services.Email.EmailTemplateService>();
         services.AddTransient<DbSeeder>();
 
         // Add other application services here.
