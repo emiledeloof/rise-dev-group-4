@@ -20,6 +20,8 @@ internal class RoomTypeConfiguration : EntityConfiguration<RoomType>
         builder.Property(x => x.Description).HasMaxLength(1000);
         builder.Property(x => x.MaxGuests).IsRequired();
         builder.Property(x => x.View).HasMaxLength(100);
+        // ! the existing types stay for sale after the migration
+        builder.Property(x => x.IsActive).HasDefaultValue(true);
 
         // photos belong to the type, removed together with it
         builder.HasMany(x => x.Photos)

@@ -66,6 +66,11 @@ public class RoomType : Entity
         set => _policies = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     }
 
+    /// <summary>
+    /// an inactive type is closed for sale, its rooms are hidden from the guests but stay in the admin pages
+    /// </summary>
+    public bool IsActive { get; private set; } = true;
+
     private readonly List<RoomTypePhoto> _photos = [];
 
     /// <summary>photos in display order, the first one is the photo of the room card</summary>
@@ -106,6 +111,16 @@ public class RoomType : Entity
         Description = description;
         MaxGuests = maxGuests;
     }
+
+    /// <summary>
+    /// opens the type for sale again, its rooms come back in the search of the guests
+    /// </summary>
+    public void Activate() => IsActive = true;
+
+    /// <summary>
+    /// closes the type for sale, the existing bookings of its rooms are kept
+    /// </summary>
+    public void Deactivate() => IsActive = false;
 
     /// <summary>adds a price to the type, every room of the type can be booked with it</summary>
     public Rate AddRate(string name, decimal pricePerNight, string? description = null, DateOnly? validFrom = null, DateOnly? validTo = null)
