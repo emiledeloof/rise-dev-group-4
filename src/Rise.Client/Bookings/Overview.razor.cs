@@ -1,7 +1,11 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.Extensions.DependencyInjection;
 using Rise.Client.Common;
 using Rise.Client.I18nText;
 using Rise.Shared.Bookings;
+using Rise.Shared.Identity;
+using Rise.Shared.RatePricing;
 
 namespace Rise.Client.Bookings;
 
@@ -11,6 +15,8 @@ namespace Rise.Client.Bookings;
 /// </summary>
 public partial class Overview : LocalizedComponentBase
 {
+    [CascadingParameter] private Task<AuthenticationState>? AuthStateTask { get; set; }
+
     // booking the guest put together on the previous pages
     [Inject] public required BookingDraft Draft { get; set; }
 
@@ -18,6 +24,20 @@ public partial class Overview : LocalizedComponentBase
     [Inject] public required IBookingService BookingService { get; set; }
 
     [Inject] public required NavigationManager Navigation { get; set; }
+
+    [Inject] private IServiceProvider ServiceProvider { get; set; } = default!;
+
+    // true when the current user is an authenticated administrator (can override calculated net prices)
+    private bool _isAdmin;
+
+    // room currently being edited for a custom net price, null when closed
+    private int? _editingRoomId;
+
+    // input value of the custom net price per night
+    private decimal? _overrideNetPriceInput;
+
+    // validation error for the price override form
+    private string? _overrideError;
 
     // true while the booking is being saved, shows the spinner and blocks a 2nd click
     private bool _isPaying;
@@ -43,9 +63,63 @@ public partial class Overview : LocalizedComponentBase
         await LoadTextAsync();
 
         if (!Draft.HasRooms)
+        {
             Navigation.NavigateTo("/search");
-        else if (Draft.Guest is null)
+            return;
+        }
+
+        if (Draft.Guest is null)
+        {
             Navigation.NavigateTo("/guests/create");
+            return;
+        }
+
+        if (AuthStateTask is not null)
+        {
+            var authState = await AuthStateTask;
+            _isAdmin = authState.User.IsInRole(AppRoles.Administrator);
+        }
+
+        if (_isAdmin && ServiceProvider.GetService<IRatePricingService>() is { } ratePricingService)
+        {
+            var settingsResult = await ratePricingService.GetGeneralSettingsAsync();
+            if (settingsResult.IsSuccess && settingsResult.Value is { } settings)
+                Draft.SetVatSettings(settings.IsVatEnabled, settings.VatPercentage);
+        }
+    }
+
+    private void OpenPriceOverride(DraftRoom room)
+    {
+        _overrideError = null;
+        _editingRoomId = room.RoomId;
+        _overrideNetPriceInput = Draft.GetNetPriceOverride(room.RoomId) ?? Draft.OriginalNetPricePerNightOf(room);
+    }
+
+    private void CancelPriceOverride()
+    {
+        _editingRoomId = null;
+        _overrideError = null;
+    }
+
+    private void ApplyPriceOverride(int roomId)
+    {
+        if (_overrideNetPriceInput is null || _overrideNetPriceInput.Value <= 0m)
+        {
+            _overrideError = "The custom net price must be greater than zero.";
+            return;
+        }
+
+        Draft.SetNetPriceOverride(roomId, _overrideNetPriceInput.Value);
+        _editingRoomId = null;
+        _overrideError = null;
+    }
+
+    private void ResetPriceOverride(int roomId)
+    {
+        Draft.SetNetPriceOverride(roomId, null);
+        if (_editingRoomId == roomId)
+            _editingRoomId = null;
+        _overrideError = null;
     }
 
     // saves the booking, then opens the Stripe checkout page
