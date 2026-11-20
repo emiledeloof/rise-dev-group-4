@@ -269,4 +269,6 @@
   "Discount": "Zniżka",
   "PromotionCodeInvalid": "Kod promocyjny jest nieprawidłowy.",
   "PromotionCodeValidationError": "Nie udało się zweryfikować kodu promocyjnego. Spróbuj ponownie."
+  "OpenMenu": "Otwórz menu",
+  "CloseMenu": "Zamknij menu"
 }
