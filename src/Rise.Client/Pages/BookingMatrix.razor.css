@@ -162,7 +162,9 @@
 /* ──────────────────────────────────────────────
    Scroll container (horizontal on smaller screens)
 ─────────────────────────────────────────────── */
+/* ! relative so the hidden sr-only texts and the switches stay inside the scroll box, without it the whole page scrolled sideways on phones */
 .matrix-scroll {
+    position: relative;
     overflow-x: auto;
     background: var(--color-surface);
     border-radius: var(--radius-card);
