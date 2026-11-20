@@ -17,8 +17,9 @@ namespace Rise.Services.Rooms;
 /// </summary>
 public class RoomService(ApplicationDbContext dbContext, ILanguageProvider languageProvider) : IRoomService
 {
-    // starting point of every query, the rooms that are not deleted, read only
-    private IQueryable<Room> ActiveRooms => dbContext.Rooms.AsNoTracking().Where(r => !r.IsDeleted);
+    // starting point of every query, the rooms that are not deleted and whose type is open for sale, read only
+    // ! every guest page goes through here, so closing a type hides its rooms from the search, the detail and the home page at once
+    private IQueryable<Room> ActiveRooms => dbContext.Rooms.AsNoTracking().Where(r => !r.IsDeleted && r.RoomType.IsActive);
 
     /// <summary>
     /// rooms free for the whole stay, each with all its rates
