@@ -126,4 +126,143 @@ public class GuestDetailsShould : BunitContext
         cut.FindAll("form").ShouldBeEmpty();
         _bookingService.GuestDetailRequests.ShouldBeEmpty();
     }
+
+    // ── cancel ──────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// 3 guests in the suite (sleeps 2) and the single (sleeps 1), both can still be cancelled
+    /// </summary>
+    private static BookingDto.GuestDetail BookingWithTwoRooms()
+    {
+        var booking = Booking();
+        booking.Adults = 3;
+        booking.Rooms[0].MaxGuests = 2;
+        booking.Rooms.Add(new BookingDto.BookingRoomDto
+        {
+            Id = 2,
+            RoomId = 2,
+            RoomNumber = "102",
+            RoomName = "Garden Single",
+            PricePerNight = 80m,
+            Total = 240m,
+            MaxGuests = 1,
+        });
+        booking.CancellableRoomIds = [1, 2];
+        return booking;
+    }
+
+    private static void Click(IRenderedComponent<GuestDetails> cut, string text)
+        => cut.FindAll("button").Single(x => x.TextContent.Contains(text)).Click();
+
+    [Fact]
+    public void NotOfferToCancelWhenNothingCanBeCancelled()
+    {
+        _bookingService.GuestDetailAnswer = Result.Success(Booking());
+
+        var cut = SubmitEmail("marie@example.com");
+
+        cut.FindAll(".guest-booking-cancel").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void CancelTheOnlyRoomAfterConfirming()
+    {
+        var booking = Booking();
+        booking.CancellableRoomIds = [1];
+        _bookingService.GuestDetailAnswer = Result.Success(booking);
+        var cancelled = Booking();
+        cancelled.Status = BookingStatus.Cancelled;
+        _bookingService.GuestCancelAnswer = Result.Success(cancelled);
+        var cut = SubmitEmail("marie@example.com");
+
+        cut.Find(".guest-booking-cancel").TextContent.ShouldContain("13 Oct 2026");
+        Click(cut, "Cancel selected rooms");
+        _bookingService.GuestCancelRequests.ShouldBeEmpty();
+        Click(cut, "Yes, cancel");
+
+        _bookingService.GuestCancelRequests.ShouldHaveSingleItem().ShouldSatisfyAllConditions(
+            x => x.Token.ShouldBe(Token),
+            x => x.Email.ShouldBe("marie@example.com"),
+            x => x.BookingRoomIds.ShouldBe([1]),
+            x => x.Adults.ShouldBeNull());
+        cut.Find(".guest-booking-cancel-done").TextContent.ShouldContain("Your cancellation is confirmed");
+        cut.Find(".guest-booking-status").TextContent.ShouldBe("Cancelled");
+        cut.FindAll(".guest-booking-cancel").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowNoRefundAmount()
+    {
+        var booking = Booking();
+        booking.CancellableRoomIds = [1];
+        _bookingService.GuestDetailAnswer = Result.Success(booking);
+
+        var cut = SubmitEmail("marie@example.com");
+
+        cut.Find(".guest-booking-refund-note").TextContent.ShouldContain("Refunds follow the conditions of your rate");
+        cut.Find(".guest-booking-cancel").TextContent.ShouldNotContain("refund of");
+    }
+
+    [Fact]
+    public void KeepTheBookingWhenTheGuestChangesTheirMind()
+    {
+        var booking = Booking();
+        booking.CancellableRoomIds = [1];
+        _bookingService.GuestDetailAnswer = Result.Success(booking);
+        var cut = SubmitEmail("marie@example.com");
+
+        Click(cut, "Cancel selected rooms");
+        Click(cut, "Keep my booking");
+
+        _bookingService.GuestCancelRequests.ShouldBeEmpty();
+        cut.Find(".guest-booking-cancel-rooms");
+    }
+
+    [Fact]
+    public void AskTheNewNumberOfGuestsWhenTheyNoLongerFit()
+    {
+        _bookingService.GuestDetailAnswer = Result.Success(BookingWithTwoRooms());
+        _bookingService.GuestCancelAnswer = Result.Success(Booking());
+        var cut = SubmitEmail("marie@example.com");
+        cut.FindAll("#guest-booking-cancel-adults").ShouldBeEmpty();
+
+        // the single left sleeps 1 of the 3 guests
+        cut.FindAll(".guest-booking-cancel-room input")[0].Change(true);
+
+        cut.Find(".guest-booking-cancel-adults .help").TextContent.ShouldContain("at most 1 guests");
+        cut.Find("#guest-booking-cancel-adults").GetAttribute("value").ShouldBe("1");
+        Click(cut, "Cancel selected rooms");
+        Click(cut, "Yes, cancel");
+        _bookingService.GuestCancelRequests.ShouldHaveSingleItem().ShouldSatisfyAllConditions(
+            x => x.BookingRoomIds.ShouldBe([1]),
+            x => x.Adults.ShouldBe(1));
+    }
+
+    [Fact]
+    public void NotAskTheNumberOfGuestsWhenEveryRoomIsCancelled()
+    {
+        _bookingService.GuestDetailAnswer = Result.Success(BookingWithTwoRooms());
+        var cut = SubmitEmail("marie@example.com");
+
+        cut.FindAll(".guest-booking-cancel-room input")[0].Change(true);
+        cut.FindAll(".guest-booking-cancel-room input")[1].Change(true);
+
+        cut.FindAll("#guest-booking-cancel-adults").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ExplainWhenTheBookingCanNoLongerBeCancelled()
+    {
+        var booking = Booking();
+        booking.CancellableRoomIds = [1];
+        _bookingService.GuestDetailAnswer = Result.Success(booking);
+        _bookingService.GuestCancelAnswer = Result.Conflict("too late");
+        var cut = SubmitEmail("marie@example.com");
+
+        Click(cut, "Cancel selected rooms");
+        Click(cut, "Yes, cancel");
+
+        cut.Find(".guest-booking-cancel .guest-booking-error").TextContent.ShouldContain("can no longer be cancelled online");
+        cut.FindAll(".guest-booking-cancel-done").ShouldBeEmpty();
+    }
 }

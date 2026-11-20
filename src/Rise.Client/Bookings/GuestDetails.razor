@@ -51,6 +51,16 @@
     }
     else
     {
+        @if (_cancelConfirmed)
+        {
+            <section class="box guest-booking-card guest-booking-cancel-done" role="status" aria-labelledby="guest-booking-cancel-done-title">
+                <h2 id="guest-booking-cancel-done-title" class="guest-booking-card-title">@Text["CancellationConfirmedTitle"]</h2>
+                <p class="guest-booking-muted">@Text["CancellationConfirmed"]</p>
+                @* no amount on purpose, the admin decides and pays the refund by hand *@
+                <p class="guest-booking-muted guest-booking-refund-note">@Text["CancelRefundNote"]</p>
+            </section>
+        }
+
         <section class="box guest-booking-card guest-booking-details" aria-labelledby="guest-booking-details-title">
             <header class="guest-booking-header">
                 <h2 id="guest-booking-details-title" class="guest-booking-card-title">@Text["Booking"] @_booking.BookingNumber</h2>
@@ -118,5 +128,60 @@
                 </div>
             </dl>
         </section>
+
+        @if (CancellableRooms.Count > 0)
+        {
+            <section class="box guest-booking-card guest-booking-cancel" aria-labelledby="guest-booking-cancel-title">
+                <h2 id="guest-booking-cancel-title" class="guest-booking-card-title">@Text["CancelYourBooking"]</h2>
+                <p class="guest-booking-muted">@string.Format(Text["CancelUntil"], Format.Date(LastCancelDay))</p>
+
+                @if (!_confirming)
+                {
+                    <ul class="guest-booking-cancel-rooms">
+                        @foreach (var room in CancellableRooms)
+                        {
+                            <li @key="room.Id">
+                                <label class="guest-booking-cancel-room @(_selected.Contains(room.Id) ? "is-selected" : "")">
+                                    <input type="checkbox" checked="@_selected.Contains(room.Id)" @onchange="() => ToggleRoom(room.Id)" />
+                                    <span class="guest-booking-cancel-room-name">@room.RoomName</span>
+                                    <span>@Format.Amount(room.Total)</span>
+                                </label>
+                            </li>
+                        }
+                    </ul>
+
+                    @if (GuestsNoLongerFit)
+                    {
+                        <div class="field guest-booking-cancel-adults">
+                            <label class="label" for="guest-booking-cancel-adults">@Text["GuestsStaying"]</label>
+                            <div class="control">
+                                <input @bind="_adults" @bind:event="oninput" id="guest-booking-cancel-adults" class="input" type="number" min="1" max="@MaxGuestsStaying" inputmode="numeric" />
+                            </div>
+                            <p class="help">@string.Format(Text["RemainingRoomsFit"], RemainingCapacity)</p>
+                        </div>
+                    }
+
+                    <p class="guest-booking-muted guest-booking-refund-note">@Text["CancelRefundNote"]</p>
+
+                    @if (_cancelError is not null)
+                    {
+                        <p class="notification is-danger guest-booking-error" role="alert">@_cancelError</p>
+                    }
+
+                    <Button Variant="ButtonVariant.Secondary" IsFullWidth="true" IsDisabled="!CanAskConfirmation" OnClick="AskConfirmation">@Text["CancelSelectedRooms"]</Button>
+                }
+                else
+                {
+                    <div class="guest-booking-cancel-confirm" role="alert">
+                        <p class="guest-booking-cancel-question">@Text["CancelAreYouSure"]</p>
+                        <p class="guest-booking-cancel-summary">@SelectedRoomNames</p>
+                    </div>
+                    <div class="buttons guest-booking-cancel-buttons">
+                        <Button Variant="ButtonVariant.Danger" IsLoading="_isCancelling" OnClick="CancelAsync">@Text["YesCancel"]</Button>
+                        <Button Variant="ButtonVariant.Secondary" IsDisabled="_isCancelling" OnClick="KeepBooking">@Text["KeepMyBooking"]</Button>
+                    </div>
+                }
+            </section>
+        }
     }
 </div>
