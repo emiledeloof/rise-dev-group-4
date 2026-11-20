@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Rise.Domain.Email;
 
@@ -28,7 +29,9 @@ internal class EmailTemplateConfiguration : EntityConfiguration<EmailTemplate>
             .IsRequired()
             .HasMaxLength(500);
 
+        // HTML templates easily exceed the 4000-char convention, so store them unbounded.
         builder.Property(t => t.Body)
-            .IsRequired();
+            .IsRequired()
+            .HasColumnType("text");
     }
 }
