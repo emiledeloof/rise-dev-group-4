@@ -1,5 +1,6 @@
 using Rise.Domain.Bookings;
 using Rise.Domain.Guests;
+using Rise.Domain.Promotions;
 using Rise.Domain.Rooms;
 
 namespace Rise.Domain.Tests.Bookings;
@@ -26,6 +27,47 @@ public class BookingShould
         booking.Adults.ShouldBe(2);
     }
 
+    [Fact]
+    public void DefaultToEnglishLanguage()
+    {
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2);
+
+        booking.Language.ShouldBe("en");
+    }
+
+    [Theory]
+    [InlineData("nl", "nl")]
+    [InlineData("DE", "de")]
+    [InlineData(" fr ", "fr")]
+    public void StoreLanguageInLowerCase(string language, string expected)
+    {
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2, language);
+
+        booking.Language.ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData("es")]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData(null)]
+    public void RejectUnsupportedLanguage(string? language)
+    {
+        Action act = () => new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2, language!);
+
+        act.ShouldThrow<ArgumentException>();
+    }
+
+    [Fact]
+    public void GetAnUnguessableAccessToken()
+    {
+        var first = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2);
+        var second = new Booking("20261006-0043", CreateGuest(), CheckIn, CheckOut, 2);
+
+        first.AccessToken.ShouldMatch("^[0-9a-f]{32}$");
+        first.AccessToken.ShouldNotBe(second.AccessToken);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
@@ -39,8 +81,8 @@ public class BookingShould
     [Fact]
     public void CopyTheRateNameWhenAddingARoom()
     {
-        var room = new Room("101", "Single Room", 1, new RoomType("Standard"));
-        var rate = room.AddRate("Standard", 79m);
+        var room = new Room("101", new RoomType("Single Room", maxGuests: 1));
+        var rate = room.RoomType.AddRate("Standard", 79m);
         var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 1);
 
         var bookingRoom = booking.AddRoom(room, rate);
@@ -75,8 +117,8 @@ public class BookingShould
     [Fact]
     public void CopyThePriceOfTheRateWhenAddingARoom()
     {
-        var room = new Room("101", "Single Room", 1, new RoomType("Standard"));
-        var rate = room.AddRate("Standard", 79m);
+        var room = new Room("101", new RoomType("Single Room", maxGuests: 1));
+        var rate = room.RoomType.AddRate("Standard", 79m);
         var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2);
 
         var bookingRoom = booking.AddRoom(room, rate);
@@ -91,8 +133,8 @@ public class BookingShould
     [Fact]
     public void KeepThePricePassedWhenAddingARoom()
     {
-        var room = new Room("101", "Single Room", 1, new RoomType("Standard"));
-        var rate = room.AddRate("Standard", 79m);
+        var room = new Room("101", new RoomType("Single Room", maxGuests: 1));
+        var rate = room.RoomType.AddRate("Standard", 79m);
         var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2);
 
         var bookingRoom = booking.AddRoom(room, rate, 94.80m);
@@ -102,11 +144,11 @@ public class BookingShould
     }
 
     [Fact]
-    public void NotAddARoomWithARateOfAnotherRoom()
+    public void NotAddARoomWithARateOfAnotherRoomType()
     {
-        var room = new Room("101", "Single Room", 1, new RoomType("Standard"));
-        var otherRoom = new Room("102", "Double Room", 2, new RoomType("Standard"));
-        var otherRate = otherRoom.AddRate("Standard", 109m);
+        var room = new Room("101", new RoomType("Single Room", maxGuests: 1));
+        var otherRoom = new Room("102", new RoomType("Double Room"));
+        var otherRate = otherRoom.RoomType.AddRate("Standard", 109m);
         var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2);
 
         Action act = () => booking.AddRoom(room, otherRate);
@@ -116,10 +158,24 @@ public class BookingShould
     }
 
     [Fact]
+    public void BookTwoRoomsOfTheSameTypeWithTheSameRate()
+    {
+        var deluxe = new RoomType("Deluxe Room");
+        var rate = deluxe.AddRate("Standard", 175m);
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 4);
+
+        booking.AddRoom(new Room("104", deluxe), rate);
+        booking.AddRoom(new Room("105", deluxe), rate);
+
+        booking.Rooms.Count.ShouldBe(2);
+        booking.Rooms.ShouldAllBe(x => x.Rate == rate);
+    }
+
+    [Fact]
     public void NotAddTheSameRoomTwice()
     {
-        var room = new Room("101", "Single Room", 1, new RoomType("Standard"));
-        var rate = room.AddRate("Standard", 79m);
+        var room = new Room("101", new RoomType("Single Room", maxGuests: 1));
+        var rate = room.RoomType.AddRate("Standard", 79m);
         var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2);
         booking.AddRoom(room, rate);
 
@@ -135,8 +191,8 @@ public class BookingShould
     [Fact]
     public void CopyTheCancellationPolicyOfTheRateWhenAddingARoom()
     {
-        var room = new Room("101", "Single Room", 1, new RoomType("Standard"));
-        var rate = room.AddRate("Flexible", 79m);
+        var room = new Room("101", new RoomType("Single Room", maxGuests: 1));
+        var rate = room.RoomType.AddRate("Flexible", 79m);
         rate.FullRefundDays = 45;
         rate.PartialRefundDays = 10;
         rate.PartialRefundPercent = 30;
@@ -167,10 +223,10 @@ public class BookingShould
     private static (Booking Booking, BookingRoom A, BookingRoom B) CreatePaidBookingWithTwoRooms(decimal paid = 200m, int adults = 2)
     {
         var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, adults);
-        var roomA = new Room("101", "Double Room", 2, new RoomType("Standard"));
-        var roomB = new Room("102", "Single Room", 1, new RoomType("Standard"));
-        var a = booking.AddRoom(roomA, roomA.AddRate("Flexible", 60m));
-        var b = booking.AddRoom(roomB, roomB.AddRate("Flexible", 40m));
+        var roomA = new Room("101", new RoomType("Double Room"));
+        var roomB = new Room("102", new RoomType("Single Room", maxGuests: 1));
+        var a = booking.AddRoom(roomA, roomA.RoomType.AddRate("Flexible", 60m));
+        var b = booking.AddRoom(roomB, roomB.RoomType.AddRate("Flexible", 40m));
         booking.AddPayment(paid).MarkAsPaid(new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc));
         return (booking, a, b);
     }
@@ -371,8 +427,8 @@ public class BookingShould
     public void NotRefundAnUnpaidPayment()
     {
         var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2);
-        var room = new Room("101", "Double Room", 2, new RoomType("Standard"));
-        var bookingRoom = booking.AddRoom(room, room.AddRate("Flexible", 60m));
+        var room = new Room("101", new RoomType("Double Room"));
+        var bookingRoom = booking.AddRoom(room, room.RoomType.AddRate("Flexible", 60m));
         booking.AddPayment(120m);
 
         Action act = () => booking.CancelRooms([new RoomCancellation(bookingRoom, 1m)], CancelledAt, "Guest is ill");
@@ -523,8 +579,8 @@ public class BookingShould
     [Fact]
     public void KeepTheVatPercentageOfARoom()
     {
-        var room = new Room("101", "Single Room", 1, new RoomType("Standard"));
-        var rate = room.AddRate("Standard", 79m);
+        var room = new Room("101", new RoomType("Single Room", maxGuests: 1));
+        var rate = room.RoomType.AddRate("Standard", 79m);
         var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 1);
 
         var bookingRoom = booking.AddRoom(room, rate, 86.90m, vatPercentage: 10m);
@@ -537,8 +593,8 @@ public class BookingShould
     [InlineData(100.01)]
     public void NotAddARoomWithAVatPercentageOutOfRange(decimal vatPercentage)
     {
-        var room = new Room("101", "Single Room", 1, new RoomType("Standard"));
-        var rate = room.AddRate("Standard", 79m);
+        var room = new Room("101", new RoomType("Single Room", maxGuests: 1));
+        var rate = room.RoomType.AddRate("Standard", 79m);
         var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 1);
 
         Action act = () => booking.AddRoom(room, rate, vatPercentage: vatPercentage);
@@ -809,5 +865,131 @@ public class BookingShould
         Action act = () => booking.UndoRefundPayment(b);
 
         act.ShouldThrow<InvalidOperationException>();
+    }
+
+    [Fact]
+    public void ApplyPromotionCodeAndDeductFromAmountDue()
+    {
+        var roomType = new RoomType("Single Room", maxGuests: 1);
+        var room = new Room("101", roomType);
+        var rate = roomType.AddRate("Standard", 100m);
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 1);
+        booking.AddRoom(room, rate);
+
+        var promo = new PromotionCode("PROMO20", PromotionDiscountType.Percentage, 20m, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), null, PromotionAppliesTo.AllRates);
+
+        booking.ActiveAmount.ShouldBe(200m);
+        booking.AmountDue.ShouldBe(200m);
+
+        booking.ApplyPromotionCode(promo, 40m);
+
+        booking.PromotionCode.ShouldBe(promo);
+        booking.AppliedPromotionCode.ShouldBe("PROMO20");
+        booking.PromotionDiscount.ShouldBe(40m);
+        booking.ActiveAmount.ShouldBe(200m);
+        booking.AmountDue.ShouldBe(160m);
+    }
+
+    [Fact]
+    public void CapAmountDueAtZeroWhenDiscountExceedsTotal()
+    {
+        var roomType = new RoomType("Single Room", maxGuests: 1);
+        var room = new Room("101", roomType);
+        var rate = roomType.AddRate("Standard", 50m);
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 1);
+        booking.AddRoom(room, rate);
+
+        var promo = new PromotionCode("BIGDISCOUNT", PromotionDiscountType.Fixed, 200m, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), null, PromotionAppliesTo.AllRates);
+
+        booking.ApplyPromotionCode(promo, 150m);
+
+        booking.AmountDue.ShouldBe(0m);
+    }
+
+    [Fact]
+    public void RejectNegativeDiscountOnApplyPromotionCode()
+    {
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 1);
+        var promo = new PromotionCode("PROMO", PromotionDiscountType.Fixed, 10m, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), null, PromotionAppliesTo.AllRates);
+
+        Action act = () => booking.ApplyPromotionCode(promo, -10m);
+
+        act.ShouldThrow<ArgumentException>();
+    }
+
+    [Fact]
+    public void ExcludeDiscountOfCancelledRoomFromAmountDueOnPartialCancellation()
+    {
+        // 2 rooms at 100 EUR each, 1 night stay (e.g. Oct 10 to Oct 11)
+        var roomType = new RoomType("Standard", maxGuests: 2);
+        var rate = roomType.AddRate("Flexible", 100m);
+
+        var booking = new Booking("20261006-0042", CreateGuest(), new DateOnly(2026, 10, 10), new DateOnly(2026, 10, 11), 2);
+        var roomA = booking.AddRoom(new Room("101", roomType), rate);
+        var roomB = booking.AddRoom(new Room("102", roomType), rate);
+
+        var promo = new PromotionCode("PROMO20", PromotionDiscountType.Percentage, 20m, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), null, PromotionAppliesTo.AllRates);
+        booking.ApplyPromotionCode(promo, [(roomA, 20m), (roomB, 20m)]);
+
+        booking.PromotionDiscount.ShouldBe(40m);
+        booking.ActivePromotionDiscount.ShouldBe(40m);
+        booking.ActiveAmount.ShouldBe(200m);
+        booking.AmountDue.ShouldBe(160m);
+
+        // Guest pays 160 EUR
+        booking.AddPayment(160m).MarkAsPaid(DateTime.UtcNow);
+
+        // Cancel roomA with 80 EUR refund (100% refund of what was paid for this room)
+        booking.CancelRooms([new RoomCancellation(roomA, 80m)], DateTime.UtcNow, "Changed plans", adults: 1);
+
+        // Only roomB is active now: TotalPrice = 100 EUR, Discount = 20 EUR
+        booking.ActiveAmount.ShouldBe(100m);
+        booking.ActivePromotionDiscount.ShouldBe(20m);
+        booking.PromotionDiscount.ShouldBe(40m);
+        booking.AmountDue.ShouldBe(80m); // NOT 60 EUR!
+    }
+
+    [Fact]
+    public void AllowFreeCancellationWhenRefundsMatchDiscountedPaidAmount()
+    {
+        // 2 rooms at 100 EUR with a 20% code -> guest pays 160 EUR
+        var roomType = new RoomType("Standard", maxGuests: 2);
+        var rate = roomType.AddRate("Flexible", 100m);
+
+        var booking = new Booking("20261006-0042", CreateGuest(), new DateOnly(2026, 10, 10), new DateOnly(2026, 10, 11), 2);
+        var roomA = booking.AddRoom(new Room("101", roomType), rate);
+        var roomB = booking.AddRoom(new Room("102", roomType), rate);
+
+        var promo = new PromotionCode("PROMO20", PromotionDiscountType.Percentage, 20m, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), null, PromotionAppliesTo.AllRates);
+        booking.ApplyPromotionCode(promo, [(roomA, 20m), (roomB, 20m)]);
+
+        booking.AddPayment(160m).MarkAsPaid(DateTime.UtcNow);
+
+        // 100% refund on discounted price: 80 EUR for roomA, 80 EUR for roomB = 160 EUR total
+        booking.CancelRooms([new RoomCancellation(roomA, 80m), new RoomCancellation(roomB, 80m)], DateTime.UtcNow, "Cancelled stay");
+
+        booking.RefundedAmount.ShouldBe(160m);
+        booking.IsCancelled.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void RejectRefundHigherThanDiscountedPriceOfRoom()
+    {
+        var roomType = new RoomType("Standard", maxGuests: 1);
+        var rate = roomType.AddRate("Flexible", 100m);
+
+        var booking = new Booking("20261006-0042", CreateGuest(), new DateOnly(2026, 10, 10), new DateOnly(2026, 10, 11), 1);
+        var room = booking.AddRoom(new Room("101", roomType), rate);
+
+        var promo = new PromotionCode("PROMO20", PromotionDiscountType.Percentage, 20m, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), null, PromotionAppliesTo.AllRates);
+        booking.ApplyPromotionCode(promo, [(room, 20m)]);
+
+        booking.AddPayment(100m).MarkAsPaid(DateTime.UtcNow);
+
+        // Attempting to refund 90 EUR for a room whose discounted price is 80 EUR should fail
+        Action act = () => booking.CancelRooms([new RoomCancellation(room, 90m)], DateTime.UtcNow, "Too much refund");
+
+        act.ShouldThrow<ArgumentException>()
+            .Message.ShouldContain("The refund can't be more than the price of the room");
     }
 }

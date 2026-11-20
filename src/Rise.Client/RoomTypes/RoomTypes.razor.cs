@@ -32,6 +32,12 @@ public partial class RoomTypes : ComponentBase
     // row waiting for the second click on delete
     private int? _pendingDeleteId;
 
+    // ids of the types whose switch waits for the server, so a double click sends only one call
+    private readonly HashSet<int> _pendingStatusChanges = [];
+
+    // bumped when the server refuses a change, the switches render again with the real state
+    private int _switchVersion;
+
     private UnsavedChangesGuard _guard = default!;
 
     /// <summary>
@@ -107,6 +113,11 @@ public partial class RoomTypes : ComponentBase
                 RoomTypeId = edit.Id,
                 Name = edit.Name,
                 Description = edit.Description,
+                MaxGuests = edit.MaxGuests,
+                SizeInSquareMeters = edit.SizeInSquareMeters,
+                View = edit.View,
+                Policies = edit.Policies,
+                PhotoUrls = edit.PhotoUrls.ToList(),
                 AmenityIds = edit.AmenityIds.ToList(),
                 BedConfigurations = beds,
             };
@@ -143,6 +154,11 @@ public partial class RoomTypes : ComponentBase
         if (isTicked)
             _formModel.AmenityIds.Add(amenityId);
     }
+
+    // an empty row the admin fills in, ignored by the server when left empty
+    private void AddPhoto() => _formModel!.PhotoUrls.Add(string.Empty);
+
+    private void RemovePhoto(int index) => _formModel!.PhotoUrls.RemoveAt(index);
 
     /// <summary>
     /// only called when the validator accepts the form
@@ -206,6 +222,35 @@ public partial class RoomTypes : ComponentBase
         await LoadAsync();
     }
 
+    private async Task SetActiveAsync(RoomTypeDto.Index roomType, ChangeEventArgs args)
+    {
+        if (args.Value is not bool isActive || isActive == roomType.IsActive || !_pendingStatusChanges.Add(roomType.Id))
+            return;
+
+        try
+        {
+            var result = isActive
+                ? await RoomTypeService.ActivateAsync(roomType.Id)
+                : await RoomTypeService.DeactivateAsync(roomType.Id);
+
+            if (!result.IsSuccess)
+            {
+                _switchVersion++;
+                ShowMessage(FirstError(result, "The room type could not be changed."), isError: true);
+                return;
+            }
+
+            ShowMessage(isActive
+                ? $"'{roomType.Name}' is open for sale again."
+                : $"'{roomType.Name}' is closed for sale. Its rooms are hidden from guests, existing bookings are kept.", isError: false);
+            await LoadAsync();
+        }
+        finally
+        {
+            _pendingStatusChanges.Remove(roomType.Id);
+        }
+    }
+
     private void ShowMessage(string message, bool isError)
     {
         _message = message;
@@ -221,7 +266,18 @@ public partial class RoomTypes : ComponentBase
 
     // json of the form, compared to know if the admin changed something, the ids are sorted so ticking and unticking is no change
     private static string Snapshot(RoomTypeRequest.Form form)
-        => JsonSerializer.Serialize(new { form.Name, form.Description, Ids = form.AmenityIds.Order(), form.BedConfigurations });
+        => JsonSerializer.Serialize(new
+        {
+            form.Name,
+            form.Description,
+            form.MaxGuests,
+            form.SizeInSquareMeters,
+            form.View,
+            form.Policies,
+            form.PhotoUrls,
+            Ids = form.AmenityIds.Order(),
+            form.BedConfigurations,
+        });
 
     /// <summary>
     /// message of the server, for example the name already exists, or the fallback when there is none

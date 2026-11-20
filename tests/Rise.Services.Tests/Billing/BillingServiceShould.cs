@@ -32,10 +32,10 @@ public class BillingServiceShould
 
         var dbContext = new ApplicationDbContext(options);
 
-        var single = new Room("101", "Single Room", 1, new RoomType("Standard"));
-        var singleRate = single.AddRate("Standard", 100m);
-        var twin = new Room("102", "Twin Room", 2, new RoomType("Standard"));
-        var twinRate = twin.AddRate("Flexible", 100m);
+        var single = new Room("101", new RoomType("Single Room", maxGuests: 1));
+        var singleRate = single.RoomType.AddRate("Standard", 100m);
+        var twin = new Room("102", new RoomType("Twin Room"));
+        var twinRate = twin.RoomType.AddRate("Flexible", 100m);
 
         var guest = new Guest("Jan Janssens", "jan@example.com", "+32 470 12 34 56",
             new GuestAddress("Koningstraat 12", null, "Belgium"));
@@ -712,5 +712,40 @@ public class BillingServiceShould
 
         result.Status.ShouldBe(ResultStatus.NotFound);
         (await dbContext.Payments.SingleAsync()).IsDeleted.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task IncludePromotionCodeAndDiscountInBill()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(IncludePromotionCodeAndDiscountInBill));
+        await using var _db = dbContext;
+
+        var promo = new Rise.Domain.Promotions.PromotionCode(
+            "SUMMER20",
+            Rise.Domain.Promotions.PromotionDiscountType.Percentage,
+            20m,
+            new DateOnly(2026, 1, 1),
+            new DateOnly(2026, 12, 31),
+            null,
+            Rise.Domain.Promotions.PromotionAppliesTo.AllRates);
+        dbContext.PromotionCodes.Add(promo);
+
+        // accommodation total before discount: 244 (twin) + 220 (single) = 464 EUR
+        // Apply 50 EUR discount
+        booking.ApplyPromotionCode(promo, 50m);
+        await dbContext.SaveChangesAsync();
+
+        var service = new BillingService(dbContext);
+        var result = await service.GetBillAsync(booking.Id);
+
+        result.IsSuccess.ShouldBeTrue();
+        var bill = result.Value;
+        bill.PromotionCode.ShouldBe("SUMMER20");
+        bill.PromotionDiscount.ShouldBe(50m);
+        bill.AccommodationTotal.ShouldBe(464m);
+        bill.Total.ShouldBe(414m); // 464 - 50 = 414m
+        bill.OutstandingBalance.ShouldBe(414m);
+        // NetAmount + VatAmount should equal Total
+        (bill.NetAmount + bill.VatAmount).ShouldBe(bill.Total);
     }
 }

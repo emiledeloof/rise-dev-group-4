@@ -18,7 +18,7 @@ controllerServiceAccount:
   namespace: arc-systems
   name: arc-controller-gha-rs-controller
 
-# Scale to one when idle, never run more than 3 jobs at once.
+# Scale to one when idle, never run more than 1 job at once.
 minRunners: 1
 maxRunners: 3
 

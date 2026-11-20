@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using Rise.Client.Common;
 using Rise.Shared.PromotionCodes;
 
 namespace Rise.Client.PromotionCodes;
@@ -63,5 +64,25 @@ public class PromotionCodeService(HttpClient httpClient) : IPromotionCodeService
 
         Log.Warning("Promotion code edit request failed with http status {StatusCode}", (int)response.StatusCode);
         return Result.Error("The server could not update the promotion code, please try again.");
+    }
+
+    public async Task<Result> ActivateAsync(int id, CancellationToken ctx = default)
+    {
+        var response = await httpClient.PostAsync($"/api/promotion-codes/{id}/activate", null, ctx);
+        return await ResultReader.ReadAsync(response, ctx);
+    }
+
+    public async Task<Result> DeactivateAsync(int id, CancellationToken ctx = default)
+    {
+        var response = await httpClient.PostAsync($"/api/promotion-codes/{id}/deactivate", null, ctx);
+        return await ResultReader.ReadAsync(response, ctx);
+    }
+
+    public async Task<Result<PromotionCodeResponse.Validate>> ValidateAsync(
+        PromotionCodeRequest.Validate request,
+        CancellationToken ctx = default)
+    {
+        var response = await httpClient.PostAsJsonAsync("/api/promotion-codes/validate", request, ctx);
+        return await ResultReader.ReadAsync<PromotionCodeResponse.Validate>(response, ctx);
     }
 }

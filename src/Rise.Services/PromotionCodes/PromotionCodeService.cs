@@ -1,7 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Rise.Domain.Promotions;
+using Rise.Domain.Rooms;
+using Rise.Domain.Settings;
 using Rise.Persistence;
+using Rise.Services.Pricing;
+using Rise.Shared.Common;
 using Rise.Shared.PromotionCodes;
 
 namespace Rise.Services.PromotionCodes;
@@ -67,10 +71,8 @@ public class PromotionCodeService(ApplicationDbContext dbContext) : IPromotionCo
                 PromotionCodeAppliesTo.NonRefundable => PromotionAppliesTo.NonRefundable,
                 PromotionCodeAppliesTo.AllRates => PromotionAppliesTo.AllRates,
                 _ => throw new ArgumentOutOfRangeException(nameof(request.AppliesTo)),
-            })
-        {
-            IsActive = request.IsActive,
-        };
+            },
+            request.IsActive);
 
         dbContext.PromotionCodes.Add(promotionCode);
         try
@@ -143,5 +145,132 @@ public class PromotionCodeService(ApplicationDbContext dbContext) : IPromotionCo
 
         Log.Information("Promotion code {PromotionCodeId} updated", promotionCode.Id);
         return Result.Success();
+    }
+
+    public Task<Result> ActivateAsync(int id, CancellationToken ctx = default)
+        => ChangeActiveAsync(id, true, ctx);
+
+    public Task<Result> DeactivateAsync(int id, CancellationToken ctx = default)
+        => ChangeActiveAsync(id, false, ctx);
+
+    private async Task<Result> ChangeActiveAsync(int id, bool isActive, CancellationToken ctx)
+    {
+        var promotionCode = await dbContext.PromotionCodes
+            .FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted, ctx);
+
+        if (promotionCode is null)
+            return Result.NotFound($"Promotion code with ID '{id}' was not found.");
+
+        if (isActive)
+            promotionCode.Activate();
+        else
+            promotionCode.Deactivate();
+
+        await dbContext.SaveChangesAsync(ctx);
+
+        Log.Information("Promotion code {PromotionCodeId} active status set to {IsActive}", promotionCode.Id, promotionCode.IsActive);
+
+        return Result.Success();
+    }
+
+    public async Task<Result<PromotionCodeResponse.Validate>> ValidateAsync(
+        PromotionCodeRequest.Validate request,
+        CancellationToken ctx = default)
+    {
+        var code = request.Code.Trim().ToUpperInvariant();
+        var promo = await dbContext.PromotionCodes
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => !x.IsDeleted && x.Code == code, ctx);
+
+        if (promo is null)
+            return Result.NotFound($"Promotion code '{request.Code}' was not found.");
+
+        if (!promo.IsActive)
+            return Result.Invalid(new ValidationError(nameof(request.Code), $"Promotion code '{promo.Code}' is not active."));
+
+        var today = PromotionCodeRequest.GetCurrentDate();
+        if (today < promo.ValidFrom)
+            return Result.Invalid(new ValidationError(nameof(request.Code), $"Promotion code '{promo.Code}' is not yet valid."));
+
+        if (today > promo.ValidTo)
+            return Result.Invalid(new ValidationError(nameof(request.Code), $"Promotion code '{promo.Code}' has expired."));
+
+        if (!string.IsNullOrWhiteSpace(promo.EmailRestriction))
+        {
+            if (string.IsNullOrWhiteSpace(request.GuestEmail) ||
+                !promo.EmailRestriction.Equals(request.GuestEmail.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                return Result.Invalid(new ValidationError(nameof(request.Code), $"Promotion code '{promo.Code}' is not valid for this email address."));
+            }
+        }
+
+        if (request.Rooms.Count == 0)
+            return Result.Invalid(new ValidationError(nameof(request.Rooms), "Please select at least one room."));
+
+        var roomIds = request.Rooms.Select(r => r.RoomId).Distinct().ToList();
+        var rooms = await dbContext.Rooms
+            .Include(r => r.RoomType)
+                .ThenInclude(rt => rt.Rates)
+            .Where(r => !r.IsDeleted && roomIds.Contains(r.Id))
+            .ToListAsync(ctx);
+
+        var selections = new List<(Room Room, Rate Rate)>();
+        foreach (var selection in request.Rooms)
+        {
+            var room = rooms.SingleOrDefault(r => r.Id == selection.RoomId);
+            if (room is null)
+                return Result.NotFound($"Room with ID '{selection.RoomId}' was not found.");
+
+            var rate = room.RoomType.Rates.SingleOrDefault(r => r.Id == selection.RateId && !r.IsDeleted && r.IsActive);
+            if (rate is null)
+                return Result.Invalid(new ValidationError(nameof(request.Rooms), $"The selected rate is not available for room '{room.RoomType.Name}'."));
+
+            selections.Add((room, rate));
+        }
+
+        var nights = request.CheckOut.DayNumber - request.CheckIn.DayNumber;
+        if (nights <= 0)
+            nights = 1;
+
+        var eligibleSelections = selections.Where(s =>
+            promo.AppliesTo == PromotionAppliesTo.AllRates
+            || (promo.AppliesTo == PromotionAppliesTo.NonRefundable && s.Rate.CancellationPolicy == CancellationPolicy.NonRefundable))
+            .ToList();
+
+        if (eligibleSelections.Count == 0)
+        {
+            return Result.Invalid(new ValidationError(nameof(request.Code),
+                promo.AppliesTo == PromotionAppliesTo.NonRefundable
+                    ? $"Promotion code '{promo.Code}' only applies to non-refundable rates."
+                    : $"Promotion code '{promo.Code}' is not applicable to the selected rooms."));
+        }
+
+        var settings = await dbContext.GeneralSettings
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == GeneralSettings.SingletonId, ctx);
+
+        var eligibleAmountExclVat = eligibleSelections.Sum(s => s.Rate.PricePerNight * nights);
+        var grossDiscount = PriceCalculator.CalculatePromotionDiscount(
+            eligibleAmountExclVat,
+            promo.DiscountType,
+            promo.Value,
+            settings.IsVatEnabled,
+            settings.VatPercentage);
+
+        var totalGross = selections.Sum(s =>
+            PriceCalculator.InclusiveOfVat(s.Rate.PricePerNight, settings.IsVatEnabled, settings.VatPercentage) * nights);
+
+        var totalAfterDiscount = Math.Max(0m, totalGross - grossDiscount);
+
+        return Result.Success(new PromotionCodeResponse.Validate
+        {
+            Code = promo.Code,
+            DiscountType = promo.DiscountType == PromotionDiscountType.Percentage
+                ? PromotionCodeDiscountType.Percentage
+                : PromotionCodeDiscountType.Fixed,
+            Value = promo.Value,
+            DiscountAmount = grossDiscount,
+            TotalAfterDiscount = totalAfterDiscount,
+        });
     }
 }
