@@ -5,6 +5,7 @@ using Microsoft.Extensions.Configuration;
 using NSubstitute;
 using Rise.Domain.Bookings;
 using Rise.Domain.Guests;
+using Rise.Domain.Promotions;
 using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
 using Rise.Persistence;
@@ -12,6 +13,7 @@ using Rise.Services.Bookings;
 using Rise.Services.Payments;
 using Rise.Shared.Bookings;
 using Rise.Shared.Guests;
+using Rise.Shared.PromotionCodes;
 
 namespace Rise.Services.Tests.Bookings;
 
@@ -1339,6 +1341,51 @@ public class BookingServiceShould
     }
 
     [Fact]
+    public async Task CreateBookingWithValidPromotionCodeAndDeductFromTotal()
+    {
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(CreateBookingWithValidPromotionCodeAndDeductFromTotal));
+        var today = PromotionCodeRequest.GetCurrentDate();
+        var promo = new PromotionCode(
+            "OCTOBER10",
+            PromotionDiscountType.Percentage,
+            10m,
+            today.AddDays(-5),
+            today.AddDays(30),
+            null,
+            PromotionAppliesTo.AllRates);
+        dbContext.PromotionCodes.Add(promo);
+        await dbContext.SaveChangesAsync();
+
+        var (roomId, rateId) = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        // 3 nights x 79 EUR = 237 EUR. 10% discount = 23.70 EUR. Total after discount = 213.30 EUR.
+        var request = Request(15, 18, "guest@example.com", (roomId, rateId));
+        request.PromotionCode = "OCTOBER10";
+
+        var result = await CreateService(dbContext).CreateAsync(request);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.TotalAmount.ShouldBe(213.30m);
+
+        var booking = await dbContext.Bookings.SingleAsync(b => b.Id == result.Value.BookingId);
+        booking.AppliedPromotionCode.ShouldBe("OCTOBER10");
+        booking.PromotionDiscount.ShouldBe(23.70m);
+        booking.AmountDue.ShouldBe(213.30m);
+    }
+
+    [Fact]
+    public async Task ReturnNotFoundWhenBookingWithNonExistentPromotionCode()
+    {
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnNotFoundWhenBookingWithNonExistentPromotionCode));
+        var (roomId, rateId) = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = Request(15, 18, "guest@example.com", (roomId, rateId));
+        request.PromotionCode = "DOESNOTEXIST";
+
+        var result = await CreateService(dbContext).CreateAsync(request);
+
+        result.Status.ShouldBe(ResultStatus.NotFound);
+    }
+
+    [Fact]
     public async Task FindTheBookingOfTheGuestByAccessTokenAndEmail()
     {
         // arrange
@@ -1376,6 +1423,33 @@ public class BookingServiceShould
 
         // assert
         result.Status.ShouldBe(ResultStatus.NotFound);
+    }
+
+    [Fact]
+    public async Task ReturnInvalidWhenBookingWithInactivePromotionCode()
+    {
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnInvalidWhenBookingWithInactivePromotionCode));
+        var today = PromotionCodeRequest.GetCurrentDate();
+        var promo = new PromotionCode(
+            "INACTIVE",
+            PromotionDiscountType.Fixed,
+            20m,
+            today.AddDays(-5),
+            today.AddDays(30),
+            null,
+            PromotionAppliesTo.AllRates,
+            isActive: false);
+        dbContext.PromotionCodes.Add(promo);
+        await dbContext.SaveChangesAsync();
+
+        var (roomId, rateId) = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = Request(15, 18, "guest@example.com", (roomId, rateId));
+        request.PromotionCode = "INACTIVE";
+
+        var result = await CreateService(dbContext).CreateAsync(request);
+
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        result.ValidationErrors.ShouldContain(e => e.ErrorMessage.Contains("not active"));
     }
 
     [Fact]

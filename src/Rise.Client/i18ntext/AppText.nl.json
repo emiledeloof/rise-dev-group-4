@@ -261,6 +261,14 @@
   "BookingNotFound": "We vonden geen boeking met deze gegevens. Controleer ze en probeer opnieuw.",
   "BookingLoadError": "Sorry, we konden uw boeking niet laden. Probeer het later opnieuw.",
   "Cancelled": "Geannuleerd",
+  "PromotionCode": "Promotiecode",
+  "EnterPromotionCode": "Code invoeren",
+  "Apply": "Toepassen",
+  "RemovePromotionCode": "Promotiecode verwijderen",
+  "Subtotal": "Subtotaal",
+  "Discount": "Korting",
+  "PromotionCodeInvalid": "Promotiecode is niet geldig.",
+  "PromotionCodeValidationError": "Kon promotiecode niet valideren. Probeer het opnieuw.",
   "OpenMenu": "Menu openen",
   "CloseMenu": "Menu sluiten"
 }

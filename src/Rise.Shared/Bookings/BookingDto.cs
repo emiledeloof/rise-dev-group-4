@@ -76,6 +76,9 @@ public static class BookingDto
         /// The bill lines, eg the extras booked with the rooms, empty when there are none.
         /// </summary>
         public List<ExtraDto> Extras { get; set; } = [];
+
+        public string? PromotionCode { get; set; }
+        public decimal PromotionDiscount { get; set; }
     }
 
     /// <summary>
@@ -224,6 +227,9 @@ public static class BookingDto
         public required AdminGuestDto Guest { get; set; }
         public required List<AdminRoomDto> Rooms { get; set; } = [];
         public required List<AdminPaymentDto> Payments { get; set; } = [];
+
+        public string? PromotionCode { get; set; }
+        public decimal PromotionDiscount { get; set; }
     }
 
     /// <summary>
@@ -269,6 +275,7 @@ public static class BookingDto
         /// Price of this room for all nights.
         /// </summary>
         public required decimal Total { get; set; }
+        public decimal DiscountAmount { get; set; }
 
         /// <summary>
         /// Cancellation policy copied at booking time, later changes to the rate don't apply.
