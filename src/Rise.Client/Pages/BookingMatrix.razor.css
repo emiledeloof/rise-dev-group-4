@@ -494,3 +494,36 @@
     font-size: 0.9rem;
     margin: 0;
 }
+
+/* ──────────────────────────────────────────────
+   Phones
+─────────────────────────────────────────────── */
+@media (max-width: 640px) {
+    .matrix-page {
+        padding: var(--space-md);
+    }
+
+    /* ! the 5 chips did not fit on one line and pushed the page sideways */
+    .matrix-legend {
+        flex-wrap: wrap;
+    }
+
+    /* narrower room column and days, about 4 days fit on the screen instead of 1.5 */
+    .matrix-grid {
+        grid-template-columns: 7.5rem repeat(var(--window-days, 16), minmax(2.75rem, 1fr));
+        min-width: calc(7.5rem + var(--window-days, 16) * 2.75rem);
+    }
+
+    .matrix-room-header,
+    .matrix-room-label {
+        padding-left: 0.75rem;
+    }
+
+    .matrix-category-banner {
+        padding-inline: 0.75rem;
+    }
+
+    .room-number-text {
+        font-size: 0.8rem;
+    }
+}
