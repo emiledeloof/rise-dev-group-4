@@ -895,6 +895,32 @@ public class BookingShould
     }
 
     [Fact]
+    public void DefaultPaymentOptionToStripe()
+    {
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2);
+
+        booking.PaymentOption.ShouldBe(BookingPaymentOption.Stripe);
+    }
+
+    [Theory]
+    [InlineData(BookingPaymentOption.PayOnSite)]
+    [InlineData(BookingPaymentOption.NoPaymentYet)]
+    public void StoreSelectedPaymentOptionWhenProvided(BookingPaymentOption paymentOption)
+    {
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2, paymentOption: paymentOption);
+
+        booking.PaymentOption.ShouldBe(paymentOption);
+    }
+
+    [Fact]
+    public void RejectOutOfRangePaymentOption()
+    {
+        Action act = () => new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2, paymentOption: (BookingPaymentOption)99);
+
+        act.ShouldThrow<ArgumentException>();
+    }
+
+    [Fact]
     public void ApplyPromotionCodeAndDeductFromAmountDue()
     {
         var roomType = new RoomType("Single Room", maxGuests: 1);

@@ -10,11 +10,13 @@ using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
 using Rise.Persistence;
 using Rise.Services.Common;
+using Rise.Services.Identity;
 using Rise.Services.Payments;
 using Rise.Services.Pricing;
 using Rise.Shared.Bookings;
 using Rise.Shared.Common;
 using Rise.Shared.Guests;
+using Rise.Shared.Identity;
 using Rise.Shared.PromotionCodes;
 using ExtraServicePricing = Rise.Shared.ExtraServices.ExtraServicePricing;
 using SharedCadence = Rise.Shared.ExtraServices.ChargeCadence;
@@ -29,7 +31,8 @@ public sealed class BookingService(
     ApplicationDbContext dbContext,
     IStripePaymentGateway stripePaymentGateway,
     IConfiguration configuration,
-    ILanguageProvider languageProvider) : IBookingService
+    ILanguageProvider languageProvider,
+    ISessionContextProvider? sessionContextProvider = null) : IBookingService
 {
     public async Task<Result<BookingResponse.CheckoutSession>> CreateCheckoutSessionAsync(
         BookingRequest.CreateCheckoutSession request,
@@ -113,6 +116,19 @@ public sealed class BookingService(
     /// </summary>
     public async Task<Result<BookingResponse.Create>> CreateAsync(BookingRequest.Create request, CancellationToken ctx = default)
     {
+        var isManualBookingRequest = !string.IsNullOrWhiteSpace(request.Source)
+            || !string.Equals(request.PaymentOption, BookingPaymentOptions.Stripe, StringComparison.Ordinal);
+        if (isManualBookingRequest && sessionContextProvider?.User?.IsInRole(AppRoles.Administrator) != true)
+        {
+            return Result.Forbidden("Only administrators can create manual bookings.");
+        }
+
+        if (!Enum.TryParse<BookingPaymentOption>(request.PaymentOption, ignoreCase: false, out var paymentOption)
+            || !Enum.IsDefined(paymentOption))
+        {
+            return Result.Invalid(new ValidationError("Please choose a valid payment option."));
+        }
+
         var roomIds = request.Rooms.Select(x => x.RoomId).ToList();
 
         var rooms = await dbContext.Rooms
@@ -217,7 +233,7 @@ public sealed class BookingService(
 
         var bookingNumber = await GenerateBookingNumberAsync(ctx);
         // the site language of the guest, from the Accept-Language header the client sends
-        var booking = new Booking(bookingNumber, guest, request.CheckIn, request.CheckOut, request.Adults, languageProvider.Language, request.Source);
+        var booking = new Booking(bookingNumber, guest, request.CheckIn, request.CheckOut, request.Adults, languageProvider.Language, request.Source, paymentOption);
 
         foreach (var (room, rate) in selections)
         {
@@ -513,6 +529,7 @@ public sealed class BookingService(
             BookingNumber = booking.BookingNumber,
             CreatedAt = booking.CreatedAt,
             Source = booking.Source,
+            PaymentOption = booking.PaymentOption.ToString(),
             Status = BookingStatusRule.For(booking),
             RefundStatus = BookingStatusRule.RefundStatusFor(booking),
             CheckIn = booking.CheckIn,

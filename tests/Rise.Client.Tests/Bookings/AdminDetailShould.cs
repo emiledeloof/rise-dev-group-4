@@ -976,4 +976,34 @@ public class AdminDetailShould : BunitContext
 
         cut.Find(".booking-detail-source-value").TextContent.ShouldBe("Website");
     }
+
+    [Theory]
+    [InlineData(BookingPaymentOptions.Stripe, "Pay with Stripe")]
+    [InlineData(BookingPaymentOptions.PayOnSite, "Pay on site")]
+    [InlineData(BookingPaymentOptions.NoPaymentYet, "No payment yet")]
+    public void ShowTheBookingPaymentOptionOnTheDetailPage(string paymentOption, string expectedLabel)
+    {
+        var booking = TestAdminDetails.Full();
+        booking.PaymentOption = paymentOption;
+        _bookingService.AdminDetailAnswer = Result.Success(booking);
+
+        var cut = RenderPage();
+
+        cut.Find(".booking-detail-payment-option-value").TextContent.ShouldBe(expectedLabel);
+    }
+
+    [Theory]
+    [InlineData(BookingPaymentOptions.PayOnSite, "guest will pay on site")]
+    [InlineData(BookingPaymentOptions.NoPaymentYet, "booked without payment")]
+    public void ShowTheManualPaymentOptionHintWhenNoPaymentsAreRecorded(string paymentOption, string expectedText)
+    {
+        var booking = TestAdminDetails.Full();
+        booking.Payments = [];
+        booking.PaymentOption = paymentOption;
+        _bookingService.AdminDetailAnswer = Result.Success(booking);
+
+        var cut = RenderPage();
+
+        cut.Find(".booking-detail-no-payments").TextContent.ShouldContain(expectedText);
+    }
 }

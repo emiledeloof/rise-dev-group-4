@@ -121,8 +121,10 @@ public class BookingCreateValidatorShould
     {
         var validator = new BookingRequest.StartManual.Validator();
 
-        validator.Validate(new BookingRequest.StartManual { Source = "" }).IsValid.ShouldBeFalse();
-        validator.Validate(new BookingRequest.StartManual { Source = "   " }).IsValid.ShouldBeFalse();
+        validator.Validate(new BookingRequest.StartManual { Source = "" })
+            .Errors.ShouldHaveSingleItem().ErrorMessage.ShouldBe("Please enter the booking source.");
+        validator.Validate(new BookingRequest.StartManual { Source = "   " })
+            .Errors.ShouldHaveSingleItem().ErrorMessage.ShouldBe("Please enter the booking source.");
         validator.Validate(new BookingRequest.StartManual { Source = "Phone" }).IsValid.ShouldBeTrue();
     }
 

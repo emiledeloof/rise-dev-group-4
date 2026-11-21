@@ -153,8 +153,6 @@ public static partial class BookingRequest
                 RuleFor(x => x.Source)
                     .NotEmpty()
                     .WithMessage("Please enter the booking source.")
-                    .Must(s => !string.IsNullOrWhiteSpace(s))
-                    .WithMessage("Please enter the booking source.")
                     .MaximumLength(Create.SourceMaxLength)
                     .WithMessage($"The source can't be longer than {Create.SourceMaxLength} characters.");
             }
@@ -172,6 +170,14 @@ public static class BookingPaymentOptions
     public const string NoPaymentYet = "NoPaymentYet";
 
     public static readonly IReadOnlyList<string> All = [Stripe, PayOnSite, NoPaymentYet];
+
+    public static string Label(string paymentOption) => paymentOption switch
+    {
+        Stripe => "Pay with Stripe",
+        PayOnSite => "Pay on site",
+        NoPaymentYet => "No payment yet",
+        _ => paymentOption,
+    };
 }
 
 public static partial class BookingResponse

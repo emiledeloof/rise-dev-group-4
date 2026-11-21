@@ -35,6 +35,11 @@ public class Booking : Entity
     public string? Source { get; private set; }
 
     /// <summary>
+    /// Payment arrangement agreed when creating the booking, defaults to <see cref="BookingPaymentOption.Stripe"/>.
+    /// </summary>
+    public BookingPaymentOption PaymentOption { get; private set; } = BookingPaymentOption.Stripe;
+
+    /// <summary>
     /// Nb of guests of the stay, chosen in the search, at least 1.
     /// </summary>
     public int Adults { get; private set; }
@@ -145,13 +150,17 @@ public class Booking : Entity
 
     /// <param name="language">site language of the guest, must be supported, english when not given</param>
     /// <param name="source">channel through which a manual booking was received, null for regular website bookings</param>
+    /// <param name="paymentOption">payment arrangement agreed when creating the booking, defaults to Stripe</param>
     public Booking(string bookingNumber, Guest guest, DateOnly checkIn, DateOnly checkOut, int adults,
-        string language = Common.Language.Default, string? source = null)
+        string language = Common.Language.Default, string? source = null,
+        BookingPaymentOption paymentOption = BookingPaymentOption.Stripe)
     {
         BookingNumber = Guard.Against.NullOrWhiteSpace(bookingNumber).Trim();
         Guest = Guard.Against.Null(guest);
         Adults = Guard.Against.NegativeOrZero(adults);
         Language = Common.Language.EnsureSupported(language);
+        Guard.Against.EnumOutOfRange(paymentOption);
+        PaymentOption = paymentOption;
         ChangeDates(checkIn, checkOut);
 
         if (!string.IsNullOrWhiteSpace(source))

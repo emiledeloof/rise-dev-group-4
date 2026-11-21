@@ -177,6 +177,10 @@ public static class BookingDto
         /// </summary>
         public string? Source { get; set; }
         /// <summary>
+        /// Payment arrangement chosen when the booking was created, one of <see cref="BookingPaymentOptions"/>.
+        /// </summary>
+        public string PaymentOption { get; set; } = BookingPaymentOptions.Stripe;
+        /// <summary>
         /// "Cancelled" when all rooms are cancelled, else "Paid" when at least one payment is settled, otherwise "Pending".
         /// </summary>
         public required string Status { get; set; }

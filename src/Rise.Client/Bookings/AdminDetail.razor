@@ -36,6 +36,7 @@
                 <h1 class="booking-detail-number">@_booking.BookingNumber</h1>
                 <p class="booking-detail-muted booking-detail-created">Booked on @Format.Date(_booking.CreatedAt)</p>
                 <p class="booking-detail-muted booking-detail-source">Source: <span class="booking-detail-source-value">@(_booking.Source ?? "Website")</span></p>
+                <p class="booking-detail-muted booking-detail-source booking-detail-payment-option">Payment option: <span class="booking-detail-source-value booking-detail-payment-option-value">@BookingPaymentOptions.Label(_booking.PaymentOption)</span></p>
             </div>
             <span class="booking-detail-status">
                 <BookingStatusTag Status="@_booking.Status" />
@@ -369,7 +370,14 @@
                     }
                     else
                     {
-                        <p class="booking-detail-muted booking-detail-no-payments">No payments recorded yet.</p>
+                        <p class="booking-detail-muted booking-detail-no-payments">
+                            @(_booking.PaymentOption switch
+                            {
+                                BookingPaymentOptions.PayOnSite => "No payments recorded yet — guest will pay on site.",
+                                BookingPaymentOptions.NoPaymentYet => "No payments recorded yet — booked without payment.",
+                                _ => "No payments recorded yet.",
+                            })
+                        </p>
                     }
                 </section>
             </div>
