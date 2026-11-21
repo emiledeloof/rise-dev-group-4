@@ -1,6 +1,6 @@
 name: rise
 
-# Preparation for the real deployment (deploy.yaml still uses `dotnet publish` for now).
+# Single-server deployment without Kubernetes; not used by the pipelines.
 # On the server: build the image (`docker build -t rise-server:latest .`), provide a `.env` with the production values
 # and run `docker compose -f docker-compose.prod.yml up -d`.
 # The app only listens on 127.0.0.1, a reverse proxy (nginx, Caddy, ...) terminates TLS and forwards
