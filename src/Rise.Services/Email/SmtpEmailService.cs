@@ -44,7 +44,12 @@ public sealed class SmtpEmailService : IEmailService
 
     private async Task SendAsync(MimeMessage message, CancellationToken ct)
     {
-        using var client = new SmtpClient();
+        using var client = new SmtpClient
+        {
+            // Revocation lists are often unreachable (notably on macOS), which makes the handshake fail
+            // with "incomplete revocation check". The certificate chain and host name are still validated.
+            CheckCertificateRevocation = false,
+        };
 
         // UseSsl = true  → port 465, SSL on connect
         // UseSsl = false → port 587, STARTTLS when available (default for most providers)
