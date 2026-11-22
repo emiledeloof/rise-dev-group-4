@@ -23,6 +23,9 @@ services:
       Stripe__WebhookSecret: ${STRIPE_WEBHOOK_SECRET:?Set STRIPE_WEBHOOK_SECRET in .env}
       Stripe__SuccessUrl: ${STRIPE_SUCCESS_URL:?Set STRIPE_SUCCESS_URL in .env}
       Stripe__CancelUrl: ${STRIPE_CANCEL_URL:?Set STRIPE_CANCEL_URL in .env}
+      Email__SmtpHost: ${SMTP_HOST:-} # empty = email disabled (no-op service)
+      Email__Password: ${SMTP_PASSWORD:-} # Resend API key
+      Email__FromAddress: ${EMAIL_FROM_ADDRESS:-onboarding@resend.dev}
     ports:
       - "80:8080"
     volumes:
