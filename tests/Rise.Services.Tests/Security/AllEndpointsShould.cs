@@ -93,6 +93,7 @@ public class AllEndpointsShould
 
             definition.AnonymousVerbs.ShouldBeNull($"{type.FullName} should need a logged in user");
             definition.AllowedRoles.ShouldBeNull($"{type.FullName} should not need a role");
+            definition.PreBuiltUserPolicies.ShouldBeNull($"{type.FullName} should not need a policy");
         }
     }
 
