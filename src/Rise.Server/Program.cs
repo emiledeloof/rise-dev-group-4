@@ -79,9 +79,10 @@ try
         });
 
     // Per-IP limits against lockout abuse on login and scripted spam on the anonymous write endpoints.
-    // Over the limit the server answers with the default 503 Service Unavailable, the client has no special handling for it.
+    // Over the limit the server answers with 429 Too Many Requests (not the default 503, which the client treats as offline).
     builder.Services.AddRateLimiter(o =>
     {
+        o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
         o.AddPolicy("login", ctx => PerIp(ctx, 5));
         o.AddPolicy("anonymous-write", ctx => PerIp(ctx, 40));
     });
