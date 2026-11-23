@@ -14,7 +14,7 @@ public class Create(RoleManager<IdentityRole> roleManager) : Endpoint<RoleReques
     public override void Configure()
     {
         Post("/api/identity/roles");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override async Task<Result<string>> ExecuteAsync(RoleRequest.Create req, CancellationToken ctx)

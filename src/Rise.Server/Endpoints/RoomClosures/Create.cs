@@ -10,7 +10,7 @@ public class Create(IRoomClosureService roomClosureService) : Endpoint<RoomClosu
     public override void Configure()
     {
         Post("/api/room-closures");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result<int>> ExecuteAsync(RoomClosureRequest.Create req, CancellationToken ct)

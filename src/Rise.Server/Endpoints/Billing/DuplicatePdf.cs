@@ -10,7 +10,7 @@ public sealed class DuplicatePdf(IBillingService billingService) : EndpointWitho
     public override void Configure()
     {
         Get("/api/bookings/{bookingId}/bill/pdf/duplicate");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override async Task HandleAsync(CancellationToken ct)

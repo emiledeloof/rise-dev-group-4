@@ -24,7 +24,7 @@ Before every real deployment, run the exact state you are about to release as a 
 - **Same image recipe**: the app is built from the same `Dockerfile` as in the pipeline (Release build, `ASPNETCORE_ENVIRONMENT=Production`, plain HTTP on port 8080, non-root user). The image is built locally, not pulled from Docker Hub.
 - **Own database**: a separate PostgreSQL container and volume (project `rise-local`). It does not touch your development database (`docker-compose.yml`), and both stacks can run side by side.
 - **Startup like production**: migrations are applied on startup (`Database__MigrateOnStartup=true`) without deleting the database, unlike development, which recreates it every time.
-- **Test data**: unlike production, it seeds test data by default (`APP_SEED=true`), including `admin@example.com` / `A1b2C3!`.
+- **Test data**: unlike production, it seeds test data by default (`APP_SEED=true`), including `admin@example.com` / `Rise-Admin-2026!`.
 - **Stripe**: without `STRIPE_SECRET_KEY` in `.env` the app starts with a placeholder key and payments fail. Put your Stripe **test** keys in `.env` to test payments.
 
 ## A.2 Run it

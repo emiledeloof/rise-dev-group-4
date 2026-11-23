@@ -12,7 +12,7 @@ public sealed class AddLine(IBillingService billingService)
     public override void Configure()
     {
         Post("/api/bookings/{BookingId}/bill/lines");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result<BillingDto.Bill>> ExecuteAsync(BillingRequest.AddLine req, CancellationToken ct)

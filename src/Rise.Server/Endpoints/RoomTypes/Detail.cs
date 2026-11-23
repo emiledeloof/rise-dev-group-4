@@ -14,7 +14,7 @@ public class Detail(IRoomTypeService roomTypeService) : EndpointWithoutRequest<R
     public override void Configure()
     {
         Get("/api/room-types/{roomTypeId:int}");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     /// <summary>
