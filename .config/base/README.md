@@ -16,6 +16,7 @@ kubectl kustomize .config/overlays/staging   # base + staging changes
 | `pdb.yaml` | PodDisruptionBudget | `rise-server` |
 | `ingress.yaml` | Ingress (Traefik) | `rise-server-ingress` |
 | `migrate-job.yaml` | Job (Argo CD PreSync hook) | `rise-migrate` |
+| `networkpolicy.yaml` | NetworkPolicies | `default-deny`, `allow-dns`, `allow-from-traefik`, `rise-egress` |
 | `maintenance/` | Deployment, Service, Middleware | `rise-maintenance` (see `maintenance/README.md`) |
 
 Every resource is selected by the label `app: rise`. Keep that label consistent: the Service,
@@ -67,8 +68,8 @@ pods still start on the remaining nodes instead of staying `Pending`.
 
 `emiledeloofhg/devops:placeholder` is never deployed as such. The overlays replace it:
 
-- staging: Kustomize's `images:` sets `gussderuss/rise-staging:<short sha>` (`newName` + `newTag`);
-- production: Kustomize's `images:` sets the tag to the released version.
+- staging: Kustomize's `images:` sets the tag to the source tag `src-<hash>` of the last build of `main`;
+- production: Kustomize's `images:` sets the tag to the released version (the same image, retagged).
 
 `imagePullPolicy: IfNotPresent` is the default here because both environments use unique
 tags: a node that already has `1.2.0` never needs to download it again.
@@ -228,6 +229,18 @@ A cluster-internal address for the pods. Port 80 on the Service forwards to 8080
 containers. Only pods that pass their readiness probe receive traffic. The Service isn't
 reachable from outside the cluster; that's the ingress' job.
 
+### Sticky sessions
+
+```yaml
+traefik.ingress.kubernetes.io/service.sticky.cookie: "true"
+traefik.ingress.kubernetes.io/service.sticky.cookie.name: rise_affinity
+```
+
+Traefik sets a cookie `rise_affinity` on the first response and sends every later request of
+that browser to the same pod (`secure`, `httponly`, `samesite: lax`). When that pod goes away,
+the browser is moved to another one. The annotations are on the Service, not the Ingress,
+because Traefik reads load-balancer settings from the Service.
+
 Test it from inside the cluster:
 
 ```bash
@@ -272,12 +285,40 @@ placeholder: each overlay's `patch-ingress.yaml` sets the real one.
 
 - `pathType: Prefix` with `/` sends every path to the app, which is what the Blazor client and
   the API need.
-- There is no `tls:` section, so HTTPS isn't configured for the app yet.
+- There is no `tls:` section: the external reverse proxy terminates HTTPS and forwards plain
+  HTTP to Traefik.
+- The overlays' patches also add the annotation
+  `traefik.ingress.kubernetes.io/router.middlewares: <namespace>-maintenance@kubernetescrd`, which
+  turns on the maintenance page (`maintenance/README.md`).
 - The `kubernetes.io/ingress.class: "traefik"` annotation is the deprecated way of choosing the
   ingress controller and is redundant with `ingressClassName`. It can be removed.
 
 The app runs with `UseHttpsRedirection=false` (set in the `Dockerfile`), because TLS is meant
 to end at the ingress, not in the pod.
+
+## `networkpolicy.yaml`
+
+Each namespace starts from **default deny**, in and out, and opens only what Rise needs:
+
+| Policy | Pods | Allows |
+| --- | --- | --- |
+| `default-deny` | all | nothing (in and out) |
+| `allow-dns` | all | out to CoreDNS in `kube-system`, port 53 UDP/TCP |
+| `allow-from-traefik` | `app: rise`, `app: rise-maintenance` | in from Traefik in `kube-system`, port 8080 |
+| `rise-egress` | `app: rise`, `app: rise-migrate` | out to PostgreSQL `10.11.2.113:5432`, Loki in `monitoring` port 3100, and any **public** address on 443 (Stripe) |
+
+- The DB server is outside the cluster, so it's an `ipBlock`. If its IP changes, change it here.
+- NetworkPolicies can't match hostnames, so Stripe is "any address outside the private ranges on
+  443". The pods can't reach anything else on the private network.
+- Nothing else can reach the pods: not other namespaces, and not the pods of the same namespace.
+  `kubectl port-forward` still works, it doesn't go through the pod network.
+- A new dependency (another API, a cache) needs a rule here, or the pods time out on it.
+
+Test a connection with the same labels as the app:
+
+```bash
+kubectl -n staging run np-test --rm -it --labels app=rise-migrate --image=nicolaka/netshoot -- nc -zv -w 5 10.11.2.113 5432
+```
 
 ## Changing the base
 
