@@ -169,6 +169,7 @@ pipeline run.
 | `ConnectionStrings__DatabaseConnection` | `Host=10.11.2.113;Port=5432;Database=devops;Username=devops;Password=…` |
 | `Database__MigrateOnStartup` | `true`; overridden to `false` in the Deployment (migrations run in the `rise-migrate` Job) |
 | `Database__Seed` | `false` |
+| `Database__Admin__Email`, `Database__Admin__Password` | only needed when `Database__Seed` is `true`: login of the seeded admin |
 | `Stripe__SecretKey` | Stripe secret key |
 | `Stripe__WebhookSecret` | Stripe webhook signing secret |
 | `Stripe__SuccessUrl` | `https://<host>/booking/confirmation?session_id={CHECKOUT_SESSION_ID}` |
