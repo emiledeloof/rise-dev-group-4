@@ -7,7 +7,7 @@ namespace Rise.Server.Endpoints.Identity.Accounts;
 /// <summary>
 /// Lets the logged in admin change their own password.
 /// </summary>
-public class ChangePassword(UserManager<IdentityUser> userManager, SignInManager<IdentityUser> signInManager)
+public class ChangePassword(UserManager<IdentityUser> userManager, SignInManager<IdentityUser> signInManager, ILogger<ChangePassword> logger)
     : Endpoint<AccountRequest.ChangePassword, Result>
 {
     public override void Configure()
@@ -28,6 +28,8 @@ public class ChangePassword(UserManager<IdentityUser> userManager, SignInManager
 
         // the security stamp changed, renew the cookie so the admin stays logged in
         await signInManager.RefreshSignInAsync(user);
+        logger.LogInformation("Admin password changed for {Email} from {RemoteIp}",
+            user.Email, HttpContext.Connection.RemoteIpAddress?.ToString());
         return Result.Success();
     }
 }
