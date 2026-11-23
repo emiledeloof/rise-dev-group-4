@@ -8,10 +8,10 @@ between environments. Argo CD deploys one Application per overlay.
 | Argo CD Application | `rise-staging` | `rise-production` |
 | Git branch | `main` | `release` |
 | Namespace | `staging` | `production` |
-| Image | `gussderuss/rise-staging:<short sha>` | `emiledeloofhg/devops:<version>` |
+| Image | `emiledeloofhg/devops:src-<hash>` | `emiledeloofhg/devops:<version>` |
 | Image pull policy | `IfNotPresent` (from base) | `IfNotPresent` (from base) |
 | How the image is set | Kustomize `images:` transformer, tag set by `staging.yaml` | Kustomize `images:` transformer, tag set by `uat.yaml` |
-| Ingress host | `staging.bnb1-gent01.vichogent.be` | `kubernetes.bnb1-gent01.vichogent.be` |
+| Ingress host | `staging.bnb1-gent01.vichogent.be` | `bnb1-gent01.vichogent.be` |
 | Database (via `rise-secrets`) | `devops-test` | `devops` |
 
 Render an overlay:
@@ -28,22 +28,21 @@ kubectl kustomize .config/overlays/production
 | --- | --- |
 | `kustomization.yaml` | sets `namespace: staging` on every resource, includes the base and the ingress patch, pins the image |
 | `namespace.yaml` | creates the `staging` Namespace |
-| `patch-ingress.yaml` | replaces the ingress rules with host `staging.bnb1-gent01.vichogent.be` |
+| `patch-ingress.yaml` | replaces the ingress rules with host `staging.bnb1-gent01.vichogent.be` and adds the middleware `staging-maintenance` |
 
 The image is pinned to the build of a commit on `main`:
 
 ```yaml
 images:
 - name: emiledeloofhg/devops
-  newName: gussderuss/rise-staging
-  newTag: "3ae0a62"
+  newTag: "src-330535690c8d"
 ```
 
-`newName` swaps the base's image name for the staging repository, `newTag` sets the short
-SHA. **Don't edit `newTag` by hand.** The staging pipeline (`staging.yaml`, job
-`update-manifest`) builds `gussderuss/rise-staging:<short sha>` on every push to `main`, sets
-`newTag` with the same `sed` command as production and commits
-`ci: deploy <sha> to staging [skip ci]` to `main`. Argo CD then rolls it out.
+`src-<hash>` is a hash of what goes into the image (`src/`, `Dockerfile`, `.dockerignore`), so
+the same source always gets the same tag and is built only once. **Don't edit `newTag` by
+hand.** The staging pipeline (`staging.yaml`, job `update-manifest`) sets it after every push to
+`main`, with the same `sed` command as production, and commits
+`ci: deploy src-<hash> to staging [skip ci]` to `main`. Argo CD then rolls it out.
 
 The bot commit doesn't start the pipeline again: `[skip ci]` in its message and
 `paths-ignore: .config/overlays/staging/**` in the trigger both prevent that. A side effect of
@@ -59,7 +58,7 @@ every merge.
 | --- | --- |
 | `kustomization.yaml` | sets `namespace: production`, includes the base and the ingress patch, pins the image tag |
 | `namespace.yaml` | creates the `production` Namespace |
-| `patch-ingress.yaml` | replaces the ingress rules with host `kubernetes.bnb1-gent01.vichogent.be` |
+| `patch-ingress.yaml` | replaces the ingress rules with host `bnb1-gent01.vichogent.be` and adds the middleware `production-maintenance` |
 
 The image tag is pinned:
 
@@ -76,7 +75,8 @@ base's `emiledeloofhg/devops:placeholder` becomes `emiledeloofhg/devops:1.0.1`.
 `update-manifest`) does it:
 
 1. A tag `vX.Y.Z` is pushed on `release`.
-2. After the image is built and the database backup succeeded, the job checks out `release`
+2. After the staging image of that source is retagged as `X.Y.Z` (job `promote`) and the
+   database backup succeeded, the job checks out `release`
    and runs
    ```bash
    sed -i -E "s/^([[:space:]]*newTag:).*/\1 \"X.Y.Z\"/" .config/overlays/production/kustomization.yaml
@@ -93,7 +93,7 @@ nobody edits the `newTag` line on `main`.
 
 ## Rolling back staging
 
-Revert the `ci: deploy <sha> to staging` commit on `main` (through a PR if `main` is
+Revert the `ci: deploy src-<hash> to staging` commit on `main` (through a PR if `main` is
 protected). Argo CD rolls back to the previous build. The next merge into `main` deploys the
 newest build again.
 
@@ -133,12 +133,17 @@ by `apiVersion`, `kind` and `metadata.name`, so the name must be exactly `rise-s
 For example a `uat` environment:
 
 1. Copy `staging/` to `uat/` and change `namespace:` in `kustomization.yaml`, the Namespace
-   name in `namespace.yaml`, and the host in `patch-ingress.yaml`.
-2. Set the image, either with a patch (like staging) or with `images:` (like production).
+   name in `namespace.yaml`, and in `patch-ingress.yaml` the host and the middleware
+   (`uat-maintenance@kubernetescrd`, it starts with the namespace).
+2. Set the image tag with `images:`, and a pipeline that updates it if needed.
 3. Add a DNS record for the host pointing to the cluster.
-4. Create `rise-secrets` and `regcred` in the new namespace, with a database of its own.
+4. Add the namespace and an env file to `k8s_secrets` in the ops repo
+   (`ansible/group_vars/k3s_server/vars.yaml`) so Ansible creates `rise-secrets`, with a database
+   of its own; create `regcred` by hand.
 5. Add a list entry (`env: uat`, `branch: <branch>`) to the ApplicationSet in the ops repo
-   (`kubernetes/rise-applications.yaml`). The folder name must match the namespace.
+   (`kubernetes/rise-applications.yaml`). The folder name must match the namespace. The ops
+   repo's Traefik recording rules (and so the HTTP alerts and the "Rise HTTP" dashboard) only
+   match `staging` and `production`; extend their regex in `kubernetes/monitoring.yaml` too.
 6. Check that the nodes can reach the database (the ops repo's `db_allowed_clients`, generated from the inventory group `k3s_cluster`, covers the
    existing databases only if you reuse `devops`/`devops-test`; a new database needs a
    `pg_hba.conf` rule too).

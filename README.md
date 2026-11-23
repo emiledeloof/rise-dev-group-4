@@ -149,7 +149,7 @@ dotnet --version
 
 ## Docker Deployment
 
-> **Releasing to production?** Follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): Part A is the local test deployment, Part B the real deployment (merge `main` → `release`, version tag).
+> **Releasing to production?** Follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): Part A is the local test deployment, Part B the real deployment (merge `main` → `release`, version tag). Staging and production run in Kubernetes; see [.config/README.md](.config/README.md).
 
 The `Dockerfile` builds a production image of `Rise.Server`, which also serves the Blazor client. It is a Release build that runs in the `Production` environment, listens on plain HTTP port 8080 and runs as a non-root user. There are three compose files:
 
@@ -157,7 +157,7 @@ The `Dockerfile` builds a production image of `Rise.Server`, which also serves t
 | --- | --- |
 | `docker-compose.yml` | Development: only PostgreSQL (+ pgAdmin), the app runs with `dotnet run`. |
 | `docker-compose.local.yml` | Local test deployment: app container + its own database (project `rise-local`). |
-| `docker-compose.prod.yml` | Preparation for the real deployment (not used by `deploy.yaml` yet). |
+| `docker-compose.prod.yml` | Runs the image on a single server behind a reverse proxy. Not used by the pipelines: production runs in Kubernetes. |
 
 ### Local test deployment
 
@@ -188,9 +188,9 @@ Outside Development, the database is only migrated or seeded when these settings
 | `UseHttpsRedirection` | `false` in the image, TLS is terminated by a reverse proxy |
 | `Loki__Url` | Optional Grafana Loki URL. When empty, logs only go to the console and files |
 
-### Real deployment (preparation)
+### Single server without Kubernetes
 
-`docker-compose.prod.yml` runs the image `${RISE_IMAGE:-rise-server:latest}` with migrations on and seeding off. The app is only bound to `127.0.0.1:${APP_PORT:-8080}`, and all Stripe variables are required. Put a reverse proxy (nginx, Caddy, …) in front of it that terminates TLS and forwards `X-Forwarded-For` and `X-Forwarded-Proto`; the app evaluates these headers. To switch `.github/workflows/deploy.yaml` over later, the runner would:
+`docker-compose.prod.yml` runs the image `${RISE_IMAGE:-rise-server:latest}` with migrations on and seeding off. The app is only bound to `127.0.0.1:${APP_PORT:-8080}`, and all Stripe variables are required. Put a reverse proxy (nginx, Caddy, …) in front of it that terminates TLS and forwards `X-Forwarded-For` and `X-Forwarded-Proto`; the app evaluates these headers.
 
 ```bash
 docker build -t rise-server:latest .
