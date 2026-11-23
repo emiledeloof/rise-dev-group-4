@@ -12,7 +12,7 @@ public sealed class UndoRefund(IBookingService bookingService)
     public override void Configure()
     {
         Delete("/api/bookings/{BookingId}/rooms/{BookingRoomId}/refund");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result<BookingResponse.Refund>> ExecuteAsync(

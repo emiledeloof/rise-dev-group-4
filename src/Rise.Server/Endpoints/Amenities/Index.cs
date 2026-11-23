@@ -14,7 +14,7 @@ public class Index(IAmenityService amenityService) : EndpointWithoutRequest<Resu
     public override void Configure()
     {
         Get("/api/amenities");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     /// <summary>

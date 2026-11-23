@@ -12,7 +12,7 @@ public sealed class DeletePayment(IBillingService billingService)
     public override void Configure()
     {
         Delete("/api/bookings/{BookingId}/bill/payments/{PaymentId}");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result<BillingDto.Bill>> ExecuteAsync(BillingRequest.DeletePayment req, CancellationToken ct)

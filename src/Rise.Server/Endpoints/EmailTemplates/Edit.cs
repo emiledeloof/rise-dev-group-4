@@ -8,7 +8,7 @@ public class Edit(IEmailTemplateService templateService) : Endpoint<EmailTemplat
     public override void Configure()
     {
         Put("/api/email-templates");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result> ExecuteAsync(EmailTemplateRequest.Edit req, CancellationToken ct)

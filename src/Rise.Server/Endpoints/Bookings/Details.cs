@@ -12,7 +12,7 @@ public class Detail(IBookingService bookingService)
     public override void Configure()
     {
         Get("/api/bookings/{bookingId}");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result<BookingDto.AdminDetail>> ExecuteAsync(CancellationToken ct)

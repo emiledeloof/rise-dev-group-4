@@ -12,7 +12,7 @@ public class Matrix(IBookingService bookingService)
     public override void Configure()
     {
         Get("/api/bookings/matrix");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result<BookingResponse.Matrix>> ExecuteAsync(
