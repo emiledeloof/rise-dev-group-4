@@ -1,7 +1,7 @@
 # Production image of Rise.Server (API + Blazor WASM client).
 # Local test deployment: `docker compose -f docker-compose.local.yml up -d --build` (see README).
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:2b1e13a22e46b55117f9cdb4b38e73172de08a30370166c8227d06cdaff82473 AS build
 WORKDIR /src
 
 # Restore first, so the package layer is cached as long as no project file changes.
@@ -17,7 +17,7 @@ COPY src/ src/
 # Publishing the server also publishes the referenced Blazor client into wwwroot.
 RUN dotnet publish src/Rise.Server/Rise.Server.csproj -c Release -o /app/publish --no-restore /p:UseAppHost=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:0bfa6494dead26049c1e0d6c9dc890be79259cb7300f5f23ae1df1cdac3da7df AS final
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libgssapi-krb5-2 \
     && rm -rf /var/lib/apt/lists/*
