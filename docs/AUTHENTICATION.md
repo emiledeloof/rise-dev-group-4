@@ -47,6 +47,7 @@ The relevant code:
 | Account locked out | Warning | `Login rejected, account locked out for {Email} from {RemoteIp}` |
 | Successful login | Information | `Successful admin login for {Email} from {RemoteIp}` |
 | Logout (`Logout.cs`) | Information | `Admin logout for {Email} from {RemoteIp}` |
+| Password change (`ChangePassword.cs`) | Information | `Admin password changed for {Email} from {RemoteIp}` |
 
 Every successful login is an admin login, because Administrator is the only role. Identity also reports a lockout for each further attempt while the account is still locked, so one lockout can produce several entries. In Grafana, filter for example with `{app="rise"} |= "Failed login"`.
 
@@ -139,4 +140,3 @@ The Swagger UI and the OpenAPI document (`/swagger`) are only registered in Deve
 ## Known limitations
 
 - Data Protection keys are not configured. By default they are stored in the container's own file system, so they are lost whenever the container is recreated (every deploy), which logs out all admins. With several replicas, each one has its own keys and a cookie from one replica is rejected by another. Persisting the keys in a shared place (for example the database or a mounted volume) fixes both.
-- Further hardening ideas (password policy, 2FA) are listed in `docs/AUTH-HARDENING.md`.
