@@ -84,4 +84,19 @@ public class SearchBarShould : BunitContext
         // Assert
         cut.FindAll(".gp-subtitle")[1].TextContent.ShouldContain("Up to 5 rooms");
     }
+
+    [Fact]
+    public void FallbackToDefaultCapacityLimitsOfSixGuestsAndThreeRooms()
+    {
+        // Arrange: API call fails so dynamic capacity cannot be loaded
+        _roomService.ListAnswer = Ardalis.Result.Result.Error();
+        var cut = Render<SearchBar>();
+
+        // Act
+        cut.Find(".gp-field").Click();
+
+        // Assert
+        cut.Find(".gp-capacity-hint").TextContent.ShouldContain("6");
+        cut.FindAll(".gp-subtitle")[1].TextContent.ShouldContain("Up to 3 rooms");
+    }
 }

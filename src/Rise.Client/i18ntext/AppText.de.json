@@ -270,5 +270,6 @@
   "PromotionCodeInvalid": "Aktionscode ist ungültig.",
   "PromotionCodeValidationError": "Aktionscode konnte nicht validiert werden. Bitte versuchen Sie es erneut.",
   "OpenMenu": "Menü öffnen",
-  "CloseMenu": "Menü schließen"
+  "CloseMenu": "Menü schließen",
+  "ResetDates": "Daten zurücksetzen"
 }
