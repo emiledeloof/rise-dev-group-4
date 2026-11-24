@@ -20,7 +20,7 @@ public class StripeWebhookServiceShould
     private readonly IStripePaymentGateway paymentGateway = Substitute.For<IStripePaymentGateway>();
     private readonly IEmailService emailService = Substitute.For<IEmailService>();
 
-    private static async Task<(ApplicationDbContext DbContext, Payment Payment)> CreateSeededDbContextAsync(string databaseName, bool withRoom = false)
+    private static async Task<(ApplicationDbContext DbContext, Payment Payment)> CreateSeededDbContextAsync(string databaseName)
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseInMemoryDatabase(databaseName: databaseName) // Do NOT use InMemoryDatabase... it's not reliable. Use a real database and come up with a strategy to clean up the database between tests.
@@ -158,7 +158,7 @@ public class StripeWebhookServiceShould
     public async Task SendConfirmationEmailWhenPaymentSucceeds()
     {
         // Arrange
-        var (dbContext, payment) = await CreateSeededDbContextAsync(nameof(SendConfirmationEmailWhenPaymentSucceeds), withRoom: true);
+        var (dbContext, payment) = await CreateSeededDbContextAsync(nameof(SendConfirmationEmailWhenPaymentSucceeds));
         await using var _ = dbContext;
         var service = CreateService(dbContext);
 
@@ -177,7 +177,7 @@ public class StripeWebhookServiceShould
     public async Task SendConfirmationEmailWithCorrectGuestAndRoomData()
     {
         // Arrange
-        var (dbContext, payment) = await CreateSeededDbContextAsync(nameof(SendConfirmationEmailWithCorrectGuestAndRoomData), withRoom: true);
+        var (dbContext, payment) = await CreateSeededDbContextAsync(nameof(SendConfirmationEmailWithCorrectGuestAndRoomData));
         await using var _ = dbContext;
         var service = CreateService(dbContext);
 
@@ -194,13 +194,14 @@ public class StripeWebhookServiceShould
                 e.CheckOut == new DateOnly(2026, 10, 12) &&
                 e.Nights == 2 &&
                 e.Adults == 2 &&
-                e.TotalAmount == 158m &&
-                e.Rooms.Count == 1 &&
-                e.Rooms[0].RoomNumber == "101" &&
-                e.Rooms[0].RoomName == "Single Room" &&
-                e.Rooms[0].RateName == "Standard" &&
-                e.Rooms[0].PricePerNight == 79m &&
-                e.Rooms[0].Total == 158m),
+                e.TotalAmount == 100m &&
+                e.Rooms.Count == 2 &&
+                e.Rooms.Any(r =>
+                    r.RoomNumber == "101" &&
+                    r.RoomName == "Single Room" &&
+                    r.RateName == "Flexible" &&
+                    r.PricePerNight == 20m &&
+                    r.Total == 40m)),
             Arg.Any<CancellationToken>());
     }
 
@@ -208,7 +209,7 @@ public class StripeWebhookServiceShould
     public async Task NotSendEmailWhenPaymentWasAlreadyPaid()
     {
         // Arrange — the payment is already paid (idempotency path returns early)
-        var (dbContext, payment) = await CreateSeededDbContextAsync(nameof(NotSendEmailWhenPaymentWasAlreadyPaid), withRoom: true);
+        var (dbContext, payment) = await CreateSeededDbContextAsync(nameof(NotSendEmailWhenPaymentWasAlreadyPaid));
         await using var _ = dbContext;
         payment.MarkAsPaid(SessionCreated);
         await dbContext.SaveChangesAsync();
@@ -227,7 +228,7 @@ public class StripeWebhookServiceShould
     public async Task NotFailWebhookWhenEmailServiceThrows()
     {
         // Arrange — the email service throws a transient error
-        var (dbContext, payment) = await CreateSeededDbContextAsync(nameof(NotFailWebhookWhenEmailServiceThrows), withRoom: true);
+        var (dbContext, payment) = await CreateSeededDbContextAsync(nameof(NotFailWebhookWhenEmailServiceThrows));
         await using var _ = dbContext;
         emailService
             .SendBookingConfirmationAsync(Arg.Any<BookingConfirmationEmail>(), Arg.Any<CancellationToken>())

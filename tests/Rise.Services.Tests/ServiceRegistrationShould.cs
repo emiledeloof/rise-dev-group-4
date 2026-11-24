@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Rise.Services.Payments;
 using Rise.Shared.Bookings;
@@ -10,13 +11,16 @@ namespace Rise.Services.Tests;
 /// </summary>
 public class ServiceRegistrationShould
 {
+    // ? no Email:SmtpHost, so the no-op email service is registered
+    private static readonly IConfiguration EmptyConfiguration = new ConfigurationBuilder().Build();
+
     /// <summary>
     /// every service interface of the shared project has a server implementation registered
     /// </summary>
     [Fact]
     public void RegisterEveryServiceOfTheSharedProject()
     {
-        var services = new ServiceCollection().AddApplicationServices();
+        var services = new ServiceCollection().AddApplicationServices(EmptyConfiguration);
 
         var serviceInterfaces = typeof(IBookingService).Assembly
             .GetTypes()
@@ -42,7 +46,7 @@ public class ServiceRegistrationShould
     [InlineData(typeof(IStripeWebhookService))]
     public void RegisterTheStripeServices(Type serviceType)
     {
-        var services = new ServiceCollection().AddApplicationServices();
+        var services = new ServiceCollection().AddApplicationServices(EmptyConfiguration);
 
         services.ShouldContain(descriptor => descriptor.ServiceType == serviceType);
     }
@@ -53,7 +57,7 @@ public class ServiceRegistrationShould
     [Fact]
     public void GiveEachRequestItsOwnServices()
     {
-        var services = new ServiceCollection().AddApplicationServices();
+        var services = new ServiceCollection().AddApplicationServices(EmptyConfiguration);
 
         services
             .Where(descriptor => descriptor.ServiceType.Name.EndsWith("Service", StringComparison.Ordinal))
