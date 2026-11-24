@@ -10,11 +10,14 @@ kubectl kustomize .config/overlays/staging   # base + staging changes
 
 | File | Resource | Name |
 | --- | --- | --- |
-| `kustomization.yaml` | Kustomize entry point | lists the four files below |
+| `kustomization.yaml` | Kustomize entry point | lists the files below |
 | `deployment.yaml` | Deployment | `rise-server` |
 | `service.yaml` | Service (ClusterIP) | `rise-server-service` |
 | `pdb.yaml` | PodDisruptionBudget | `rise-server` |
 | `ingress.yaml` | Ingress (Traefik) | `rise-server-ingress` |
+| `migrate-job.yaml` | Job (Argo CD PreSync hook) | `rise-migrate` |
+| `networkpolicy.yaml` | NetworkPolicies | `default-deny`, `allow-dns`, `allow-from-traefik`, `rise-egress` |
+| `maintenance/` | Deployment, Service, Middleware | `rise-maintenance` (see `maintenance/README.md`) |
 
 Every resource is selected by the label `app: rise`. Keep that label consistent: the Service,
 the PDB and the topology spread constraint all find the pods through it.
@@ -65,8 +68,8 @@ pods still start on the remaining nodes instead of staying `Pending`.
 
 `emiledeloofhg/devops:placeholder` is never deployed as such. The overlays replace it:
 
-- staging: Kustomize's `images:` sets `gussderuss/rise-staging:<short sha>` (`newName` + `newTag`);
-- production: Kustomize's `images:` sets the tag to the released version.
+- staging: Kustomize's `images:` sets the tag to the source tag `src-<hash>` of the last build of `main`;
+- production: Kustomize's `images:` sets the tag to the released version (the same image, retagged).
 
 `imagePullPolicy: IfNotPresent` is the default here because both environments use unique
 tags: a node that already has `1.2.0` never needs to download it again.
@@ -87,10 +90,11 @@ Every key of the `rise-secrets` Secret becomes an environment variable. ASP.NET 
 `ConnectionStrings:DatabaseConnection` from `appsettings.json`. The list of keys is in
 `../README.md`.
 
-Two variables are set directly in the manifest because they are the same everywhere:
+These variables are set directly in the manifest because they are the same everywhere:
 
 | Variable | Value | Why |
 | --- | --- | --- |
+| `Database__MigrateOnStartup` | `false` | overrides the secret: migrations run in the `rise-migrate` Job, not in the pods |
 | `Serilog__WriteTo__1__Args__fileSizeLimitBytes` | `20971520` (20 MB) | `appsettings.json` allows 100 MB per log file |
 | `Serilog__WriteTo__1__Args__retainedFileCountLimit` | `10` | `appsettings.json` keeps 14 files |
 
@@ -106,12 +110,12 @@ requests. It does **not** check the database.
 
 | Probe | Settings | Effect |
 | --- | --- | --- |
-| startup | every 5 s, 30 failures allowed | the app gets up to 150 s to start (migrations run at startup); liveness and readiness only begin after it succeeds |
+| startup | every 5 s, 12 failures allowed | the app gets up to 60 s to start; liveness and readiness only begin after it succeeds |
 | readiness | every 10 s, 3 failures | a pod that fails 3 times in a row is taken out of the Service (no traffic) but not restarted |
 | liveness | every 20 s, 5 s timeout, 3 failures | a pod that hangs for about a minute is restarted |
 
-If startup takes longer (large migration), raise the startup probe's `failureThreshold`
-rather than the liveness settings.
+If startup takes longer, raise the startup probe's `failureThreshold` rather than the
+liveness settings. Migrations don't count here: they run in the `rise-migrate` Job.
 
 ### Resources
 
@@ -180,6 +184,38 @@ kubectl exec -n production <pod> -- tail -n 100 /app/Logs/log_<date>.txt
 For logs that must survive a pod, use `kubectl logs` (console sink, **Warning** and above in
 production) or configure Loki.
 
+## `migrate-job.yaml`
+
+Database migrations run **once per sync** in a Job, not in each of the 3 pods.
+
+```
+Argo CD sync ──▶ PreSync: Job rise-migrate (new image, Database__MigrateOnly=true)
+                   ├─ fails  ─▶ sync stops, the old pods keep running
+                   └─ succeeds ─▶ Deployment rise-server rolls out the new image
+```
+
+- The Job uses the same image as the Deployment (the overlays' `images:` rewrites both) and
+  the same `rise-secrets`. With `Database__MigrateOnly=true` the app applies the migrations,
+  seeds when `Database__Seed=true`, and exits instead of serving.
+- `hook-delete-policy: BeforeHookCreation`: the previous Job stays until the next sync, so its
+  logs remain readable. A new Job is created on every sync (also self-heal syncs); with no
+  pending migrations it does nothing.
+- `backoffLimit: 1` (one retry), `activeDeadlineSeconds: 600`: a migration that takes longer
+  than 10 minutes fails the sync. Raise it before deploying a known long migration.
+- On failure the app exits with code 1, so the Job (and the sync) fails instead of rolling out
+  a version whose schema isn't there.
+
+**Migrations must stay backward-compatible.** The Job migrates *before* the rolling update,
+so the old pods serve on the new schema until they're replaced. Add columns and tables first
+and remove old ones in a later release (expand/contract). For a change that breaks the old
+version, use planned maintenance (`maintenance/README.md`): scale to 0 in one commit, deploy the
+new version in the next. The Job then migrates while no pods are running.
+
+```bash
+kubectl -n staging get jobs,pods -l app=rise-migrate
+kubectl -n staging logs job/rise-migrate
+```
+
 ## `service.yaml`
 
 ```yaml
@@ -192,6 +228,18 @@ ports:
 A cluster-internal address for the pods. Port 80 on the Service forwards to 8080 in the
 containers. Only pods that pass their readiness probe receive traffic. The Service isn't
 reachable from outside the cluster; that's the ingress' job.
+
+### Sticky sessions
+
+```yaml
+traefik.ingress.kubernetes.io/service.sticky.cookie: "true"
+traefik.ingress.kubernetes.io/service.sticky.cookie.name: rise_affinity
+```
+
+Traefik sets a cookie `rise_affinity` on the first response and sends every later request of
+that browser to the same pod (`secure`, `httponly`, `samesite: lax`). When that pod goes away,
+the browser is moved to another one. The annotations are on the Service, not the Ingress,
+because Traefik reads load-balancer settings from the Service.
 
 Test it from inside the cluster:
 
@@ -237,12 +285,40 @@ placeholder: each overlay's `patch-ingress.yaml` sets the real one.
 
 - `pathType: Prefix` with `/` sends every path to the app, which is what the Blazor client and
   the API need.
-- There is no `tls:` section, so HTTPS isn't configured for the app yet.
+- There is no `tls:` section: the external reverse proxy terminates HTTPS and forwards plain
+  HTTP to Traefik.
+- The overlays' patches also add the annotation
+  `traefik.ingress.kubernetes.io/router.middlewares: <namespace>-maintenance@kubernetescrd`, which
+  turns on the maintenance page (`maintenance/README.md`).
 - The `kubernetes.io/ingress.class: "traefik"` annotation is the deprecated way of choosing the
   ingress controller and is redundant with `ingressClassName`. It can be removed.
 
 The app runs with `UseHttpsRedirection=false` (set in the `Dockerfile`), because TLS is meant
 to end at the ingress, not in the pod.
+
+## `networkpolicy.yaml`
+
+Each namespace starts from **default deny**, in and out, and opens only what Rise needs:
+
+| Policy | Pods | Allows |
+| --- | --- | --- |
+| `default-deny` | all | nothing (in and out) |
+| `allow-dns` | all | out to CoreDNS in `kube-system`, port 53 UDP/TCP |
+| `allow-from-traefik` | `app: rise`, `app: rise-maintenance` | in from Traefik in `kube-system`, port 8080 |
+| `rise-egress` | `app: rise`, `app: rise-migrate` | out to PostgreSQL `10.11.2.113:5432`, Loki in `monitoring` port 3100, and any **public** address on 443 (Stripe) |
+
+- The DB server is outside the cluster, so it's an `ipBlock`. If its IP changes, change it here.
+- NetworkPolicies can't match hostnames, so Stripe is "any address outside the private ranges on
+  443". The pods can't reach anything else on the private network.
+- Nothing else can reach the pods: not other namespaces, and not the pods of the same namespace.
+  `kubectl port-forward` still works, it doesn't go through the pod network.
+- A new dependency (another API, a cache) needs a rule here, or the pods time out on it.
+
+Test a connection with the same labels as the app:
+
+```bash
+kubectl -n staging run np-test --rm -it --labels app=rise-migrate --image=nicolaka/netshoot -- nc -zv -w 5 10.11.2.113 5432
+```
 
 ## Changing the base
 

@@ -18,15 +18,16 @@ public class RatesPageShould : BunitContext
     private readonly FakeRateService _rateService = new();
     private readonly FakeRatePricingService _ratePricingService = new();
     private readonly FakeExtraServiceService _extraServiceService = new();
+    private readonly FakeRoomTypeService _roomTypeService = new();
 
     public RatesPageShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IRateService>(_rateService);
-        Services.AddSingleton<IRoomTypeService>(new FakeRoomTypeService());
+        Services.AddSingleton<IRoomTypeService>(_roomTypeService);
         Services.AddSingleton<IRatePricingService>(_ratePricingService);
         Services.AddSingleton<IExtraServiceService>(_extraServiceService);
-        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 
     [Fact]
@@ -617,6 +618,26 @@ public class RatesPageShould : BunitContext
         cut.Find("input[type='number']").Change("79");
         cut.FindAll(".rate-create-fields")[0].QuerySelectorAll("input")[2].Change("Flexible cancellation");
         cut.Find(".rate-create-fields select").Change("Deluxe Room");
+    }
+
+    // a type closed for sale is hidden from the guests, but the admin still prepares its rates before opening it
+    [Fact]
+    public void OfferARoomTypeClosedForSaleInTheCreateForm()
+    {
+        _roomTypeService.IndexAnswer = Result.Success(new RoomTypeResponse.Index
+        {
+            RoomTypes =
+            [
+                new RoomTypeDto.Index { Id = 7, Name = "Deluxe Room", MaxGuests = 2 },
+                new RoomTypeDto.Index { Id = 8, Name = "Garden Suite", MaxGuests = 4, IsActive = false },
+            ],
+        });
+        var cut = Render<Rates>();
+
+        cut.Find(".rate-page-heading button").Click();
+
+        cut.Find(".rate-create-fields select").QuerySelectorAll("option").Select(option => option.TextContent)
+            .ShouldContain("Garden Suite");
     }
 
     // the form opens in a popup in the middle of the screen, a long list of rates no longer hides it

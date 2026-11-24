@@ -1,5 +1,6 @@
 using Destructurama;
 using FastEndpoints.Swagger;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -9,7 +10,7 @@ using Rise.Server.Identity;
 using Rise.Server.Processors;
 using Rise.Services;
 using Rise.Services.Common;
-using Rise.Services.Identity;
+using Rise.Shared.Identity;
 using Serilog.Events;
 using Serilog.Sinks.Grafana.Loki;
 
@@ -41,7 +42,12 @@ try
                     new LokiLabel { Key = "env", Value = builder.Environment.EnvironmentName }]);
             }
         })
-        .AddIdentity<IdentityUser, IdentityRole>()
+        .AddIdentity<IdentityUser, IdentityRole>(o =>
+        {
+            o.Password.RequiredLength = 12;
+            o.Password.RequireDigit = true;
+            o.Password.RequireNonAlphanumeric = true;
+        })
         .AddEntityFrameworkStores<ApplicationDbContext>()
         .Services.AddDbContext<ApplicationDbContext>(o =>
         {
@@ -63,24 +69,62 @@ try
             o.UseTriggers(options => options.AddTrigger<EntityBeforeSaveTrigger>()); // Handles all UpdatedAt, CreatedAt stuff.
         })
         .AddHttpContextAccessor()
-        .AddScoped<ISessionContextProvider, HttpContextSessionProvider>() // Provides the current user from the HttpContext to the session provider.
         .AddScoped<ILanguageProvider, AcceptLanguageProvider>() // Language of the guest from the Accept-Language header.
         .AddApplicationServices() // You'll need to add your own services in this function call.
-        .AddAuthorization()
+        .AddAuthorization(o => o.AddPolicy(AppPolicies.AdministratorsOnly, p => p.RequireRole(AppRoles.Administrator)))
         .AddFastEndpoints(o =>
         {
             o.IncludeAbstractValidators = true; // Include validators from abstract classes (see https://docs.fluentvalidation.net/en/latest/).
             o.Assemblies = [typeof(Rise.Shared.Search.SearchRequest).Assembly]; // Adds the validators from other assemblies
-        })
-        .SwaggerDocument(o =>
+        });
+
+    // Per-IP limits against lockout abuse on login and scripted spam on the anonymous write endpoints.
+    // Over the limit the server answers with 429 Too Many Requests (not the default 503, which the client treats as offline).
+    builder.Services.AddRateLimiter(o =>
+    {
+        o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+        o.AddPolicy("login", ctx => PerIp(ctx, 5));
+        o.AddPolicy("anonymous-write", ctx => PerIp(ctx, 40));
+    });
+
+    static RateLimitPartition<string> PerIp(HttpContext ctx, int permitsPerMinute) =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown", // real client IP, set by UseForwardedHeaders
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = permitsPerMinute, Window = TimeSpan.FromMinutes(1) });
+
+    // The API map is only exposed locally, never in deployed environments.
+    if (builder.Environment.IsDevelopment())
+    {
+        builder.Services.SwaggerDocument(o =>
         {
             o.DocumentSettings = s =>
             {
                 s.Title = "RISE API";
             };
         });
+    }
+
+    // Auth cookie: made explicit instead of relying on the Identity defaults (SameSite=Lax, 14 days, SameAsRequest).
+    builder.Services.ConfigureApplicationCookie(o =>
+    {
+        o.Cookie.HttpOnly = true; // not readable from JavaScript
+        o.Cookie.SecurePolicy = CookieSecurePolicy.Always; // only sent over HTTPS, even if the proxy drops X-Forwarded-Proto
+        o.Cookie.SameSite = SameSiteMode.Strict; // client and API share one origin; defence-in-depth, Lax already blocks cross-site POST
+        o.ExpireTimeSpan = TimeSpan.FromHours(8); // idle timeout, renewed on activity
+        o.SlidingExpiration = true;
+    });
 
     var app = builder.Build();
+    // Kubernetes migration Job: migrate (and optionally seed), then exit without serving.
+    if (app.Configuration.GetValue<bool>("Database:MigrateOnly"))
+    {
+        using var scope = app.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.MigrateAsync();
+        if (app.Configuration.GetValue<bool>("Database:Seed"))
+            await scope.ServiceProvider.GetRequiredService<DbSeeder>().SeedAsync();
+        Log.Information("Database migrated, exiting");
+        return;
+    }
     // apply Database migraticons on startup, not so wise in production (Use Generated SQL Scripts) 
     // See: https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/applying?tabs=dotnet-core-cli
     if (app.Environment.IsDevelopment())
@@ -112,9 +156,37 @@ try
     forwardedHeaders.KnownIPNetworks.Clear(); // trust any proxy, the container port is only reachable through it
     forwardedHeaders.KnownProxies.Clear();
     app.UseForwardedHeaders(forwardedHeaders);
+    // Tells browsers to use HTTPS only for this host; only sent on HTTPS requests (seen via X-Forwarded-Proto), never for localhost.
+    if (!app.Environment.IsDevelopment())
+        app.UseHsts();
     // The container only listens on HTTP (ASPNETCORE_HTTP_PORTS), HTTPS is handled by the reverse proxy.
     if (app.Configuration.GetValue("UseHttpsRedirection", true))
         app.UseHttpsRedirection();
+
+    // Security headers on every response (static files, index.html fallback, API). See docs/AUTHENTICATION.md.
+    // default-src covers everything not listed; base-uri, form-action and frame-ancestors have no fallback.
+    var contentSecurityPolicy = string.Join("; ",
+        "default-src 'self'",
+        "script-src 'self' 'wasm-unsafe-eval'", // Blazor WASM needs to compile WebAssembly
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com", // inline styles, Google Fonts, Bulma + Font Awesome (imported by app.css)
+        "font-src https://fonts.gstatic.com https://cdnjs.cloudflare.com", // Google Fonts + Font Awesome webfonts
+        "img-src 'self' data:", // data: icons in app.css
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "frame-ancestors 'none'");
+    if (app.Environment.IsDevelopment())
+        contentSecurityPolicy += "; connect-src 'self' ws: wss:"; // dotnet watch hot reload websocket
+    app.Use(async (context, next) =>
+    {
+        var headers = context.Response.Headers;
+        headers.XContentTypeOptions = "nosniff";
+        headers.XFrameOptions = "DENY"; // older browsers; frame-ancestors in the CSP is the modern version
+        headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+        if (!context.Request.Path.StartsWithSegments("/swagger")) // Swagger UI (Development only) uses inline scripts
+            headers.ContentSecurityPolicy = contentSecurityPolicy;
+        await next();
+    });
 
     // Theses middlewares are strict in order of calling!
     app.UseBlazorFrameworkFiles() // Blazor is also served from the API.
@@ -122,6 +194,7 @@ try
         .UseDefaultExceptionHandler()
         .UseAuthentication()
         .UseAuthorization()
+        .UseRateLimiter()
         .UseFastEndpoints(o =>
         {
             o.Endpoints.Configurator = ep =>
@@ -131,14 +204,16 @@ try
                 ep.PostProcessor<GlobalResponseSender>(Order.Before);
                 ep.PostProcessor<GlobalResponseLogger>(Order.Before);
             };
-        })
-        .UseSwaggerGen();
+        });
+    if (app.Environment.IsDevelopment())
+        app.UseSwaggerGen();
     app.MapFallbackToFile("index.html"); // Serves the Blazor app from the API, when no routes match.
     app.Run();
 }
 catch (Exception ex)
 {
     Log.Fatal(ex, "An unhandled exception occured during bootstrapping");
+    Environment.ExitCode = 1;
 }
 finally
 {

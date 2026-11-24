@@ -6,8 +6,8 @@ using Rise.Shared.Common;
 using Rise.Shared.ExtraServices;
 using Rise.Shared.RatePricing;
 using Rise.Shared.Settings;
-using Rise.Shared.Rooms;
 using Rise.Shared.Rates;
+using Rise.Shared.Rooms;
 using Rise.Shared.RoomTypes;
 
 namespace Rise.Client.Rates;
@@ -102,6 +102,7 @@ public partial class Rates : ComponentBase
 
     [Inject] public required IRateService RateService { get; set; }
 
+    // ! the admin room type list, not the guest room list, so a type closed for sale can still get its rates before it opens
     [Inject] public required IRoomTypeService RoomTypeService { get; set; }
 
     /// <summary>
@@ -670,4 +671,4 @@ public partial class Rates : ComponentBase
                 ? null
                 : DateOnly.ParseExact(dates[1], "yyyy-MM-dd", CultureInfo.InvariantCulture));
     }
-}
+}

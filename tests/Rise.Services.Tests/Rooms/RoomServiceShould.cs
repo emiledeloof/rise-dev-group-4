@@ -986,6 +986,76 @@ public class RoomServiceShould
         result.Value.Name.ShouldBe("Garden Suite");
     }
 
+    /// <summary>
+    /// the admin closed the type of the double room for sale, the guest does not find it anymore
+    /// </summary>
+    [Fact]
+    public async Task HideRoomsOfAClosedRoomTypeFromTheSearch()
+    {
+        // arrange, the type of the double room is closed for sale
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(HideRoomsOfAClosedRoomTypeFromTheSearch),
+            (room, _) => room.RoomType.Deactivate());
+
+        // act, dates where the double room would be free
+        var names = await FreeRoomNamesAsync(dbContext, Stay(20, 22));
+
+        // assert
+        names.ShouldBe(new[] { SingleRoom });
+    }
+
+    /// <summary>
+    /// a closed type does not count in the capacity of the estate either, else the guest would search for rooms that cannot be booked
+    /// </summary>
+    [Fact]
+    public async Task LeaveRoomsOfAClosedRoomTypeOutOfTheEstateCapacity()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(LeaveRoomsOfAClosedRoomTypeOutOfTheEstateCapacity),
+            (room, _) => room.RoomType.Deactivate());
+
+        // act
+        var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(Stay(20, 22));
+
+        // assert, only the single room is left
+        result.Value.TotalRooms.ShouldBe(1);
+        result.Value.TotalCapacity.ShouldBe(1);
+    }
+
+    /// <summary>
+    /// the detail page of a room of a closed type is not reachable anymore
+    /// </summary>
+    [Fact]
+    public async Task ReturnNotFoundForARoomOfAClosedRoomType()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnNotFoundForARoomOfAClosedRoomType),
+            (room, _) => room.RoomType.Deactivate());
+
+        // act
+        var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetDetailAsync(IdOf(dbContext, DoubleRoom));
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.NotFound);
+    }
+
+    /// <summary>
+    /// the home page does not show a room of a closed type
+    /// </summary>
+    [Fact]
+    public async Task SkipRoomsOfAClosedRoomTypeInTheList()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(SkipRoomsOfAClosedRoomTypeInTheList),
+            (room, _) => room.RoomType.Deactivate());
+
+        // act
+        var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetListAsync(new RoomRequest.List());
+
+        // assert
+        result.Value.Rooms.Select(r => r.Name).ShouldBe(new[] { SingleRoom });
+        result.Value.TotalCount.ShouldBe(1);
+    }
+
     // adds a second room of the double type, room 103, so the type has 2 rooms
     private static async Task AddSecondDoubleRoomAsync(ApplicationDbContext dbContext)
     {

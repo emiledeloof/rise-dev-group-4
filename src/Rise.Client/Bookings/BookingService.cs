@@ -1,10 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
+using Rise.Client.Common;
 using Rise.Shared.Bookings;
 
 namespace Rise.Client.Bookings;
 
-public class BookingService(HttpClient httpClient) : IBookingService
+public class BookingService(HttpClient httpClient, Toolbelt.Blazor.I18nText.I18nText i18nText) : IBookingService
 {
     public async Task<Result<BookingDto.AdminDetail>> GetDetailAsync(
         int bookingId,
@@ -50,17 +51,24 @@ public class BookingService(HttpClient httpClient) : IBookingService
         CancellationToken cancellationToken = default)
     {
         var encodedSessionId = Uri.EscapeDataString(checkoutSessionId);
-        return (await httpClient.GetFromJsonAsync<Result<BookingDto.Detail>>(
-            $"/api/bookings/checkout-session/{encodedSessionId}",
-            cancellationToken))!;
+        // ! GetAsync and not GetFromJsonAsync, that one throws on the 503 of OfflineHandler and the confirmation page polls
+        var response = await httpClient.GetAsync($"/api/bookings/checkout-session/{encodedSessionId}", cancellationToken);
+
+        return await ResultReader.ReadAsync<BookingDto.Detail>(response, cancellationToken);
     }
 
     public async Task<Result<BookingResponse.Create>> CreateAsync(
         BookingRequest.Create request,
         CancellationToken cancellationToken = default)
     {
-        var response = await httpClient.PostAsJsonAsync(
-            "/api/bookings", request, cancellationToken);
+        using var message = new HttpRequestMessage(HttpMethod.Post, "/api/bookings")
+        {
+            Content = JsonContent.Create(request),
+        };
+        // the language picked on the site is saved on the booking, eg for the confirmation email
+        // ! set here and not in a message handler, the handlers live in an other di scope with an other I18nText
+        message.Headers.AcceptLanguage.ParseAdd(await i18nText.GetCurrentLanguageAsync());
+        var response = await httpClient.SendAsync(message, cancellationToken);
 
         return (await response.Content
             .ReadFromJsonAsync<Result<BookingResponse.Create>>(
@@ -85,9 +93,9 @@ public class BookingService(HttpClient httpClient) : IBookingService
         BookingRequest.Index request,
         CancellationToken cancellationToken = default)
     {
-        return (await httpClient.GetFromJsonAsync<Result<BookingResponse.Index>>(
-            $"/api/bookings{request}",
-            cancellationToken))!;
+        var response = await httpClient.GetAsync($"/api/bookings{request}", cancellationToken);
+
+        return await ResultReader.ReadAsync<BookingResponse.Index>(response, cancellationToken);
     }
 
     public async Task<Result<BookingResponse.Cancel>> CancelAsync(
@@ -143,8 +151,8 @@ public class BookingService(HttpClient httpClient) : IBookingService
         CancellationToken cancellationToken = default)
     {
         var qs = $"?windowStart={request.WindowStart:yyyy-MM-dd}&windowDays={request.WindowDays}";
-        return (await httpClient.GetFromJsonAsync<Result<BookingResponse.Matrix>>(
-            $"/api/bookings/matrix{qs}",
-            cancellationToken))!;
+        var response = await httpClient.GetAsync($"/api/bookings/matrix{qs}", cancellationToken);
+
+        return await ResultReader.ReadAsync<BookingResponse.Matrix>(response, cancellationToken);
     }
 }

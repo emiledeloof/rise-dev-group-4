@@ -155,6 +155,20 @@ public partial class DateRangePicker : LocalizedComponentBase
 
     private void ClearHover() => _hoverDate = null;
 
+    private bool HasSelection => CheckIn.HasValue || CheckOut.HasValue;
+
+    /// <summary>
+    /// clears any chosen check-in and/or check-out date, including a single accidentally chosen arrival date
+    /// </summary>
+    private async Task ResetAsync()
+    {
+        CheckIn = null;
+        CheckOut = null;
+        _hoverDate = null;
+        await CheckInChanged.InvokeAsync(null);
+        await CheckOutChanged.InvokeAsync(null);
+    }
+
     // ---------- display ----------
 
     private int Nights => CheckIn is { } checkIn && CheckOut is { } checkOut

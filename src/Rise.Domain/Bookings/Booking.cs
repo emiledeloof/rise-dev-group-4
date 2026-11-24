@@ -1,4 +1,5 @@
 using Rise.Domain.Guests;
+using Rise.Domain.Promotions;
 using Rise.Domain.Rooms;
 
 namespace Rise.Domain.Bookings;
@@ -27,6 +28,11 @@ public class Booking : Entity
     /// Nb of guests of the stay, chosen in the search, at least 1.
     /// </summary>
     public int Adults { get; private set; }
+
+    /// <summary>
+    /// Two letter code of the site language the guest booked in, eg nl, for the admin and the emails to the guest.
+    /// </summary>
+    public string Language { get; private set; } = Common.Language.Default;
 
     private readonly List<BookingRoom> _rooms = [];
     public IReadOnlyList<BookingRoom> Rooms => _rooms.AsReadOnly();
@@ -67,10 +73,27 @@ public class Booking : Entity
     public decimal ActiveAmount => ActiveRooms.Sum(x => x.TotalPrice);
 
     /// <summary>
-    /// What a new checkout charges: the rooms still part of the stay and the bill lines, eg the extras the guest booked with the rooms.
+    /// What a new checkout charges: the active rooms (minus their discounts) and the bill lines.
     /// The rooms and the bill lines must be loaded.
     /// </summary>
-    public decimal AmountDue => ActiveAmount + _billLines.Where(x => !x.IsDeleted).Sum(x => x.Total);
+    public decimal AmountDue => Math.Max(0m, ActiveRooms.Sum(x => x.DiscountedTotal) + _billLines.Where(x => !x.IsDeleted).Sum(x => x.Total));
+
+    /// <summary>
+    /// Optional promotion code applied to this booking.
+    /// </summary>
+    public int? PromotionCodeId { get; private set; }
+    public PromotionCode? PromotionCode { get; private set; }
+    public string? AppliedPromotionCode { get; private set; }
+
+    /// <summary>
+    /// Sum of promotion discounts across all rooms in this booking.
+    /// </summary>
+    public decimal PromotionDiscount => _rooms.Where(x => !x.IsDeleted).Sum(x => x.DiscountAmount);
+
+    /// <summary>
+    /// Sum of promotion discounts for rooms that are still active (not cancelled).
+    /// </summary>
+    public decimal ActivePromotionDiscount => ActiveRooms.Sum(x => x.DiscountAmount);
 
     /// <summary>
     /// Sum of the refunds of the cancelled rooms, paid or still open, the rooms must be loaded.
@@ -110,11 +133,14 @@ public class Booking : Entity
     {
     }
 
-    public Booking(string bookingNumber, Guest guest, DateOnly checkIn, DateOnly checkOut, int adults)
+    /// <param name="language">site language of the guest, must be supported, english when not given</param>
+    public Booking(string bookingNumber, Guest guest, DateOnly checkIn, DateOnly checkOut, int adults,
+        string language = Common.Language.Default)
     {
         BookingNumber = Guard.Against.NullOrWhiteSpace(bookingNumber).Trim();
         Guest = Guard.Against.Null(guest);
         Adults = Guard.Against.NegativeOrZero(adults);
+        Language = Common.Language.EnsureSupported(language);
         ChangeDates(checkIn, checkOut);
     }
 
@@ -184,7 +210,7 @@ public class Booking : Entity
 
             Guard.Against.Negative(refund);
 
-            if (refund > room.TotalPrice)
+            if (refund > room.DiscountedTotal)
                 throw new ArgumentException("The refund can't be more than the price of the room.", nameof(rooms));
         }
 
@@ -264,7 +290,7 @@ public class Booking : Entity
 
         Guard.Against.NegativeOrZero(amount);
 
-        if (amount > room.TotalPrice)
+        if (amount > room.DiscountedTotal)
             throw new ArgumentException("The refund can't be more than the price of the room.", nameof(amount));
 
         // ! the decided amount of this room is replaced by the paid amount
@@ -343,5 +369,63 @@ public class Booking : Entity
         var line = new BillLine(this, description, quantity, unitPrice, vatPercentage, extraServiceId);
         _billLines.Add(line);
         return line;
+    }
+
+    /// <summary>
+    /// Applies a promotion code with specific discount amounts per room.
+    /// </summary>
+    public void ApplyPromotionCode(PromotionCode promo, IEnumerable<(BookingRoom Room, decimal Discount)> roomDiscounts)
+    {
+        Guard.Against.Null(promo);
+        Guard.Against.Null(roomDiscounts);
+
+        PromotionCode = promo;
+        PromotionCodeId = promo.Id == 0 ? null : promo.Id;
+        AppliedPromotionCode = promo.Code;
+
+        foreach (var (room, discount) in roomDiscounts)
+        {
+            if (!_rooms.Contains(room))
+                throw new ArgumentException("The room is not part of this booking.", nameof(roomDiscounts));
+            room.ApplyDiscount(discount);
+        }
+    }
+
+    /// <summary>
+    /// Applies a promotion code and distributes its discount across active rooms.
+    /// </summary>
+    public void ApplyPromotionCode(PromotionCode promo, decimal discount)
+    {
+        Guard.Against.Null(promo);
+        Guard.Against.Negative(discount);
+
+        if (_rooms.Count == 1)
+        {
+            ApplyPromotionCode(promo, [(_rooms[0], discount)]);
+            return;
+        }
+
+        var active = ActiveRooms;
+        if (active.Count == 0)
+        {
+            PromotionCode = promo;
+            PromotionCodeId = promo.Id == 0 ? null : promo.Id;
+            AppliedPromotionCode = promo.Code;
+            return;
+        }
+
+        var totalActive = active.Sum(r => r.TotalPrice);
+        var distributed = new List<(BookingRoom, decimal)>();
+        var remaining = discount;
+        for (var i = 0; i < active.Count; i++)
+        {
+            var r = active[i];
+            var d = i == active.Count - 1
+                ? remaining
+                : (totalActive > 0 ? Math.Round(discount * (r.TotalPrice / totalActive), 2, MidpointRounding.AwayFromZero) : 0m);
+            distributed.Add((r, d));
+            remaining -= d;
+        }
+        ApplyPromotionCode(promo, distributed);
     }
 }

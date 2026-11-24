@@ -713,4 +713,39 @@ public class BillingServiceShould
         result.Status.ShouldBe(ResultStatus.NotFound);
         (await dbContext.Payments.SingleAsync()).IsDeleted.ShouldBeFalse();
     }
+
+    [Fact]
+    public async Task IncludePromotionCodeAndDiscountInBill()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(IncludePromotionCodeAndDiscountInBill));
+        await using var _db = dbContext;
+
+        var promo = new Rise.Domain.Promotions.PromotionCode(
+            "SUMMER20",
+            Rise.Domain.Promotions.PromotionDiscountType.Percentage,
+            20m,
+            new DateOnly(2026, 1, 1),
+            new DateOnly(2026, 12, 31),
+            null,
+            Rise.Domain.Promotions.PromotionAppliesTo.AllRates);
+        dbContext.PromotionCodes.Add(promo);
+
+        // accommodation total before discount: 244 (twin) + 220 (single) = 464 EUR
+        // Apply 50 EUR discount
+        booking.ApplyPromotionCode(promo, 50m);
+        await dbContext.SaveChangesAsync();
+
+        var service = new BillingService(dbContext);
+        var result = await service.GetBillAsync(booking.Id);
+
+        result.IsSuccess.ShouldBeTrue();
+        var bill = result.Value;
+        bill.PromotionCode.ShouldBe("SUMMER20");
+        bill.PromotionDiscount.ShouldBe(50m);
+        bill.AccommodationTotal.ShouldBe(464m);
+        bill.Total.ShouldBe(414m); // 464 - 50 = 414m
+        bill.OutstandingBalance.ShouldBe(414m);
+        // NetAmount + VatAmount should equal Total
+        (bill.NetAmount + bill.VatAmount).ShouldBe(bill.Total);
+    }
 }

@@ -18,7 +18,7 @@ public class AdminDetailShould : BunitContext
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IBookingService>(_bookingService);
-        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 
     private IRenderedComponent<AdminDetail> RenderPage()
@@ -97,6 +97,14 @@ public class AdminDetailShould : BunitContext
         address.ShouldContain("Hauptstraße 5");
         address.ShouldContain("2. Stock");
         address.ShouldContain("Germany");
+    }
+
+    [Fact]
+    public void ShowBookingLanguage()
+    {
+        var cut = RenderPage();
+
+        cut.Find(".booking-detail-language").TextContent.ShouldBe("German");
     }
 
     [Fact]

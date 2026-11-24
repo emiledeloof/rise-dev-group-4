@@ -168,6 +168,26 @@ public class ConfirmationShould : BunitContext
         _bookingService.DetailRequests.ShouldBe(2);
     }
 
+    /// <summary>
+    /// a network blip while the page waits for the webhook must not crash it, the next check still counts
+    /// </summary>
+    [Fact]
+    public void KeepWaitingWhenACheckFailsBecauseTheGuestIsOffline()
+    {
+        // arrange, the 2nd check gets the answer of OfflineHandler, the 3rd one is back online
+        _bookingService.DetailAnswers.Enqueue(Result.Success(Booking(paid: false)));
+        _bookingService.DetailAnswers.Enqueue(Result.Unavailable(Rise.Client.Common.OfflineHandler.OfflineMessage));
+        _bookingService.DetailAnswers.Enqueue(Result.Success(Booking(paid: true)));
+
+        // act
+        var cut = RenderWith("cs_test_123");
+
+        // assert
+        cut.WaitForAssertion(() => cut.Find(".confirmation-status").TextContent.ShouldBe("Confirmed"));
+        cut.FindAll(".notification").ShouldBeEmpty();
+        _bookingService.DetailRequests.ShouldBe(3);
+    }
+
     [Fact]
     public void StayPendingWhenThePaymentIsNotConfirmedInTime()
     {

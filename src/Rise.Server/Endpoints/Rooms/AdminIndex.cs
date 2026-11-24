@@ -10,7 +10,7 @@ public class AdminIndex(IRoomAdminService roomAdminService) : EndpointWithoutReq
     public override void Configure()
     {
         Get("/api/admin/rooms");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     /// <summary>the service reads the rooms</summary>

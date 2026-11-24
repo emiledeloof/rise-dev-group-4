@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Rise.Domain.Admins;
 using Rise.Domain.Bookings;
 using Rise.Domain.ExtraServices;
@@ -14,9 +15,11 @@ namespace Rise.Persistence;
 /// <param name="dbContext"></param>
 /// <param name="roleManager"></param>
 /// <param name="userManager"></param>
-public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> roleManager, UserManager<IdentityUser> userManager)
+/// <param name="configuration">Provides the admin credentials (Database:Admin:Email / Database:Admin:Password).</param>
+public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> roleManager, UserManager<IdentityUser> userManager, IConfiguration configuration)
 {
-    const string PasswordDefault = "A1b2C3!";
+    private string AdminEmail => RequiredSetting("Database:Admin:Email");
+
     public async Task SeedAsync()
     {
         await RolesAsync();
@@ -26,6 +29,16 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         await GuestsAsync();
         await BookingsAsync();
         await ExtraServicesAsync();
+        await EmailTemplatesAsync();
+    }
+
+    // no default: an environment that seeds must supply its own admin credentials
+    private string RequiredSetting(string key)
+    {
+        var value = configuration[key];
+        if (string.IsNullOrWhiteSpace(value))
+            throw new InvalidOperationException($"Set {key} to seed the admin user.");
+        return value;
     }
 
     private async Task RolesAsync()
@@ -45,11 +58,13 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
 
         var admin = new IdentityUser
         {
-            UserName = "admin@example.com",
-            Email = "admin@example.com",
+            UserName = AdminEmail,
+            Email = AdminEmail,
             EmailConfirmed = true,
         };
-        await userManager.CreateAsync(admin, PasswordDefault);
+        var result = await userManager.CreateAsync(admin, RequiredSetting("Database:Admin:Password"));
+        if (!result.Succeeded)
+            throw new InvalidOperationException(string.Join(", ", result.Errors.Select(e => e.Description)));
 
         await userManager.AddToRoleAsync(admin, "Administrator");
         await dbContext.SaveChangesAsync();
@@ -60,7 +75,7 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         if (dbContext.Admins.Any())
             return;
 
-        var adminAccount = await userManager.FindByEmailAsync("admin@example.com");
+        var adminAccount = await userManager.FindByEmailAsync(AdminEmail);
 
         if (adminAccount is null)
             return;
@@ -197,12 +212,12 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         paidPayment.MarkAsPaid(new DateTime(2026, 10, 1, 14, 30, 0, DateTimeKind.Utc), "in_test_seed_0001", "INV-2026-0001");
 
         // 3 guests over 2 rooms, a non-refundable and a refundable rate so both policies show on the detail page
-        var openBooking = new Booking("20261003-0002", guests[1], new DateOnly(2026, 11, 5), new DateOnly(2026, 11, 8), 3);
+        var openBooking = new Booking("20261003-0002", guests[1], new DateOnly(2026, 11, 5), new DateOnly(2026, 11, 8), 3, "nl");
         openBooking.AddRoom(rooms[0], rooms[0].RoomType.Rates[0]);
         openBooking.AddRoom(rooms[2], rooms[2].RoomType.Rates[1]);
         openBooking.AddPayment(3 * (rooms[0].RoomType.Rates[0].PricePerNight + rooms[2].RoomType.Rates[1].PricePerNight), "cs_test_seed_0002");
 
-        var familyBooking = new Booking("20261004-0003", guests[2], new DateOnly(2026, 10, 17), new DateOnly(2026, 10, 20), 2);
+        var familyBooking = new Booking("20261004-0003", guests[2], new DateOnly(2026, 10, 17), new DateOnly(2026, 10, 20), 2, "de");
         familyBooking.AddRoom(rooms[2], rooms[2].RoomType.Rates[0]);
         var familyPayment = familyBooking.AddPayment(3 * rooms[2].RoomType.Rates[0].PricePerNight, "cs_test_seed_0003");
         familyPayment.MarkAsPaid(new DateTime(2026, 10, 4, 9, 15, 0, DateTimeKind.Utc), "in_test_seed_0003", "INV-2026-0002");
@@ -220,7 +235,7 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         deposit.MarkAsPaid(new DateTime(2026, 10, 5, 11, 0, 0, DateTimeKind.Utc), "in_test_seed_0004", "INV-2026-0003");
         suiteBooking.AddPayment(4 * rooms[0].RoomType.Rates[1].PricePerNight - 300m, "cs_test_seed_0005");
 
-        var shortBooking = new Booking("20261006-0005", guests[1], new DateOnly(2026, 10, 24), new DateOnly(2026, 10, 25), 1);
+        var shortBooking = new Booking("20261006-0005", guests[1], new DateOnly(2026, 10, 24), new DateOnly(2026, 10, 25), 1, "fr");
         shortBooking.AddRoom(rooms[1], rooms[1].RoomType.Rates[0]);
         var shortPayment = shortBooking.AddPayment(rooms[1].RoomType.Rates[0].PricePerNight, "cs_test_seed_0006");
         shortPayment.MarkAsPaid(new DateTime(2026, 10, 6, 18, 45, 0, DateTimeKind.Utc), "in_test_seed_0006", "INV-2026-0004");
@@ -284,6 +299,22 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
             "City bicycle rental per day.");
 
         dbContext.ExtraServices.AddRange(breakfast, extraCleaning, bikeRental);
+        await dbContext.SaveChangesAsync();
+    }
+
+    private async Task EmailTemplatesAsync()
+    {
+        if (dbContext.EmailTemplates.Any())
+            return;
+
+        var confirmationTemplate = new Rise.Domain.Email.EmailTemplate(
+            Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationKey,
+            Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationName,
+            Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationSubject,
+            Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationBody,
+            Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationDescription);
+
+        dbContext.EmailTemplates.Add(confirmationTemplate);
         await dbContext.SaveChangesAsync();
     }
 }

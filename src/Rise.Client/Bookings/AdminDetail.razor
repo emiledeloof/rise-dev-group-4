@@ -1,6 +1,6 @@
 @page "/admin/bookings/{BookingId:int}"
 @layout AdminLayout
-@attribute [Authorize(Roles = AppRoles.Administrator)]
+@attribute [Authorize(Policy = AppPolicies.AdministratorsOnly)]
 @using Rise.Client.Common
 @using Rise.Shared.Billing
 @using Rise.Shared.Bookings
@@ -399,6 +399,10 @@
                                 <br />@_booking.Guest.Country
                             </dd>
                         </div>
+                        <div>
+                            <dt><i class="fas fa-language" aria-hidden="true"></i>Language</dt>
+                            <dd class="booking-detail-language">@LanguageName</dd>
+                        </div>
                     </dl>
                 </section>
 
@@ -504,7 +508,7 @@
                                         <div class="booking-cancel-room-refund">
                                             <label class="label" for="booking-cancel-refund-@room.BookingRoomId">Refund (€)</label>
                                             <div class="control">
-                                                <InputNumber @bind-Value="selection.RefundAmount" id="@($"booking-cancel-refund-{room.BookingRoomId}")" class="input" min="0" max="@room.Total" step="0.01"
+                                                <InputNumber @bind-Value="selection.RefundAmount" id="@($"booking-cancel-refund-{room.BookingRoomId}")" class="input" min="0" max="@(room.Total - room.DiscountAmount)" step="0.01"
                                                              inputmode="decimal" disabled="@(_booking.RefundableAmount == 0)" />
                                             </div>
                                             <ValidationMessage For="() => selection.RefundAmount" class="help is-danger" />

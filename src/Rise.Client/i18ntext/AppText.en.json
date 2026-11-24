@@ -269,5 +269,16 @@
   "FindBooking": "Find booking",
   "BookingNotFound": "We could not find your booking with these details. Please check them and try again.",
   "BookingLoadError": "Sorry, we could not load your booking. Please try again later.",
-  "Cancelled": "Cancelled"
+  "Cancelled": "Cancelled",
+  "PromotionCode": "Promotion code",
+  "EnterPromotionCode": "Enter code",
+  "Apply": "Apply",
+  "RemovePromotionCode": "Remove promotion code",
+  "Subtotal": "Subtotal",
+  "Discount": "Discount",
+  "PromotionCodeInvalid": "Promotion code is not valid.",
+  "PromotionCodeValidationError": "Could not validate promotion code. Please try again.",
+  "OpenMenu": "Open the menu",
+  "CloseMenu": "Close the menu",
+  "ResetDates": "Reset dates"
 }

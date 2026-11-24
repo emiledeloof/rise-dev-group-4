@@ -16,6 +16,14 @@
     <link rel="icon" type="image/png" sizes="32x32" href="favicon.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+    <!-- pwa, lets the guest install the site on the home screen like an app -->
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#5e6b43" />
+    <meta name="description" content="Book your stay at Stazzu La Vigna di Maria, a country house in Sardinia." />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="La Vigna" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <link href="Rise.Client.styles.css" rel="stylesheet" />
 </head>
 
@@ -34,6 +42,7 @@
         <a class="dismiss">🗙</a>
     </div>
     <script src="_framework/blazor.webassembly.js"></script>
+    <script src="service-worker-register.js"></script>
 </body>
 
 </html>

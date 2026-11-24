@@ -13,7 +13,7 @@ public sealed class Pdf(IBillingService billingService) : EndpointWithoutRequest
     public override void Configure()
     {
         Get("/api/bookings/{bookingId}/bill/pdf");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override async Task HandleAsync(CancellationToken ct)
