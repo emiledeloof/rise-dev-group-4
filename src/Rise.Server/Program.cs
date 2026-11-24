@@ -10,6 +10,7 @@ using Rise.Server.Identity;
 using Rise.Server.Processors;
 using Rise.Services;
 using Rise.Services.Common;
+using Rise.Services.Identity;
 using Rise.Shared.Identity;
 using Serilog.Events;
 using Serilog.Sinks.Grafana.Loki;
@@ -70,6 +71,7 @@ try
         })
         .AddHttpContextAccessor()
         .AddScoped<ILanguageProvider, AcceptLanguageProvider>() // Language of the guest from the Accept-Language header.
+        .AddScoped<ISessionContextProvider, HttpContextSessionProvider>() // Current user for the services (e.g. admin-only manual bookings).
         .AddApplicationServices() // You'll need to add your own services in this function call.
         .AddAuthorization(o => o.AddPolicy(AppPolicies.AdministratorsOnly, p => p.RequireRole(AppRoles.Administrator)))
         .AddFastEndpoints(o =>
