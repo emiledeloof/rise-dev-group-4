@@ -220,10 +220,7 @@ public class OverviewShould : BunitContext
             .Returns(Result.Success(new PromotionCodeResponse.Validate
             {
                 Code = "SAVE20",
-                DiscountType = PromotionCodeDiscountType.Percentage,
-                Value = 20m,
                 DiscountAmount = 65.40m,
-                TotalAfterDiscount = 261.60m,
             }));
 
         var cut = RenderWith(TestDrafts.WithRooms(withGuest: true));
@@ -267,10 +264,7 @@ public class OverviewShould : BunitContext
             .Returns(Result.Success(new PromotionCodeResponse.Validate
             {
                 Code = "SAVE20",
-                DiscountType = PromotionCodeDiscountType.Percentage,
-                Value = 20m,
                 DiscountAmount = 65.40m,
-                TotalAfterDiscount = 261.60m,
             }));
 
         var cut = RenderWith(TestDrafts.WithRooms(withGuest: true));
