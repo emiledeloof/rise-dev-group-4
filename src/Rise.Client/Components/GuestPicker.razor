@@ -46,7 +46,7 @@
                 <div class="gp-row">
                     <div class="gp-info">
                         <span class="gp-title">@Text["RoomsLabel"]</span>
-                        <span class="gp-subtitle">@Text["UpTo"] @MaxRooms @Text["RoomsCount"]</span>
+                        <span class="gp-subtitle">@Text["UpTo"] @EffectiveMaxRooms @Text["RoomsCount"]</span>
                     </div>
 
                     <div class="gp-counter">
@@ -79,10 +79,7 @@
             }
 
             <div class="gp-footer">
-                @if (Max > 0)
-                {
-                    <span class="gp-capacity-hint">@Text["Max"] @Max @Text["Guests"]</span>
-                }
+                <span class="gp-capacity-hint">@Text["Max"] @EffectiveMaxAdults @Text["Guests"]</span>
                 <button type="button" class="gp-done-btn" aria-label="@Text["CloseGuestPicker"]" @onclick="Close">@Text["Done"]</button>
             </div>
         </div>

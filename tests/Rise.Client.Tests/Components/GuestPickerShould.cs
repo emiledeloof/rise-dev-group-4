@@ -333,4 +333,23 @@ public class GuestPickerShould : BunitContext
         changedAdults.ShouldBe(2);
         cut.Find(".gp-notice").TextContent.ShouldContain("Guests adjusted (max 2 guests/room)");
     }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(-1, -1)]
+    public void EnforceDefaultCapacityLimitsOfSixGuestsAndThreeRoomsWhenMaxIsNotPositive(int maxGuests, int maxRooms)
+    {
+        var cut = Render<GuestPicker>(p => p
+            .Add(x => x.Max, maxGuests)
+            .Add(x => x.MaxRooms, maxRooms)
+            .Add(x => x.Value, 6)
+            .Add(x => x.Rooms, 3));
+
+        cut.Find(".gp-field").Click();
+
+        cut.Find("button[aria-label='Increase adults']").HasAttribute("disabled").ShouldBeTrue();
+        cut.Find("button[aria-label='Increase rooms']").HasAttribute("disabled").ShouldBeTrue();
+        cut.Find(".gp-capacity-hint").TextContent.ShouldContain("6");
+        cut.FindAll(".gp-subtitle")[1].TextContent.ShouldContain("Up to 3 rooms");
+    }
 }

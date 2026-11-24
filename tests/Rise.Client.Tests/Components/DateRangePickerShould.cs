@@ -142,4 +142,56 @@ public class DateRangePickerShould : BunitContext
         // and october has 31 real days
         days.Count(d => d != null).ShouldBe(31);
     }
+
+    [Fact]
+    public void HideResetButtonWhenNoDateIsSelected()
+    {
+        var cut = Render<DateRangePicker>();
+
+        cut.Find(".drp-field").Click();
+
+        cut.FindAll(".drp-reset-btn").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ResetSingleAccidentallyChosenCheckInDate()
+    {
+        DateOnly? checkIn = null;
+        DateOnly? checkOut = Today.AddDays(5);
+        var cut = Render<DateRangePicker>(p => p
+            .Add(x => x.CheckInChanged, (DateOnly? d) => { checkIn = d; })
+            .Add(x => x.CheckOutChanged, (DateOnly? d) => { checkOut = d; }));
+
+        cut.Find(".drp-field").Click();
+        cut.Find(DaySelector(Today.AddDays(2))).Click();
+        checkIn.ShouldBe(Today.AddDays(2));
+        checkOut.ShouldBeNull();
+
+        cut.Find(".drp-reset-btn").Click();
+
+        checkIn.ShouldBeNull();
+        checkOut.ShouldBeNull();
+        cut.Find(".drp-value").TextContent.ShouldBe("Add dates");
+        cut.FindAll(".drp-reset-btn").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ResetSelectedDateRange()
+    {
+        DateOnly? checkIn = Today.AddDays(2);
+        DateOnly? checkOut = Today.AddDays(5);
+        var cut = Render<DateRangePicker>(p => p
+            .Add(x => x.CheckIn, checkIn)
+            .Add(x => x.CheckOut, checkOut)
+            .Add(x => x.CheckInChanged, (DateOnly? d) => { checkIn = d; })
+            .Add(x => x.CheckOutChanged, (DateOnly? d) => { checkOut = d; }));
+
+        cut.Find(".drp-field").Click();
+        cut.Find(".drp-reset-btn").Click();
+
+        checkIn.ShouldBeNull();
+        checkOut.ShouldBeNull();
+        cut.Find(".drp-value").TextContent.ShouldBe("Add dates");
+        cut.FindAll(".drp-reset-btn").ShouldBeEmpty();
+    }
 }

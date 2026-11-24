@@ -32,10 +32,10 @@ public partial class GuestPicker : LocalizedComponentBase
     public int Min { get; set; } = SearchRequest.StayPeriod.MinAdults;
 
     /// <summary>
-    /// Maximum guest capacity (0 means no upper limit enforced by picker).
+    /// Maximum guest capacity (defaults to 6; non-positive values fall back to the default).
     /// </summary>
     [Parameter]
-    public int Max { get; set; }
+    public int Max { get; set; } = SearchRequest.StayPeriod.DefaultMaxAdults;
 
     /// <summary>
     /// Optional number of rooms requested (two-way bindable via @bind-Rooms).
@@ -57,10 +57,10 @@ public partial class GuestPicker : LocalizedComponentBase
     public int MinRooms { get; set; } = SearchRequest.StayPeriod.MinRooms;
 
     /// <summary>
-    /// Maximum rooms available (0 means no upper limit enforced by picker).
+    /// Maximum rooms available (defaults to 3; non-positive values fall back to the default).
     /// </summary>
     [Parameter]
-    public int MaxRooms { get; set; }
+    public int MaxRooms { get; set; } = SearchRequest.StayPeriod.DefaultMaxRooms;
 
     // Controls visibility of the dropdown counter panel
     /// <summary>
@@ -78,20 +78,24 @@ public partial class GuestPicker : LocalizedComponentBase
     private bool _internalIsOpen;
     private bool IsOpenValue => IsOpen ?? _internalIsOpen;
 
+    private int EffectiveMaxAdults => Max > 0 ? Max : SearchRequest.StayPeriod.DefaultMaxAdults;
+
+    private int EffectiveMaxRooms => MaxRooms > 0 ? MaxRooms : SearchRequest.StayPeriod.DefaultMaxRooms;
+
     /// <summary>
     /// Clamps guest and room counts if dynamic max values loaded from the database change.
     /// </summary>
     protected override void OnParametersSet()
     {
-        if (Max > 0 && Value > Max)
+        if (Value > EffectiveMaxAdults)
         {
-            Value = Max;
+            Value = EffectiveMaxAdults;
             _ = ValueChanged.InvokeAsync(Value);
         }
 
-        if (HasRooms && MaxRooms > 0 && Rooms!.Value > MaxRooms)
+        if (HasRooms && Rooms!.Value > EffectiveMaxRooms)
         {
-            Rooms = MaxRooms;
+            Rooms = EffectiveMaxRooms;
             _ = RoomsChanged.InvokeAsync(Rooms.Value);
         }
     }
@@ -107,8 +111,8 @@ public partial class GuestPicker : LocalizedComponentBase
 
     // Disables increment on adults when reaching total estate capacity or max room capacity
     private bool CanIncreaseAdults =>
-        (Max <= 0 || Value < Max) &&
-        (!HasRooms || MaxRooms <= 0 || Value < MaxRooms * MaxGuestsPerRoom);
+        Value < EffectiveMaxAdults &&
+        (!HasRooms || Value < EffectiveMaxRooms * MaxGuestsPerRoom);
 
     // Disables decrement on adults only when reaching minimum
     private bool CanDecreaseAdults => Value > Min;
@@ -117,7 +121,7 @@ public partial class GuestPicker : LocalizedComponentBase
     private bool CanDecreaseRooms => HasRooms && Rooms!.Value > MinRooms;
 
     // Disables increment on rooms only when at maximum rooms
-    private bool CanIncreaseRooms => HasRooms && (MaxRooms <= 0 || Rooms!.Value < MaxRooms);
+    private bool CanIncreaseRooms => HasRooms && Rooms!.Value < EffectiveMaxRooms;
 
     // Formatted label above the field
     private string LabelText => HasRooms ? Text["GuestsAndRooms"] : Text["GuestsLabel"];
@@ -164,7 +168,7 @@ public partial class GuestPicker : LocalizedComponentBase
             if (HasRooms && Value > Rooms!.Value * MaxGuestsPerRoom)
             {
                 var newRooms = (int)Math.Ceiling(Value / (double)MaxGuestsPerRoom);
-                var cappedRooms = MaxRooms > 0 ? Math.Min(MaxRooms, newRooms) : newRooms;
+                var cappedRooms = Math.Min(EffectiveMaxRooms, newRooms);
                 Rooms = cappedRooms;
                 await RoomsChanged.InvokeAsync(cappedRooms);
                 _notice = "Room added (max 2 guests/room)";

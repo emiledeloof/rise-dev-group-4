@@ -270,5 +270,6 @@
   "PromotionCodeInvalid": "Il codice promozionale non è valido.",
   "PromotionCodeValidationError": "Impossibile convalidare il codice promozionale. Riprova.",
   "OpenMenu": "Apri il menu",
-  "CloseMenu": "Chiudi il menu"
+  "CloseMenu": "Chiudi il menu",
+  "ResetDates": "Reimposta date"
 }
