@@ -1,4 +1,5 @@
 using Ardalis.Result;
+using Rise.Client.RefundPolicies;
 using Rise.Client.RoomTypes;
 using Rise.Client.Search;
 using Rise.Client.Tests.ExtraServices;
@@ -6,6 +7,7 @@ using Rise.Shared.ExtraServices;
 using Rise.Shared.Identity;
 using Rise.Shared.RatePricing;
 using Rise.Shared.Rates;
+using Rise.Shared.RefundPolicies;
 using Rise.Shared.Rooms;
 using Rise.Shared.RoomTypes;
 using Rise.Shared.Settings;
@@ -20,6 +22,7 @@ public class RatesPageShould : BunitContext
     private readonly FakeRatePricingService _ratePricingService = new();
     private readonly FakeExtraServiceService _extraServiceService = new();
     private readonly FakeRoomTypeService _roomTypeService = new();
+    private readonly FakeRefundPolicyService _refundPolicyService = new();
 
     public RatesPageShould(ITestOutputHelper outputHelper)
     {
@@ -28,6 +31,7 @@ public class RatesPageShould : BunitContext
         Services.AddSingleton<IRoomTypeService>(_roomTypeService);
         Services.AddSingleton<IRatePricingService>(_ratePricingService);
         Services.AddSingleton<IExtraServiceService>(_extraServiceService);
+        Services.AddSingleton<IRefundPolicyService>(_refundPolicyService);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 
@@ -231,7 +235,7 @@ public class RatesPageShould : BunitContext
         var rows = cut.FindAll(".rate-table tbody tr");
         rows[0].TextContent.ShouldContain("2");
         rows[0].QuerySelector(".rate-policy-non")!.TextContent.ShouldBe("Non-refundable");
-        rows[1].QuerySelector(".rate-policy-fully")!.TextContent.ShouldBe("100% up to 30 days, 50% up to 7 days");
+        rows[1].QuerySelector(".rate-policy-fully")!.TextContent.ShouldBe("Flexible · 100% up to 30 days, 50% up to 7 days");
     }
 
     /// <summary>
@@ -248,21 +252,52 @@ public class RatesPageShould : BunitContext
         cut.Find("#min-nights").GetAttribute("value").ShouldBe("1");
         cut.Find("#is-refundable").HasAttribute("checked").ShouldBeTrue();
         cut.FindAll("#is-active").ShouldBeEmpty();
-        cut.Find("#full-refund-days").GetAttribute("value").ShouldBe("30");
+        // * the policy of the rate is picked in the list of the policies page
+        cut.Find("#edit-refund-policy-1").HasAttribute("checked").ShouldBeTrue();
+        cut.Find("#edit-refund-policy-2").HasAttribute("checked").ShouldBeFalse();
+        cut.FindAll("#full-refund-days").ShouldBeEmpty();
         cut.Find(".rate-edit-panel .drp-value").TextContent.ShouldBe("1 Oct 2026 – 31 Oct 2026");
     }
 
     /// <summary>
-    /// the refund fields only show for a refundable rate
+    /// the policy list only shows for a refundable rate
     /// </summary>
     [Fact]
-    public void HideTheRefundFieldsForANonRefundableRate()
+    public void HideThePolicyListForANonRefundableRate()
     {
         var cut = Render<Rates>();
 
         cut.FindAll(".rate-edit-btn")[0].Click();
 
-        cut.FindAll("#full-refund-days").ShouldBeEmpty();
+        cut.FindAll(".rate-policy-picker").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowThePolicyListWhenTheRateBecomesRefundable()
+    {
+        var cut = Render<Rates>();
+        cut.FindAll(".rate-edit-btn")[0].Click();
+
+        cut.Find("#is-refundable").Change(true);
+
+        cut.FindAll(".rate-policy-option").Select(option => option.QuerySelector("strong")!.TextContent)
+            .ShouldBe(["Flexible", "Strict"]);
+        cut.Find(".rate-policy-option").TextContent.ShouldContain("100% up to 30 days, 50% up to 7 days before arrival");
+    }
+
+    [Fact]
+    public void SendThePickedPolicyWhenAnEditIsSaved()
+    {
+        var cut = Render<Rates>();
+        cut.FindAll(".rate-edit-btn")[1].Click();
+
+        cut.Find("#edit-refund-policy-2").Change("2");
+        cut.Find(".rate-edit-panel form").Submit();
+
+        var request = _ratePricingService.EditRequests.ShouldHaveSingleItem();
+        request.IsRefundable.ShouldBeTrue();
+        request.RefundPolicyId.ShouldBe(2);
+        cut.Find(".rate-success").TextContent.ShouldContain("refund policy");
     }
 
     /// <summary>
@@ -370,19 +405,31 @@ public class RatesPageShould : BunitContext
     }
 
     /// <summary>
-    /// ! invalid refund values are stopped by the validator, nothing is sent
+    /// ! a refundable rate needs a policy, the validator stops the save
     /// </summary>
     [Fact]
-    public void NotSendAnEditWithAFullPeriodShorterThanThePartialOne()
+    public void NotSendARefundableEditWithoutAPolicy()
     {
         var cut = Render<Rates>();
-        cut.FindAll(".rate-edit-btn")[1].Click();
-        cut.Find("#full-refund-days").Change("5");
+        cut.FindAll(".rate-edit-btn")[0].Click();
+        cut.Find("#is-refundable").Change(true);
 
         cut.Find(".rate-edit-panel form").Submit();
 
-        cut.Find(".rate-edit-panel .help").TextContent.ShouldContain("The full refund period must be longer than the partial one.");
+        cut.Find(".rate-policy-picker .help").TextContent.ShouldContain("Select a refund policy.");
         _ratePricingService.EditRequests.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void LinkToThePoliciesPageWhenThereAreNoPolicies()
+    {
+        _refundPolicyService.IndexAnswer = Result.Success(new RefundPolicyResponse.Index { Policies = [] });
+        var cut = Render<Rates>();
+        cut.FindAll(".rate-edit-btn")[0].Click();
+
+        cut.Find("#is-refundable").Change(true);
+
+        cut.Find(".rate-policy-empty a").GetAttribute("href").ShouldBe("/admin/policies");
     }
 
     /// <summary>
@@ -418,7 +465,7 @@ public class RatesPageShould : BunitContext
         var cut = Render<Rates>();
         OpenAndFillCreateForm(cut);
 
-        cut.FindAll("#create-full-refund-days").ShouldBeEmpty();
+        cut.FindAll(".rate-policy-picker").ShouldBeEmpty();
         cut.Find(".rate-create-panel form").Submit();
 
         var request = _rateService.CreateRequests.ShouldHaveSingleItem();
@@ -427,7 +474,7 @@ public class RatesPageShould : BunitContext
     }
 
     /// <summary>
-    /// checking the box shows the refund fields and sends them
+    /// checking the box shows the policies of the policies page instead of the refund fields
     /// </summary>
     [Fact]
     public void CreateARefundableRateWhenTheBoxIsChecked()
@@ -445,14 +492,13 @@ public class RatesPageShould : BunitContext
         OpenAndFillCreateForm(cut);
 
         cut.Find("#create-is-refundable").Change(true);
-        cut.Find("#create-full-refund-days").Change("45");
+        cut.FindAll("#create-full-refund-days").ShouldBeEmpty();
+        cut.Find("#create-refund-policy-2").Change("2");
         cut.Find(".rate-create-panel form").Submit();
 
         var request = _rateService.CreateRequests.ShouldHaveSingleItem();
         request.IsRefundable.ShouldBeTrue();
-        request.FullRefundDays.ShouldBe(45);
-        request.PartialRefundDays.ShouldBe(7);
-        request.PartialRefundPercent.ShouldBe(50);
+        request.RefundPolicyId.ShouldBe(2);
     }
 
     [Fact]
