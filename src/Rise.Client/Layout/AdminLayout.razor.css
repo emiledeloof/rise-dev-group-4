@@ -8,6 +8,7 @@
 /*
   column so the back link can sit at the bottom
   sticky and as high as the screen, the back link stays at the bottom even on a long page
+  ! scrolls inside when the open groups are higher than the screen, otherwise the links overflow below the white background
 */
 .admin-sidebar {
     display: flex;
@@ -15,6 +16,8 @@
     position: sticky;
     top: 0;
     height: 100vh;
+    overflow-y: auto;
+    background: var(--color-surface);
     padding: 1.25rem 0.7rem;
     border-right: 1px solid var(--color-border);
 }
