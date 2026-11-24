@@ -24,7 +24,7 @@ public class RefundPolicyService(ApplicationDbContext dbContext) : IRefundPolicy
                 PartialRefundDays = p.PartialRefundDays,
                 PartialRefundPercent = p.PartialRefundPercent,
                 // same rule as the delete check, so the page never offers a delete the server refuses
-                RateCount = dbContext.Rates.Count(r => r.RefundPolicy == p && !r.IsDeleted && !r.RoomType.IsDeleted),
+                RateCount = dbContext.Rates.Count(r => (object?)r.RefundPolicy != null && r.RefundPolicy.Id == p.Id && !r.IsDeleted && !r.RoomType.IsDeleted),
             })
             .ToListAsync(ctx);
 
@@ -76,7 +76,7 @@ public class RefundPolicyService(ApplicationDbContext dbContext) : IRefundPolicy
 
         // ! a refundable rate without its policy would refund nothing
         var rateCount = await dbContext.Rates
-            .CountAsync(r => r.RefundPolicy == policy && !r.IsDeleted && !r.RoomType.IsDeleted, ctx);
+            .CountAsync(r => (object?)r.RefundPolicy != null && r.RefundPolicy.Id == policy.Id && !r.IsDeleted && !r.RoomType.IsDeleted, ctx);
         if (rateCount > 0)
             return Result.Conflict($"'{policy.Name}' is still used by {rateCount} rate(s) and cannot be deleted.");
 

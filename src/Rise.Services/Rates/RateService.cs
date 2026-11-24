@@ -172,11 +172,11 @@ public sealed class RateService(ApplicationDbContext dbContext) : IRateService
                 // what the edit form needs, same mapping as RoomService
                 MinNights = rate.MinNights,
                 IsRefundable = rate.CancellationPolicy == CancellationPolicy.Refundable,
-                RefundPolicyId = rate.RefundPolicy == null ? null : rate.RefundPolicy.Id,
-                RefundPolicyName = rate.RefundPolicy == null ? null : rate.RefundPolicy.Name,
-                FullRefundDays = rate.RefundPolicy == null ? 0 : rate.RefundPolicy.FullRefundDays,
-                PartialRefundDays = rate.RefundPolicy == null ? 0 : rate.RefundPolicy.PartialRefundDays,
-                PartialRefundPercent = rate.RefundPolicy == null ? 0 : rate.RefundPolicy.PartialRefundPercent,
+                RefundPolicyId = (object?)rate.RefundPolicy == null ? null : rate.RefundPolicy.Id,
+                RefundPolicyName = (object?)rate.RefundPolicy == null ? null : rate.RefundPolicy.Name,
+                FullRefundDays = (object?)rate.RefundPolicy == null ? 0 : rate.RefundPolicy.FullRefundDays,
+                PartialRefundDays = (object?)rate.RefundPolicy == null ? 0 : rate.RefundPolicy.PartialRefundDays,
+                PartialRefundPercent = (object?)rate.RefundPolicy == null ? 0 : rate.RefundPolicy.PartialRefundPercent,
                 StartDate = rate.StartDate,
                 EndDate = rate.EndDate,
                 IncludedServices = rate.IncludedServices
