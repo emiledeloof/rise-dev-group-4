@@ -12,6 +12,7 @@ public sealed class GuestCancel(IBookingService bookingService)
     {
         Post("/api/bookings/guest-cancel");
         AllowAnonymous();
+        Options(x => x.RequireRateLimiting("anonymous-write"));
     }
 
     public override Task<Result<BookingDto.GuestDetail>> ExecuteAsync(
