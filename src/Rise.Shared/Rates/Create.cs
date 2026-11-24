@@ -62,6 +62,7 @@ public static partial class RateRequest
                 // ! a refundable rate needs the policy that holds its refund rules
                 RuleFor(x => x.RefundPolicyId)
                     .NotNull()
+                    .WithMessage("Select a refund policy.")
                     .GreaterThan(0)
                     .WithMessage("Select a refund policy.")
                     .When(x => x.IsRefundable);
