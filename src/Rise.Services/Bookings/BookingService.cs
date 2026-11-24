@@ -10,6 +10,7 @@ using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
 using Rise.Persistence;
 using Rise.Services.Common;
+using Rise.Services.Email;
 using Rise.Services.Identity;
 using Rise.Services.Payments;
 using Rise.Services.Pricing;
@@ -32,7 +33,8 @@ public sealed class BookingService(
     IStripePaymentGateway stripePaymentGateway,
     IConfiguration configuration,
     ILanguageProvider languageProvider,
-    ISessionContextProvider? sessionContextProvider = null) : IBookingService
+    ISessionContextProvider? sessionContextProvider = null,
+    BookingCancellationMailer? cancellationMailer = null) : IBookingService
 {
     public async Task<Result<BookingResponse.CheckoutSession>> CreateCheckoutSessionAsync(
         BookingRequest.CreateCheckoutSession request,
@@ -494,6 +496,10 @@ public sealed class BookingService(
             // the admin cancelled one of these rooms between loading and saving
             return Result.Conflict("Your booking was changed in the meantime, please reload the page.");
         }
+
+        // only after the save, so nobody gets an email about a cancellation that failed
+        if (cancellationMailer is not null)
+            await cancellationMailer.SendAsync(booking, rooms);
 
         return Result.Success(ToGuestDetailDto(booking, today));
     }

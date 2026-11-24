@@ -47,6 +47,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRoomClosureService, RoomClosureService>();
         services.AddScoped<IAmenityService, AmenityService>();
         services.AddScoped<Rise.Shared.Email.IEmailTemplateService, Rise.Services.Email.EmailTemplateService>();
+        // sends nothing yet, the SMTP service takes its place once it implements IEmailSender
+        services.AddScoped<Rise.Services.Email.IEmailSender, Rise.Services.Email.NullEmailSender>();
+        services.AddScoped<Rise.Services.Email.BookingCancellationMailer>();
         services.AddTransient<DbSeeder>();
 
         // Add other application services here.

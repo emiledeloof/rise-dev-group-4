@@ -4,11 +4,13 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using NSubstitute;
 using Rise.Domain.Bookings;
+using Rise.Domain.Email;
 using Rise.Domain.Guests;
 using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
 using Rise.Persistence;
 using Rise.Services.Bookings;
+using Rise.Services.Email;
 using Rise.Services.Payments;
 using Rise.Shared.Bookings;
 using Rise.Shared.Common;
@@ -25,7 +27,7 @@ public class BookingServiceGuestCancelShould
 {
     private const string Email = "jan@example.com";
 
-    private sealed record Seed(ApplicationDbContext DbContext, BookingService Service, string Token, int FlexibleId, int SaverId);
+    private sealed record Seed(ApplicationDbContext DbContext, BookingService Service, string Token, int FlexibleId, int SaverId, IEmailSender EmailSender);
 
     private static async Task<Seed> SeedAsync(string databaseName, int daysUntilCheckIn = 60, decimal paid = 300m, int adults = 3)
     {
@@ -55,14 +57,17 @@ public class BookingServiceGuestCancelShould
 
         var dbContext = CreateContext(databaseName);
         var rooms = await dbContext.BookingRooms.AsNoTracking().Include(x => x.Room).ThenInclude(x => x.RoomType).ToListAsync();
-        var service = new BookingService(dbContext, Substitute.For<IStripePaymentGateway>(), Substitute.For<IConfiguration>(), new FakeLanguageProvider());
+        var emailSender = Substitute.For<IEmailSender>();
+        var service = new BookingService(dbContext, Substitute.For<IStripePaymentGateway>(), Substitute.For<IConfiguration>(), new FakeLanguageProvider(),
+            cancellationMailer: new BookingCancellationMailer(dbContext, emailSender));
 
         return new Seed(
             dbContext,
             service,
             (await dbContext.Bookings.AsNoTracking().SingleAsync()).AccessToken,
             rooms.Single(x => x.Room.RoomType.Name == "Flexible Room").Id,
-            rooms.Single(x => x.Room.RoomType.Name == "Saver Room").Id);
+            rooms.Single(x => x.Room.RoomType.Name == "Saver Room").Id,
+            emailSender);
     }
 
     private static ApplicationDbContext CreateContext(string databaseName)
@@ -255,5 +260,88 @@ public class BookingServiceGuestCancelShould
         detailBefore.Value.CancellableRoomIds.ShouldBe([before.FlexibleId, before.SaverId], ignoreOrder: true);
         detailBefore.Value.Rooms.Single(x => x.Id == before.SaverId).MaxGuests.ShouldBe(1);
         detailOnTheDay.Value.CancellableRoomIds.ShouldBeEmpty();
+    }
+
+    // ── email ───────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task ConfirmTheCancellationByEmail()
+    {
+        // arrange, no template in the database so the default text is sent
+        var seed = await SeedAsync(nameof(ConfirmTheCancellationByEmail));
+
+        // act
+        await seed.Service.GuestCancelAsync(Request(seed, adults: 1, seed.FlexibleId));
+
+        // assert, the cancelled room first, then the one that stays, no refund amount and no placeholder left
+        await seed.EmailSender.Received(1).SendAsync(
+            Email,
+            "Jan Janssens",
+            "Cancellation confirmed – 20261001-SVM-000001",
+            Arg.Is<string>(x => x.Contains("Dear Jan Janssens")
+                && x.IndexOf("<li>Flexible Room</li>") > 0
+                && x.IndexOf("<li>Flexible Room</li>") < x.IndexOf("<li>Saver Room</li>")
+                && !x.Contains('€') && !x.Contains('{')),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task TellTheGuestWhenNoRoomIsLeft()
+    {
+        // arrange
+        var seed = await SeedAsync(nameof(TellTheGuestWhenNoRoomIsLeft));
+
+        // act
+        await seed.Service.GuestCancelAsync(Request(seed, null, seed.FlexibleId, seed.SaverId));
+
+        // assert
+        await seed.EmailSender.Received(1).SendAsync(Email, Arg.Any<string>(), Arg.Any<string>(),
+            Arg.Is<string>(x => x.Contains("the whole booking is cancelled")), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SendTheTextTheAdminEdited()
+    {
+        // arrange
+        var seed = await SeedAsync(nameof(SendTheTextTheAdminEdited));
+        seed.DbContext.EmailTemplates.Add(new EmailTemplate("BookingCancellation", "Cancellation", "Bye {GuestName}", "<p>{CancelledRooms}</p>", "test"));
+        await seed.DbContext.SaveChangesAsync();
+
+        // act
+        await seed.Service.GuestCancelAsync(Request(seed, adults: 1, seed.FlexibleId));
+
+        // assert
+        await seed.EmailSender.Received(1).SendAsync(Email, "Jan Janssens", "Bye Jan Janssens",
+            "<p><ul><li>Flexible Room</li></ul></p>", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task KeepTheCancellationWhenTheEmailFails()
+    {
+        // arrange
+        var seed = await SeedAsync(nameof(KeepTheCancellationWhenTheEmailFails));
+        seed.EmailSender.SendAsync(default!, default!, default!, default!)
+            .ReturnsForAnyArgs(Task.FromException(new InvalidOperationException("mail server down")));
+
+        // act
+        var result = await seed.Service.GuestCancelAsync(Request(seed, adults: 1, seed.FlexibleId));
+
+        // assert
+        seed.EmailSender.ReceivedCalls().ShouldHaveSingleItem();
+        result.Status.ShouldBe(ResultStatus.Ok);
+        (await SavedBookingAsync(nameof(KeepTheCancellationWhenTheEmailFails))).Rooms.Single(x => x.Id == seed.FlexibleId).IsCancelled.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task NotEmailWhenNothingWasCancelled()
+    {
+        // arrange, check-in day
+        var seed = await SeedAsync(nameof(NotEmailWhenNothingWasCancelled), daysUntilCheckIn: 0);
+
+        // act
+        await seed.Service.GuestCancelAsync(Request(seed, adults: 1, seed.FlexibleId));
+
+        // assert
+        seed.EmailSender.ReceivedCalls().ShouldBeEmpty();
     }
 }
