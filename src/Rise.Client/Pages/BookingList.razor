@@ -1,6 +1,6 @@
 @page "/admin/booking-list"
 @layout AdminLayout
-@attribute [Authorize(Roles = AppRoles.Administrator)]
+@attribute [Authorize(Policy = AppPolicies.AdministratorsOnly)]
 @using Rise.Client.Common
 @using Rise.Shared.Bookings
 @using Rise.Shared.Identity

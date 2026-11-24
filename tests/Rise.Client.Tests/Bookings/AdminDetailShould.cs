@@ -18,7 +18,7 @@ public class AdminDetailShould : BunitContext
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IBookingService>(_bookingService);
-        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 
     private IRenderedComponent<AdminDetail> RenderPage()

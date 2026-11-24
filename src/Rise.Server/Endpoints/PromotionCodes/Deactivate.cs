@@ -8,7 +8,7 @@ public class Deactivate(IPromotionCodeService promotionCodeService) : EndpointWi
     public override void Configure()
     {
         Post("/api/promotion-codes/{id:int}/deactivate");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result> ExecuteAsync(CancellationToken ct)

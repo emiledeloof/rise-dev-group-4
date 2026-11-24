@@ -15,7 +15,7 @@ public class Create(IRoomTypeService roomTypeService)
     public override void Configure()
     {
         Post("/api/room-types");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     /// <summary>

@@ -10,7 +10,7 @@ public class Index(IRoomClosureService roomClosureService) : EndpointWithoutRequ
     public override void Configure()
     {
         Get("/api/room-closures");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result<IReadOnlyList<RoomClosureDto.Index>>> ExecuteAsync(CancellationToken ct)

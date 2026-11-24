@@ -8,7 +8,7 @@ public class Activate(IPromotionCodeService promotionCodeService) : EndpointWith
     public override void Configure()
     {
         Post("/api/promotion-codes/{id:int}/activate");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result> ExecuteAsync(CancellationToken ct)

@@ -23,7 +23,7 @@ public class AdminLayoutShould : BunitContext
     {
         var cut = RenderLayout();
 
-        cut.FindAll(".admin-back").Select(a => a.GetAttribute("href")).ShouldBe(["/", "/logout"]);
+        cut.FindAll(".admin-back").Select(a => a.GetAttribute("href")).ShouldBe(["/", "/admin/change-password", "/logout"]);
     }
 
     [Fact]

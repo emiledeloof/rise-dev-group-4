@@ -14,7 +14,7 @@ public class Create(IAmenityService amenityService) : Endpoint<AmenityRequest.Cr
     public override void Configure()
     {
         Post("/api/amenities");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     /// <summary>
