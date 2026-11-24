@@ -168,7 +168,7 @@ docker compose -f docker-compose.local.yml down -v         # stop and reset the 
 ```
 
 - Uses the same `.env` as development (`POSTGRES_PASSWORD` is required). It has its own database volume and no published DB port, so it runs side by side with the dev stack and dev runs never wipe its data.
-- On startup the app applies the migrations and seeds the static data (`APP_SEED=true`): roles, the admin user, the rooms and the extra services. Demo guests and bookings are only seeded in Development. The seeder skips data that already exists, so restarts are safe.
+- On startup the app applies the migrations and seeds the static data (`APP_SEED=true`): roles, the admin user, the rooms, the extra services and the email templates. Demo guests and bookings are only seeded in Development. The seeder skips data that already exists, so restarts are safe.
 - Stripe: booking features need `Stripe:SecretKey`. Without `STRIPE_SECRET_KEY` in `.env` the app gets a placeholder, so everything works except payments. To test payments, put your Stripe test keys in `.env` (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_SUCCESS_URL`, `STRIPE_CANCEL_URL`), run `up -d` again and forward the webhook to this app:
 
   ```bash
