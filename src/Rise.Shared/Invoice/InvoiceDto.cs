@@ -15,10 +15,6 @@ public static class InvoiceDto
         /// </summary>
         public required string GuestName { get; set; }
         public required decimal Amount { get; set; }
-        /// <summary>
-        /// Used to download the Stripe invoice.
-        /// </summary>
-        public string? StripeInvoice { get; set; }
         public string? InvoiceNumber { get; set; }
         public DateTime? PaidAt { get; set; }
         /// <summary>

@@ -43,18 +43,18 @@
 
             <div class="popup-body">
                 <div class="popup-guest">
-                    <span class="popup-guest-name">@_detail.Guest.Name</span>
+                    <span class="popup-guest-name">@_detail.GuestName</span>
                     <div class="popup-contact">
-                        @if (!string.IsNullOrWhiteSpace(_detail.Guest.Email))
+                        @if (!string.IsNullOrWhiteSpace(_detail.GuestEmail))
                         {
                             <span class="popup-contact-item popup-guest-email">
-                                <i class="fas fa-envelope" aria-hidden="true"></i> @_detail.Guest.Email
+                                <i class="fas fa-envelope" aria-hidden="true"></i> @_detail.GuestEmail
                             </span>
                         }
-                        @if (!string.IsNullOrWhiteSpace(_detail.Guest.Phone))
+                        @if (!string.IsNullOrWhiteSpace(_detail.GuestPhone))
                         {
                             <span class="popup-contact-item popup-guest-phone">
-                                <i class="fas fa-phone" aria-hidden="true"></i> @_detail.Guest.Phone
+                                <i class="fas fa-phone" aria-hidden="true"></i> @_detail.GuestPhone
                             </span>
                         }
                     </div>
@@ -68,11 +68,11 @@
                         <span class="popup-nights">(@_detail.Nights @(_detail.Nights == 1 ? "night" : "nights"))</span>
                     </div>
 
-                    @if (_detail.Rooms.Count > 0)
+                    @if (_detail.RoomNumbers.Count > 0)
                     {
                         <div class="popup-rooms">
                             <span class="popup-label">Rooms:</span>
-                            <span class="popup-rooms-list">@string.Join(", ", _detail.Rooms.Select(r => r.RoomNumber))</span>
+                            <span class="popup-rooms-list">@string.Join(", ", _detail.RoomNumbers)</span>
                         </div>
                     }
                 </div>
