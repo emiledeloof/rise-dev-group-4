@@ -51,6 +51,15 @@
     margin-top: var(--space-xs);
 }
 
+.booking-detail-source {
+    margin-top: 0.15rem;
+}
+
+.booking-detail-source-value {
+    font-weight: 600;
+    color: var(--color-text);
+}
+
 /* ---------- cards ---------- */
 
 .booking-detail-layout {

@@ -1,0 +1,199 @@
+.edit-header {
+    margin-bottom: var(--space-md);
+}
+
+.edit-header .title {
+    margin: var(--space-xs) 0 0;
+}
+
+.back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+    text-decoration: none;
+    margin-bottom: var(--space-xs);
+    transition: color 150ms ease;
+}
+
+.back-link:hover {
+    color: var(--color-primary-dark);
+}
+
+.edit-subtitle {
+    color: var(--color-text-muted);
+    font-size: 0.9rem;
+    margin-top: var(--space-xs);
+}
+
+.edit-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    gap: var(--space-md);
+    align-items: start;
+}
+
+@media (max-width: 900px) {
+    .edit-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+.edit-form-card {
+    padding: var(--space-md);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+}
+
+.edit-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    margin-bottom: var(--space-md);
+}
+
+.edit-field label {
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.edit-field ::deep input,
+.edit-field ::deep textarea {
+    width: 100%;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.edit-field ::deep input:focus,
+.edit-field ::deep textarea:focus {
+    border-color: var(--color-primary);
+    outline: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 20%, transparent);
+}
+
+.edit-field ::deep input.invalid,
+.edit-field ::deep textarea.invalid {
+    border-color: var(--color-accent);
+    background-color: #fbf3f3;
+}
+
+.template-editor {
+    font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    white-space: pre;
+    tab-size: 2;
+}
+
+.field-hint {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    margin-top: 0.2rem;
+}
+
+.edit-actions {
+    display: flex;
+    gap: var(--space-sm);
+    margin-top: var(--space-md);
+}
+
+.placeholders-box {
+    padding: var(--space-md);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+}
+
+.placeholders-title {
+    margin: 0 0 0.5rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--color-gold);
+    color: var(--color-primary-dark);
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.placeholders-hint {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    margin-bottom: var(--space-sm);
+}
+
+.placeholders-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
+.placeholder-item {
+    border-bottom: 1px solid var(--color-border);
+    padding-bottom: 0.5rem;
+}
+
+.placeholder-item:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.placeholder-tag-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.2rem;
+}
+
+.placeholder-tag-btn {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-bg);
+    color: var(--color-primary-dark);
+    font-family: monospace;
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: background 150ms ease, border-color 150ms ease;
+}
+
+.placeholder-tag-btn:hover {
+    background: #e6ebdc;
+    border-color: var(--color-primary);
+}
+
+.placeholder-desc {
+    font-size: 0.8rem;
+    color: var(--color-text);
+}
+
+.placeholder-example {
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+    margin-top: 0.1rem;
+}
+
+.copied-badge {
+    font-size: 0.7rem;
+    background-color: var(--color-primary);
+    color: #ffffff;
+    padding: 2px 6px;
+    border-radius: var(--radius);
+}
+
+.placeholder-muted {
+    color: var(--color-text-muted);
+    font-style: italic;
+}

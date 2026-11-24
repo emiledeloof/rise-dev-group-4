@@ -11,7 +11,7 @@ public class Deactivate(IExtraServiceService extraServiceService) : EndpointWith
     public override void Configure()
     {
         Post("/api/extra-services/{id:int}/deactivate");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result> ExecuteAsync(CancellationToken ct)

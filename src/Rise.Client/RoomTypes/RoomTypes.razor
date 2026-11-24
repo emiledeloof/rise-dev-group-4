@@ -1,6 +1,6 @@
 @page "/admin/room-types"
 @layout AdminLayout
-@attribute [Authorize(Roles = AppRoles.Administrator)]
+@attribute [Authorize(Policy = AppPolicies.AdministratorsOnly)]
 @using Rise.Shared.Amenities
 @using Rise.Shared.Common
 @using Rise.Shared.Identity
@@ -41,29 +41,47 @@
                             <th scope="col">Description</th>
                             <th scope="col">Guests</th>
                             <th scope="col">Rooms</th>
+                            <th scope="col">For sale</th>
                             <th scope="col"><span class="is-sr-only">Actions</span></th>
                         </tr>
                         </thead>
                         <tbody>
                         @foreach (var roomType in _roomTypes)
                         {
-                            <tr @key="roomType.Id">
+                            <tr @key="roomType.Id" class="@(roomType.IsActive ? "" : "is-inactive")">
                                 <td class="room-type-name">@roomType.Name</td>
                                 <td class="room-type-description">@(roomType.Description ?? "—")</td>
                                 <td class="room-type-guests">@roomType.MaxGuests</td>
                                 <td class="room-type-rooms">@(roomType.RoomNumbers.Count == 0 ? "—" : string.Join(", ", roomType.RoomNumbers))</td>
-                                <td class="room-type-actions">
-                                    @* ! second click needed to delete, no browser dialog *@
-                                    @if (_pendingDeleteId == roomType.Id)
-                                    {
-                                        <Button Variant="ButtonVariant.Danger" OnClick="() => DeleteAsync(roomType)">Confirm delete</Button>
-                                        <Button Variant="ButtonVariant.Secondary" OnClick="CancelDelete">Cancel</Button>
-                                    }
-                                    else
-                                    {
-                                        <Button Variant="ButtonVariant.Secondary" OnClick="() => OpenEditFormAsync(roomType)" Class="room-type-edit">Edit</Button>
-                                        <Button Variant="ButtonVariant.Danger" OnClick="() => AskDeleteAsync(roomType)">Delete</Button>
-                                    }
+                                <td class="room-type-status">
+                                    @* global switch of theme.css, the @key renders it again when the server refuses the change *@
+                                    <label class="rate-switch">
+                                        <input @key="(roomType.Id, _switchVersion)"
+                                               type="checkbox"
+                                               role="switch"
+                                               aria-label="@(roomType.IsActive ? $"Close {roomType.Name} for sale" : $"Open {roomType.Name} for sale")"
+                                               checked="@roomType.IsActive"
+                                               disabled="@_pendingStatusChanges.Contains(roomType.Id)"
+                                               @onchange="args => SetActiveAsync(roomType, args)" />
+                                        <span aria-hidden="true"></span>
+                                    </label>
+                                    <span class="room-type-status-label">@(roomType.IsActive ? "Open" : "Closed")</span>
+                                </td>
+                                @* ! the flex sits on an inner div, a flex td is no table cell anymore and leaves the row height *@
+                                <td>
+                                    <div class="room-type-actions">
+                                        @* ! second click needed to delete, no browser dialog *@
+                                        @if (_pendingDeleteId == roomType.Id)
+                                        {
+                                            <Button Variant="ButtonVariant.Danger" OnClick="() => DeleteAsync(roomType)">Confirm delete</Button>
+                                            <Button Variant="ButtonVariant.Secondary" OnClick="CancelDelete">Cancel</Button>
+                                        }
+                                        else
+                                        {
+                                            <Button Variant="ButtonVariant.Secondary" OnClick="() => OpenEditFormAsync(roomType)" Class="room-type-edit">Edit</Button>
+                                            <Button Variant="ButtonVariant.Danger" OnClick="() => AskDeleteAsync(roomType)">Delete</Button>
+                                        }
+                                    </div>
                                 </td>
                             </tr>
                         }

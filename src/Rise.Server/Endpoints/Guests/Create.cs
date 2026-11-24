@@ -18,6 +18,7 @@ public class Create(IGuestService guestService) : Endpoint<GuestRequest.Create, 
     {
         Post("/api/guests");
         AllowAnonymous(); // Guest registration is publicly accessible (no authentication required).
+        Options(x => x.RequireRateLimiting("anonymous-write"));
     }
 
     /// <summary>

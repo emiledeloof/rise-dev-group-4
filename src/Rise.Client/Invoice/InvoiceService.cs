@@ -1,4 +1,4 @@
-using System.Net.Http.Json;
+using Rise.Client.Common;
 using Rise.Shared.Common;
 using Rise.Shared.Invoice;
 
@@ -8,8 +8,8 @@ public class InvoiceService(HttpClient httpClient) : IInvoiceService
 {
     public async Task<Result<InvoiceResponse.Index>> GetIndexAsync(QueryRequest.SkipTake request, CancellationToken ctx = default)
     {
-        return (await httpClient.GetFromJsonAsync<Result<InvoiceResponse.Index>>(
-            $"/api/invoices{request}",
-            cancellationToken: ctx))!;
+        var response = await httpClient.GetAsync($"/api/invoices{request}", ctx);
+
+        return await ResultReader.ReadAsync<InvoiceResponse.Index>(response, ctx);
     }
 }

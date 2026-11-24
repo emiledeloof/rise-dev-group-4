@@ -9,6 +9,7 @@ using Rise.Client.Bookings;
 using Rise.Client.Guests;
 using Rise.Client.Identity;
 using Rise.Client.Invoice;
+using Rise.Shared.Identity;
 using Rise.Shared.Invoice;
 using Rise.Client.Rooms;
 using Rise.Shared.Billing;
@@ -47,6 +48,10 @@ try
     // register the cookie handler
     builder.Services.AddTransient<CookieHandler>();
 
+    // pwa, every api client answers "offline" instead of throwing when the network is gone
+    builder.Services.AddTransient<OfflineHandler>();
+    builder.Services.ConfigureHttpClientDefaults(client => client.AddHttpMessageHandler<OfflineHandler>());
+
     // register i18n localization
     builder.Services.AddI18nText(options =>
     {
@@ -55,7 +60,7 @@ try
     builder.Services.AddScoped<IAppTextProvider, AppTextProvider>();
 
     // set up authorization
-    builder.Services.AddAuthorizationCore();
+    builder.Services.AddAuthorizationCore(o => o.AddPolicy(AppPolicies.AdministratorsOnly, p => p.RequireRole(AppRoles.Administrator)));
 
     // register the custom state provider
     builder.Services.AddScoped<AuthenticationStateProvider, CookieAuthenticationStateProvider>();
@@ -144,6 +149,11 @@ try
 
     // room closure endpoints need the admin role, so send the auth cookie along
     builder.Services.AddHttpClient<IRoomClosureService, RoomClosureService>(client =>
+    {
+        client.BaseAddress = backendUrl;
+    }).AddHttpMessageHandler<CookieHandler>();
+
+    builder.Services.AddHttpClient<Rise.Shared.Email.IEmailTemplateService, Rise.Client.Email.EmailTemplateService>(client =>
     {
         client.BaseAddress = backendUrl;
     }).AddHttpMessageHandler<CookieHandler>();

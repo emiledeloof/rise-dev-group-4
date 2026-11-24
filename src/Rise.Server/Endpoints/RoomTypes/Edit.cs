@@ -15,7 +15,7 @@ public class Edit(IRoomTypeService roomTypeService) : Endpoint<RoomTypeRequest.E
     {
         // same style as the rate pricing edit, the id is in the body
         Put("/api/room-types");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     /// <summary>
