@@ -42,12 +42,16 @@ public static partial class PromotionCodeRequest
 
 public static partial class PromotionCodeResponse
 {
+    /// <summary>
+    /// Only what the checkout shows, the endpoint is anonymous so the type and value of the code stay on the server.
+    /// </summary>
     public class Validate
     {
         public required string Code { get; set; }
-        public required PromotionCodeDiscountType DiscountType { get; set; }
-        public required decimal Value { get; set; }
+
+        /// <summary>
+        /// Discount on the selected rooms, VAT included when VAT applies.
+        /// </summary>
         public required decimal DiscountAmount { get; set; }
-        public required decimal TotalAfterDiscount { get; set; }
     }
 }

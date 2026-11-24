@@ -90,7 +90,6 @@ public class FakeRoomService : IRoomService
     public Result<RoomResponse.List> ListAnswer { get; set; } = Result.Success(new RoomResponse.List
     {
         TotalCapacity = 3,
-        TotalRooms = 2,
         Rooms =
         [
             new RoomDto.Summary

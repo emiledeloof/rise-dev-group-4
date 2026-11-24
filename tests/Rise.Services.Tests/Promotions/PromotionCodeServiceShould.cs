@@ -341,12 +341,8 @@ public class PromotionCodeServiceShould
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.Code.ShouldBe("SAVE10");
-        result.Value.DiscountType.ShouldBe(PromotionCodeDiscountType.Percentage);
-        result.Value.Value.ShouldBe(10m);
         // 2 nights x 100 net = 200 net. 10% discount = 20 net discount. With 10% VAT = 22.00 gross discount.
         result.Value.DiscountAmount.ShouldBe(22.00m);
-        // Total gross: 2 nights x 110 = 220 gross. Total after discount = 220 - 22 = 198.00m.
-        result.Value.TotalAfterDiscount.ShouldBe(198.00m);
     }
 
     [Fact]
@@ -524,8 +520,6 @@ public class PromotionCodeServiceShould
         // Room 1 (100 net) is NonRefundable, Room 2 (150 net) is Refundable.
         // Discount is 20% on Room 1 ONLY = 20.00m.
         result.Value.DiscountAmount.ShouldBe(20.00m);
-        // Total was 100 + 150 = 250. Total after discount = 230.00m.
-        result.Value.TotalAfterDiscount.ShouldBe(230.00m);
     }
 }
 

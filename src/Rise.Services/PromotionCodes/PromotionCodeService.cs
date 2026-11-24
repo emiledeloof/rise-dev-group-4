@@ -257,20 +257,10 @@ public class PromotionCodeService(ApplicationDbContext dbContext) : IPromotionCo
             settings.IsVatEnabled,
             settings.VatPercentage);
 
-        var totalGross = selections.Sum(s =>
-            PriceCalculator.InclusiveOfVat(s.Rate.PricePerNight, settings.IsVatEnabled, settings.VatPercentage) * nights);
-
-        var totalAfterDiscount = Math.Max(0m, totalGross - grossDiscount);
-
         return Result.Success(new PromotionCodeResponse.Validate
         {
             Code = promo.Code,
-            DiscountType = promo.DiscountType == PromotionDiscountType.Percentage
-                ? PromotionCodeDiscountType.Percentage
-                : PromotionCodeDiscountType.Fixed,
-            Value = promo.Value,
             DiscountAmount = grossDiscount,
-            TotalAfterDiscount = totalAfterDiscount,
         });
     }
 }
