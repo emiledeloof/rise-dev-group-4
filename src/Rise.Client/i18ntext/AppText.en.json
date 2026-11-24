@@ -279,5 +279,6 @@
   "PromotionCodeInvalid": "Promotion code is not valid.",
   "PromotionCodeValidationError": "Could not validate promotion code. Please try again.",
   "OpenMenu": "Open the menu",
-  "CloseMenu": "Close the menu"
+  "CloseMenu": "Close the menu",
+  "ResetDates": "Reset dates"
 }

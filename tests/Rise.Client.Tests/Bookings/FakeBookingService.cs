@@ -64,7 +64,6 @@ public class FakeBookingService : IBookingService
             Id = i,
             BookingNumber = $"20261001-SVM-00000{i}",
             GuestName = $"Guest {i}",
-            GuestEmail = $"guest{i}@example.com",
             CheckIn = new DateOnly(2026, 10, i + 1),
             CheckOut = new DateOnly(2026, 10, i + 3),
             TotalAmount = i * 100m,
@@ -90,6 +89,14 @@ public class FakeBookingService : IBookingService
 
     public Task<Result<BookingDto.AdminDetail>> GetDetailAsync(int bookingId, CancellationToken ctx = default)
         => Task.FromResult(AdminDetailAnswer);
+
+    /// <summary>
+    /// what GetSummaryAsync sends back, the booking of <see cref="TestAdminDetails.Summary"/> by default
+    /// </summary>
+    public Result<BookingDto.Summary> SummaryAnswer { get; set; } = Result.Success(TestAdminDetails.Summary());
+
+    public Task<Result<BookingDto.Summary>> GetSummaryAsync(int bookingId, CancellationToken ctx = default)
+        => Task.FromResult(SummaryAnswer);
 
     /// <summary>
     /// what GetGuestDetailAsync sends back, NotFound by default like a wrong email address

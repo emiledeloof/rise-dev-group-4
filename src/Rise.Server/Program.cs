@@ -10,6 +10,7 @@ using Rise.Server.Identity;
 using Rise.Server.Processors;
 using Rise.Services;
 using Rise.Services.Common;
+using Rise.Services.Identity;
 using Rise.Shared.Identity;
 using Serilog.Events;
 using Serilog.Sinks.Grafana.Loki;
@@ -70,6 +71,7 @@ try
         })
         .AddHttpContextAccessor()
         .AddScoped<ILanguageProvider, AcceptLanguageProvider>() // Language of the guest from the Accept-Language header.
+        .AddScoped<ISessionContextProvider, HttpContextSessionProvider>() // Current user for the services (e.g. admin-only manual bookings).
         .AddApplicationServices(builder.Configuration) // You'll need to add your own services in this function call.
         .AddAuthorization(o => o.AddPolicy(AppPolicies.AdministratorsOnly, p => p.RequireRole(AppRoles.Administrator)))
         .AddFastEndpoints(o =>
@@ -121,7 +123,7 @@ try
         using var scope = app.Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.MigrateAsync();
         if (app.Configuration.GetValue<bool>("Database:Seed"))
-            await scope.ServiceProvider.GetRequiredService<DbSeeder>().SeedAsync();
+            await scope.ServiceProvider.GetRequiredService<DbSeeder>().SeedAsync(includeDemoData: app.Environment.IsDevelopment());
         Log.Information("Database migrated, exiting");
         return;
     }
@@ -136,16 +138,17 @@ try
             dbContext.Database.EnsureDeleted(); // Start every development run with a fresh, seeded database.
 
             dbContext.Database.Migrate(); // Creates the database if it doesn't exist and applies all migrations. See Readme.md for more info.
-            await dbSeeder.SeedAsync(); // Seeds the database with some test data.
+            await dbSeeder.SeedAsync(includeDemoData: true); // Seeds the static data plus demo guests and bookings.
         }
     }
     else if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
     {
         // Docker deployments (see docker-compose.local.yml): migrate without wiping, seeding is optional (DbSeeder skips existing data).
+        // Outside Development only the static data is seeded, no demo guests or bookings.
         using var scope = app.Services.CreateScope();
         scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.Migrate();
         if (app.Configuration.GetValue<bool>("Database:Seed"))
-            await scope.ServiceProvider.GetRequiredService<DbSeeder>().SeedAsync();
+            await scope.ServiceProvider.GetRequiredService<DbSeeder>().SeedAsync(includeDemoData: false);
     }
 
     // Behind a reverse proxy (TLS terminated there) the original scheme and client IP come from the X-Forwarded-* headers.

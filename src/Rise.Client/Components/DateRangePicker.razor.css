@@ -163,11 +163,40 @@
     color: var(--color-surface);
 }
 
+/* footer under the calendar with hint and optional reset button */
+.drp-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-md);
+    margin-top: var(--space-md);
+}
+
 /* hint under the calendar, eg select your check out date */
 .drp-hint {
-    margin-top: var(--space-md);
+    margin: 0;
     font-size: 0.875rem;
     color: var(--color-text-muted);
+}
+
+.drp-reset-btn {
+    background: none;
+    border: none;
+    padding: 0.125rem 0.25rem;
+    border-radius: var(--radius);
+    font-family: var(--font-body);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--color-text-muted);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 0.15s ease;
+}
+
+.drp-reset-btn:hover {
+    color: var(--color-primary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }
 
 /* ---------- small screens ---------- */

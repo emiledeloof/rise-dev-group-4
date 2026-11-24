@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Rise.Services.Tests.Fakers;
 using Ardalis.Result;
 using Microsoft.EntityFrameworkCore;
@@ -10,9 +11,11 @@ using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
 using Rise.Persistence;
 using Rise.Services.Bookings;
+using Rise.Services.Identity;
 using Rise.Services.Payments;
 using Rise.Shared.Bookings;
 using Rise.Shared.Guests;
+using Rise.Shared.Identity;
 using Rise.Shared.PromotionCodes;
 
 namespace Rise.Services.Tests.Bookings;
@@ -61,8 +64,18 @@ public class BookingServiceShould
         return dbContext;
     }
 
-    private static BookingService CreateService(ApplicationDbContext dbContext, string language = "en") =>
-        new(dbContext, Substitute.For<IStripePaymentGateway>(), Substitute.For<IConfiguration>(), new FakeLanguageProvider(language));
+    private static BookingService CreateService(
+        ApplicationDbContext dbContext,
+        string language = "en",
+        ISessionContextProvider? session = null) =>
+        new(dbContext, Substitute.For<IStripePaymentGateway>(), Substitute.For<IConfiguration>(), new FakeLanguageProvider(language), session);
+
+    private static ISessionContextProvider AdminSession()
+        => new FakeSessionContextProvider(new ClaimsPrincipal(
+            new ClaimsIdentity([new Claim(ClaimTypes.Role, AppRoles.Administrator)], "Test")));
+
+    private static ISessionContextProvider AnonymousSession()
+        => new FakeSessionContextProvider(new ClaimsPrincipal());
 
     private static async Task<(int RoomId, int RateId)> RoomAndRateAsync(ApplicationDbContext dbContext, string roomName, string rateName)
     {
@@ -291,7 +304,7 @@ public class BookingServiceShould
         room.RoomName.ShouldBe("Single Room");
         room.Total.ShouldBe((decimal)expectedTotal);
         room.TotalExclVat.ShouldBe((decimal?)expectedTotalExclVat);
-        result.Value.Payments.Single().Amount.ShouldBe((decimal)expectedTotal);
+        result.Value.IsPaid.ShouldBeFalse();
     }
 
     [Fact]
@@ -727,6 +740,49 @@ public class BookingServiceShould
         result.Value.TotalAmount.ShouldBe(218m);
         result.Value.Status.ShouldBe("Pending");
         result.Value.Payments.ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// the popup summary holds only the stay, the guest contact and the room numbers
+    /// </summary>
+    [Fact]
+    public async Task ReturnTheSummaryOfABookingForThePopup()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnTheSummaryOfABookingForThePopup), booking =>
+        {
+            booking.AddPayment(218m, "cs_test_1").MarkAsPaid(new DateTime(2026, 10, 1, 10, 0, 0, DateTimeKind.Utc), "in_1", "INV-1");
+        });
+        var bookingId = (await dbContext.Bookings.SingleAsync()).Id;
+
+        // act
+        var result = await CreateService(dbContext).GetSummaryAsync(bookingId);
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Ok);
+        var summary = result.Value;
+        summary.BookingNumber.ShouldBe("20261001-SVM-000001");
+        summary.Status.ShouldBe("Paid");
+        summary.CheckIn.ShouldBe(new DateOnly(2026, 10, 10));
+        summary.CheckOut.ShouldBe(new DateOnly(2026, 10, 12));
+        summary.Nights.ShouldBe(2);
+        summary.GuestName.ShouldBe("Jan Janssens");
+        summary.GuestEmail.ShouldBe(ExistingEmail);
+        summary.GuestPhone.ShouldBe("+32 470 12 34 56");
+        summary.RoomNumbers.ShouldBe(["102"]);
+    }
+
+    [Fact]
+    public async Task ReturnNotFoundForTheSummaryOfAnUnknownBooking()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnNotFoundForTheSummaryOfAnUnknownBooking));
+
+        // act
+        var result = await CreateService(dbContext).GetSummaryAsync(9999);
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.NotFound);
     }
 
     [Fact]
@@ -1338,6 +1394,89 @@ public class BookingServiceShould
 
         // assert
         result.IsSuccess.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task SaveAndReturnTheSourceOfAManualBooking()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(SaveAndReturnTheSourceOfAManualBooking));
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = Request(20, 23, "marie@example.com", single);
+        request.Source = "  Phone  ";
+        request.PaymentOption = BookingPaymentOptions.PayOnSite;
+
+        // act
+        var created = await CreateService(dbContext, session: AdminSession()).CreateAsync(request);
+        var detail = await CreateService(dbContext).GetDetailAsync(created.Value.BookingId);
+
+        // assert
+        created.Status.ShouldBe(ResultStatus.Created);
+        detail.Status.ShouldBe(ResultStatus.Ok);
+        detail.Value.Source.ShouldBe("Phone");
+        detail.Value.PaymentOption.ShouldBe(BookingPaymentOptions.PayOnSite);
+    }
+
+    [Theory]
+    [InlineData(BookingPaymentOptions.Stripe, BookingPaymentOption.Stripe)]
+    [InlineData(BookingPaymentOptions.PayOnSite, BookingPaymentOption.PayOnSite)]
+    [InlineData(BookingPaymentOptions.NoPaymentYet, BookingPaymentOption.NoPaymentYet)]
+    public async Task SaveAndReturnPaymentOptionForManualBooking(string paymentOption, BookingPaymentOption expected)
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync($"{nameof(SaveAndReturnPaymentOptionForManualBooking)}_{paymentOption}");
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = Request(20, 23, "marie@example.com", single);
+        request.Source = "Phone";
+        request.PaymentOption = paymentOption;
+
+        // act
+        var created = await CreateService(dbContext, session: AdminSession()).CreateAsync(request);
+        var saved = await dbContext.Bookings.SingleAsync(x => x.Id == created.Value.BookingId);
+        var detail = await CreateService(dbContext).GetDetailAsync(created.Value.BookingId);
+
+        // assert
+        created.Status.ShouldBe(ResultStatus.Created);
+        saved.PaymentOption.ShouldBe(expected);
+        detail.Status.ShouldBe(ResultStatus.Ok);
+        detail.Value.PaymentOption.ShouldBe(paymentOption);
+    }
+
+    [Fact]
+    public async Task ForbidManualBookingSourceForNonAdminUsers()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(ForbidManualBookingSourceForNonAdminUsers));
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = Request(20, 23, "marie@example.com", single);
+        request.Source = "Phone";
+
+        // act
+        var result = await CreateService(dbContext, session: AnonymousSession()).CreateAsync(request);
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Forbidden);
+        (await dbContext.Bookings.CountAsync()).ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(BookingPaymentOptions.PayOnSite)]
+    [InlineData(BookingPaymentOptions.NoPaymentYet)]
+    public async Task ForbidNonStripePaymentOptionForNonAdminUsers(string paymentOption)
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync($"{nameof(ForbidNonStripePaymentOptionForNonAdminUsers)}_{paymentOption}");
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = Request(20, 23, "marie@example.com", single);
+        request.Source = null;
+        request.PaymentOption = paymentOption;
+
+        // act
+        var result = await CreateService(dbContext, session: AnonymousSession()).CreateAsync(request);
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Forbidden);
+        (await dbContext.Bookings.CountAsync()).ShouldBe(1);
     }
 
     [Fact]
