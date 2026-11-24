@@ -12,7 +12,7 @@ public sealed class Summary(IBookingService bookingService)
     public override void Configure()
     {
         Get("/api/bookings/{bookingId:int}/summary");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result<BookingDto.Summary>> ExecuteAsync(CancellationToken ct)
