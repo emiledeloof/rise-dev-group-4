@@ -135,6 +135,10 @@ public sealed class BookingService(
             .Include(x => x.RoomType)
                 .ThenInclude(x => x.Rates)
                     .ThenInclude(x => x.IncludedServices)
+            // ! the booked room copies the refund rules of the policy
+            .Include(x => x.RoomType)
+                .ThenInclude(x => x.Rates)
+                    .ThenInclude(x => x.RefundPolicy)
             .Where(x => !x.IsDeleted && roomIds.Contains(x.Id))
             .ToListAsync(ctx);
 
