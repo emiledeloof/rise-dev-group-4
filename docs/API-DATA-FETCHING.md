@@ -47,6 +47,7 @@ We checked all endpoints in `src/Rise.Server/Endpoints` against the fields the B
 | 7 | Overfetch | `POST /api/rates` | It echoed the whole rate with its services. | Returns `Id` + `Name` only. |
 | 8 | Duplication | `GET /api/identity/accounts/info` | `Claims` repeated the email and the roles, and leaked the security stamp. | Those claims are left out. |
 | 9 | Unused fields | `GET /api/bookings`, `GET /api/invoices` | `GuestEmail` and `StripeInvoice` were never read by the client. | Removed. Searching bookings by email still works, because it happens on the server. |
+| 10 | Overfetch + privacy | `POST /api/promotion-codes/validate` (anonymous) | It sent the discount type, the value of the code and a total the checkout computes itself. | Returns `Code` + `DiscountAmount` only. |
 
 ## Code examples
 
