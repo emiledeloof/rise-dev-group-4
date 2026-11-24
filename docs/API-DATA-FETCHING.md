@@ -24,7 +24,7 @@ Every endpoint returns the data its caller shows, and nothing else. This page ex
 
 2. **Project on the server.** Services `Select` into the DTO inside the EF query and use `AsNoTracking()`. The database returns only the needed columns, and no entity graph is loaded. See `BookingService.GetSummaryAsync` and `GetIndexAsync`.
 
-3. **Page every list.** List endpoints take `Skip`/`Take` (`QueryRequest.SkipTake`, 20 rows by default) and return the total count, so the client loads one page at a time. The public room list also caps `Take` at 20 in its validator, so an anonymous caller can't load the whole table.
+3. **Page every list that grows.** The lists that grow (bookings, guests, invoices, rates and the public room list) take `Skip`/`Take` (`QueryRequest.SkipTake`, 20 rows by default) and return the total count, so the client loads one page at a time. The public room list also caps `Take` at 20 in its validator, so an anonymous caller can't load the whole table. Small admin lists (room types, amenities, extra services, promotion codes, room closures, admin rooms) are loaded in full.
 
 4. **Allow "totals only".** `GET /api/rooms?take=0` returns no rooms, only `TotalCount` and `TotalCapacity`. The search bar uses it to cap the number of rooms and guests.
 
@@ -40,7 +40,7 @@ We checked all endpoints in `src/Rise.Server/Endpoints` against the fields the B
 | --- | --- | --- | --- | --- |
 | 1 | Underfetch (bug) | `GET /api/rooms?take=0` | The validator only allowed 1–20, so the search bar got a 400 and never loaded its limits. | The validator now allows 0 (totals only). |
 | 2 | Overfetch | `GET /api/bookings/{id}` from the matrix popup | The popup loaded the full admin detail but showed only a few fields. | New `GET /api/bookings/{id}/summary` with `BookingDto.Summary`. |
-| 3 | Overfetch | `GET /api/rooms` from the Rates page | It loaded descriptions, photos and prices just for the room type names, and stopped at 20. | The page uses the room type index instead. |
+| 3 | Overfetch | `GET /api/rooms` from the Rates page | It loaded descriptions, photos and prices just for the room type names, and stopped at 20. | Already fixed on main in #72 (the page uses the room type index). This PR only adds a comment there. |
 | 4 | Overfetch + privacy | `GET /api/bookings/checkout-session/{id}` (anonymous) | It sent the guest's name and phone, internal ids, and payment amounts. | Lean `GuestDto` (email only), `ConfirmationRoomDto`, `IsPaid` instead of the payment list. |
 | 5 | Overfetch | `POST /api/bookings/guest-detail` | It reused the full room DTO. | Lean `GuestRoomDto`. |
 | 6 | Duplication | `GET /api/rooms` | `TotalRooms` was a copy of `TotalCount`. | Removed. |
