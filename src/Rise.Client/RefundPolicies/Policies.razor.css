@@ -1,0 +1,232 @@
+/* admin policies page, same look as the rates and extra services pages, mobile first */
+.policy-page-heading {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.policy-page-heading .title {
+    margin-bottom: 0.25rem;
+}
+
+.policy-intro {
+    max-width: 42rem;
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+}
+
+.policy-list {
+    overflow: hidden;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+}
+
+.policy-muted {
+    padding: 1rem;
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+}
+
+/* ! phones: every row is a card with its labels, no sideways scrolling */
+.policy-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.policy-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+}
+
+.policy-table tr {
+    display: block;
+    padding: 1rem;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.policy-table tbody tr:last-child {
+    border-bottom: 0;
+}
+
+.policy-table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.25rem 0;
+    color: var(--color-text);
+    font-size: 0.875rem;
+}
+
+.policy-table td[data-label]::before {
+    content: attr(data-label);
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.policy-table td.policy-name {
+    font-size: 1rem;
+}
+
+.policy-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    padding-top: 0.75rem !important;
+}
+
+.policy-actions ::deep button {
+    padding: 0.25rem 0.75rem;
+    height: auto;
+    font-size: 0.8rem;
+}
+
+/* tablets and up: a normal table */
+@media (min-width: 768px) {
+    .policy-page-heading {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .policy-table thead {
+        position: static;
+        width: auto;
+        height: auto;
+        overflow: visible;
+        clip: auto;
+    }
+
+    .policy-table thead {
+        display: table-header-group;
+    }
+
+    .policy-table tr {
+        display: table-row;
+        padding: 0;
+        border-bottom: 0;
+    }
+
+    .policy-table th {
+        padding: 0.7rem 1rem;
+        background: var(--color-bg-alt);
+        color: var(--color-text-muted);
+        font-size: 0.7rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+    }
+
+    .policy-table td {
+        display: table-cell;
+        padding: 0.8rem 1rem;
+        border-bottom: 1px solid var(--color-border);
+        vertical-align: middle;
+    }
+
+    .policy-table tbody tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .policy-table td[data-label]::before {
+        content: none;
+    }
+
+    .policy-table td.policy-name {
+        font-size: 0.875rem;
+    }
+
+    .policy-actions {
+        white-space: nowrap;
+        text-align: right;
+        padding-top: 0.8rem !important;
+    }
+
+    .policy-actions ::deep button + button {
+        margin-left: 0.5rem;
+    }
+}
+
+.policy-message {
+    margin-top: 1rem;
+}
+
+/* create / edit dialog */
+.policy-panel {
+    padding: 1.25rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+}
+
+.policy-panel h3 {
+    margin-bottom: 1rem;
+    font-weight: 600;
+}
+
+.policy-fields {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+}
+
+@media (min-width: 641px) {
+    .policy-fields {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .policy-field-full {
+        grid-column: 1 / -1;
+    }
+}
+
+.policy-field {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.policy-field span {
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+}
+
+.policy-field ::deep input {
+    appearance: none;
+    width: 100%;
+    height: 2.5rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.4rem;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 0.875rem;
+}
+
+.policy-preview {
+    margin-top: 1rem;
+    padding: 0.75rem 0.9rem;
+    border-left: 3px solid var(--color-gold);
+    background: var(--color-bg-alt);
+    color: var(--color-text);
+    font-size: 0.875rem;
+    font-style: italic;
+}
+
+.policy-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 1rem;
+}
