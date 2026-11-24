@@ -16,7 +16,7 @@
 | | Development | Local test deployment | Staging / Production |
 |---|---|---|---|
 | How the app runs | `dotnet watch` on the host | Production Docker image | Same image, 3 pods in k3s |
-| `ASPNETCORE_ENVIRONMENT` | `Development` (`launchSettings.json`) | `Production` | `Production` (set in the `Dockerfile`) |
+| `ASPNETCORE_ENVIRONMENT` | `Development` (`launchSettings.json`) | `Production` | `Staging` / `Production`, from `rise-secrets` (the `Dockerfile` default is `Production`) |
 | URL | https://localhost:5001 | http://localhost:8080 | Traefik ingress, TLS at the proxy |
 | Database | Postgres container from `docker-compose.yml` (port 5433) | Own Postgres container from `docker-compose.local.yml` | Dedicated DB server `10.11.2.113`, databases `devops-test` (staging) / `devops` (production) |
 | Connection string from | User Secrets | `docker-compose.local.yml` + `.env` | Kubernetes Secret `rise-secrets` |
