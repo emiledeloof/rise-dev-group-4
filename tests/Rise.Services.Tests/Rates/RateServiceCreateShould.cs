@@ -101,29 +101,50 @@ public class RateServiceCreateShould
     }
 
     /// <summary>
-    /// a refundable rate is saved with its refund values
+    /// a refundable rate follows the policy picked in the form
     /// </summary>
     [Fact]
-    public async Task CreateARefundableRateWithItsValues()
+    public async Task CreateARefundableRateWithThePickedPolicy()
     {
-        await using var dbContext = await CreateDbWithARoomAsync(nameof(CreateARefundableRateWithItsValues));
+        await using var dbContext = await CreateDbWithARoomAsync(nameof(CreateARefundableRateWithThePickedPolicy));
+        var policy = new RefundPolicy("Strict", 45, 10, 30);
+        dbContext.RefundPolicies.Add(policy);
+        await dbContext.SaveChangesAsync();
 
-        await new RateService(dbContext).CreateAsync(new RateRequest.Create
+        var result = await new RateService(dbContext).CreateAsync(new RateRequest.Create
         {
             Name = "Flexible",
             PricePerNight = 99m,
             RoomName = "Single Room",
             IsRefundable = true,
-            FullRefundDays = 45,
-            PartialRefundDays = 10,
-            PartialRefundPercent = 30,
+            RefundPolicyId = policy.Id,
         });
 
-        var saved = await dbContext.Rates.SingleAsync();
+        result.IsSuccess.ShouldBeTrue();
+        var saved = await dbContext.Rates.Include(r => r.RefundPolicy).SingleAsync();
         saved.CancellationPolicy.ShouldBe(CancellationPolicy.Refundable);
-        saved.FullRefundDays.ShouldBe(45);
-        saved.PartialRefundDays.ShouldBe(10);
-        saved.PartialRefundPercent.ShouldBe(30);
+        saved.RefundPolicy.ShouldBe(policy);
+    }
+
+    [Fact]
+    public async Task NotCreateARefundableRateWithADeletedPolicy()
+    {
+        await using var dbContext = await CreateDbWithARoomAsync(nameof(NotCreateARefundableRateWithADeletedPolicy));
+        var policy = new RefundPolicy("Old", 30, 7, 50) { IsDeleted = true };
+        dbContext.RefundPolicies.Add(policy);
+        await dbContext.SaveChangesAsync();
+
+        var result = await new RateService(dbContext).CreateAsync(new RateRequest.Create
+        {
+            Name = "Flexible",
+            PricePerNight = 99m,
+            RoomName = "Single Room",
+            IsRefundable = true,
+            RefundPolicyId = policy.Id,
+        });
+
+        result.Status.ShouldBe(ResultStatus.NotFound);
+        (await dbContext.Rates.AnyAsync()).ShouldBeFalse();
     }
 
     [Fact]

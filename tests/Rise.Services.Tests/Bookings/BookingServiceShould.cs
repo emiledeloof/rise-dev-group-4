@@ -43,11 +43,13 @@ public class BookingServiceShould
 
         var doubleRoom = new Room("102", new RoomType("Double Room"));
         var doubleRate = doubleRoom.RoomType.AddRate("Non-refundable", 109m);
-        doubleRoom.RoomType.AddRate("Fully refundable", 139m);
+        // * a new rate is non refundable, the refundable ones share the client rules
+        var flexiblePolicy = new RefundPolicy("Flexible", 30, 7, 50);
+        doubleRoom.RoomType.AddRate("Fully refundable", 139m).MakeRefundable(flexiblePolicy);
 
         var singleRoom = new Room("101", new RoomType("Single Room", maxGuests: 1));
-        singleRoom.RoomType.AddRate("Standard", 79m);
-        singleRoom.RoomType.AddRate("Flexible", 99m);
+        singleRoom.RoomType.AddRate("Standard", 79m).MakeRefundable(flexiblePolicy);
+        singleRoom.RoomType.AddRate("Flexible", 99m).MakeRefundable(flexiblePolicy);
 
         var guest = new Guest("Jan Janssens", ExistingEmail, "+32 470 12 34 56",
             new GuestAddress("Koningstraat 12", null, "Belgium"));
@@ -778,7 +780,7 @@ public class BookingServiceShould
         // arrange — seeded booking (Double Room, Oct 10-12) has no payments → Temporary.
         // Add a second booking (Single Room, Oct 10-12) that is paid → Occupied.
         await using var dbContext = await CreateSeededDbContextAsync(nameof(GetMatrixReturnsCorrectCellStatusForPaidAndPendingBookings));
-        var single = await dbContext.Rooms.Include(x => x.RoomType).ThenInclude(x => x.Rates).SingleAsync(x => x.RoomType.Name == "Single Room");
+        var single = await dbContext.Rooms.Include(x => x.RoomType).ThenInclude(x => x.Rates).ThenInclude(x => x.RefundPolicy).SingleAsync(x => x.RoomType.Name == "Single Room");
         var guest = await dbContext.Guests.FirstAsync();
         var paidBooking = new Booking("20261001-SVM-000002", guest, new DateOnly(2026, 10, 10), new DateOnly(2026, 10, 12), 2);
         paidBooking.AddRoom(single, single.RoomType.Rates.First());
@@ -875,7 +877,7 @@ public class BookingServiceShould
     /// </summary>
     private static async Task<int> AddFutureBookingAsync(ApplicationDbContext dbContext, int daysUntilCheckIn, decimal paid = 158m, Action<Rate>? rateAtBookingTime = null)
     {
-        var single = await dbContext.Rooms.Include(x => x.RoomType).ThenInclude(x => x.Rates).SingleAsync(x => x.RoomType.Name == "Single Room");
+        var single = await dbContext.Rooms.Include(x => x.RoomType).ThenInclude(x => x.Rates).ThenInclude(x => x.RefundPolicy).SingleAsync(x => x.RoomType.Name == "Single Room");
         var guest = await dbContext.Guests.FirstAsync();
         var checkIn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(daysUntilCheckIn);
         var booking = new Booking("20261001-SVM-000003", guest, checkIn, checkIn.AddDays(2), 1);
@@ -1241,7 +1243,7 @@ public class BookingServiceShould
         // arrange, far enough ahead for a full refund on a refundable rate
         await using var dbContext = await CreateSeededDbContextAsync(nameof(ShowNoRefundForANonRefundableRate));
         var bookingId = await AddFutureBookingAsync(dbContext, 60,
-            rateAtBookingTime: rate => rate.CancellationPolicy = CancellationPolicy.NonRefundable);
+            rateAtBookingTime: rate => rate.MakeNonRefundable());
 
         // act
         var result = await CreateService(dbContext).GetDetailAsync(bookingId);
@@ -1264,12 +1266,11 @@ public class BookingServiceShould
         // arrange, 10 days ahead gives 50 pct on the agreed policy
         await using var dbContext = await CreateSeededDbContextAsync(nameof(KeepTheAgreedRateAndPolicyWhenTheRateChangesLater));
         var bookingId = await AddFutureBookingAsync(dbContext, 10);
-        var rate = (await dbContext.Rooms.Include(x => x.RoomType).ThenInclude(x => x.Rates).SingleAsync(x => x.RoomType.Name == "Single Room")).RoomType.Rates.Single(x => x.Name == "Standard");
+        var rate = (await dbContext.Rooms.Include(x => x.RoomType).ThenInclude(x => x.Rates).ThenInclude(x => x.RefundPolicy).SingleAsync(x => x.RoomType.Name == "Single Room")).RoomType.Rates.Single(x => x.Name == "Standard");
         rate.Name = "Saver";
-        rate.CancellationPolicy = CancellationPolicy.NonRefundable;
-        rate.FullRefundDays = 60;
-        rate.PartialRefundDays = 14;
-        rate.PartialRefundPercent = 25;
+        // the shared policy changes and the rate drops it
+        rate.RefundPolicy!.Update("Strict", 60, 14, 25);
+        rate.MakeNonRefundable();
         await dbContext.SaveChangesAsync();
 
         // act
