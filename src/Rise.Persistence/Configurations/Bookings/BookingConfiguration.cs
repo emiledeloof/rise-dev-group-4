@@ -25,6 +25,12 @@ internal class BookingConfiguration : EntityConfiguration<Booking>
         builder.Property(x => x.CheckOut).IsRequired();
         // two letter code, eg nl
         builder.Property(x => x.Language).IsRequired().HasMaxLength(2);
+        builder.Property(x => x.Source).HasMaxLength(Booking.SourceMaxLength);
+        // stored as text so the rows stay readable, existing bookings default to Stripe
+        builder.Property(x => x.PaymentOption)
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .IsRequired();
 
         // * composite index on the stay dates, used by the availability search in RoomService
         // not unique, several bookings can start or end the same day
