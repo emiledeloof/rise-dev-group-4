@@ -1,5 +1,7 @@
 using Ardalis.Result;
+using Rise.Client.Tests.ExtraServices;
 using Rise.Shared.Billing;
+using Rise.Shared.ExtraServices;
 using Rise.Shared.Identity;
 using Shouldly;
 using Xunit.Abstractions;
@@ -17,7 +19,8 @@ public class BillShould : BunitContext
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IBillingService>(_billingService);
-        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        Services.AddSingleton<IExtraServiceService>(new FakeExtraServiceService());
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 
     private IRenderedComponent<Bill> RenderPage()
@@ -116,6 +119,75 @@ public class BillShould : BunitContext
     }
 
     [Fact]
+    public void ShowAPartlyCancelledBookingWithItsControls()
+    {
+        _billingService.BillAnswer = Result.Success(TestBills.PartlyCancelled());
+
+        var cut = RenderPage();
+
+        cut.Find(".bill-cancelled-banner.is-partial").TextContent.ShouldContain("1 of 2 rooms cancelled");
+        cut.Find(".bill-cancelled-banner").TextContent.ShouldNotContain("nothing due");
+        cut.FindAll(".bill-add-line").Count.ShouldBe(1);
+        cut.FindAll(".bill-edit-line").Count.ShouldBe(1);
+        cut.FindAll(".bill-delete-line").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void MarkTheCancelledRoomAndShowItsFee()
+    {
+        _billingService.BillAnswer = Result.Success(TestBills.PartlyCancelled());
+
+        var cut = RenderPage();
+
+        var cancelled = cut.Find(".bill-room.is-cancelled");
+        cancelled.TextContent.ShouldContain("Room 102");
+        cancelled.TextContent.ShouldContain("Cancelled");
+        cancelled.QuerySelector(".bill-room-cancellation")!.TextContent.ShouldContain("Guest is ill");
+        cancelled.QuerySelector(".bill-line-amount")!.TextContent.ShouldBe("€150.00");
+        cut.FindAll(".bill-room").Count.ShouldBe(2);
+        cut.Find(".bill-fee-amount").TextContent.ShouldBe("€50.00");
+    }
+
+    [Fact]
+    public void ShowTheFeesAndRefundsInTheSummary()
+    {
+        _billingService.BillAnswer = Result.Success(TestBills.PartlyCancelled());
+
+        var cut = RenderPage();
+
+        cut.Find(".bill-accommodation-total").TextContent.ShouldBe("€330.00");
+        cut.Find(".bill-fees-total").TextContent.ShouldBe("€50.00");
+        cut.Find(".bill-total-amount").TextContent.ShouldBe("€396.00");
+        cut.Find(".bill-refunded-amount").TextContent.ShouldBe("+ €100.00");
+        cut.Find(".bill-balance.is-settled .bill-balance-label").TextContent.ShouldBe("Settled");
+    }
+
+    [Fact]
+    public void ShowARefundRowPerCancelledRoom()
+    {
+        _billingService.BillAnswer = Result.Success(TestBills.PartlyCancelled());
+
+        var cut = RenderPage();
+
+        var refund = cut.FindAll(".bill-refund").ShouldHaveSingleItem();
+        refund.TextContent.ShouldContain("Room 102");
+        refund.QuerySelector(".bill-refund-amount")!.TextContent.ShouldBe("+ €100.00");
+    }
+
+    [Fact]
+    public void HideTheFeeAndRefundRowsWithoutACancellation()
+    {
+        var cut = RenderPage();
+
+        cut.FindAll(".bill-cancelled-banner").ShouldBeEmpty();
+        cut.FindAll(".bill-room.is-cancelled").ShouldBeEmpty();
+        cut.FindAll(".bill-fee").ShouldBeEmpty();
+        cut.FindAll(".bill-fees-row").ShouldBeEmpty();
+        cut.FindAll(".bill-refund").ShouldBeEmpty();
+        cut.FindAll(".bill-refunded-row").ShouldBeEmpty();
+    }
+
+    [Fact]
     public void ShowAMessageForAnUnknownBooking()
     {
         _billingService.BillAnswer = Result.NotFound();
@@ -204,5 +276,130 @@ public class BillShould : BunitContext
 
         cut.Find(".bill-line-error").TextContent.ShouldContain("is cancelled");
         cut.FindAll(".bill-line-dialog").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void RecordACashPaymentAndShowTheNewBalance()
+    {
+        _billingService.ChangeAnswer = Result.Success(TestBills.WithCashPayment());
+        var cut = RenderPage();
+
+        cut.Find(".bill-record-payment").Click();
+        cut.Find("#bill-payment-amount").Change("16");
+        cut.Find("#bill-payment-reference").Change("Receipt 0042");
+        cut.Find(".bill-payment-dialog form").Submit();
+
+        var request = _billingService.RecordPaymentRequests.ShouldHaveSingleItem();
+        request.BookingId.ShouldBe(7);
+        request.Amount.ShouldBe(16m);
+        request.Method.ShouldBe(PaymentMethods.Cash);
+        request.Reference.ShouldBe("Receipt 0042");
+        cut.FindAll(".bill-payment-dialog").ShouldBeEmpty();
+        cut.Find(".bill-balance-amount").TextContent.ShouldBe("€130.00");
+        cut.FindAll(".bill-payment-method")[2].TextContent.ShouldContain("Cash");
+        cut.Find(".bill-payment-reference").TextContent.ShouldBe("Receipt 0042");
+    }
+
+    [Fact]
+    public void PrefillTheOutstandingBalanceWhenRecordingAPayment()
+    {
+        var cut = RenderPage();
+
+        cut.Find(".bill-record-payment").Click();
+
+        cut.Find("#bill-payment-amount").GetAttribute("value").ShouldBe("146");
+        cut.Find(".bill-balance-after").TextContent.ShouldBe("€0.00");
+        cut.Find(".bill-method.is-selected").TextContent.ShouldContain("Cash");
+    }
+
+    [Fact]
+    public void RecordTheChosenPaymentMethod()
+    {
+        var cut = RenderPage();
+
+        cut.Find(".bill-record-payment").Click();
+        cut.FindAll(".bill-method input")[1].Change(PaymentMethods.CardTerminal);
+        cut.Find(".bill-payment-dialog form").Submit();
+
+        _billingService.RecordPaymentRequests.ShouldHaveSingleItem().Method.ShouldBe(PaymentMethods.CardTerminal);
+    }
+
+    [Fact]
+    public void NotRecordAPaymentWithoutAmount()
+    {
+        var cut = RenderPage();
+
+        cut.Find(".bill-record-payment").Click();
+        cut.Find("#bill-payment-amount").Change("0");
+        cut.Find(".bill-payment-dialog form").Submit();
+
+        _billingService.RecordPaymentRequests.ShouldBeEmpty();
+        cut.Find(".bill-payment-dialog .help.is-danger").TextContent.ShouldBe("The amount must be more than €0.");
+    }
+
+    [Fact]
+    public void HideRecordPaymentWhenNothingIsOutstanding()
+    {
+        var bill = TestBills.Open();
+        bill.OutstandingBalance = 0m;
+        _billingService.BillAnswer = Result.Success(bill);
+
+        var cut = RenderPage();
+
+        cut.FindAll(".bill-record-payment").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void HideRecordPaymentForACancelledBooking()
+    {
+        _billingService.BillAnswer = Result.Success(TestBills.Cancelled());
+
+        var cut = RenderPage();
+
+        cut.FindAll(".bill-record-payment").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void AskBeforeDeletingAnOnSitePayment()
+    {
+        _billingService.BillAnswer = Result.Success(TestBills.WithCashPayment());
+        var cut = RenderPage();
+
+        cut.Find(".bill-delete-payment").Click();
+
+        _billingService.DeletePaymentRequests.ShouldBeEmpty();
+        cut.Find(".bill-payments .bill-delete-confirm").TextContent.ShouldContain("€16.00");
+
+        cut.Find(".bill-delete-payment-yes").Click();
+
+        var request = _billingService.DeletePaymentRequests.ShouldHaveSingleItem();
+        request.BookingId.ShouldBe(7);
+        request.PaymentId.ShouldBe(3);
+        cut.FindAll(".bill-delete-confirm").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void NotOfferToDeleteAStripePayment()
+    {
+        _billingService.BillAnswer = Result.Success(TestBills.WithCashPayment());
+
+        var cut = RenderPage();
+
+        // only the cash payment, not the 2 Stripe ones
+        cut.FindAll(".bill-delete-payment").Count.ShouldBe(1);
+        cut.FindAll(".bill-payment-method")[0].TextContent.ShouldContain("Online · Stripe");
+    }
+
+    [Fact]
+    public void ShowWhyTheServerRefusedAPayment()
+    {
+        _billingService.ChangeAnswer = Result.Invalid(new ValidationError("Amount", "The guest only owes 146.00 EUR."));
+        var cut = RenderPage();
+
+        cut.Find(".bill-record-payment").Click();
+        cut.Find(".bill-payment-dialog form").Submit();
+
+        cut.Find(".bill-payment-error").TextContent.ShouldContain("only owes");
+        cut.FindAll(".bill-payment-dialog").Count.ShouldBe(1);
     }
 }

@@ -10,7 +10,7 @@ public static partial class RoomResponse
     /// </summary>
     public class Available
     {
-        // list of free rooms, empty list by default so it's never null
+        // one entry per room type with free rooms, empty list by default so it's never null
         public IEnumerable<RoomDto.Available> Rooms { get; set; } = [];
 
         // total guest capacity of all active rooms in the estate
@@ -18,6 +18,20 @@ public static partial class RoomResponse
 
         // total number of active rooms in the estate
         public int TotalRooms { get; set; }
+
+        // alternative available stay periods when the requested dates have no suitable availability
+        public IEnumerable<AlternativeStayPeriodDto> AlternativePeriods { get; set; } = [];
+    }
+
+    /// <summary>
+    /// an alternative stay period suggested when selected dates have no suitable availability
+    /// </summary>
+    public class AlternativeStayPeriodDto
+    {
+        public required DateOnly CheckIn { get; set; }
+        public required DateOnly CheckOut { get; set; }
+        public required int Nights { get; set; }
+        public required decimal PriceFrom { get; set; }
     }
 
     /// <summary>

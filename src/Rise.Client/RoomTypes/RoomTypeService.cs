@@ -16,6 +16,13 @@ public class RoomTypeService(HttpClient httpClient) : IRoomTypeService
         return await ResultReader.ReadAsync<RoomTypeResponse.Index>(response, ctx);
     }
 
+    /// <summary>get on the url of one type, for its edit form</summary>
+    public async Task<Result<RoomTypeDto.Edit>> GetForEditAsync(int roomTypeId, CancellationToken ctx = default)
+    {
+        var response = await httpClient.GetAsync($"{Url}/{roomTypeId}", ctx);
+        return await ResultReader.ReadAsync<RoomTypeDto.Edit>(response, ctx);
+    }
+
     /// <summary>post with the new type in the body</summary>
     public async Task<Result<RoomTypeResponse.Create>> CreateAsync(RoomTypeRequest.Create request, CancellationToken ctx = default)
     {
@@ -27,6 +34,20 @@ public class RoomTypeService(HttpClient httpClient) : IRoomTypeService
     public async Task<Result> EditAsync(RoomTypeRequest.Edit request, CancellationToken ctx = default)
     {
         var response = await httpClient.PutAsJsonAsync(Url, request, ctx);
+        return await ResultReader.ReadAsync(response, ctx);
+    }
+
+    /// <summary>post on the activate url of the type</summary>
+    public async Task<Result> ActivateAsync(int roomTypeId, CancellationToken ctx = default)
+    {
+        var response = await httpClient.PostAsync($"{Url}/{roomTypeId}/activate", null, ctx);
+        return await ResultReader.ReadAsync(response, ctx);
+    }
+
+    /// <summary>post on the deactivate url of the type</summary>
+    public async Task<Result> DeactivateAsync(int roomTypeId, CancellationToken ctx = default)
+    {
+        var response = await httpClient.PostAsync($"{Url}/{roomTypeId}/deactivate", null, ctx);
         return await ResultReader.ReadAsync(response, ctx);
     }
 

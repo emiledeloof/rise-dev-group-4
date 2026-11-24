@@ -1,0 +1,388 @@
+.promotion-codes-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.promotion-codes-heading .title {
+    margin: 0;
+}
+
+.promotion-code-form {
+    max-width: 920px;
+    margin-top: 1rem;
+    padding: 1.25rem;
+}
+
+.promotion-code-form h2 {
+    margin-bottom: 1rem;
+    font-weight: 600;
+}
+
+.promotion-code-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.promotion-code-field {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.promotion-code-field label,
+.promotion-code-active {
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+}
+
+.promotion-code-field-full {
+    grid-column: 1 / -1;
+}
+
+.promotion-code-field ::deep input,
+.promotion-code-field ::deep select {
+    appearance: none;
+    width: 100%;
+    height: 2.5rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.promotion-code-field ::deep input:focus,
+.promotion-code-field ::deep select:focus {
+    border-color: var(--color-primary);
+    outline: none;
+    box-shadow: 0 0 0 0.125em var(--color-primary-tint);
+}
+
+.promotion-code-field ::deep input::placeholder {
+    color: var(--color-text-muted);
+    opacity: 0.7;
+}
+
+.promotion-code-field ::deep input.invalid,
+.promotion-code-field ::deep select.invalid {
+    border-color: var(--color-accent);
+    background-color: #fbf3f3;
+}
+
+.promotion-code-field ::deep input.invalid:focus,
+.promotion-code-field ::deep select.invalid:focus {
+    box-shadow: 0 0 0 0.125em rgba(122, 46, 46, 0.25);
+}
+
+.promotion-code-field ::deep .validation-message,
+.promotion-code-field ::deep .help.is-danger {
+    color: var(--color-accent) !important;
+    font-size: 0.85rem;
+    font-weight: 500;
+    margin-top: 0.25rem;
+}
+
+.promotion-code-field ::deep select {
+    padding-right: 2.25rem;
+    background-image: linear-gradient(45deg, transparent 50%, var(--color-text-muted) 50%),
+        linear-gradient(135deg, var(--color-text-muted) 50%, transparent 50%);
+    background-position: calc(100% - 1rem) 1.05rem, calc(100% - 0.7rem) 1.05rem;
+    background-repeat: no-repeat;
+    background-size: 0.3rem 0.3rem, 0.3rem 0.3rem;
+}
+
+.promotion-code-date-picker {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+}
+
+.promotion-code-date-picker ::deep .drp {
+    width: 100%;
+    max-width: 100%;
+}
+
+.promotion-code-date-picker ::deep .drp-field {
+    min-height: 2.5rem;
+    padding: 0.35rem 0.75rem;
+}
+
+.promotion-code-date-picker ::deep .drp-label {
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+.promotion-code-date-picker ::deep .drp-panel {
+    width: max-content;
+    max-width: min(22rem, calc(100vw - 2rem));
+}
+
+.promotion-code-active {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    margin-top: 1.25rem;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-bg-alt);
+    color: var(--color-text);
+    font-size: 0.875rem;
+    cursor: pointer;
+}
+
+.promotion-code-active ::deep input {
+    width: 1.15rem;
+    height: 1.15rem;
+    margin: 0;
+    cursor: pointer;
+    accent-color: var(--color-primary);
+}
+
+.promotion-code-notice {
+    margin-top: 1rem;
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-card);
+    background: #d9edf7;
+    color: #23465a;
+    font-size: 0.85rem;
+}
+
+.promotion-code-actions {
+    display: flex;
+    gap: 0.75rem;
+    margin-top: 1rem;
+}
+
+.promotion-code-save {
+    flex: 1;
+}
+
+@media (max-width: 640px) {
+    .promotion-code-fields {
+        grid-template-columns: 1fr;
+    }
+
+    .promotion-code-field-full {
+        grid-column: auto;
+    }
+
+    .promotion-code-actions {
+        flex-direction: column;
+    }
+}
+
+/* ---------- list, mobile first: one card per promotion code ---------- */
+.promotion-codes-list {
+    overflow: hidden;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+}
+
+.promotion-codes-empty {
+    padding: var(--space-md);
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+}
+
+/* ! relative so the hidden sr-only texts and the switches stay inside the scroll box, without it the whole page scrolled sideways on phones */
+.promotion-codes-table-scroll {
+    position: relative;
+    overflow-x: auto;
+}
+
+.promotion-codes-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.promotion-codes-table thead {
+    display: none;
+}
+
+.promotion-codes-table tr {
+    display: grid;
+    gap: var(--space-xs);
+    padding: var(--space-md);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.promotion-codes-table tbody tr:last-child {
+    border-bottom: 0;
+}
+
+.promotion-codes-table td {
+    display: block;
+    color: var(--color-text);
+    font-size: 0.875rem;
+}
+
+.promotion-codes-table td[data-label]::before {
+    content: attr(data-label) ": ";
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.promotion-code-badge {
+    display: inline-block;
+    padding: 0.2rem 0.5rem;
+    background: var(--color-bg-alt);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    font-family: monospace, monospace;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    color: var(--color-primary-dark);
+}
+
+.promotion-code-row.is-inactive {
+    background-color: var(--color-surface-inactive);
+    opacity: 0.75;
+}
+
+.promotion-code-status-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-sm);
+}
+
+.promotion-code-switch {
+    position: relative;
+    display: inline-flex;
+    width: 2.2rem;
+    height: 1.25rem;
+    cursor: pointer;
+    vertical-align: middle;
+}
+
+.promotion-code-switch input {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    cursor: inherit;
+    opacity: 0;
+}
+
+.promotion-code-switch span {
+    width: 100%;
+    border-radius: 999px;
+    background: var(--color-control-off);
+    transition: background-color 180ms ease;
+}
+
+.promotion-code-switch span::after {
+    position: absolute;
+    top: 0.15rem;
+    left: 0.15rem;
+    width: 0.95rem;
+    height: 0.95rem;
+    border-radius: 50%;
+    background: white;
+    content: "";
+    transition: transform 180ms ease;
+}
+
+.promotion-code-switch input:checked + span {
+    background: var(--color-primary-dark);
+}
+
+.promotion-code-switch input:checked + span::after {
+    transform: translateX(0.95rem);
+}
+
+.promotion-code-switch input:focus-visible + span {
+    outline: 2px solid var(--color-primary-dark);
+    outline-offset: 2px;
+}
+
+.promotion-code-switch input:disabled + span {
+    cursor: wait;
+    opacity: 0.65;
+}
+
+.promotion-code-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: var(--space-xs);
+}
+
+.promotion-code-edit-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    border-radius: var(--radius);
+    color: var(--color-primary-dark);
+}
+
+.promotion-code-edit-btn:hover {
+    color: var(--color-primary);
+}
+
+@media (min-width: 768px) {
+    .promotion-codes-table thead {
+        display: table-header-group;
+    }
+
+    .promotion-codes-table tr {
+        display: table-row;
+        padding: 0;
+    }
+
+    .promotion-codes-table th {
+        padding: 0.75rem 1rem;
+        background: var(--color-bg);
+        color: var(--color-text-muted);
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        border-bottom: 1px solid var(--color-border);
+    }
+
+    .promotion-codes-table td {
+        display: table-cell;
+        padding: 0.85rem 1rem;
+        border-bottom: 1px solid var(--color-border);
+        vertical-align: middle;
+    }
+
+    .promotion-codes-table td[data-label]::before {
+        content: none;
+    }
+
+    .promotion-codes-table td.promotion-code-actions {
+        text-align: right;
+    }
+
+    .promotion-codes-table tbody tr:last-child td {
+        border-bottom: 0;
+    }
+}
+
+
+/* * on touch screens the invisible checkbox spreads around the switch, easier to hit with a finger */
+@media (pointer: coarse) {
+    .promotion-code-switch input {
+        inset: -0.75rem -0.5rem;
+        width: auto;
+        height: auto;
+    }
+}

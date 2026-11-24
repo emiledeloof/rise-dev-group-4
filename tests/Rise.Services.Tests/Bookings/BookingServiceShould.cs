@@ -1,9 +1,11 @@
+using Rise.Services.Tests.Fakers;
 using Ardalis.Result;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using NSubstitute;
 using Rise.Domain.Bookings;
 using Rise.Domain.Guests;
+using Rise.Domain.Promotions;
 using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
 using Rise.Persistence;
@@ -11,6 +13,7 @@ using Rise.Services.Bookings;
 using Rise.Services.Payments;
 using Rise.Shared.Bookings;
 using Rise.Shared.Guests;
+using Rise.Shared.PromotionCodes;
 
 namespace Rise.Services.Tests.Bookings;
 
@@ -35,13 +38,13 @@ public class BookingServiceShould
         var dbContext = new ApplicationDbContext(options);
         dbContext.GeneralSettings.Add(new GeneralSettings(false, 0m));
 
-        var doubleRoom = new Room("102", "Double Room", 2, new RoomType("Standard"));
-        var doubleRate = doubleRoom.AddRate("Non-refundable", 109m);
-        doubleRoom.AddRate("Fully refundable", 139m);
+        var doubleRoom = new Room("102", new RoomType("Double Room"));
+        var doubleRate = doubleRoom.RoomType.AddRate("Non-refundable", 109m);
+        doubleRoom.RoomType.AddRate("Fully refundable", 139m);
 
-        var singleRoom = new Room("101", "Single Room", 1, new RoomType("Standard"));
-        singleRoom.AddRate("Standard", 79m);
-        singleRoom.AddRate("Flexible", 99m);
+        var singleRoom = new Room("101", new RoomType("Single Room", maxGuests: 1));
+        singleRoom.RoomType.AddRate("Standard", 79m);
+        singleRoom.RoomType.AddRate("Flexible", 99m);
 
         var guest = new Guest("Jan Janssens", ExistingEmail, "+32 470 12 34 56",
             new GuestAddress("Koningstraat 12", null, "Belgium"));
@@ -58,13 +61,13 @@ public class BookingServiceShould
         return dbContext;
     }
 
-    private static BookingService CreateService(ApplicationDbContext dbContext) =>
-        new(dbContext, Substitute.For<IStripePaymentGateway>(), Substitute.For<IConfiguration>());
+    private static BookingService CreateService(ApplicationDbContext dbContext, string language = "en") =>
+        new(dbContext, Substitute.For<IStripePaymentGateway>(), Substitute.For<IConfiguration>(), new FakeLanguageProvider(language));
 
     private static async Task<(int RoomId, int RateId)> RoomAndRateAsync(ApplicationDbContext dbContext, string roomName, string rateName)
     {
-        var room = await dbContext.Rooms.Include(x => x.Rates).SingleAsync(x => x.Name == roomName);
-        return (room.Id, room.Rates.Single(x => x.Name == rateName).Id);
+        var room = await dbContext.Rooms.Include(x => x.RoomType).ThenInclude(x => x.Rates).SingleAsync(x => x.RoomType.Name == roomName);
+        return (room.Id, room.RoomType.Rates.Single(x => x.Name == rateName).Id);
     }
 
     private static BookingRequest.Create Request(int checkInDay, int checkOutDay, string email, params (int RoomId, int RateId)[] rooms) => new()
@@ -103,12 +106,74 @@ public class BookingServiceShould
 
         var booking = await dbContext.Bookings
             .Include(x => x.Guest)
-            .Include(x => x.Rooms).ThenInclude(x => x.Room)
+            .Include(x => x.Rooms).ThenInclude(x => x.Room).ThenInclude(x => x.RoomType)
             .SingleAsync(x => x.Id == result.Value.BookingId);
         booking.Guest.Name.ShouldBe("Marie Peeters");
         booking.Guest.Email.ShouldBe("marie@example.com");
-        booking.Rooms.Single().Room.Name.ShouldBe("Single Room");
+        booking.Rooms.Single().Room.RoomType.Name.ShouldBe("Single Room");
         (await dbContext.Guests.CountAsync()).ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task SaveLanguageOfGuest()
+    {
+        // arrange, the guest uses the site in Dutch
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(SaveLanguageOfGuest));
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+
+        // act
+        var result = await CreateService(dbContext, "nl").CreateAsync(Request(20, 23, "marie@example.com", single));
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Created);
+        var booking = await dbContext.Bookings.SingleAsync(x => x.Id == result.Value.BookingId);
+        booking.Language.ShouldBe("nl");
+    }
+
+    [Fact]
+    public async Task OpenCheckoutInLanguageOfGuest()
+    {
+        // arrange, the guest books in Dutch
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(OpenCheckoutInLanguageOfGuest));
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var stripe = Substitute.For<IStripePaymentGateway>();
+        stripe.CreateCheckoutSessionAsync(Arg.Any<StripeCheckoutSessionRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new StripeCheckoutSession("cs_new", "https://checkout.stripe.com/cs_new"));
+        var configuration = Substitute.For<IConfiguration>();
+        configuration["Stripe:SuccessUrl"].Returns("https://localhost/success");
+        configuration["Stripe:CancelUrl"].Returns("https://localhost/cancel");
+        var service = new BookingService(dbContext, stripe, configuration, new FakeLanguageProvider("nl"));
+        var created = await service.CreateAsync(Request(20, 23, "marie@example.com", single));
+
+        // act
+        var result = await service.CreateCheckoutSessionAsync(
+            new BookingRequest.CreateCheckoutSession { BookingId = created.Value.BookingId });
+
+        // assert
+        result.IsSuccess.ShouldBeTrue();
+        await stripe.Received(1).CreateCheckoutSessionAsync(
+            Arg.Is<StripeCheckoutSessionRequest>(x => x.Locale == "nl"),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ReturnLanguageInDetail()
+    {
+        // arrange, the seeded booking was made in German
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnLanguageInDetail));
+        var guest = await dbContext.Guests.SingleAsync();
+        var single = await dbContext.Rooms.Include(x => x.RoomType).ThenInclude(x => x.Rates).SingleAsync(x => x.RoomType.Name == "Single Room");
+        var booking = new Booking("20261001-SVM-000099", guest, new DateOnly(2026, 11, 10), new DateOnly(2026, 11, 12), 1, "de");
+        booking.AddRoom(single, single.RoomType.Rates.First());
+        dbContext.Bookings.Add(booking);
+        await dbContext.SaveChangesAsync();
+
+        // act
+        var result = await CreateService(dbContext).GetDetailAsync(booking.Id);
+
+        // assert
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Language.ShouldBe("de");
     }
 
     [Fact]
@@ -305,6 +370,23 @@ public class BookingServiceShould
         (await dbContext.Bookings.CountAsync()).ShouldBe(1);
     }
 
+    [Fact]
+    public async Task ReturnConflictWhenTheRoomTypeIsClosedForSale()
+    {
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnConflictWhenTheRoomTypeIsClosedForSale));
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        // the admin closes the type while the guest is still on the booking page
+        var room = await dbContext.Rooms.Include(x => x.RoomType).SingleAsync(x => x.Id == single.RoomId);
+        room.RoomType.Deactivate();
+        await dbContext.SaveChangesAsync();
+
+        var result = await CreateService(dbContext)
+            .CreateAsync(Request(20, 22, "marie@example.com", single));
+
+        result.Status.ShouldBe(ResultStatus.Conflict);
+        (await dbContext.Bookings.CountAsync()).ShouldBe(1);
+    }
+
     // ── GetIndexAsync ──────────────────────────────────────────────────────────
 
     [Fact]
@@ -428,7 +510,7 @@ public class BookingServiceShould
     private static async Task<ApplicationDbContext> CreateCancelledAndOpenBookingAsync(string databaseName)
     {
         var dbContext = await CreateSeededDbContextAsync(databaseName,
-            booking => booking.Cancel(DateTime.UtcNow, "Guest asked to cancel by phone", 0m));
+            booking => CancelAll(booking, "Guest asked to cancel by phone"));
         var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
         await CreateService(dbContext).CreateAsync(Request(20, 22, "marie@example.com", single));
         return dbContext;
@@ -439,7 +521,7 @@ public class BookingServiceShould
     {
         // arrange
         await using var dbContext = await CreateCancelledAndOpenBookingAsync(nameof(ReturnOnlyCancelledBookings));
-        var request = new BookingRequest.Index { Skip = 0, Take = 50, CancellationFilter = BookingCancellationFilters.OnlyCancelled };
+        var request = new BookingRequest.Index { Skip = 0, Take = 50, Status = BookingStatusFilters.Cancelled };
 
         // act
         var result = await CreateService(dbContext).GetIndexAsync(request);
@@ -453,7 +535,7 @@ public class BookingServiceShould
     {
         // arrange
         await using var dbContext = await CreateCancelledAndOpenBookingAsync(nameof(ExcludeCancelledBookingsWhenFilteringNotCancelled));
-        var request = new BookingRequest.Index { Skip = 0, Take = 50, CancellationFilter = BookingCancellationFilters.NotCancelled };
+        var request = new BookingRequest.Index { Skip = 0, Take = 50, Status = BookingStatusFilters.NotCancelled };
 
         // act
         var result = await CreateService(dbContext).GetIndexAsync(request);
@@ -465,12 +547,12 @@ public class BookingServiceShould
     [Theory]
     [InlineData(null)]
     [InlineData("")]
-    [InlineData(BookingCancellationFilters.All)]
+    [InlineData(BookingStatusFilters.All)]
     public async Task IncludeCancelledBookingsWithoutFilter(string? filter)
     {
         // arrange
         await using var dbContext = await CreateCancelledAndOpenBookingAsync($"{nameof(IncludeCancelledBookingsWithoutFilter)}-{filter ?? "null"}");
-        var request = new BookingRequest.Index { Skip = 0, Take = 50, CancellationFilter = filter };
+        var request = new BookingRequest.Index { Skip = 0, Take = 50, Status = filter };
 
         // act
         var result = await CreateService(dbContext).GetIndexAsync(request);
@@ -481,13 +563,13 @@ public class BookingServiceShould
     }
 
     [Theory]
-    [InlineData(BookingCancellationFilters.OnlyCancelled)]
-    [InlineData(BookingCancellationFilters.NotCancelled)]
+    [InlineData(BookingStatusFilters.Cancelled)]
+    [InlineData(BookingStatusFilters.NotCancelled)]
     public async Task CountOnlyFilteredBookings(string filter)
     {
         // arrange
         await using var dbContext = await CreateCancelledAndOpenBookingAsync($"{nameof(CountOnlyFilteredBookings)}-{filter}");
-        var request = new BookingRequest.Index { Skip = 0, Take = 50, CancellationFilter = filter };
+        var request = new BookingRequest.Index { Skip = 0, Take = 50, Status = filter };
 
         // act
         var result = await CreateService(dbContext).GetIndexAsync(request);
@@ -504,10 +586,10 @@ public class BookingServiceShould
             nameof(IgnoreDeletedBookingsWhenFilteringOnlyCancelled),
             booking =>
             {
-                booking.Cancel(DateTime.UtcNow, "Guest asked to cancel by phone", 0m);
+                CancelAll(booking, "Guest asked to cancel by phone");
                 booking.IsDeleted = true;
             });
-        var request = new BookingRequest.Index { Skip = 0, Take = 50, CancellationFilter = BookingCancellationFilters.OnlyCancelled };
+        var request = new BookingRequest.Index { Skip = 0, Take = 50, Status = BookingStatusFilters.Cancelled };
 
         // act
         var result = await CreateService(dbContext).GetIndexAsync(request);
@@ -683,10 +765,10 @@ public class BookingServiceShould
         // arrange — seeded booking (Double Room, Oct 10-12) has no payments → Temporary.
         // Add a second booking (Single Room, Oct 10-12) that is paid → Occupied.
         await using var dbContext = await CreateSeededDbContextAsync(nameof(GetMatrixReturnsCorrectCellStatusForPaidAndPendingBookings));
-        var single = await dbContext.Rooms.Include(x => x.Rates).SingleAsync(x => x.Name == "Single Room");
+        var single = await dbContext.Rooms.Include(x => x.RoomType).ThenInclude(x => x.Rates).SingleAsync(x => x.RoomType.Name == "Single Room");
         var guest = await dbContext.Guests.FirstAsync();
         var paidBooking = new Booking("20261001-SVM-000002", guest, new DateOnly(2026, 10, 10), new DateOnly(2026, 10, 12), 2);
-        paidBooking.AddRoom(single, single.Rates.First());
+        paidBooking.AddRoom(single, single.RoomType.Rates.First());
         var payment = paidBooking.AddPayment(158m);
         payment.MarkAsPaid(DateTime.UtcNow);
         dbContext.Bookings.Add(paidBooking);
@@ -752,23 +834,39 @@ public class BookingServiceShould
     private static void Pay(Booking booking, decimal amount = 218m)
         => booking.AddPayment(amount).MarkAsPaid(new DateTime(2026, 10, 1, 10, 0, 0, DateTimeKind.Utc));
 
-    private static BookingRequest.Cancel CancelRequest(int bookingId, decimal refund = 0m) => new()
+    // for a booking that doesn't exist, so without rooms
+    private static BookingRequest.Cancel CancelRequest(int bookingId) => new()
     {
         BookingId = bookingId,
         Reason = "Guest asked to cancel by phone",
-        RefundAmount = refund,
     };
+
+    // cancels the only room of the booking, the other cancellation tests are in BookingServiceCancelRoomsShould
+    private static async Task<BookingRequest.Cancel> CancelRequestAsync(ApplicationDbContext dbContext, int bookingId, decimal refund = 0m)
+    {
+        var booking = await dbContext.Bookings.Include(x => x.Rooms).SingleAsync(x => x.Id == bookingId);
+        var request = CancelRequest(bookingId);
+        request.Rooms = [new BookingRequest.Cancel.RoomSelection { BookingRoomId = booking.Rooms.Single().Id, RefundAmount = refund }];
+        return request;
+    }
+
+    // cancels all rooms, the refund goes on the 1st one
+    private static void CancelAll(Booking booking, string reason, decimal refund = 0m)
+        => booking.CancelRooms(
+            booking.Rooms.Select((x, i) => new RoomCancellation(x, i == 0 ? refund : 0m)).ToList(),
+            DateTime.UtcNow,
+            reason);
 
     /// <summary>
     /// adds a paid booking of the single room (79 a night, refundable) for 2 nights, starting in the given nb of days
     /// </summary>
     private static async Task<int> AddFutureBookingAsync(ApplicationDbContext dbContext, int daysUntilCheckIn, decimal paid = 158m, Action<Rate>? rateAtBookingTime = null)
     {
-        var single = await dbContext.Rooms.Include(x => x.Rates).SingleAsync(x => x.Name == "Single Room");
+        var single = await dbContext.Rooms.Include(x => x.RoomType).ThenInclude(x => x.Rates).SingleAsync(x => x.RoomType.Name == "Single Room");
         var guest = await dbContext.Guests.FirstAsync();
         var checkIn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(daysUntilCheckIn);
         var booking = new Booking("20261001-SVM-000003", guest, checkIn, checkIn.AddDays(2), 1);
-        var rate = single.Rates.Single(x => x.Name == "Standard");
+        var rate = single.RoomType.Rates.Single(x => x.Name == "Standard");
         rateAtBookingTime?.Invoke(rate);
         booking.AddRoom(single, rate);
         Pay(booking, paid);
@@ -785,16 +883,18 @@ public class BookingServiceShould
         var bookingId = (await dbContext.Bookings.SingleAsync()).Id;
 
         // act
-        var result = await CreateService(dbContext).CancelAsync(CancelRequest(bookingId, 100m));
+        var result = await CreateService(dbContext).CancelAsync(await CancelRequestAsync(dbContext, bookingId, 100m));
 
         // assert
         result.Status.ShouldBe(ResultStatus.Ok);
         result.Value.BookingNumber.ShouldBe("20261001-SVM-000001");
         result.Value.RefundAmount.ShouldBe(100m);
-        var booking = await dbContext.Bookings.SingleAsync();
+        result.Value.CancelledRoomCount.ShouldBe(1);
+        result.Value.RemainingRoomCount.ShouldBe(0);
+        var booking = await dbContext.Bookings.Include(x => x.Rooms).SingleAsync();
         booking.IsCancelled.ShouldBeTrue();
-        booking.CancellationReason.ShouldBe("Guest asked to cancel by phone");
-        booking.RefundAmount.ShouldBe(100m);
+        booking.Rooms.Single().CancellationReason.ShouldBe("Guest asked to cancel by phone");
+        booking.Rooms.Single().RefundAmount.ShouldBe(100m);
     }
 
     [Fact]
@@ -806,7 +906,7 @@ public class BookingServiceShould
         var stripe = Substitute.For<IStripePaymentGateway>();
 
         // act
-        await new BookingService(dbContext, stripe, Substitute.For<IConfiguration>()).CancelAsync(CancelRequest(bookingId, 218m));
+        await new BookingService(dbContext, stripe, Substitute.For<IConfiguration>(), new FakeLanguageProvider()).CancelAsync(await CancelRequestAsync(dbContext, bookingId, 218m));
 
         // assert, the refund is only recorded, the admin pays it back by hand
         stripe.ReceivedCalls().ShouldBeEmpty();
@@ -819,7 +919,7 @@ public class BookingServiceShould
         await using var dbContext = await CreateSeededDbContextAsync(nameof(KeepACancelledBookingVisibleWithItsTerms), booking => Pay(booking));
         var bookingId = (await dbContext.Bookings.SingleAsync()).Id;
         var service = CreateService(dbContext);
-        await service.CancelAsync(CancelRequest(bookingId, 50m));
+        await service.CancelAsync(await CancelRequestAsync(dbContext, bookingId, 50m));
 
         // act
         var detail = await service.GetDetailAsync(bookingId);
@@ -831,9 +931,12 @@ public class BookingServiceShould
         detail.Value.TotalAmount.ShouldBe(218m);
         detail.Value.Rooms.Single().PricePerNight.ShouldBe(109m);
         detail.Value.Payments.Single().Amount.ShouldBe(218m);
-        detail.Value.Cancellation.ShouldNotBeNull();
-        detail.Value.Cancellation.Reason.ShouldBe("Guest asked to cancel by phone");
-        detail.Value.Cancellation.RefundAmount.ShouldBe(50m);
+        var cancellation = detail.Value.Rooms.Single().Cancellation;
+        cancellation.ShouldNotBeNull();
+        cancellation.Reason.ShouldBe("Guest asked to cancel by phone");
+        cancellation.RefundAmount.ShouldBe(50m);
+        detail.Value.ActiveAmount.ShouldBe(0m);
+        detail.Value.RefundedAmount.ShouldBe(50m);
         index.Value.Bookings.Single().Status.ShouldBe("Cancelled");
     }
 
@@ -844,34 +947,34 @@ public class BookingServiceShould
         await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnConflictWhenAlreadyCancelled), booking =>
         {
             Pay(booking);
-            booking.Cancel(DateTime.UtcNow, "First reason", 10m);
+            CancelAll(booking, "First reason", 10m);
         });
         var bookingId = (await dbContext.Bookings.SingleAsync()).Id;
 
         // act
-        var result = await CreateService(dbContext).CancelAsync(CancelRequest(bookingId, 20m));
+        var result = await CreateService(dbContext).CancelAsync(await CancelRequestAsync(dbContext, bookingId, 20m));
 
         // assert, the 1st cancellation is kept
         result.Status.ShouldBe(ResultStatus.Conflict);
-        var booking = await dbContext.Bookings.SingleAsync();
-        booking.CancellationReason.ShouldBe("First reason");
-        booking.RefundAmount.ShouldBe(10m);
+        var booking = await dbContext.Bookings.Include(x => x.Rooms).SingleAsync();
+        booking.Rooms.Single().CancellationReason.ShouldBe("First reason");
+        booking.Rooms.Single().RefundAmount.ShouldBe(10m);
     }
 
     [Fact]
     public async Task RejectARefundAboveTheAmountPaid()
     {
-        // arrange, 218 paid
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(RejectARefundAboveTheAmountPaid), booking => Pay(booking));
+        // arrange, 100 of the 218 paid
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(RejectARefundAboveTheAmountPaid), booking => Pay(booking, 100m));
         var bookingId = (await dbContext.Bookings.SingleAsync()).Id;
 
         // act
-        var result = await CreateService(dbContext).CancelAsync(CancelRequest(bookingId, 218.01m));
+        var result = await CreateService(dbContext).CancelAsync(await CancelRequestAsync(dbContext, bookingId, 100.01m));
 
         // assert, nothing saved
         result.Status.ShouldBe(ResultStatus.Invalid);
-        result.ValidationErrors.Single().ErrorMessage.ShouldContain("218.00");
-        (await dbContext.Bookings.SingleAsync()).IsCancelled.ShouldBeFalse();
+        result.ValidationErrors.Single().ErrorMessage.ShouldContain("100.00");
+        (await dbContext.Bookings.Include(x => x.Rooms).SingleAsync()).IsCancelled.ShouldBeFalse();
     }
 
     [Fact]
@@ -882,11 +985,11 @@ public class BookingServiceShould
         var bookingId = (await dbContext.Bookings.SingleAsync()).Id;
 
         // act
-        var result = await CreateService(dbContext).CancelAsync(CancelRequest(bookingId, 1m));
+        var result = await CreateService(dbContext).CancelAsync(await CancelRequestAsync(dbContext, bookingId, 1m));
 
         // assert
         result.Status.ShouldBe(ResultStatus.Invalid);
-        (await dbContext.Bookings.SingleAsync()).IsCancelled.ShouldBeFalse();
+        (await dbContext.Bookings.Include(x => x.Rooms).SingleAsync()).IsCancelled.ShouldBeFalse();
     }
 
     [Fact]
@@ -897,11 +1000,11 @@ public class BookingServiceShould
         var bookingId = (await dbContext.Bookings.SingleAsync()).Id;
 
         // act
-        var result = await CreateService(dbContext).CancelAsync(CancelRequest(bookingId));
+        var result = await CreateService(dbContext).CancelAsync(await CancelRequestAsync(dbContext, bookingId));
 
         // assert
         result.Status.ShouldBe(ResultStatus.Ok);
-        (await dbContext.Bookings.SingleAsync()).IsCancelled.ShouldBeTrue();
+        (await dbContext.Bookings.Include(x => x.Rooms).SingleAsync()).IsCancelled.ShouldBeTrue();
     }
 
     [Fact]
@@ -926,7 +1029,7 @@ public class BookingServiceShould
         var bookingId = (await dbContext.Bookings.SingleAsync()).Id;
 
         // act
-        var result = await CreateService(dbContext).CancelAsync(CancelRequest(bookingId));
+        var result = await CreateService(dbContext).CancelAsync(await CancelRequestAsync(dbContext, bookingId));
 
         // assert
         result.Status.ShouldBe(ResultStatus.NotFound);
@@ -937,7 +1040,7 @@ public class BookingServiceShould
     {
         // arrange, the double room is booked from oct 10 to 12, then cancelled
         await using var dbContext = await CreateSeededDbContextAsync(nameof(FreeTheRoomsOfACancelledBooking),
-            booking => booking.Cancel(DateTime.UtcNow, "Guest is ill", 0m));
+            booking => CancelAll(booking, "Guest is ill"));
         var doubleRoom = await RoomAndRateAsync(dbContext, "Double Room", "Fully refundable");
 
         // act
@@ -954,7 +1057,7 @@ public class BookingServiceShould
         await using var dbContext = await CreateSeededDbContextAsync(nameof(HideCancelledBookingsFromTheMatrix), booking =>
         {
             Pay(booking);
-            booking.Cancel(DateTime.UtcNow, "Guest is ill", 0m);
+            CancelAll(booking, "Guest is ill");
         });
 
         // act
@@ -973,7 +1076,7 @@ public class BookingServiceShould
     {
         // arrange
         await using var dbContext = await CreateSeededDbContextAsync(nameof(RefuseACheckoutSessionForACancelledBooking),
-            booking => booking.Cancel(DateTime.UtcNow, "Guest is ill", 0m));
+            booking => CancelAll(booking, "Guest is ill"));
         var bookingId = (await dbContext.Bookings.SingleAsync()).Id;
 
         // act
@@ -1002,21 +1105,21 @@ public class BookingServiceShould
 
         // assert
         result.Value.PaidAmount.ShouldBe(158m);
-        result.Value.SuggestedRefundAmount.ShouldBe(expected);
+        result.Value.Rooms.Single().RefundAmount.ShouldBe(expected);
     }
 
     [Fact]
-    public async Task NeverSuggestMoreThanTheAmountPaid()
+    public async Task LimitWhatCanBeRefundedToTheAmountPaid()
     {
         // arrange, only 100 of the 158 paid
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(NeverSuggestMoreThanTheAmountPaid));
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(LimitWhatCanBeRefundedToTheAmountPaid));
         var bookingId = await AddFutureBookingAsync(dbContext, 60, paid: 100m);
 
         // act
         var result = await CreateService(dbContext).GetDetailAsync(bookingId);
 
         // assert
-        result.Value.SuggestedRefundAmount.ShouldBe(100m);
+        result.Value.RefundableAmount.ShouldBe(100m);
     }
 
     [Fact]
@@ -1116,8 +1219,7 @@ public class BookingServiceShould
         room.PartialRefundUntil.ShouldBe(detail.CheckIn.AddDays(-7));
         room.RefundPercent.ShouldBe(expectedPercent);
         room.RefundAmount.ShouldBe(expectedRefund);
-        detail.RefundReferenceDate.ShouldBe(DateOnly.FromDateTime(DateTime.UtcNow));
-        detail.Rooms.Sum(x => x.RefundAmount).ShouldBe(detail.SuggestedRefundAmount);
+        room.RefundReferenceDate.ShouldBe(DateOnly.FromDateTime(DateTime.UtcNow));
     }
 
     [Fact]
@@ -1138,7 +1240,6 @@ public class BookingServiceShould
         room.PartialRefundUntil.ShouldBeNull();
         room.RefundPercent.ShouldBe(0);
         room.RefundAmount.ShouldBe(0m);
-        result.Value.SuggestedRefundAmount.ShouldBe(0m);
     }
 
     /// <summary>
@@ -1150,7 +1251,7 @@ public class BookingServiceShould
         // arrange, 10 days ahead gives 50 pct on the agreed policy
         await using var dbContext = await CreateSeededDbContextAsync(nameof(KeepTheAgreedRateAndPolicyWhenTheRateChangesLater));
         var bookingId = await AddFutureBookingAsync(dbContext, 10);
-        var rate = (await dbContext.Rooms.Include(x => x.Rates).SingleAsync(x => x.Name == "Single Room")).Rates.Single(x => x.Name == "Standard");
+        var rate = (await dbContext.Rooms.Include(x => x.RoomType).ThenInclude(x => x.Rates).SingleAsync(x => x.RoomType.Name == "Single Room")).RoomType.Rates.Single(x => x.Name == "Standard");
         rate.Name = "Saver";
         rate.CancellationPolicy = CancellationPolicy.NonRefundable;
         rate.FullRefundDays = 60;
@@ -1181,9 +1282,12 @@ public class BookingServiceShould
         // arrange, check-in was 2 days ago so today would give nothing
         await using var dbContext = await CreateSeededDbContextAsync(nameof(UseTheCancellationDateForTheRefundOfACancelledBooking));
         var bookingId = await AddFutureBookingAsync(dbContext, -2);
-        var booking = await dbContext.Bookings.Include(x => x.Payments).SingleAsync(x => x.Id == bookingId);
+        var booking = await dbContext.Bookings.Include(x => x.Payments).Include(x => x.Rooms).SingleAsync(x => x.Id == bookingId);
         var cancelledOn = booking.CheckIn.AddDays(-10);
-        booking.Cancel(cancelledOn.ToDateTime(new TimeOnly(9, 0), DateTimeKind.Utc), "Guest asked to cancel by phone", 79m);
+        booking.CancelRooms(
+            [new RoomCancellation(booking.Rooms.Single(), 79m)],
+            cancelledOn.ToDateTime(new TimeOnly(9, 0), DateTimeKind.Utc),
+            "Guest asked to cancel by phone");
         await dbContext.SaveChangesAsync();
 
         // act
@@ -1191,9 +1295,178 @@ public class BookingServiceShould
 
         // assert
         result.Status.ShouldBe(ResultStatus.Ok);
-        result.Value.RefundReferenceDate.ShouldBe(cancelledOn);
         var room = result.Value.Rooms.ShouldHaveSingleItem();
+        room.RefundReferenceDate.ShouldBe(cancelledOn);
         room.RefundPercent.ShouldBe(50);
         room.RefundAmount.ShouldBe(79m);
+    }
+
+    [Fact]
+    public async Task BookingCreate_ReturnsConflict_WhenRoomIsClosed()
+    {
+        // arrange: close single room from Oct 15 to Oct 20
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(BookingCreate_ReturnsConflict_WhenRoomIsClosed));
+        var singleRoom = await dbContext.Rooms.SingleAsync(r => r.RoomType.Name == "Single Room");
+        singleRoom.AddClosure(new DateOnly(2026, 10, 15), new DateOnly(2026, 10, 20), "Closed for maintenance");
+        await dbContext.SaveChangesAsync();
+
+        var (roomId, rateId) = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = Request(16, 18, "guest@example.com", (roomId, rateId));
+
+        // act
+        var result = await CreateService(dbContext).CreateAsync(request);
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Conflict);
+        result.Errors.ShouldContain(e => e.Contains("Single Room is not available for these dates"));
+    }
+
+    [Fact]
+    public async Task BookingCreate_Succeeds_WhenStayEndsOnSameDayClosureBegins()
+    {
+        // arrange: closure starts on Oct 18; guest checks in Oct 15 and checks out Oct 18
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(BookingCreate_Succeeds_WhenStayEndsOnSameDayClosureBegins));
+        var singleRoom = await dbContext.Rooms.SingleAsync(r => r.RoomType.Name == "Single Room");
+        singleRoom.AddClosure(new DateOnly(2026, 10, 18), new DateOnly(2026, 10, 20), "Closed for maintenance");
+        await dbContext.SaveChangesAsync();
+
+        var (roomId, rateId) = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = Request(15, 18, "guest@example.com", (roomId, rateId));
+
+        // act
+        var result = await CreateService(dbContext).CreateAsync(request);
+
+        // assert
+        result.IsSuccess.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task CreateBookingWithValidPromotionCodeAndDeductFromTotal()
+    {
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(CreateBookingWithValidPromotionCodeAndDeductFromTotal));
+        var today = PromotionCodeRequest.GetCurrentDate();
+        var promo = new PromotionCode(
+            "OCTOBER10",
+            PromotionDiscountType.Percentage,
+            10m,
+            today.AddDays(-5),
+            today.AddDays(30),
+            null,
+            PromotionAppliesTo.AllRates);
+        dbContext.PromotionCodes.Add(promo);
+        await dbContext.SaveChangesAsync();
+
+        var (roomId, rateId) = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        // 3 nights x 79 EUR = 237 EUR. 10% discount = 23.70 EUR. Total after discount = 213.30 EUR.
+        var request = Request(15, 18, "guest@example.com", (roomId, rateId));
+        request.PromotionCode = "OCTOBER10";
+
+        var result = await CreateService(dbContext).CreateAsync(request);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.TotalAmount.ShouldBe(213.30m);
+
+        var booking = await dbContext.Bookings.SingleAsync(b => b.Id == result.Value.BookingId);
+        booking.AppliedPromotionCode.ShouldBe("OCTOBER10");
+        booking.PromotionDiscount.ShouldBe(23.70m);
+        booking.AmountDue.ShouldBe(213.30m);
+    }
+
+    [Fact]
+    public async Task ReturnNotFoundWhenBookingWithNonExistentPromotionCode()
+    {
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnNotFoundWhenBookingWithNonExistentPromotionCode));
+        var (roomId, rateId) = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = Request(15, 18, "guest@example.com", (roomId, rateId));
+        request.PromotionCode = "DOESNOTEXIST";
+
+        var result = await CreateService(dbContext).CreateAsync(request);
+
+        result.Status.ShouldBe(ResultStatus.NotFound);
+    }
+
+    [Fact]
+    public async Task FindTheBookingOfTheGuestByAccessTokenAndEmail()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(FindTheBookingOfTheGuestByAccessTokenAndEmail));
+        var token = dbContext.Bookings.Single().AccessToken;
+
+        // act, token copied by hand in upper case, email typed in other case and with spaces like a guest might
+        var result = await CreateService(dbContext).GetGuestDetailAsync(new BookingRequest.GuestDetail
+        {
+            Token = token.ToUpperInvariant(),
+            Email = " Jan.Janssens@Example.com ",
+        });
+
+        // assert
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.BookingNumber.ShouldBe("20261001-SVM-000001");
+        result.Value.Adults.ShouldBe(2);
+        result.Value.Rooms.ShouldHaveSingleItem().RoomName.ShouldBe("Double Room");
+        result.Value.Rooms[0].Total.ShouldBe(218m);
+        result.Value.Status.ShouldBe(BookingStatus.Pending);
+    }
+
+    [Fact]
+    public async Task NotShowABookingForAnUnknownAccessToken()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(NotShowABookingForAnUnknownAccessToken));
+
+        // act
+        var result = await CreateService(dbContext).GetGuestDetailAsync(new BookingRequest.GuestDetail
+        {
+            Token = "0123456789abcdef0123456789abcdef",
+            Email = ExistingEmail,
+        });
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.NotFound);
+    }
+
+    [Fact]
+    public async Task ReturnInvalidWhenBookingWithInactivePromotionCode()
+    {
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnInvalidWhenBookingWithInactivePromotionCode));
+        var today = PromotionCodeRequest.GetCurrentDate();
+        var promo = new PromotionCode(
+            "INACTIVE",
+            PromotionDiscountType.Fixed,
+            20m,
+            today.AddDays(-5),
+            today.AddDays(30),
+            null,
+            PromotionAppliesTo.AllRates,
+            isActive: false);
+        dbContext.PromotionCodes.Add(promo);
+        await dbContext.SaveChangesAsync();
+
+        var (roomId, rateId) = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = Request(15, 18, "guest@example.com", (roomId, rateId));
+        request.PromotionCode = "INACTIVE";
+
+        var result = await CreateService(dbContext).CreateAsync(request);
+
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        result.ValidationErrors.ShouldContain(e => e.ErrorMessage.Contains("not active"));
+    }
+
+    [Fact]
+    public async Task NotShowTheBookingForAnotherEmail()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(NotShowTheBookingForAnotherEmail));
+        var token = dbContext.Bookings.Single().AccessToken;
+
+        // act
+        var result = await CreateService(dbContext).GetGuestDetailAsync(new BookingRequest.GuestDetail
+        {
+            Token = token,
+            Email = "someone.else@example.com",
+        });
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.NotFound);
     }
 }

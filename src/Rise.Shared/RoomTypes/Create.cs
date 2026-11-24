@@ -1,3 +1,5 @@
+using Rise.Shared.Common;
+
 namespace Rise.Shared.RoomTypes;
 
 /// <summary>
@@ -19,6 +21,32 @@ public static partial class RoomTypeRequest
         /// what the type offers, can stay empty
         /// </summary>
         public string? Description { get; set; }
+
+        /// <summary>how many guests can sleep in one room of this type</summary>
+        // most rooms of the estate sleep two
+        public int MaxGuests { get; set; } = 2;
+
+        /// <summary>floor area in square meters, empty when unknown</summary>
+        public int? SizeInSquareMeters { get; set; }
+
+        /// <summary>for example garden view, can stay empty</summary>
+        public string? View { get; set; }
+
+        /// <summary>occupancy, pet and cot rules shown to the guest, can stay empty</summary>
+        public string? Policies { get; set; }
+
+        /// <summary>image paths in display order, the first one is the photo of the room card</summary>
+        public List<string> PhotoUrls { get; set; } = [];
+
+        /// <summary>
+        /// ids of the active amenities the admin ticked, the inactive ones already assigned are kept by the server
+        /// </summary>
+        public List<int> AmenityIds { get; set; } = [];
+
+        /// <summary>
+        /// beds per language code, eg 2 single beds, an empty text means no translation
+        /// </summary>
+        public Dictionary<string, string?> BedConfigurations { get; set; } = [];
     }
 
     /// <summary>
@@ -41,6 +69,38 @@ public static partial class RoomTypeRequest
             RuleFor(x => x.Description)
                 .MaximumLength(1000)
                 .WithMessage("Description cannot exceed 1000 characters.");
+
+            RuleFor(x => x.MaxGuests)
+                .GreaterThanOrEqualTo(1)
+                .WithMessage("A room type must sleep at least 1 guest.");
+
+            RuleFor(x => x.SizeInSquareMeters)
+                .GreaterThan(0)
+                .When(x => x.SizeInSquareMeters is not null)
+                .WithMessage("The size must be more than 0 m².");
+
+            RuleFor(x => x.View)
+                .MaximumLength(100)
+                .WithMessage("View cannot exceed 100 characters.");
+
+            RuleFor(x => x.Policies)
+                .MaximumLength(4000)
+                .WithMessage("Policies cannot exceed 4000 characters.");
+
+            // same limit as the url column of the photo table
+            RuleForEach(x => x.PhotoUrls)
+                .MaximumLength(4000)
+                .WithMessage("A photo path cannot exceed 4000 characters.");
+
+            RuleFor(x => x.AmenityIds)
+                .Must(ids => ids.All(id => id > 0) && ids.Distinct().Count() == ids.Count)
+                .WithMessage("The amenities are not valid.");
+
+            RuleFor(x => x.BedConfigurations)
+                .Must(beds => beds.Keys.All(Languages.IsSupported))
+                .WithMessage("Only the languages of the site can be used.")
+                .Must(beds => beds.Values.All(bed => bed is null || bed.Trim().Length <= 100))
+                .WithMessage("A bed configuration cannot exceed 100 characters.");
         }
     }
 

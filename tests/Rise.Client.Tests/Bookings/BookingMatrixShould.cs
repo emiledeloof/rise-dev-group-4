@@ -15,7 +15,7 @@ public class BookingMatrixShould : BunitContext
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IBookingService>(_bookingService);
-        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 
     // ──────────────────────────────────────────────
@@ -40,6 +40,7 @@ public class BookingMatrixShould : BunitContext
                     RoomNumber = "101",
                     RoomName = roomName,
                     Bookings = [.. bookings ?? []],
+                    Closures = [],
                 },
             ],
         };
@@ -146,7 +147,7 @@ public class BookingMatrixShould : BunitContext
     }
 
     [Fact]
-    public void LegendDisplaysAllThreeStatuses()
+    public void LegendDisplaysAllStatuses()
     {
         _bookingService.MatrixAnswer = Result.Success(SingleRoomMatrix("Standard"));
 
@@ -155,6 +156,30 @@ public class BookingMatrixShould : BunitContext
         cut.Find(".legend-chip.available").TextContent.ShouldBe("Available");
         cut.Find(".legend-chip.occupied").TextContent.ShouldBe("Occupied");
         cut.Find(".legend-chip.temporary").TextContent.ShouldBe("Temporary");
+        cut.Find(".legend-chip.settled").TextContent.ShouldBe("Settled");
+    }
+
+    [Fact]
+    public void ShowSettledCellForASettledBooking()
+    {
+        _bookingService.MatrixAnswer = Result.Success(SingleRoomMatrix("Suite",
+            bookings:
+            [
+                new BookingDto.MatrixBooking
+                {
+                    Id = 1,
+                    BookingNumber = "20261001-SVM-000001",
+                    GuestName = "Anna Settled",
+                    CheckIn = WindowStart.AddDays(1),
+                    CheckOut = WindowStart.AddDays(4),
+                    Status = CellStatus.Settled,
+                },
+            ]));
+
+        var cut = Render<BookingMatrix>();
+
+        cut.Find(".matrix-cell-settled .cell-guest-name").TextContent.ShouldBe("Anna Settled");
+        cut.FindAll(".matrix-cell-occupied").ShouldBeEmpty();
     }
 
     // ──────────────────────────────────────────────
@@ -243,5 +268,27 @@ public class BookingMatrixShould : BunitContext
         var bookingCell = cut.Find(".matrix-cell-occupied");
         bookingCell.TagName.ShouldBe("A", StringCompareShould.IgnoreCase);
         bookingCell.GetAttribute("href").ShouldBe("admin/bookings/42");
+    }
+
+    [Fact]
+    public void JumpToThePickedDate()
+    {
+        var cut = Render<BookingMatrix>();
+
+        cut.Find(".matrix-jump-date").Change("2027-03-10");
+
+        // the picked day comes 2nd, the window starts the day before
+        cut.Find(".matrix-window-box").TextContent.ShouldBe($"{new DateOnly(2027, 3, 9):d MMM} – {new DateOnly(2027, 3, 24):d MMM yyyy}");
+    }
+
+    [Fact]
+    public void GoBackToTodayAfterAJump()
+    {
+        var cut = Render<BookingMatrix>();
+        cut.Find(".matrix-jump-date").Change("2027-03-10");
+
+        cut.Find(".matrix-today-btn").Click();
+
+        cut.Find(".matrix-window-box").TextContent.ShouldBe($"{WindowStart:d MMM} – {WindowStart.AddDays(15):d MMM yyyy}");
     }
 }

@@ -1,14 +1,17 @@
 @page "/admin/room-types"
 @layout AdminLayout
-@attribute [Authorize(Roles = AppRoles.Administrator)]
+@attribute [Authorize(Policy = AppPolicies.AdministratorsOnly)]
+@using Rise.Shared.Amenities
+@using Rise.Shared.Common
 @using Rise.Shared.Identity
 @using Rise.Shared.RoomTypes
 
 <PageTitle>Room types</PageTitle>
+<UnsavedChangesGuard @ref="_guard" IsDirty="IsDirty" />
 <div class="page">
     <div class="room-type-heading">
         <h1 class="title">Room types</h1>
-        <Button OnClick="OpenCreateForm">New room type</Button>
+        <Button OnClick="OpenCreateFormAsync">New room type</Button>
     </div>
 
     @if (_roomTypes is null)
@@ -36,29 +39,49 @@
                         <tr>
                             <th scope="col">Name</th>
                             <th scope="col">Description</th>
+                            <th scope="col">Guests</th>
                             <th scope="col">Rooms</th>
+                            <th scope="col">For sale</th>
                             <th scope="col"><span class="is-sr-only">Actions</span></th>
                         </tr>
                         </thead>
                         <tbody>
                         @foreach (var roomType in _roomTypes)
                         {
-                            <tr @key="roomType.Id">
+                            <tr @key="roomType.Id" class="@(roomType.IsActive ? "" : "is-inactive")">
                                 <td class="room-type-name">@roomType.Name</td>
                                 <td class="room-type-description">@(roomType.Description ?? "—")</td>
+                                <td class="room-type-guests">@roomType.MaxGuests</td>
                                 <td class="room-type-rooms">@(roomType.RoomNumbers.Count == 0 ? "—" : string.Join(", ", roomType.RoomNumbers))</td>
-                                <td class="room-type-actions">
-                                    @* ! second click needed to delete, no browser dialog *@
-                                    @if (_pendingDeleteId == roomType.Id)
-                                    {
-                                        <Button Variant="ButtonVariant.Danger" OnClick="() => DeleteAsync(roomType)">Confirm delete</Button>
-                                        <Button Variant="ButtonVariant.Secondary" OnClick="CancelDelete">Cancel</Button>
-                                    }
-                                    else
-                                    {
-                                        <Button Variant="ButtonVariant.Secondary" OnClick="() => OpenEditForm(roomType)">Edit</Button>
-                                        <Button Variant="ButtonVariant.Danger" OnClick="() => AskDelete(roomType)">Delete</Button>
-                                    }
+                                <td class="room-type-status">
+                                    @* global switch of theme.css, the @key renders it again when the server refuses the change *@
+                                    <label class="rate-switch">
+                                        <input @key="(roomType.Id, _switchVersion)"
+                                               type="checkbox"
+                                               role="switch"
+                                               aria-label="@(roomType.IsActive ? $"Close {roomType.Name} for sale" : $"Open {roomType.Name} for sale")"
+                                               checked="@roomType.IsActive"
+                                               disabled="@_pendingStatusChanges.Contains(roomType.Id)"
+                                               @onchange="args => SetActiveAsync(roomType, args)" />
+                                        <span aria-hidden="true"></span>
+                                    </label>
+                                    <span class="room-type-status-label">@(roomType.IsActive ? "Open" : "Closed")</span>
+                                </td>
+                                @* ! the flex sits on an inner div, a flex td is no table cell anymore and leaves the row height *@
+                                <td>
+                                    <div class="room-type-actions">
+                                        @* ! second click needed to delete, no browser dialog *@
+                                        @if (_pendingDeleteId == roomType.Id)
+                                        {
+                                            <Button Variant="ButtonVariant.Danger" OnClick="() => DeleteAsync(roomType)">Confirm delete</Button>
+                                            <Button Variant="ButtonVariant.Secondary" OnClick="CancelDelete">Cancel</Button>
+                                        }
+                                        else
+                                        {
+                                            <Button Variant="ButtonVariant.Secondary" OnClick="() => OpenEditFormAsync(roomType)" Class="room-type-edit">Edit</Button>
+                                            <Button Variant="ButtonVariant.Danger" OnClick="() => AskDeleteAsync(roomType)">Delete</Button>
+                                        }
+                                    </div>
                                 </td>
                             </tr>
                         }
@@ -71,34 +94,141 @@
         @* one form for create and edit, the type of the model decides which api is called *@
         @if (_formModel is not null)
         {
-            <section class="room-type-panel" aria-labelledby="room-type-form-heading">
-                <h3 id="room-type-form-heading">@(_formModel is RoomTypeRequest.Edit ? "Edit room type" : "New room type")</h3>
+            <AdminDialog LabelledBy="room-type-form-heading" OnClose="CancelFormAsync">
+                <section class="room-type-panel" aria-labelledby="room-type-form-heading">
+                    <h3 id="room-type-form-heading">@(_formModel is RoomTypeRequest.Edit ? "Edit room type" : "New room type")</h3>
 
-                <EditForm Model="_formModel" OnValidSubmit="SaveAsync">
-                    <FluentValidationValidator />
-                    <label class="room-type-field">
-                        <span>Name</span>
-                        <InputText @bind-Value="_formModel.Name" id="room-type-name" />
-                        <ValidationMessage For="() => _formModel.Name" class="help is-danger" />
-                    </label>
+                    <EditForm Model="_formModel" OnValidSubmit="SaveAsync">
+                        <FluentValidationValidator />
+                        <label class="room-type-field">
+                            <span>Name</span>
+                            <InputText @bind-Value="_formModel.Name" id="room-type-name" />
+                            <ValidationMessage For="() => _formModel.Name" class="help is-danger" />
+                        </label>
 
-                    <label class="room-type-field">
-                        <span>Description</span>
-                        <InputTextArea @bind-Value="_formModel.Description" id="room-type-description" rows="3" />
-                        <ValidationMessage For="() => _formModel.Description" class="help is-danger" />
-                    </label>
+                        <label class="room-type-field">
+                            <span>Description</span>
+                            <InputTextArea @bind-Value="_formModel.Description" id="room-type-description" rows="3" />
+                            <ValidationMessage For="() => _formModel.Description" class="help is-danger" />
+                        </label>
 
-                    @if (_formError is not null)
-                    {
-                        <p class="notification is-danger is-light">@_formError</p>
-                    }
+                        <label class="room-type-field">
+                            <span>Max guests per room</span>
+                            <InputNumber @bind-Value="_formModel.MaxGuests" id="room-type-max-guests" min="1" />
+                            <ValidationMessage For="() => _formModel.MaxGuests" class="help is-danger" />
+                        </label>
 
-                    <div class="room-type-form-actions">
-                        <Button Type="submit" IsDisabled="_isSaving">Save</Button>
-                        <Button Variant="ButtonVariant.Secondary" OnClick="CloseForm">Cancel</Button>
-                    </div>
-                </EditForm>
-            </section>
+                        <label class="room-type-field">
+                            <span>Size in m² (optional)</span>
+                            <InputNumber @bind-Value="_formModel.SizeInSquareMeters" id="room-type-size" min="1" />
+                            <ValidationMessage For="() => _formModel.SizeInSquareMeters" class="help is-danger" />
+                        </label>
+
+                        <label class="room-type-field">
+                            <span>View (optional)</span>
+                            <InputText @bind-Value="_formModel.View" id="room-type-view" placeholder="e.g. Garden view" />
+                            <ValidationMessage For="() => _formModel.View" class="help is-danger" />
+                        </label>
+
+                        <label class="room-type-field">
+                            <span>Policies (optional)</span>
+                            <InputTextArea @bind-Value="_formModel.Policies" id="room-type-policies" rows="3"
+                                           placeholder="e.g. A baby cot is available on request." />
+                            <ValidationMessage For="() => _formModel.Policies" class="help is-danger" />
+                        </label>
+
+                        @* ---------- photos, the first one is shown on the room card ---------- *@
+                        <fieldset class="room-type-characteristics room-type-photos">
+                            <legend>Photos</legend>
+                            <p class="room-type-help">The first photo is shown on the room card. Use a path like images/rooms/deluxe-room-1.jpg.</p>
+
+                            @for (var i = 0; i < _formModel.PhotoUrls.Count; i++)
+                            {
+                                // ! copy of the index, the lambdas run after the loop has moved on
+                                var index = i;
+                                <div class="room-type-photo is-flex is-align-items-center mb-2" @key="index">
+                                    <input id="room-type-photo-@index" class="input" aria-label="Photo @(index + 1)"
+                                           value="@_formModel.PhotoUrls[index]"
+                                           @oninput="e => _formModel.PhotoUrls[index] = e.Value?.ToString() ?? string.Empty" />
+                                    <Button Variant="ButtonVariant.Secondary" OnClick="() => RemovePhoto(index)" Class="room-type-remove-photo ml-2">Remove</Button>
+                                </div>
+                            }
+
+                            <Button Variant="ButtonVariant.Secondary" OnClick="AddPhoto" Class="room-type-add-photo">Add photo</Button>
+                        </fieldset>
+
+                        @* ---------- what the guest sees on the room page ---------- *@
+                        <fieldset class="room-type-characteristics">
+                            <legend>Characteristics</legend>
+                            <p class="room-type-help">The ticked amenities are shown to guests on the room page, in their language.</p>
+
+                            @if (ActiveAmenities.Count == 0)
+                            {
+                                <p class="room-type-muted room-type-no-amenities">No active amenities yet. <a href="/admin/amenities">Add amenities</a></p>
+                            }
+                            else
+                            {
+                                <div class="room-type-amenities">
+                                    @foreach (var amenity in ActiveAmenities)
+                                    {
+                                        var id = amenity.Id;
+                                        <label class="room-type-amenity" @key="id">
+                                            <input type="checkbox" value="@id" checked="@_formModel.AmenityIds.Contains(id)"
+                                                   @onchange="e => ToggleAmenity(id, e.Value is true)" />
+                                            <i class="fas @amenity.Icon" aria-hidden="true"></i>
+                                            <span>@NameOf(amenity)</span>
+                                        </label>
+                                    }
+                                </div>
+                            }
+
+                            @if (InactiveAssignedNames.Count > 0)
+                            {
+                                <p class="room-type-help room-type-inactive">
+                                    Also assigned but inactive, so hidden from guests: @string.Join(", ", InactiveAssignedNames).
+                                </p>
+                            }
+
+                            <label class="room-type-field room-type-bed">
+                                <span>Bed configuration (English)</span>
+                                @* ! plain input, InputText cannot bind to a dictionary entry *@
+                                <input id="room-type-bed-en" maxlength="100" placeholder="e.g. California king bed"
+                                       value="@_formModel.BedConfigurations.GetValueOrDefault(Languages.Default)"
+                                       @oninput="e => _formModel.BedConfigurations[Languages.Default] = e.Value?.ToString()" />
+                            </label>
+
+                            <details class="room-type-translations">
+                                <summary>Bed configuration in other languages</summary>
+                                <div class="room-type-translation-grid">
+                                    @foreach (var language in Languages.Supported.Skip(1))
+                                    {
+                                        var lang = language;
+                                        <label class="room-type-field">
+                                            <span>@Languages.Names[lang]</span>
+                                            <input id="room-type-bed-@lang" lang="@lang" maxlength="100"
+                                                   value="@_formModel.BedConfigurations.GetValueOrDefault(lang)"
+                                                   @oninput="e => _formModel.BedConfigurations[lang] = e.Value?.ToString()" />
+                                        </label>
+                                    }
+                                </div>
+                                <p class="room-type-help">An empty language shows the English text to the guest.</p>
+                            </details>
+                            <ValidationMessage For="() => _formModel.BedConfigurations" class="help is-danger" />
+                            <ValidationMessage For="() => _formModel.AmenityIds" class="help is-danger" />
+                        </fieldset>
+
+                        @if (_formError is not null)
+                        {
+                            <p class="notification is-danger is-light">@_formError</p>
+                        }
+
+                        <div class="room-type-form-actions">
+                            <Button Type="submit" IsLoading="_isSaving" Class="room-type-save">Save</Button>
+                            <Button Variant="ButtonVariant.Secondary" OnClick="CancelFormAsync" Class="room-type-cancel">Cancel</Button>
+                        </div>
+                    </EditForm>
+                </section>
+            </AdminDialog>
         }
     }
 </div>

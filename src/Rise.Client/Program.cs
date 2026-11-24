@@ -4,10 +4,12 @@ using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Rise.Client;
 using Rise.Client.Billing;
 using Rise.Client.Common;
+using Rise.Client.Amenities;
 using Rise.Client.Bookings;
 using Rise.Client.Guests;
 using Rise.Client.Identity;
 using Rise.Client.Invoice;
+using Rise.Shared.Identity;
 using Rise.Shared.Invoice;
 using Rise.Client.Rooms;
 using Rise.Shared.Billing;
@@ -22,6 +24,11 @@ using Toolbelt.Blazor.I18nText;
 using Toolbelt.Blazor.Extensions.DependencyInjection;
 using Rise.Client.RoomTypes;
 using Rise.Shared.RoomTypes;
+using Rise.Client.ExtraServices;
+using Rise.Shared.ExtraServices;
+using Rise.Client.PromotionCodes;
+using Rise.Shared.PromotionCodes;
+using Rise.Shared.Amenities;
 
 try
 {
@@ -41,6 +48,10 @@ try
     // register the cookie handler
     builder.Services.AddTransient<CookieHandler>();
 
+    // pwa, every api client answers "offline" instead of throwing when the network is gone
+    builder.Services.AddTransient<OfflineHandler>();
+    builder.Services.ConfigureHttpClientDefaults(client => client.AddHttpMessageHandler<OfflineHandler>());
+
     // register i18n localization
     builder.Services.AddI18nText(options =>
     {
@@ -49,7 +60,7 @@ try
     builder.Services.AddScoped<IAppTextProvider, AppTextProvider>();
 
     // set up authorization
-    builder.Services.AddAuthorizationCore();
+    builder.Services.AddAuthorizationCore(o => o.AddPolicy(AppPolicies.AdministratorsOnly, p => p.RequireRole(AppRoles.Administrator)));
 
     // register the custom state provider
     builder.Services.AddScoped<AuthenticationStateProvider, CookieAuthenticationStateProvider>();
@@ -84,10 +95,11 @@ try
     // the booking the guest is putting together, kept until "Pay now"
     builder.Services.AddScoped<BookingDraft>();
 
+    // the guest list needs the admin role, so send the auth cookie along
     builder.Services.AddHttpClient<IGuestService, GuestService>(client =>
     {
         client.BaseAddress = backendUrl;
-    });
+    }).AddHttpMessageHandler<CookieHandler>();
 
     // the invoice endpoint needs the admin role, so send the auth cookie along
     builder.Services.AddHttpClient<IInvoiceService, InvoiceService>(client =>
@@ -106,14 +118,42 @@ try
         client.BaseAddress = backendUrl;
     }).AddHttpMessageHandler<CookieHandler>();
 
+    // the extra service endpoints need the admin role, so send the auth cookie along
+    builder.Services.AddHttpClient<IExtraServiceService, ExtraServiceService>(client =>
+    {
+        client.BaseAddress = backendUrl;
+    }).AddHttpMessageHandler<CookieHandler>();
+
     // the room type endpoints need the admin role, so send the auth cookie along
     builder.Services.AddHttpClient<IRoomTypeService, RoomTypeService>(client =>
     {
         client.BaseAddress = backendUrl;
     }).AddHttpMessageHandler<CookieHandler>();
 
+    builder.Services.AddHttpClient<IPromotionCodeService, PromotionCodeService>(client =>
+    {
+        client.BaseAddress = backendUrl;
+    }).AddHttpMessageHandler<CookieHandler>();
+
+    // the amenity endpoints need the admin role, so send the auth cookie along
+    builder.Services.AddHttpClient<IAmenityService, AmenityService>(client =>
+    {
+        client.BaseAddress = backendUrl;
+    }).AddHttpMessageHandler<CookieHandler>();
+
     // the admin room endpoints need the admin role, so send the auth cookie along
     builder.Services.AddHttpClient<IRoomAdminService, RoomAdminService>(client =>
+    {
+        client.BaseAddress = backendUrl;
+    }).AddHttpMessageHandler<CookieHandler>();
+
+    // room closure endpoints need the admin role, so send the auth cookie along
+    builder.Services.AddHttpClient<IRoomClosureService, RoomClosureService>(client =>
+    {
+        client.BaseAddress = backendUrl;
+    }).AddHttpMessageHandler<CookieHandler>();
+
+    builder.Services.AddHttpClient<Rise.Shared.Email.IEmailTemplateService, Rise.Client.Email.EmailTemplateService>(client =>
     {
         client.BaseAddress = backendUrl;
     }).AddHttpMessageHandler<CookieHandler>();

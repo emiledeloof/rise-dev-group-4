@@ -1,4 +1,4 @@
-﻿@inherits LocalizedComponentBase
+@inherits LocalizedComponentBase
 @page "/booking/confirmation"
 @using Rise.Shared.Bookings
 
@@ -74,6 +74,29 @@ else if (booking is not null)
                     </dd>
                 </div>
             }
+            @* the extras booked with the rooms, eg breakfast, same layout as the room lines *@
+            @foreach (var extra in booking.Extras)
+            {
+                <div class="booking-detail-row booking-room-row booking-extra-row">
+                    <dt class="booking-room-name">@extra.Description</dt>
+                    <dd class="booking-room-pricing">
+                        <span class="booking-room-price">@FormatAmount(extra.Total)</span>
+                        @if (extra.IncludesVat)
+                        {
+                            <span class="booking-room-price-label">@Text["InclVat"]</span>
+                        }
+                    </dd>
+                </div>
+            }
+            @if (booking.PromotionDiscount > 0)
+            {
+                <div class="booking-detail-row booking-room-row booking-discount-row">
+                    <dt class="booking-room-name">@Text["PromotionCode"] (@booking.PromotionCode)</dt>
+                    <dd class="booking-room-pricing">
+                        <span class="booking-room-price">− @FormatAmount(booking.PromotionDiscount)</span>
+                    </dd>
+                </div>
+            }
             <div class="booking-detail-row booking-total-row">
                 <dt class="booking-total-label">@(IncludesVat ? Text["TotalInclVat"] : Text["Total"])</dt>
                 <dd class="booking-total-amount">@FormatAmount(Total)</dd>
@@ -88,6 +111,7 @@ else if (booking is not null)
     </section>
     
     <div class="buttons">
+        <Button Href="@($"booking/details/{booking.AccessToken}")">@Text["ManageYourBooking"]</Button>
         <Button Variant="ButtonVariant.Secondary" Href="">@Text["BackToHome"]</Button>
     </div>
 </div>

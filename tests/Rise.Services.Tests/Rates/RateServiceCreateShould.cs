@@ -1,5 +1,6 @@
 using Ardalis.Result;
 using Microsoft.EntityFrameworkCore;
+using Rise.Domain.ExtraServices;
 using Rise.Domain.Rooms;
 using Rise.Persistence;
 using Rise.Services.Rates;
@@ -16,7 +17,7 @@ public class RateServiceCreateShould
             .UseInMemoryDatabase(nameof(CreateRateForAnExistingRoom))
             .Options;
         await using var dbContext = new ApplicationDbContext(options);
-        var room = new Room("101", "Single Room", 1, new RoomType("Standard"));
+        var room = new Room("101", new RoomType("Single Room", maxGuests: 1));
         dbContext.Rooms.Add(room);
         await dbContext.SaveChangesAsync();
 
@@ -41,7 +42,7 @@ public class RateServiceCreateShould
         result.Value.EndDate.ShouldBe(new DateOnly(2026, 10, 31));
 
         var savedRate = await dbContext.Rates.SingleAsync();
-        savedRate.Room.Id.ShouldBe(room.Id);
+        savedRate.RoomType.Id.ShouldBe(room.RoomType.Id);
         savedRate.StartDate.ShouldBe(new DateOnly(2026, 10, 1));
         savedRate.EndDate.ShouldBe(new DateOnly(2026, 10, 31));
         savedRate.IsActive.ShouldBeFalse();
@@ -73,7 +74,7 @@ public class RateServiceCreateShould
             .UseInMemoryDatabase(databaseName)
             .Options;
         var dbContext = new ApplicationDbContext(options);
-        dbContext.Rooms.Add(new Room("101", "Single Room", 1, new RoomType("Standard")));
+        dbContext.Rooms.Add(new Room("101", new RoomType("Single Room", maxGuests: 1)));
         await dbContext.SaveChangesAsync();
         return dbContext;
     }
@@ -123,5 +124,31 @@ public class RateServiceCreateShould
         saved.FullRefundDays.ShouldBe(45);
         saved.PartialRefundDays.ShouldBe(10);
         saved.PartialRefundPercent.ShouldBe(30);
+    }
+
+    [Fact]
+    public async Task CreateRateWithIncludedExtraServices()
+    {
+        await using var dbContext = await CreateDbWithARoomAsync(nameof(CreateRateWithIncludedExtraServices));
+        var breakfast = new ExtraService("Breakfast", 15m, ChargeCadence.PerNight, isPerPerson: true);
+        var parking = new ExtraService("Parking", 10m, ChargeCadence.PerNight, isPerPerson: false);
+        dbContext.ExtraServices.AddRange(breakfast, parking);
+        await dbContext.SaveChangesAsync();
+
+        var result = await new RateService(dbContext).CreateAsync(new RateRequest.Create
+        {
+            Name = "Bed & Breakfast",
+            PricePerNight = 110m,
+            RoomName = "Single Room",
+            IncludedServiceIds = [breakfast.Id, parking.Id],
+        });
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.IncludedServices.Count().ShouldBe(2);
+
+        var savedRate = await dbContext.Rates.Include(r => r.IncludedServices).SingleAsync();
+        savedRate.IncludedServices.Count.ShouldBe(2);
+        savedRate.IncludedServices.ShouldContain(s => s.Name == "Breakfast");
+        savedRate.IncludedServices.ShouldContain(s => s.Name == "Parking");
     }
 }

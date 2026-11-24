@@ -1,4 +1,5 @@
 using Rise.Domain.Guests;
+using Rise.Domain.Promotions;
 using Rise.Domain.Rooms;
 
 namespace Rise.Domain.Bookings;
@@ -12,6 +13,13 @@ public class Booking : Entity
     /// Readable booking number with booking date and hotel initials, e.g. 20261007-SVM-000042.
     /// </summary>
     public string BookingNumber { get; private set; } = default!;
+
+    /// <summary>
+    /// Secret in the link the guest gets, /booking/details/{AccessToken}, whoever has the link sees the booking.
+    /// A random UUID as 32 hex chars without dashes, unlike the booking number it can't be guessed.
+    /// </summary>
+    public string AccessToken { get; private set; } = Guid.NewGuid().ToString("N");
+
     public Guest Guest { get; private set; } = default!;
     public DateOnly CheckIn { get; private set; }
     public DateOnly CheckOut { get; private set; }
@@ -20,6 +28,11 @@ public class Booking : Entity
     /// Nb of guests of the stay, chosen in the search, at least 1.
     /// </summary>
     public int Adults { get; private set; }
+
+    /// <summary>
+    /// Two letter code of the site language the guest booked in, eg nl, for the admin and the emails to the guest.
+    /// </summary>
+    public string Language { get; private set; } = Common.Language.Default;
 
     private readonly List<BookingRoom> _rooms = [];
     public IReadOnlyList<BookingRoom> Rooms => _rooms.AsReadOnly();
@@ -34,22 +47,84 @@ public class Booking : Entity
     public IReadOnlyList<BillLine> BillLines => _billLines.AsReadOnly();
 
     /// <summary>
-    /// Set by <see cref="Cancel"/>, a cancelled booking keeps its rooms, prices and payments for the admin.
+    /// Nb of nights of the stay.
     /// </summary>
-    public DateTime? CancelledAt { get; private set; }
-    public string? CancellationReason { get; private set; }
+    public int Nights => CheckOut.DayNumber - CheckIn.DayNumber;
 
     /// <summary>
-    /// Refund the admin decided on when cancelling, the website never refunds it, the admin does it by hand.
+    /// Rooms that are still part of the stay, the rooms must be loaded.
     /// </summary>
-    public decimal? RefundAmount { get; private set; }
+    public IReadOnlyList<BookingRoom> ActiveRooms => _rooms.Where(x => !x.IsDeleted && !x.IsCancelled).ToList();
 
-    public bool IsCancelled => CancelledAt is not null;
+    /// <summary>
+    /// True when all rooms are cancelled, derived from the rooms so it can't get out of sync, the rooms must be loaded.
+    /// A cancelled booking keeps its rooms, prices and payments for the admin.
+    /// </summary>
+    public bool IsCancelled => _rooms.Any(x => !x.IsDeleted) && _rooms.Where(x => !x.IsDeleted).All(x => x.IsCancelled);
+
+    /// <summary>
+    /// True when some but not all rooms are cancelled, the rooms must be loaded.
+    /// </summary>
+    public bool IsPartiallyCancelled => !IsCancelled && _rooms.Any(x => !x.IsDeleted && x.IsCancelled);
+
+    /// <summary>
+    /// Price of the rooms that are still part of the stay, what a new checkout charges, the rooms must be loaded.
+    /// </summary>
+    public decimal ActiveAmount => ActiveRooms.Sum(x => x.TotalPrice);
+
+    /// <summary>
+    /// What a new checkout charges: the active rooms (minus their discounts) and the bill lines.
+    /// The rooms and the bill lines must be loaded.
+    /// </summary>
+    public decimal AmountDue => Math.Max(0m, ActiveRooms.Sum(x => x.DiscountedTotal) + _billLines.Where(x => !x.IsDeleted).Sum(x => x.Total));
+
+    /// <summary>
+    /// Optional promotion code applied to this booking.
+    /// </summary>
+    public int? PromotionCodeId { get; private set; }
+    public PromotionCode? PromotionCode { get; private set; }
+    public string? AppliedPromotionCode { get; private set; }
+
+    /// <summary>
+    /// Sum of promotion discounts across all rooms in this booking.
+    /// </summary>
+    public decimal PromotionDiscount => _rooms.Where(x => !x.IsDeleted).Sum(x => x.DiscountAmount);
+
+    /// <summary>
+    /// Sum of promotion discounts for rooms that are still active (not cancelled).
+    /// </summary>
+    public decimal ActivePromotionDiscount => ActiveRooms.Sum(x => x.DiscountAmount);
+
+    /// <summary>
+    /// Sum of the refunds of the cancelled rooms, paid or still open, the rooms must be loaded.
+    /// A paid refund counts with the amount actually paid back.
+    /// </summary>
+    public decimal RefundedAmount => _rooms.Where(x => !x.IsDeleted).Sum(x => x.EffectiveRefund);
+
+    /// <summary>
+    /// Sum of the refunds already paid back, the rooms must be loaded.
+    /// </summary>
+    public decimal RefundPaidTotal => _rooms.Where(x => !x.IsDeleted && x.IsRefundPaid).Sum(x => x.RefundPaidAmount ?? 0m);
+
+    /// <summary>
+    /// Sum of the refunds decided but not paid back yet, what the admin still has to pay, the rooms must be loaded.
+    /// </summary>
+    public decimal RefundOpenAmount => _rooms.Where(x => !x.IsDeleted && x.HasOpenRefund).Sum(x => x.RefundAmount ?? 0m);
+
+    /// <summary>set by settle, a settled bill is closed and can not be changed anymore</summary>
+    public DateTime? SettledAt { get; private set; }
+
+    public bool IsSettled => SettledAt is not null;
 
     /// <summary>
     /// Sum of the settled payments, the most that can be refunded.
     /// </summary>
     public decimal PaidAmount => _payments.Where(x => x.IsPaid && !x.IsDeleted).Sum(x => x.Amount);
+
+    /// <summary>
+    /// The part of <see cref="PaidAmount"/> the admin recorded on site, eg cash for the minibar.
+    /// </summary>
+    public decimal OnSitePaidAmount => _payments.Where(x => x.IsPaid && !x.IsDeleted && x.IsOnSite).Sum(x => x.Amount);
 
     /// <summary>
     /// Entity Framework Core Constructor
@@ -58,11 +133,14 @@ public class Booking : Entity
     {
     }
 
-    public Booking(string bookingNumber, Guest guest, DateOnly checkIn, DateOnly checkOut, int adults)
+    /// <param name="language">site language of the guest, must be supported, english when not given</param>
+    public Booking(string bookingNumber, Guest guest, DateOnly checkIn, DateOnly checkOut, int adults,
+        string language = Common.Language.Default)
     {
         BookingNumber = Guard.Against.NullOrWhiteSpace(bookingNumber).Trim();
         Guest = Guard.Against.Null(guest);
         Adults = Guard.Against.NegativeOrZero(adults);
+        Language = Common.Language.EnsureSupported(language);
         ChangeDates(checkIn, checkOut);
     }
 
@@ -84,8 +162,9 @@ public class Booking : Entity
         Guard.Against.Null(room);
         Guard.Against.Null(rate);
 
-        if (rate.Room != room)
-            throw new ArgumentException("The rate does not belong to the room.", nameof(rate));
+        // ! the rate belongs to the type, so any room of that type can be booked with it
+        if (rate.RoomType != room.RoomType)
+            throw new ArgumentException("The rate does not belong to the type of the room.", nameof(rate));
 
         if (_rooms.Any(x => x.Room == room))
             throw new ArgumentException("The room is already part of this booking.", nameof(room));
@@ -96,22 +175,156 @@ public class Booking : Entity
     }
 
     /// <summary>
-    /// Cancels the booking and records the refund decision, the payments must be loaded to check the refund.
+    /// Cancels one or more rooms and records the refund of each, cancelling all rooms cancels the booking.
+    /// Everything is checked first, so a refused cancellation changes nothing.
+    /// The rooms with their <see cref="Room"/> and the payments must be loaded.
+    /// BookingService.CancelAsync checks the same rules first to return a Result, keep both in sync.
     /// </summary>
-    public void Cancel(DateTime cancelledAt, string reason, decimal refundAmount)
+    /// <param name="rooms">rooms to cancel with their refund</param>
+    /// <param name="cancelledAt">moment of the cancellation</param>
+    /// <param name="reason">why, stored on each room of this cancellation</param>
+    /// <param name="adults">new nb of guests of the remaining rooms, null keeps the current nb</param>
+    public void CancelRooms(IReadOnlyCollection<RoomCancellation> rooms, DateTime cancelledAt, string reason, int? adults = null)
     {
-        if (IsCancelled)
-            throw new InvalidOperationException("The booking is already cancelled.");
+        Guard.Against.Null(rooms);
+
+        // a settled bill is final, cancelling would make it wrong
+        if (IsSettled)
+            throw new InvalidOperationException("A settled booking can't be cancelled.");
 
         Guard.Against.NullOrWhiteSpace(reason);
-        Guard.Against.Negative(refundAmount);
 
-        if (refundAmount > PaidAmount)
-            throw new ArgumentException("The refund can't be more than the amount paid.", nameof(refundAmount));
+        if (rooms.Count == 0)
+            throw new ArgumentException("Select at least one room to cancel.", nameof(rooms));
 
-        CancelledAt = cancelledAt;
-        CancellationReason = reason.Trim();
-        RefundAmount = refundAmount;
+        if (rooms.Select(x => x.Room).Distinct().Count() != rooms.Count)
+            throw new ArgumentException("A room can only be cancelled once.", nameof(rooms));
+
+        foreach (var (room, refund) in rooms)
+        {
+            if (!_rooms.Contains(room) || room.IsDeleted)
+                throw new ArgumentException("The room is not part of this booking.", nameof(rooms));
+
+            if (room.IsCancelled)
+                throw new InvalidOperationException("The room is already cancelled.");
+
+            Guard.Against.Negative(refund);
+
+            if (refund > room.DiscountedTotal)
+                throw new ArgumentException("The refund can't be more than the price of the room.", nameof(rooms));
+        }
+
+        if (RefundedAmount + rooms.Sum(x => x.RefundAmount) > PaidAmount)
+            throw new ArgumentException("The refunds can't be more than the amount paid.", nameof(rooms));
+
+        var remaining = ActiveRooms.Where(x => rooms.All(c => c.Room != x)).ToList();
+
+        // ! with no rooms left the nb of guests is only history, nobody has to fit anywhere anymore
+        if (remaining.Count > 0)
+        {
+            var guests = Guard.Against.NegativeOrZero(adults ?? Adults);
+
+            if (guests > remaining.Sum(x => x.Room.RoomType.MaxGuests))
+                throw new ArgumentException("The guests don't fit in the remaining rooms.", nameof(adults));
+
+            Adults = guests;
+        }
+
+        var trimmedReason = reason.Trim();
+        foreach (var (room, refund) in rooms)
+            room.Cancel(cancelledAt, trimmedReason, refund);
+    }
+
+    /// <summary>closes the bill, it can be settled before everything is paid and payments stay recorded by the admin</summary>
+    public void Settle(DateTime settledAt)
+    {
+        if (IsCancelled)
+            throw new InvalidOperationException("A cancelled booking can't be settled.");
+
+        // ! a settled bill is final, settling it again would change its date
+        if (IsSettled)
+            throw new InvalidOperationException("The booking is already settled.");
+
+        SettledAt = settledAt;
+    }
+
+    /// <summary>reopens a settled bill so a mistake can be corrected, it can be settled again afterwards</summary>
+    public void UndoSettlement()
+    {
+        if (!IsSettled)
+            throw new InvalidOperationException("The booking is not settled.");
+
+        SettledAt = null;
+    }
+
+    /// <summary>
+    /// Max length of <see cref="BookingRoom.RefundNote"/>.
+    /// </summary>
+    public const int RefundNoteMaxLength = 500;
+
+    /// <summary>
+    /// Records that the refund of a cancelled room was paid back by hand.
+    /// The amount defaults to the decided refund in the UI but can differ, eg when the admin agreed on another amount with the guest.
+    /// The rooms and the payments must be loaded.
+    /// BookingService.RecordRefundAsync checks the same rules first to return a Result, keep both in sync.
+    /// </summary>
+    /// <param name="room">cancelled room of this booking with an open refund</param>
+    /// <param name="paidOn">day the refund was paid</param>
+    /// <param name="amount">what was actually paid back</param>
+    /// <param name="note">optional, eg the Stripe refund id</param>
+    public void RecordRefundPayment(BookingRoom room, DateOnly paidOn, decimal amount, string? note = null)
+    {
+        Guard.Against.Null(room);
+
+        if (!_rooms.Contains(room) || room.IsDeleted)
+            throw new ArgumentException("The room is not part of this booking.", nameof(room));
+
+        if (!room.IsCancelled)
+            throw new InvalidOperationException("Only the refund of a cancelled room can be paid.");
+
+        if (!(room.RefundAmount > 0))
+            throw new InvalidOperationException("No refund was decided for this room.");
+
+        if (room.IsRefundPaid)
+            throw new InvalidOperationException("The refund of this room is already paid.");
+
+        Guard.Against.NegativeOrZero(amount);
+
+        if (amount > room.DiscountedTotal)
+            throw new ArgumentException("The refund can't be more than the price of the room.", nameof(amount));
+
+        // ! the decided amount of this room is replaced by the paid amount
+        if (RefundedAmount - room.EffectiveRefund + amount > PaidAmount)
+            throw new ArgumentException("The refunds can't be more than the amount paid.", nameof(amount));
+
+        var trimmedNote = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        if (trimmedNote?.Length > RefundNoteMaxLength)
+            throw new ArgumentException($"The note can't be longer than {RefundNoteMaxLength} characters.", nameof(note));
+
+        room.MarkRefundPaid(paidOn, amount, trimmedNote);
+    }
+
+    /// <summary>
+    /// Undoes a refund payment recorded by mistake, the refund of the room is open again with its decided amount.
+    /// Refused when the decided amount no longer fits in what was paid, eg when another room got the rest in the meantime.
+    /// The rooms and the payments must be loaded.
+    /// BookingService.UndoRefundAsync checks the same rules first to return a Result, keep both in sync.
+    /// </summary>
+    public void UndoRefundPayment(BookingRoom room)
+    {
+        Guard.Against.Null(room);
+
+        if (!_rooms.Contains(room) || room.IsDeleted)
+            throw new ArgumentException("The room is not part of this booking.", nameof(room));
+
+        if (!room.IsRefundPaid)
+            throw new InvalidOperationException("The refund of this room is not paid.");
+
+        // ! the paid amount of this room is replaced by its decided amount again
+        if (RefundedAmount - room.EffectiveRefund + (room.RefundAmount ?? 0m) > PaidAmount)
+            throw new InvalidOperationException("Undoing would make the refunds more than the amount paid.");
+
+        room.UndoRefundPaid();
     }
 
     public Payment AddPayment(decimal amount, string? stripeCheckoutSession = null)
@@ -122,15 +335,97 @@ public class Booking : Entity
     }
 
     /// <summary>
-    /// Adds a free line to the bill, the bill of a cancelled booking can't be changed.
+    /// Records a payment the guest made on site, eg cash at the desk, it counts as paid right away.
+    /// Whether it fits the open balance is checked by the BillingService, the booking doesn't know its bill lines' fees.
+    /// The rooms must be loaded, <see cref="IsCancelled"/> is derived from them.
     /// </summary>
-    public BillLine AddBillLine(string description, int quantity, decimal unitPrice, decimal vatPercentage)
+    public Payment RecordPayment(decimal amount, PaymentMethod method, DateTime paidAt, string? reference = null)
+    {
+        if (IsCancelled)
+            throw new InvalidOperationException("No payment can be recorded on a cancelled booking.");
+
+        // a settled bill is closed, the admin records the payments before settling
+        if (IsSettled)
+            throw new InvalidOperationException("No payment can be recorded on a settled booking.");
+
+        var payment = new Payment(this, amount, method, paidAt, reference);
+        _payments.Add(payment);
+        return payment;
+    }
+
+    /// <summary>
+    /// Adds a line to the bill, a free one or an extra service of the catalogue when <paramref name="extraServiceId"/> is set.
+    /// The bill of a fully cancelled booking can't be changed.
+    /// The rooms must be loaded, <see cref="IsCancelled"/> is derived from them.
+    /// </summary>
+    public BillLine AddBillLine(string description, int quantity, decimal unitPrice, decimal vatPercentage, int? extraServiceId = null)
     {
         if (IsCancelled)
             throw new InvalidOperationException("The bill of a cancelled booking can't be changed.");
 
-        var line = new BillLine(this, description, quantity, unitPrice, vatPercentage);
+        if (IsSettled)
+            throw new InvalidOperationException("The bill of a settled booking can't be changed.");
+
+        var line = new BillLine(this, description, quantity, unitPrice, vatPercentage, extraServiceId);
         _billLines.Add(line);
         return line;
+    }
+
+    /// <summary>
+    /// Applies a promotion code with specific discount amounts per room.
+    /// </summary>
+    public void ApplyPromotionCode(PromotionCode promo, IEnumerable<(BookingRoom Room, decimal Discount)> roomDiscounts)
+    {
+        Guard.Against.Null(promo);
+        Guard.Against.Null(roomDiscounts);
+
+        PromotionCode = promo;
+        PromotionCodeId = promo.Id == 0 ? null : promo.Id;
+        AppliedPromotionCode = promo.Code;
+
+        foreach (var (room, discount) in roomDiscounts)
+        {
+            if (!_rooms.Contains(room))
+                throw new ArgumentException("The room is not part of this booking.", nameof(roomDiscounts));
+            room.ApplyDiscount(discount);
+        }
+    }
+
+    /// <summary>
+    /// Applies a promotion code and distributes its discount across active rooms.
+    /// </summary>
+    public void ApplyPromotionCode(PromotionCode promo, decimal discount)
+    {
+        Guard.Against.Null(promo);
+        Guard.Against.Negative(discount);
+
+        if (_rooms.Count == 1)
+        {
+            ApplyPromotionCode(promo, [(_rooms[0], discount)]);
+            return;
+        }
+
+        var active = ActiveRooms;
+        if (active.Count == 0)
+        {
+            PromotionCode = promo;
+            PromotionCodeId = promo.Id == 0 ? null : promo.Id;
+            AppliedPromotionCode = promo.Code;
+            return;
+        }
+
+        var totalActive = active.Sum(r => r.TotalPrice);
+        var distributed = new List<(BookingRoom, decimal)>();
+        var remaining = discount;
+        for (var i = 0; i < active.Count; i++)
+        {
+            var r = active[i];
+            var d = i == active.Count - 1
+                ? remaining
+                : (totalActive > 0 ? Math.Round(discount * (r.TotalPrice / totalActive), 2, MidpointRounding.AwayFromZero) : 0m);
+            distributed.Add((r, d));
+            remaining -= d;
+        }
+        ApplyPromotionCode(promo, distributed);
     }
 }

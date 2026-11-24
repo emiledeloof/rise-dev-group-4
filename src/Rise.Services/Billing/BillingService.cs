@@ -1,14 +1,19 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Bookings;
+using Rise.Domain.ExtraServices;
+using Rise.Domain.Settings;
 using Rise.Persistence;
 using Rise.Services.Bookings;
 using Rise.Services.Pricing;
 using Rise.Shared.Billing;
+using ExtraServicePricing = Rise.Shared.ExtraServices.ExtraServicePricing;
+using SharedCadence = Rise.Shared.ExtraServices.ChargeCadence;
 
 namespace Rise.Services.Billing;
 
 /// <summary>
-/// The final bill of a booking: the rooms and free lines the guest used, the payments and the open balance.
+/// The final bill of a booking: the rooms, extra services and free lines the guest used, the payments and the open balance.
 /// Nothing is stored on the bill itself, it is worked out from the booking every time,
 /// the VAT comes from the pct saved on each line.
 /// </summary>
@@ -19,14 +24,8 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
     /// </summary>
     public async Task<Result<BillingDto.Bill>> GetBillAsync(int bookingId, CancellationToken ctx = default)
     {
-        var booking = await dbContext.Bookings
+        var booking = await BookingsWithBill()
             .AsNoTracking()
-            .AsSplitQuery()
-            .Include(x => x.Guest)
-            .Include(x => x.Rooms)
-                .ThenInclude(x => x.Room)
-            .Include(x => x.Payments)
-            .Include(x => x.BillLines)
             .SingleOrDefaultAsync(x => x.Id == bookingId && !x.IsDeleted, ctx);
 
         if (booking is null)
@@ -34,12 +33,22 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
             return Result.NotFound($"Booking with ID '{bookingId}' was not found.");
         }
 
-        return Result.Success(ToBill(booking));
+        var bill = ToBill(booking);
+        // the current setting, not the one at booking time, it only picks how the bill is printed by default
+        bill.IsVatEnabled = await dbContext.GeneralSettings
+            .AsNoTracking()
+            .Where(x => x.Id == GeneralSettings.SingletonId)
+            .Select(x => x.IsVatEnabled)
+            .SingleOrDefaultAsync(ctx);
+
+        return Result.Success(bill);
     }
 
     public async Task<Result<BillingDto.Bill>> AddLineAsync(BillingRequest.AddLine request, CancellationToken ctx = default)
     {
+        // ! the rooms are needed, IsCancelled is derived from them
         var booking = await dbContext.Bookings
+            .Include(x => x.Rooms)
             .SingleOrDefaultAsync(x => x.Id == request.BookingId && !x.IsDeleted, ctx);
 
         if (booking is null)
@@ -52,10 +61,105 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
             return CancelledConflict(booking);
         }
 
+        if (booking.IsSettled)
+        {
+            return SettledConflict(booking);
+        }
+
         booking.AddBillLine(request.Description, request.Quantity, request.UnitPrice, request.VatPercentage);
         await dbContext.SaveChangesAsync(ctx);
 
         return await GetBillAsync(booking.Id, ctx);
+    }
+
+    /// <summary>
+    /// The extra is saved as a bill line with its name and price of today, like the guest extras of the booking flow,
+    /// so a later price change in the catalogue doesn't change this bill.
+    /// </summary>
+    public async Task<Result<BillingDto.Bill>> AddExtraServiceAsync(BillingRequest.AddExtraService request, CancellationToken ctx = default)
+    {
+        // ! the whole bill is loaded: the lines to see if the extra is already on it, the rest to return the bill without a second query
+        var booking = await BookingsWithBill()
+            .SingleOrDefaultAsync(x => x.Id == request.BookingId && !x.IsDeleted, ctx);
+
+        if (booking is null)
+        {
+            return Result.NotFound($"Booking with ID '{request.BookingId}' was not found.");
+        }
+
+        if (booking.IsCancelled)
+        {
+            return CancelledConflict(booking);
+        }
+
+        if (booking.IsSettled)
+        {
+            return SettledConflict(booking);
+        }
+
+        var extra = await dbContext.ExtraServices
+            .AsNoTracking()
+            .SingleOrDefaultAsync(x => x.Id == request.ExtraServiceId && !x.IsDeleted && x.IsActive, ctx);
+
+        if (extra is null)
+        {
+            return Result.Invalid(new ValidationError(nameof(request.ExtraServiceId),
+                "This extra service doesn't exist or is not active anymore."));
+        }
+
+        // same rule as the booking flow, an extra is added once, delete it to change the quantity
+        if (booking.BillLines.Any(x => !x.IsDeleted && x.ExtraServiceId == extra.Id))
+        {
+            return Result.Invalid(new ValidationError(nameof(request.ExtraServiceId),
+                $"{extra.Name} is already on this bill, delete it first to change the quantity."));
+        }
+
+        var nights = booking.CheckOut.DayNumber - booking.CheckIn.DayNumber;
+        var cadence = (SharedCadence)extra.Cadence;
+        var max = ExtraServicePricing.MaxQuantity(cadence, extra.IsPerPerson, nights, booking.Adults);
+        if (request.Quantity > max)
+        {
+            return Result.Invalid(new ValidationError(nameof(request.Quantity),
+                $"{extra.Name} can be added at most {max} times for this stay."));
+        }
+
+        // the catalogue price is without VAT, like the rates, the bill lines hold the price incl. VAT
+        var settings = await dbContext.GeneralSettings
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == GeneralSettings.SingletonId, ctx);
+        var unitPrice = PriceCalculator.InclusiveOfVat(extra.Price, settings.IsVatEnabled, settings.VatPercentage);
+        if (unitPrice <= 0m)
+        {
+            return Result.Invalid(new ValidationError(nameof(request.ExtraServiceId),
+                $"{extra.Name} is free, a free extra service can't go on the bill."));
+        }
+
+        booking.AddBillLine(
+            DescribeExtra(extra, request.Quantity, booking.Adults),
+            ExtraServicePricing.Units(cadence, extra.IsPerPerson, request.Quantity, booking.Adults),
+            unitPrice,
+            settings.IsVatEnabled ? settings.VatPercentage : 0m,
+            extra.Id);
+        await dbContext.SaveChangesAsync(ctx);
+
+        // the booking already holds the new line, so the bill is built from it instead of loading it again
+        var bill = ToBill(booking);
+        bill.IsVatEnabled = settings.IsVatEnabled;
+        return Result.Success(bill);
+    }
+
+    // eg "Breakfast · 3 nights × 2 guests", same text as the guest extras of the booking flow
+    private static string DescribeExtra(ExtraService extra, int quantity, int adults)
+    {
+        static string Count(int n, string word) => $"{n} {word}{(n == 1 ? "" : "s")}";
+
+        return (extra.Cadence, extra.IsPerPerson) switch
+        {
+            (ChargeCadence.PerNight, true) => $"{extra.Name} · {Count(quantity, "night")} × {Count(adults, "guest")}",
+            (ChargeCadence.PerNight, false) => $"{extra.Name} · {Count(quantity, "night")}",
+            (_, true) => $"{extra.Name} · {Count(quantity, "guest")}",
+            _ => extra.Name,
+        };
     }
 
     public async Task<Result<BillingDto.Bill>> EditLineAsync(BillingRequest.EditLine request, CancellationToken ctx = default)
@@ -70,6 +174,11 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
         if (line.Booking.IsCancelled)
         {
             return CancelledConflict(line.Booking);
+        }
+
+        if (line.Booking.IsSettled)
+        {
+            return SettledConflict(line.Booking);
         }
 
         line.Update(request.Description, request.Quantity, request.UnitPrice, request.VatPercentage);
@@ -95,18 +204,173 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
             return CancelledConflict(line.Booking);
         }
 
+        if (line.Booking.IsSettled)
+        {
+            return SettledConflict(line.Booking);
+        }
+
         dbContext.BillLines.Remove(line);
         await dbContext.SaveChangesAsync(ctx);
 
         return await GetBillAsync(request.BookingId, ctx);
     }
 
+    /// <summary>closes the bill, no payment is added, the balance stays as it is</summary>
+    public async Task<Result<BillingDto.Bill>> SettleAsync(BillingRequest.Settle request, CancellationToken ctx = default)
+    {
+        // tracked, the rooms are needed because a booking is cancelled when all its rooms are
+        var booking = await dbContext.Bookings
+            .Include(x => x.Rooms)
+            .SingleOrDefaultAsync(x => x.Id == request.BookingId && !x.IsDeleted, ctx);
+
+        if (booking is null)
+        {
+            return Result.NotFound($"Booking with ID '{request.BookingId}' was not found.");
+        }
+
+        if (booking.IsCancelled)
+        {
+            return Result.Conflict($"Booking {booking.BookingNumber} is cancelled, it can't be settled.");
+        }
+
+        // ! a booking is never settled twice
+        if (booking.IsSettled)
+        {
+            return Result.Conflict($"Booking {booking.BookingNumber} is already settled.");
+        }
+
+        booking.Settle(DateTime.UtcNow);
+        await dbContext.SaveChangesAsync(ctx);
+
+        return await GetBillAsync(booking.Id, ctx);
+    }
+
+    public async Task<Result<BillingDto.Bill>> UndoSettlementAsync(BillingRequest.UndoSettlement request, CancellationToken ctx = default)
+    {
+        var booking = await dbContext.Bookings
+            .SingleOrDefaultAsync(x => x.Id == request.BookingId && !x.IsDeleted, ctx);
+
+        if (booking is null)
+        {
+            return Result.NotFound($"Booking with ID '{request.BookingId}' was not found.");
+        }
+
+        if (!booking.IsSettled)
+        {
+            return Result.Conflict($"Booking {booking.BookingNumber} is not settled, there is no settlement to undo.");
+        }
+
+        // * the payments stay as they are, only the bill is open again
+        booking.UndoSettlement();
+        await dbContext.SaveChangesAsync(ctx);
+
+        return await GetBillAsync(booking.Id, ctx);
+    }
+
+    /// <summary>
+    /// The payment is checked against the bill as it is now, so the outstanding balance can't go below 0 by a typo.
+    /// </summary>
+    public async Task<Result<BillingDto.Bill>> RecordPaymentAsync(BillingRequest.RecordPayment request, CancellationToken ctx = default)
+    {
+        // ! the whole bill is needed to know the outstanding balance
+        var booking = await BookingsWithBill()
+            .SingleOrDefaultAsync(x => x.Id == request.BookingId && !x.IsDeleted, ctx);
+
+        if (booking is null)
+        {
+            return Result.NotFound($"Booking with ID '{request.BookingId}' was not found.");
+        }
+
+        if (booking.IsCancelled)
+        {
+            return CancelledConflict(booking);
+        }
+
+        if (booking.IsSettled)
+        {
+            return SettledConflict(booking);
+        }
+
+        var outstanding = ToBill(booking).OutstandingBalance;
+        if (outstanding <= 0)
+        {
+            return Result.Invalid(new ValidationError(nameof(request.Amount), "Nothing is outstanding on this bill."));
+        }
+
+        if (request.Amount > outstanding)
+        {
+            return Result.Invalid(new ValidationError(nameof(request.Amount),
+                $"The guest only owes {outstanding.ToString("0.00", CultureInfo.InvariantCulture)} EUR."));
+        }
+
+        var method = Enum.Parse<PaymentMethod>(request.Method);
+        booking.RecordPayment(request.Amount, method, DateTime.UtcNow, request.Reference);
+        await dbContext.SaveChangesAsync(ctx);
+
+        return await GetBillAsync(booking.Id, ctx);
+    }
+
+    /// <summary>
+    /// Soft deletes the payment, the EntityBeforeSaveTrigger turns the remove into IsDeleted.
+    /// </summary>
+    public async Task<Result<BillingDto.Bill>> DeletePaymentAsync(BillingRequest.DeletePayment request, CancellationToken ctx = default)
+    {
+        var payment = await dbContext.Payments
+            .Include(x => x.Booking)
+                .ThenInclude(x => x.Rooms)
+            .SingleOrDefaultAsync(x => x.Id == request.PaymentId
+                && !x.IsDeleted
+                && x.Booking.Id == request.BookingId
+                && !x.Booking.IsDeleted, ctx);
+
+        if (payment is null)
+        {
+            return Result.NotFound($"Payment with ID '{request.PaymentId}' was not found on this bill.");
+        }
+
+        if (!payment.IsOnSite)
+        {
+            return Result.Conflict("An online payment went through Stripe, it can't be deleted here.");
+        }
+
+        if (payment.Booking.IsCancelled)
+        {
+            return CancelledConflict(payment.Booking);
+        }
+
+        if (payment.Booking.IsSettled)
+        {
+            return SettledConflict(payment.Booking);
+        }
+
+        dbContext.Payments.Remove(payment);
+        await dbContext.SaveChangesAsync(ctx);
+
+        return await GetBillAsync(request.BookingId, ctx);
+    }
+
+    /// <summary>
+    /// Everything ToBill reads. Tracked, so a caller that changes the booking can save it;
+    /// a read-only caller adds AsNoTracking.
+    /// </summary>
+    private IQueryable<Booking> BookingsWithBill()
+        => dbContext.Bookings
+            .AsSplitQuery()
+            .Include(x => x.Guest)
+            .Include(x => x.Rooms)
+                .ThenInclude(x => x.Room)
+                    .ThenInclude(x => x.RoomType)
+            .Include(x => x.Payments)
+            .Include(x => x.BillLines);
+
     /// <summary>
     /// The line only counts when it belongs to the booking from the route, a line of another booking is not found.
+    /// ! the rooms are needed, IsCancelled is derived from them
     /// </summary>
     private Task<BillLine?> FindLineAsync(int bookingId, int lineId, CancellationToken ctx)
         => dbContext.BillLines
             .Include(x => x.Booking)
+                .ThenInclude(x => x.Rooms)
             .SingleOrDefaultAsync(x => x.Id == lineId
                 && !x.IsDeleted
                 && x.Booking.Id == bookingId
@@ -115,29 +379,20 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
     private static Result<BillingDto.Bill> CancelledConflict(Booking booking)
         => Result.Conflict($"Booking {booking.BookingNumber} is cancelled, its bill can't be changed.");
 
+    private static Result<BillingDto.Bill> SettledConflict(Booking booking)
+        => Result.Conflict($"Booking {booking.BookingNumber} is settled, its bill can't be changed.");
+
     private static BillingDto.Bill ToBill(Booking booking)
     {
         var nights = booking.CheckOut.DayNumber - booking.CheckIn.DayNumber;
 
-        var accommodation = booking.Rooms
-            .Where(x => !x.IsDeleted)
-            .Select(x => new BillingDto.AccommodationLine
-            {
-                RoomNumber = x.Room.RoomNumber,
-                RoomName = x.Room.Name,
-                RateName = x.RateName,
-                Nights = nights,
-                PricePerNight = x.PricePerNight,
-                VatPercentage = x.VatPercentage,
-                Total = PriceCalculator.Total(x.PricePerNight, nights),
-            })
-            .OrderBy(x => x.RoomNumber)
-            .ToList();
+        var accommodation = ToAccommodationLines(booking, nights);
 
-        var otherServices = booking.BillLines
+        // the extra services of the catalogue and the free lines are both bill lines, the catalogue id tells them apart
+        var lines = booking.BillLines
             .Where(x => !x.IsDeleted)
             .OrderBy(x => x.Id)
-            .Select(x => new BillingDto.OtherServiceLine
+            .Select(x => (x.ExtraServiceId, Line: new BillingDto.OtherServiceLine
             {
                 Id = x.Id,
                 Description = x.Description,
@@ -145,17 +400,32 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
                 UnitPrice = x.UnitPrice,
                 VatPercentage = x.VatPercentage,
                 Total = x.Total,
-            })
+            }))
             .ToList();
+        var extraServices = lines.Where(x => x.ExtraServiceId is not null).Select(x => x.Line).ToList();
+        var otherServices = lines.Where(x => x.ExtraServiceId is null).Select(x => x.Line).ToList();
+
+        var payments = booking.Payments.Where(x => !x.IsDeleted).ToList();
+        var accommodationTotal = accommodation.Where(x => !x.IsCancelled).Sum(x => x.Total);
+        var cancellationFeesTotal = accommodation.Sum(x => x.CancellationFee);
+        var otherServicesTotal = otherServices.Sum(x => x.Total);
+        var extraServicesTotal = extraServices.Sum(x => x.Total);
+        var promotionDiscount = booking.ActivePromotionDiscount;
+        var total = Math.Max(0m, accommodationTotal + cancellationFeesTotal + extraServicesTotal + otherServicesTotal - promotionDiscount);
 
         // VAT per pct on the sum of its lines, so rounding happens once per group and not once per line
-        var vatGroups = accommodation.Select(x => (x.VatPercentage, x.Total))
-            .Concat(otherServices.Select(x => (x.VatPercentage, x.Total)))
+        // a cancelled room only carries VAT on its fee, one without a fee adds nothing
+        var vatGroups = accommodation.Where(x => x.ChargedAmount > 0).Select(x => (x.VatPercentage, Total: x.ChargedAmount))
+            .Concat(lines.Select(x => (x.Line.VatPercentage, x.Line.Total)))
             .GroupBy(x => x.VatPercentage)
             .OrderBy(x => x.Key)
             .Select(group =>
             {
                 var gross = group.Sum(x => x.Total);
+                if (promotionDiscount > 0 && accommodation.Any(x => x.VatPercentage == group.Key))
+                {
+                    gross = Math.Max(0m, gross - promotionDiscount);
+                }
                 var vat = PriceCalculator.VatIncluded(gross, group.Key);
                 return new BillingDto.VatGroup
                 {
@@ -167,12 +437,9 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
             })
             .ToList();
 
-        var payments = booking.Payments.Where(x => !x.IsDeleted).ToList();
-        var accommodationTotal = accommodation.Sum(x => x.Total);
-        var otherServicesTotal = otherServices.Sum(x => x.Total);
-        var total = accommodationTotal + otherServicesTotal;
         var vatAmount = vatGroups.Sum(x => x.VatAmount);
         var paidAmount = booking.PaidAmount;
+        var refundedAmount = booking.RefundedAmount;
 
         return new BillingDto.Bill
         {
@@ -183,10 +450,16 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
             CheckIn = booking.CheckIn,
             CheckOut = booking.CheckOut,
             Nights = nights,
+            Adults = booking.Adults,
             Accommodation = accommodation,
+            ExtraServices = extraServices,
             OtherServices = otherServices,
             AccommodationTotal = accommodationTotal,
+            CancellationFeesTotal = cancellationFeesTotal,
+            ExtraServicesTotal = extraServicesTotal,
             OtherServicesTotal = otherServicesTotal,
+            PromotionCode = booking.AppliedPromotionCode,
+            PromotionDiscount = promotionDiscount,
             VatGroups = vatGroups,
             NetAmount = total - vatAmount,
             VatAmount = vatAmount,
@@ -202,19 +475,64 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
                     CardBrand = x.CardBrand,
                     CardLast4 = x.CardLast4,
                     StripeReceiptUrl = x.StripeReceiptUrl,
+                    Method = x.Method.ToString(),
+                    Reference = x.Reference,
                 })
                 .ToList(),
             PaidAmount = paidAmount,
-            // a cancelled booking owes nothing, the refund decision is shown instead
-            OutstandingBalance = booking.IsCancelled ? 0m : total - paidAmount,
-            Cancellation = booking.CancelledAt is { } cancelledAt
-                ? new BillingDto.Cancellation
-                {
-                    CancelledAt = cancelledAt,
-                    Reason = booking.CancellationReason!,
-                    RefundAmount = booking.RefundAmount ?? 0,
-                }
-                : null,
+            RefundedAmount = refundedAmount,
+            // a fully cancelled booking owes nothing, the refund decision is shown instead
+            OutstandingBalance = booking.IsCancelled ? 0m : total - (paidAmount - refundedAmount),
+            SettledAt = booking.SettledAt,
         };
+    }
+
+    /// <summary>
+    /// The rooms with what each one costs. The fee of a cancelled room is what the hotel keeps of it:
+    /// its price minus the refund, but never more than what was paid on top of the rooms still booked.
+    /// So an unpaid room or a deposit that goes to the remaining rooms gives no fee, like checkout doesn't charge cancelled rooms.
+    /// The free lines stay out of this, adding a minibar line must not lower the fee.
+    /// On-site payments go to the free lines first, cash for the minibar must not turn into a fee,
+    /// only what they pay on top of the free lines counts for the rooms.
+    /// </summary>
+    private static List<BillingDto.AccommodationLine> ToAccommodationLines(Booking booking, int nights)
+    {
+        var rooms = booking.Rooms.Where(x => !x.IsDeleted).OrderBy(x => x.Room.RoomNumber).ToList();
+        var activeTotal = rooms.Where(x => !x.IsCancelled).Sum(x => x.DiscountedTotal);
+        var otherServicesTotal = booking.BillLines.Where(x => !x.IsDeleted).Sum(x => x.Total);
+        var paidForRooms = booking.PaidAmount - Math.Min(booking.OnSitePaidAmount, otherServicesTotal);
+        var paidAboveActiveRooms = Math.Max(paidForRooms - booking.RefundedAmount - activeTotal, 0m);
+
+        var lines = new List<BillingDto.AccommodationLine>();
+        foreach (var room in rooms)
+        {
+            var total = PriceCalculator.Total(room.PricePerNight, nights);
+            // a refund paid back with another amount counts with what was really paid
+            var refund = room.EffectiveRefund;
+            var fee = room.IsCancelled ? Math.Min(room.DiscountedTotal - refund, paidAboveActiveRooms) : 0m;
+            paidAboveActiveRooms -= fee;
+
+            lines.Add(new BillingDto.AccommodationLine
+            {
+                RoomNumber = room.Room.RoomNumber,
+                RoomName = room.Room.RoomType.Name,
+                RateName = room.RateName,
+                Nights = nights,
+                PricePerNight = room.PricePerNight,
+                VatPercentage = room.VatPercentage,
+                Total = total,
+                CancellationFee = fee,
+                Cancellation = room.CancelledAt is { } cancelledAt
+                    ? new BillingDto.Cancellation
+                    {
+                        CancelledAt = cancelledAt,
+                        Reason = room.CancellationReason!,
+                        RefundAmount = refund,
+                    }
+                    : null,
+            });
+        }
+
+        return lines;
     }
 }

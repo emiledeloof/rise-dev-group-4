@@ -30,11 +30,10 @@ public sealed class StripePaymentGateway : IStripePaymentGateway
         var options = new SessionCreateOptions
         {
             Mode = "payment",
-            SuccessUrl = configuration["Stripe:SuccessUrl"]
-                        ?? throw new InvalidOperationException("Stripe:SuccessUrl is not configured."),
-            CancelUrl = configuration["Stripe:CancelUrl"]
-                       ?? throw new InvalidOperationException("Stripe:CancelUrl is not configured."),
+            SuccessUrl = request.SuccessUrl,
+            CancelUrl = request.CancelUrl,
             CustomerEmail = request.CustomerEmail,
+            Locale = request.Locale,
             Metadata = new Dictionary<string, string>
             {
                 ["BookingId"] = request.BookingId,

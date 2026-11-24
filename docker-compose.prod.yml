@@ -1,6 +1,6 @@
 name: rise
 
-# Preparation for the real deployment (deploy.yaml still uses `dotnet publish` for now).
+# Single-server deployment without Kubernetes; not used by the pipelines.
 # On the server: build the image (`docker build -t rise-server:latest .`), provide a `.env` with the production values
 # and run `docker compose -f docker-compose.prod.yml up -d`.
 # The app only listens on 127.0.0.1, a reverse proxy (nginx, Caddy, ...) terminates TLS and forwards
@@ -19,6 +19,9 @@ services:
       ConnectionStrings__DatabaseConnection: Host=10.11.2.113;Port=5432;Database=${POSTGRES_DB:-rise};Username=${POSTGRES_USER:-rise};Password=${POSTGRES_PASSWORD}
       Database__MigrateOnStartup: "true"
       Database__Seed: ${APP_SEED:-false}
+      # no defaults: seeding without SEED_ADMIN_* set fails instead of using a known password
+      Database__Admin__Email: ${SEED_ADMIN_EMAIL:-}
+      Database__Admin__Password: ${SEED_ADMIN_PASSWORD:-}
       Stripe__SecretKey: ${STRIPE_SECRET_KEY:?Set STRIPE_SECRET_KEY in .env}
       Stripe__WebhookSecret: ${STRIPE_WEBHOOK_SECRET:?Set STRIPE_WEBHOOK_SECRET in .env}
       Stripe__SuccessUrl: ${STRIPE_SUCCESS_URL:?Set STRIPE_SUCCESS_URL in .env}

@@ -4,6 +4,7 @@ using Rise.Persistence;
 
 using Rise.Services.Billing;
 using Rise.Services.Bookings;
+using Rise.Services.ExtraServices;
 using Rise.Services.Email;
 using Rise.Services.Guests;
 using Rise.Services.Invoice;
@@ -12,6 +13,7 @@ using Rise.Services.Rates;
 using Rise.Shared.Billing;
 using Rise.Shared.Bookings;
 using Rise.Shared.Email;
+using Rise.Shared.ExtraServices;
 using Rise.Shared.Guests;
 using Rise.Shared.Invoice;
 using Rise.Services.Rooms;
@@ -21,6 +23,10 @@ using Rise.Services.RatePricing;
 using Rise.Shared.RatePricing;
 using Rise.Services.RoomTypes;
 using Rise.Shared.RoomTypes;
+using Rise.Services.PromotionCodes;
+using Rise.Shared.PromotionCodes;
+using Rise.Services.Amenities;
+using Rise.Shared.Amenities;
 
 namespace Rise.Services;
 
@@ -51,7 +57,12 @@ public static class ServiceCollectionExtensions
         else
             services.AddScoped<IEmailService, NullEmailService>();
         services.AddScoped<IRoomTypeService, RoomTypeService>();
+        services.AddScoped<IExtraServiceService, ExtraServiceService>();
+        services.AddScoped<IPromotionCodeService, PromotionCodeService>();
         services.AddScoped<IRoomAdminService, RoomAdminService>();
+        services.AddScoped<IRoomClosureService, RoomClosureService>();
+        services.AddScoped<IAmenityService, AmenityService>();
+        services.AddScoped<Rise.Shared.Email.IEmailTemplateService, Rise.Services.Email.EmailTemplateService>();
         services.AddTransient<DbSeeder>();
 
         // Add other application services here.

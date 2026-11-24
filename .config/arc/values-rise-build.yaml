@@ -1,0 +1,122 @@
+# Helm values for the gha-runner-scale-set chart (scale set `rise-build`).
+# Used by the `arc-rise-build` Argo CD Application in applications.yaml.
+
+githubConfigUrl: https://github.com/emiledeloof/rise-dev-group-4
+
+# Pre-created Secret in the arc-runners namespace with the GitHub App credentials
+# (github_app_id, github_app_installation_id, github_app_private_key). See README.md.
+githubConfigSecret: arc-github-app
+
+# Workflows use `runs-on: rise-build`.
+runnerScaleSetName: rise-build
+
+# The chart normally finds the controller with Helm `lookup`, which never works under
+# Argo CD (it renders with `helm template`, without cluster access). The controller chart
+# names its ServiceAccount `<release name>-gha-rs-controller`, and the release name is the
+# Argo CD Application name `arc-controller`. Check with: kubectl get sa -n arc-systems
+controllerServiceAccount:
+  namespace: arc-systems
+  name: arc-controller-gha-rs-controller
+
+# One runner waits while idle; at most 3 jobs at once.
+minRunners: 1
+maxRunners: 3
+
+# containerMode is deliberately left empty: we need a custom runner image, and the chart
+# only lets you change the dind setup when the full template is written out below.
+# This is the chart's own dind template (native sidecar, Kubernetes >= 1.29) with our
+# image and resource limits filled in.
+template:
+  spec:
+    # docker-registry Secret in arc-runners for the private ghcr.io/emiledeloof/rise-runner
+    # image (classic PAT with read:packages). See README.md, step 3.
+    imagePullSecrets:
+      - name: ghcr-pull
+    # Only schedule runner pods on nodes labelled for CI (see README.md, "Choosing the
+    # nodes"). Without a labelled node the pods stay Pending and jobs keep waiting.
+    nodeSelector:
+      rise.dev/ci-runner: "true"
+    initContainers:
+      # Copies the runner's externals (node, etc.) to a volume the dind sidecar can see,
+      # so container actions started through Docker can use them.
+      - name: init-dind-externals
+        image: ghcr.io/emiledeloof/rise-runner:2.338.2
+        imagePullPolicy: Always
+        command: ["cp", "-r", "/home/runner/externals/.", "/home/runner/tmpDir/"]
+        volumeMounts:
+          - name: dind-externals
+            mountPath: /home/runner/tmpDir
+      # Docker daemon for `docker build` / docker/build-push-action. Runs privileged:
+      # this is the trade-off of dind (see README.md, "Security").
+      - name: dind
+        image: docker:29-dind
+        args:
+          - dockerd
+          - --host=unix:///var/run/docker.sock
+          - --group=$(DOCKER_GROUP_GID)
+          # k3s' flannel (VXLAN) network has MTU 1450. Docker defaults to 1500, which makes
+          # large packets (TLS downloads such as `dotnet restore`) hang inside builds.
+          - --mtu=1400
+        env:
+          - name: DOCKER_GROUP_GID
+            value: "123"
+        securityContext:
+          privileged: true
+        restartPolicy: Always
+        startupProbe:
+          exec:
+            command: ["docker", "info"]
+          initialDelaySeconds: 0
+          failureThreshold: 24
+          periodSeconds: 5
+        # Image builds (docker/build-push-action, incl. `dotnet restore/publish` from the
+        # Dockerfile) run inside this container, so it needs as much memory as the runner.
+        resources:
+          requests:
+            cpu: 250m
+            memory: 1Gi
+          limits:
+            memory: 4Gi
+        volumeMounts:
+          - name: work
+            mountPath: /home/runner/_work
+          - name: dind-sock
+            mountPath: /var/run
+          - name: dind-externals
+            mountPath: /home/runner/externals
+          # Docker's data on an emptyDir: on the container's own overlay filesystem
+          # dockerd can't use overlay2 and falls back to copying every layer in full.
+          - name: dind-storage
+            mountPath: /var/lib/docker
+    containers:
+      - name: runner
+        image: ghcr.io/emiledeloof/rise-runner:2.338.2
+        imagePullPolicy: Always
+        command: ["/home/runner/run.sh"]
+        env:
+          - name: DOCKER_HOST
+            value: unix:///var/run/docker.sock
+          - name: RUNNER_WAIT_FOR_DOCKER_IN_SECONDS
+            value: "120"
+        resources:
+          requests:
+            cpu: 500m
+            memory: 1Gi
+          limits:
+            memory: 4Gi
+        volumeMounts:
+          - name: work
+            mountPath: /home/runner/_work
+          - name: dind-sock
+            mountPath: /var/run
+    volumes:
+      - name: work
+        emptyDir: {}
+      - name: dind-sock
+        emptyDir: {}
+      - name: dind-externals
+        emptyDir: {}
+      # Images and build cache of the dind daemon; deleted with the pod after each job.
+      - name: dind-storage
+        emptyDir:
+          sizeLimit: 15Gi

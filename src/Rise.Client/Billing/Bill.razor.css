@@ -79,6 +79,17 @@
     font-weight: 600;
 }
 
+/* some rooms are cancelled but the stay goes on, so quieter than a fully cancelled booking */
+.bill-cancelled-banner.is-partial {
+    border-color: var(--color-border);
+    border-left-color: var(--color-gold);
+    background-color: var(--color-surface);
+}
+
+.bill-cancelled-banner.is-partial i {
+    color: var(--color-gold);
+}
+
 /* ---------- cards ---------- */
 
 .bill-layout {
@@ -111,7 +122,8 @@
     gap: var(--space-sm);
 }
 
-.bill-card-header ::deep .bill-add-line {
+.bill-card-header ::deep .bill-add-line,
+.bill-card-header ::deep .bill-record-payment {
     gap: var(--space-xs);
 }
 
@@ -203,6 +215,8 @@
 }
 
 .bill-delete-line:hover,
+.bill-delete-payment:hover,
+.bill-delete-payment:focus-visible,
 .bill-delete-line:focus-visible {
     border-color: var(--color-accent);
     color: var(--color-accent);
@@ -246,6 +260,28 @@
     color: var(--color-accent);
 }
 
+/* a cancelled room stays for the records, its price doesn't count anymore */
+.bill-room.is-cancelled .bill-line-title {
+    color: var(--color-text-muted);
+}
+
+.bill-room.is-cancelled .bill-line-amount {
+    color: var(--color-text-muted);
+    font-weight: 500;
+    text-decoration: line-through;
+}
+
+/* the fee belongs to the room above, so no line between them */
+.bill-room.is-cancelled:has(+ .bill-fee) {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.bill-fee {
+    padding-top: var(--space-xs);
+    font-size: 0.875rem;
+}
+
 /* ---------- summary ---------- */
 
 .bill-row {
@@ -255,6 +291,11 @@
     gap: var(--space-sm);
     padding: var(--space-xs) 0;
     font-size: 0.875rem;
+}
+
+.bill-discount-row {
+    color: var(--color-success, #2e7d32);
+    font-weight: 500;
 }
 
 .bill-total {
@@ -380,6 +421,101 @@
     margin-top: var(--space-md);
 }
 
+/* ---------- payments ---------- */
+
+.bill-payment-method {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--color-text);
+}
+
+.bill-payment-method .fas {
+    color: var(--color-gold);
+    font-size: 0.8rem;
+}
+
+.bill-delete-payment {
+    margin-left: var(--space-xs);
+}
+
+/* ---------- payment sheet ---------- */
+
+.bill-payment-dialog fieldset {
+    min-width: 0;
+    margin-bottom: var(--space-md);
+    padding: 0;
+    border: 0;
+}
+
+/* 3 big tiles, easy to hit with a thumb at the desk */
+.bill-methods {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-sm);
+}
+
+.bill-method {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-xs);
+    min-height: 4.75rem;
+    padding: var(--space-sm) var(--space-xs);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background-color: var(--color-surface);
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    line-height: 1.2;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.bill-method .fas {
+    font-size: 1.15rem;
+    color: var(--color-gold);
+}
+
+.bill-method:hover {
+    border-color: var(--color-primary);
+}
+
+.bill-method.is-selected {
+    border-color: var(--color-primary);
+    background-color: var(--color-primary-tint);
+    color: var(--color-primary-dark);
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+
+.bill-method.is-selected .fas {
+    color: var(--color-primary);
+}
+
+.bill-method:focus-within {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+/* the native radio stays for the keyboard and screen readers, the tile shows the choice */
+.bill-method ::deep .bill-method-input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+}
+
+.bill-payment-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0 var(--space-md);
+}
+
 /* main action on top when stacked on phones */
 .bill-sheet-actions {
     display: flex;
@@ -414,6 +550,10 @@
         grid-row: auto;
     }
 
+    .bill-payment-grid {
+        grid-template-columns: 10rem minmax(0, 1fr);
+    }
+
     .bill-sheet-actions {
         flex-direction: row;
         justify-content: flex-end;
@@ -430,5 +570,227 @@
     .bill-aside {
         position: sticky;
         top: var(--space-lg);
+    }
+}
+
+/* same card as the cancelled banner, in the primary color because a settled bill is good news */
+.bill-settled-banner {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: var(--space-sm) var(--space-md);
+    border: 1px solid color-mix(in srgb, var(--color-primary) 30%, var(--color-border));
+    border-left: 4px solid var(--color-primary);
+    border-radius: var(--radius);
+    background-color: color-mix(in srgb, var(--color-primary) 6%, var(--color-surface));
+}
+
+.bill-settled-banner i {
+    color: var(--color-primary);
+}
+
+.bill-settled-title {
+    font-weight: 500;
+}
+
+.bill-actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    margin-top: var(--space-md);
+}
+
+/* the VAT switch and the print button, stacked on phones, side by side from tablets */
+.bill-print-row {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+}
+
+.bill-vat-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    color: var(--color-text);
+    font-size: 0.875rem;
+    cursor: pointer;
+}
+
+.bill-switch {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+    width: 2.2rem;
+    height: 1.25rem;
+    order: 1;
+}
+
+.bill-switch input {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    cursor: pointer;
+    opacity: 0;
+}
+
+.bill-switch span {
+    width: 100%;
+    border-radius: 999px;
+    background: var(--color-control-off);
+    transition: background-color 180ms ease;
+}
+
+.bill-switch span::after {
+    position: absolute;
+    top: 0.15rem;
+    left: 0.15rem;
+    width: 0.95rem;
+    height: 0.95rem;
+    border-radius: 50%;
+    background: white;
+    content: "";
+    transition: transform 180ms ease;
+}
+
+.bill-switch input:checked + span {
+    background: var(--color-primary-dark);
+}
+
+.bill-switch input:checked + span::after {
+    transform: translateX(0.95rem);
+}
+
+.bill-switch input:focus-visible + span {
+    outline: 2px solid var(--color-primary-dark);
+    outline-offset: 2px;
+}
+
+/* VAT off in the settings, the switch is greyed out and a hovercard tells why */
+.bill-vat-field {
+    position: relative;
+    border-radius: var(--radius);
+}
+
+.bill-vat-field.is-disabled .bill-vat-toggle {
+    color: var(--color-text-muted);
+    cursor: not-allowed;
+}
+
+.bill-vat-field.is-disabled .bill-switch input {
+    cursor: not-allowed;
+}
+
+.bill-vat-field.is-disabled .bill-switch span {
+    background: var(--color-border);
+}
+
+.bill-vat-field.is-disabled .bill-switch span::after {
+    background: var(--color-surface-inactive);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.bill-vat-field:focus-visible {
+    outline: 2px solid var(--color-primary-dark);
+    outline-offset: 2px;
+}
+
+.bill-hovercard {
+    position: absolute;
+    bottom: calc(100% + var(--space-sm));
+    /* on phones the switch is on the right of the row, so the card is too */
+    right: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    max-width: min(18rem, calc(100vw - 2rem));
+    padding: var(--space-sm) var(--space-md);
+    border-radius: var(--radius);
+    background: var(--color-footer);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+    color: white;
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    width: max-content;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(4px);
+    transition: opacity 160ms ease, transform 160ms ease, visibility 160ms;
+    pointer-events: none;
+}
+
+/* small arrow pointing at the switch */
+.bill-hovercard::after {
+    position: absolute;
+    top: 100%;
+    right: 1rem;
+    border: 6px solid transparent;
+    border-top-color: var(--color-footer);
+    content: "";
+}
+
+.bill-hovercard i {
+    color: var(--color-gold);
+}
+
+.bill-vat-field.is-disabled:hover .bill-hovercard,
+.bill-vat-field.is-disabled:focus-within .bill-hovercard {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bill-hovercard {
+        transition: none;
+    }
+}
+
+.bill-settle-confirm {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    padding: var(--space-sm);
+    border-radius: var(--radius);
+    background-color: var(--color-warning-bg);
+}
+
+.bill-settle-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-sm);
+}
+
+@media (min-width: 768px) {
+    .bill-print-row {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .bill-vat-toggle {
+        justify-content: flex-start;
+    }
+
+    /* from tablets the switch is on the left */
+    .bill-hovercard {
+        right: auto;
+        left: 0;
+    }
+
+    .bill-hovercard::after {
+        right: auto;
+        left: 1rem;
+    }
+}
+
+/* * on touch screens the invisible checkbox spreads around the switch, easier to hit with a finger */
+@media (pointer: coarse) {
+    .bill-switch input {
+        inset: -0.75rem -0.5rem;
+        width: auto;
+        height: auto;
     }
 }

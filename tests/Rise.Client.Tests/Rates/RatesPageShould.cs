@@ -1,9 +1,13 @@
 using Ardalis.Result;
+using Rise.Client.RoomTypes;
 using Rise.Client.Search;
+using Rise.Client.Tests.ExtraServices;
+using Rise.Shared.ExtraServices;
 using Rise.Shared.Identity;
 using Rise.Shared.RatePricing;
 using Rise.Shared.Rates;
 using Rise.Shared.Rooms;
+using Rise.Shared.RoomTypes;
 using Rise.Shared.Settings;
 using Shouldly;
 using Xunit.Abstractions;
@@ -14,14 +18,17 @@ public class RatesPageShould : BunitContext
 {
     private readonly FakeRateService _rateService = new();
     private readonly FakeRatePricingService _ratePricingService = new();
+    private readonly FakeExtraServiceService _extraServiceService = new();
+    private readonly FakeRoomTypeService _roomTypeService = new();
 
     public RatesPageShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IRateService>(_rateService);
-        Services.AddSingleton<IRoomService>(new FakeRoomService());
+        Services.AddSingleton<IRoomTypeService>(_roomTypeService);
         Services.AddSingleton<IRatePricingService>(_ratePricingService);
-        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        Services.AddSingleton<IExtraServiceService>(_extraServiceService);
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 
     [Fact]
@@ -485,6 +492,138 @@ public class RatesPageShould : BunitContext
         cut.FindAll(".rate-settings-panel").ShouldBeEmpty();
     }
 
+    [Fact]
+    public void DisplayIncludedServicesAndAllowSelectionInCreateForm()
+    {
+        var cut = Render<Rates>();
+
+        // Open create form
+        cut.Find(".rate-page-heading button").Click();
+
+        // Verify extra services are rendered as checkboxes
+        var checkboxes = cut.FindAll(".rate-included-services .rate-service-checkbox input[type='checkbox']");
+        checkboxes.Count.ShouldBeGreaterThan(0);
+
+        // Check the first service (Breakfast, Id = 1 in FakeExtraServiceService)
+        checkboxes[0].Change(true);
+
+        // Fill remaining required fields
+        cut.FindAll(".rate-create-fields input")[0].Change("Bed & Breakfast");
+        cut.Find("input[type='number']").Change("99");
+        cut.FindAll(".rate-create-fields")[0].QuerySelectorAll("input")[2].Change("Breakfast included");
+        cut.Find(".rate-create-fields select").Change("Double Room");
+
+        cut.Find(".rate-create-panel form").Submit();
+
+        _rateService.CreateRequests.ShouldHaveSingleItem().ShouldSatisfyAllConditions(req =>
+        {
+            req.Name.ShouldBe("Bed & Breakfast");
+            req.IncludedServiceIds.ShouldContain(1);
+        });
+    }
+
+    [Fact]
+    public void ToggleRateActivePreservesIncludedServices()
+    {
+        _rateService.IndexAnswer = Result.Success(new RateResponse.Index
+        {
+            Rates =
+            [
+                new RateDto.Index
+                {
+                    Id = 1,
+                    Name = "Package Rate",
+                    RoomName = "Double Room",
+                    PricePerNight = 90m,
+                    IsActive = false,
+                    MinNights = 1,
+                    IsRefundable = false,
+                    FullRefundDays = 30,
+                    PartialRefundDays = 7,
+                    PartialRefundPercent = 50,
+                    IncludedServices =
+                    [
+                        new RateDto.IncludedService { Id = 1, Name = "Breakfast", Price = 15m }
+                    ]
+                }
+            ],
+            RoomNames = ["Double Room"],
+            Policies = [RatePolicies.NonRefundable],
+            DateRanges = [],
+            TotalCount = 1
+        });
+
+        var cut = Render<Rates>();
+        var toggle = cut.Find("input[role='switch'][aria-label='Activate Package Rate']");
+        toggle.Change(true);
+
+        _ratePricingService.EditRequests.ShouldHaveSingleItem().ShouldSatisfyAllConditions(req =>
+        {
+            req.RateId.ShouldBe(1);
+            req.IsActive.ShouldBeTrue();
+            req.IncludedServiceIds.ShouldNotBeNull();
+            req.IncludedServiceIds.ShouldContain(1);
+        });
+    }
+
+    [Fact]
+    public void ShowInactiveIncludedServicesInEditFormAndAllowUnchecking()
+    {
+        _rateService.IndexAnswer = Result.Success(new RateResponse.Index
+        {
+            Rates =
+            [
+                new RateDto.Index
+                {
+                    Id = 1,
+                    Name = "Package Rate",
+                    RoomName = "Double Room",
+                    PricePerNight = 90m,
+                    IsActive = true,
+                    MinNights = 1,
+                    IsRefundable = false,
+                    FullRefundDays = 30,
+                    PartialRefundDays = 7,
+                    PartialRefundPercent = 50,
+                    IncludedServices =
+                    [
+                        new RateDto.IncludedService { Id = 2, Name = "Extra Cleaning", Price = 45m }
+                    ]
+                }
+            ],
+            RoomNames = ["Double Room"],
+            Policies = [RatePolicies.NonRefundable],
+            DateRanges = [],
+            TotalCount = 1
+        });
+
+        var cut = Render<Rates>();
+
+        // Open edit form
+        cut.Find(".rate-edit-btn").Click();
+
+        // Verify inactive service has a checkbox and shows (inactive)
+        var editPanel = cut.Find(".rate-edit-panel");
+        editPanel.TextContent.ShouldContain("Extra Cleaning");
+        editPanel.TextContent.ShouldContain("(inactive)");
+
+        // Uncheck the inactive service (Extra Cleaning, Id = 2)
+        var cleaningCheckbox = cut.FindAll(".rate-edit-panel .rate-service-checkbox")
+            .First(cb => cb.TextContent.Contains("Extra Cleaning"))
+            .QuerySelector("input[type='checkbox']")!;
+        cleaningCheckbox.Change(false);
+
+        // Submit form
+        cut.Find(".rate-edit-panel form").Submit();
+
+        _ratePricingService.EditRequests.ShouldHaveSingleItem().ShouldSatisfyAllConditions(req =>
+        {
+            req.RateId.ShouldBe(1);
+            req.IncludedServiceIds.ShouldNotBeNull();
+            req.IncludedServiceIds.ShouldNotContain(2);
+        });
+    }
+
     private static void OpenAndFillCreateForm(IRenderedComponent<Rates> cut)
     {
         cut.Find(".rate-page-heading button").Click();
@@ -492,5 +631,47 @@ public class RatesPageShould : BunitContext
         cut.Find("input[type='number']").Change("79");
         cut.FindAll(".rate-create-fields")[0].QuerySelectorAll("input")[2].Change("Flexible cancellation");
         cut.Find(".rate-create-fields select").Change("Deluxe Room");
+    }
+
+    // a type closed for sale is hidden from the guests, but the admin still prepares its rates before opening it
+    [Fact]
+    public void OfferARoomTypeClosedForSaleInTheCreateForm()
+    {
+        _roomTypeService.IndexAnswer = Result.Success(new RoomTypeResponse.Index
+        {
+            RoomTypes =
+            [
+                new RoomTypeDto.Index { Id = 7, Name = "Deluxe Room", MaxGuests = 2 },
+                new RoomTypeDto.Index { Id = 8, Name = "Garden Suite", MaxGuests = 4, IsActive = false },
+            ],
+        });
+        var cut = Render<Rates>();
+
+        cut.Find(".rate-page-heading button").Click();
+
+        cut.Find(".rate-create-fields select").QuerySelectorAll("option").Select(option => option.TextContent)
+            .ShouldContain("Garden Suite");
+    }
+
+    // the form opens in a popup in the middle of the screen, a long list of rates no longer hides it
+    [Fact]
+    public void OpenTheCreateFormInAPopup()
+    {
+        var cut = Render<Rates>();
+
+        cut.Find("button").Click();
+
+        cut.Find(".admin-dialog .rate-create-panel").ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void CloseThePopupWhenClickingNextToIt()
+    {
+        var cut = Render<Rates>();
+        cut.Find("button").Click();
+
+        cut.Find(".admin-dialog .modal-background").Click();
+
+        cut.FindAll(".admin-dialog").ShouldBeEmpty();
     }
 }

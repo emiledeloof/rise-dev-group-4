@@ -78,6 +78,35 @@
                     </ul>
                 </section>
 
+                <section class="overview-section overview-extras" aria-labelledby="overview-extras-title">
+                    <header class="overview-section-header">
+                        <h2 id="overview-extras-title" class="overview-section-title">@Text["Extras"]</h2>
+                        <a class="overview-edit" href="/booking/extras">@Text["Edit"]</a>
+                    </header>
+                    @if (Draft.Extras.Count == 0)
+                    {
+                        <p class="overview-muted">@Text["NoExtrasChosen"]</p>
+                    }
+                    else
+                    {
+                        <ul class="overview-room-list">
+                            @foreach (var extra in Draft.Extras)
+                            {
+                                <li class="overview-room">
+                                    <p class="overview-room-name">@extra.Label</p>
+                                    <div class="overview-room-pricing">
+                                        <span class="overview-room-price">@Format.Amount(extra.TotalPrice)</span>
+                                        @if (Draft.IncludesVat)
+                                        {
+                                            <span class="overview-room-price-label">@Text["InclVat"]</span>
+                                        }
+                                    </div>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </section>
+
                 <section class="overview-section overview-guest" aria-labelledby="overview-guest-title">
                     <header class="overview-section-header">
                         <h2 id="overview-guest-title" class="overview-section-title">@Text["GuestDetails"]</h2>
@@ -103,7 +132,55 @@
             </div>
 
             @* total and pay btn, on the right on big screens, under the details on phones *@
-            <aside class="overview-summary" aria-label="Total">
+            <aside class="overview-summary" aria-label="@Text["Total"]">
+                <div class="overview-promo-section">
+                    <label for="promo-code-input" class="overview-promo-label">@Text["PromotionCode"]</label>
+                    @if (Draft.AppliedPromotionCode is null)
+                    {
+                        <div class="overview-promo-input-group">
+                            <input id="promo-code-input"
+                                   type="text"
+                                   class="input is-small overview-promo-input"
+                                   placeholder="@Text["EnterPromotionCode"]"
+                                   @bind="_promoCodeInput"
+                                   @bind:event="oninput"
+                                   @onkeydown="HandlePromoKeyDown" />
+                            <Button Variant="ButtonVariant.Secondary"
+                                    Class="is-small overview-promo-apply-btn"
+                                    IsLoading="_isValidatingPromo"
+                                    IsDisabled="@(string.IsNullOrWhiteSpace(_promoCodeInput) || _isValidatingPromo)"
+                                    OnClick="ApplyPromotionCodeAsync">
+                                @Text["Apply"]
+                            </Button>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(_promoError))
+                        {
+                            <p class="help is-danger overview-promo-error">@_promoError</p>
+                        }
+                    }
+                    else
+                    {
+                        <div class="overview-promo-applied">
+                            <span class="tag is-success is-light overview-promo-tag">
+                                <i class="fas fa-tag mr-1" aria-hidden="true"></i> @Draft.AppliedPromotionCode
+                            </span>
+                            <button type="button" class="delete is-small overview-promo-remove" @onclick="RemovePromotionCode" aria-label="@Text["RemovePromotionCode"]"></button>
+                        </div>
+                    }
+                </div>
+
+                @if (Draft.PromotionDiscount > 0)
+                {
+                    <div class="overview-summary-row">
+                        <span>@Text["Subtotal"]</span>
+                        <span>@Format.Amount(Draft.Subtotal)</span>
+                    </div>
+                    <div class="overview-summary-row overview-discount-row">
+                        <span>@Text["Discount"] (@Draft.AppliedPromotionCode)</span>
+                        <span class="overview-discount-amount">− @Format.Amount(Draft.PromotionDiscount)</span>
+                    </div>
+                }
+
                 <p class="overview-total">
                     <span class="overview-total-label">@(Draft.IncludesVat ? Text["TotalInclVat"] : Text["Total"])</span>
                     <span class="overview-total-amount">@Format.Amount(Draft.Total)</span>

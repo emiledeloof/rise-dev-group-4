@@ -32,6 +32,11 @@ public class BookingDraft
     public IReadOnlyList<DraftRoom> Rooms { get; private set; } = [];
 
     /// <summary>
+    /// extras picked on the extras page, eg breakfast, only possible together with a room
+    /// </summary>
+    public IReadOnlyList<DraftExtra> Extras { get; private set; } = [];
+
+    /// <summary>
     /// details entered on the guest form, null until the form is submitted
     /// </summary>
     public GuestRequest.Create? Guest { get; private set; }
@@ -42,9 +47,47 @@ public class BookingDraft
     public int Nights => CheckIn is { } checkIn && CheckOut is { } checkOut ? checkOut.DayNumber - checkIn.DayNumber : 0;
 
     /// <summary>
-    /// total of all the picked rooms for the whole stay
+    /// subtotal of all the picked rooms and extras for the whole stay before promotion discount
     /// </summary>
-    public decimal Total => Rooms.Sum(r => r.TotalPrice);
+    public decimal Subtotal => Rooms.Sum(r => r.TotalPrice) + Extras.Sum(e => e.TotalPrice);
+
+    /// <summary>
+    /// total of all the picked rooms and extras for the whole stay after promotion discount
+    /// </summary>
+    public decimal Total => Math.Max(0m, Subtotal - PromotionDiscount);
+
+    /// <summary>
+    /// applied promotion code if any
+    /// </summary>
+    public string? AppliedPromotionCode { get; private set; }
+
+    /// <summary>
+    /// promotion discount amount if any
+    /// </summary>
+    public decimal PromotionDiscount { get; private set; }
+
+    /// <summary>
+    /// true when a promotion code has been applied
+    /// </summary>
+    public bool HasPromotion => !string.IsNullOrWhiteSpace(AppliedPromotionCode) && PromotionDiscount > 0;
+
+    /// <summary>
+    /// applies a promotion code and its discount amount
+    /// </summary>
+    public void ApplyPromotion(string code, decimal discount)
+    {
+        AppliedPromotionCode = code;
+        PromotionDiscount = discount;
+    }
+
+    /// <summary>
+    /// removes any applied promotion code
+    /// </summary>
+    public void RemovePromotion()
+    {
+        AppliedPromotionCode = null;
+        PromotionDiscount = 0m;
+    }
 
     /// <summary>
     /// true when the prices include VAT, the server only sends a VAT-exclusive amount when VAT is enabled and above 0
@@ -70,6 +113,22 @@ public class BookingDraft
         CheckOut = checkOut;
         Adults = adults;
         Rooms = rooms.ToList();
+        RemovePromotion();
+    }
+
+    /// <summary>true when the extra is already in the rate of every picked room, the guest would pay it twice</summary>
+    public bool IsIncludedInEveryRoom(int extraServiceId)
+        => Rooms.Count > 0 && Rooms.All(r => r.IncludedServiceIds?.Contains(extraServiceId) == true);
+
+    /// <summary>
+    /// stores the picked extras, called by the continue btn of the extras page
+    /// </summary>
+    public void SetExtras(IEnumerable<DraftExtra> extras)
+    {
+        if (!HasRooms)
+            throw new InvalidOperationException("Extras can only be added together with a room.");
+
+        Extras = extras.Where(e => e.Quantity > 0).ToList();
     }
 
     /// <summary>
@@ -89,7 +148,9 @@ public class BookingDraft
         CheckOut = null;
         Adults = 0;
         Rooms = [];
+        Extras = [];
         Guest = null;
+        RemovePromotion();
     }
 
     /// <summary>
@@ -107,14 +168,23 @@ public class BookingDraft
             Adults = Adults,
             Guest = Guest!,
             Rooms = Rooms.Select(r => new BookingRequest.Create.RoomSelection { RoomId = r.RoomId, RateId = r.RateId }).ToList(),
+            Extras = Extras.Select(e => new BookingRequest.Create.ExtraSelection { ExtraServiceId = e.ExtraServiceId, Quantity = e.Quantity }).ToList(),
+            PromotionCode = AppliedPromotionCode,
         };
     }
 }
 
 /// <summary>
+/// one picked extra of the draft, Label is the summary text eg "Breakfast × 3 nights"
+/// TotalPrice is only for display, the server calculates it again
+/// </summary>
+public record DraftExtra(int ExtraServiceId, string Label, int Quantity, decimal TotalPrice);
+
+/// <summary>
 /// one picked room of the draft with the rate the guest chose
 /// TotalPrice is what the guest pays (incl. VAT when enabled)
 /// TotalPriceExclVat comes from the server for information only, null when VAT is disabled or 0
+/// IncludedServiceIds are the extras already in the rate, eg breakfast in a bed and breakfast package
 /// </summary>
 public record DraftRoom(
     int RoomId,
@@ -125,4 +195,5 @@ public record DraftRoom(
     decimal PricePerNight,
     decimal TotalPrice,
     string CancellationText,
-    decimal? TotalPriceExclVat = null);
+    decimal? TotalPriceExclVat = null,
+    IReadOnlyList<int>? IncludedServiceIds = null);

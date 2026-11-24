@@ -27,18 +27,28 @@
     }
     else if (_rooms.Count == 0)
     {
-        @* no free room for these dates, the guest can go back and pick other dates *@
-        @* short message, eg no rooms are available for these dates *@
-        <p>@Text["NoRoomsAvailable"]</p>
+        @* no free room for these dates, suggest alternatives if there are some *@
+        <div class="no-availability-container">
+            <p class="no-availability-msg">@Text["NoRoomsAvailable"]</p>
 
-        @* btn back to the search page to change the dates *@
-        <Button Variant="ButtonVariant.Secondary" Href="search" Class="back-btn mt-3">@Text["ChangeDates"]</Button>
+            @AlternativePeriodsSection
+
+            @* btn back to the search page to change the dates *@
+            <Button Variant="ButtonVariant.Secondary" Href="search" Class="back-btn mt-4">@Text["ChangeDates"]</Button>
+        </div>
     }
     else
     {
         @* cards on the left and the selection summary on the right, styles in Results.razor.css *@
         <div class="results-layout">
             <div class="results-main">
+                @* ! some rooms are free but they can't fit the group, the dates that fit come first *@
+                @if (_alternativePeriods.Count > 0)
+                {
+                    <p class="notification is-warning is-light not-enough-rooms">@Text["NotEnoughRoomsForGroup"]</p>
+                    @AlternativePeriodsSection
+                }
+
                 @if (Recommendation is not null)
                 {
                     <section class="recommendation-card" aria-label="@Text["RecommendedCombination"]">
@@ -92,22 +102,26 @@
                     </section>
                 }
 
-                @* one card per room, styles of the list in Results.razor.css *@
+                @* one card per room type, styles of the list in Results.razor.css *@
                 <div class="room-list">
-                    @foreach (var room in _rooms)
+                    @foreach (var type in _rooms)
                     {
-                        <RoomCard Name="@room.Name"
-                            Description="@room.Description"
-                            MaxGuests="@room.MaxGuests"
-                            PricePerNight="@room.PricePerNight"
-                            Nights="@room.Nights"
-                            TotalPrice="@room.TotalPrice"
-                            Rates="@room.Rates"
-                            PhotoUrl="@room.PhotoUrl"
-                            DetailsUrl="@DetailsUrlOf(room.Id)"
-                            SelectedRateId="@SelectedRateOf(room.Id)"
-                            OnRateSelected="rateId => SelectRate(room.Id, rateId)"
-                            OnRemove="() => RemoveRoom(room.Id)"/>
+                        <RoomCard @key="type.RoomTypeId"
+                            Name="@type.Name"
+                            Description="@type.Description"
+                            MaxGuests="@type.MaxGuests"
+                            PricePerNight="@type.PricePerNight"
+                            Nights="@type.Nights"
+                            TotalPrice="@type.TotalPrice"
+                            Rates="@type.Rates"
+                            PhotoUrl="@type.PhotoUrl"
+                            DetailsUrl="@DetailsUrlOf(type)"
+                            AvailableCount="@type.RoomIds.Count"
+                            SelectedCount="@SelectedCountOf(type.RoomTypeId)"
+                            SelectedRateId="@SelectedRateOf(type.RoomTypeId)"
+                            OnRateSelected="rateId => SelectRate(type.RoomTypeId, rateId)"
+                            OnCountChanged="count => ChangeCount(type, count)"
+                            OnRemove="() => RemoveRoomType(type.RoomTypeId)"/>
                     }
                 </div>
             </div>
@@ -117,3 +131,32 @@
         </div>
     }
 </div>
+
+@code {
+    // the suggested periods, shown when no room is free and when the free rooms can't fit the group
+    private RenderFragment AlternativePeriodsSection => @<div class="alternative-periods-section">
+            <h2 class="alternative-periods-title">@Text["AlternativeDatesTitle"]</h2>
+            <p class="alternative-periods-desc">@Text["AlternativeDatesSubtitle"]</p>
+
+            <div class="alternative-periods-grid">
+                @foreach (var alt in _alternativePeriods)
+                {
+                    <div class="alternative-period-card">
+                        <div class="alternative-period-dates">
+                            <i class="fas fa-calendar-alt" aria-hidden="true"></i>
+                            <strong>@alt.CheckIn.ToString("d MMM", DateDisplayCulture) – @alt.CheckOut.ToString("d MMM yyyy", DateDisplayCulture)</strong>
+                            <span class="alternative-period-nights">· @alt.Nights @(alt.Nights == 1 ? Text["Night"] : Text["Nights"])</span>
+                        </div>
+                        <div class="alternative-period-price">
+                            <span>@Text["From"] <strong>€@alt.PriceFrom.ToString("0")</strong></span>
+                        </div>
+                        <Button Variant="ButtonVariant.Primary"
+                                Class="alternative-select-btn"
+                                OnClick="() => SelectAlternativePeriod(alt)">
+                            @Text["SelectTheseDates"]
+                        </Button>
+                    </div>
+                }
+            </div>
+        </div>;
+}

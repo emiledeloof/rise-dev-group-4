@@ -42,6 +42,62 @@ public class BookingRoom : Entity
     public int PartialRefundPercent { get; private set; }
 
     /// <summary>
+    /// Set by <see cref="Booking.CancelRooms"/>, a cancelled room keeps its price and policy for the admin and frees the room.
+    /// </summary>
+    public DateTime? CancelledAt { get; private set; }
+    public string? CancellationReason { get; private set; }
+
+    /// <summary>
+    /// Refund decided on when cancelling this room, the website never refunds it, the admin does it by hand.
+    /// </summary>
+    public decimal? RefundAmount { get; private set; }
+
+    public bool IsCancelled => CancelledAt is not null;
+
+    /// <summary>
+    /// Day the admin paid the refund back, set by <see cref="Booking.RecordRefundPayment"/>, null while it is still open.
+    /// </summary>
+    public DateOnly? RefundPaidOn { get; private set; }
+
+    /// <summary>
+    /// What was actually paid back, can differ from <see cref="RefundAmount"/> when the admin agreed on another amount.
+    /// </summary>
+    public decimal? RefundPaidAmount { get; private set; }
+
+    /// <summary>
+    /// Optional note on the refund payment, eg the Stripe refund id or "bank transfer".
+    /// </summary>
+    public string? RefundNote { get; private set; }
+
+    public bool IsRefundPaid => RefundPaidOn is not null;
+
+    /// <summary>
+    /// True when a refund was decided for this cancelled room but not paid back yet.
+    /// </summary>
+    public bool HasOpenRefund => IsCancelled && RefundAmount > 0 && !IsRefundPaid;
+
+    /// <summary>
+    /// The refund that counts: the amount paid back once paid, otherwise the decided amount, 0 for a room that isn't cancelled.
+    /// </summary>
+    public decimal EffectiveRefund => RefundPaidAmount ?? RefundAmount ?? 0m;
+
+    /// <summary>
+    /// Price of this room for the whole stay before discount.
+    /// </summary>
+    public decimal TotalPrice => PricePerNight * Booking.Nights;
+
+    /// <summary>
+    /// Promotion discount applied to this room, 0 when no promo was used or when the promo didn't apply to this room.
+    /// </summary>
+    public decimal DiscountAmount { get; private set; }
+
+    /// <summary>
+    /// Total price of this room after promotion discount, what the guest actually owes/pays for it.
+    /// The most that can be refunded for this room.
+    /// </summary>
+    public decimal DiscountedTotal => Math.Max(0m, TotalPrice - DiscountAmount);
+
+    /// <summary>
     /// VAT pct included in <see cref="PricePerNight"/> at booking time, 0 when VAT was off.
     /// Kept per room so the bill can show the VAT even after the VAT setting changes.
     /// </summary>
@@ -67,5 +123,40 @@ public class BookingRoom : Entity
         FullRefundDays = rate.FullRefundDays;
         PartialRefundDays = rate.PartialRefundDays;
         PartialRefundPercent = rate.PartialRefundPercent;
+    }
+
+    internal void ApplyDiscount(decimal discountAmount)
+    {
+        DiscountAmount = Guard.Against.Negative(discountAmount);
+    }
+
+    /// <summary>
+    /// Only called by <see cref="Booking.CancelRooms"/>, which checks the rules over all rooms first.
+    /// </summary>
+    internal void Cancel(DateTime cancelledAt, string reason, decimal refundAmount)
+    {
+        CancelledAt = cancelledAt;
+        CancellationReason = reason;
+        RefundAmount = refundAmount;
+    }
+
+    /// <summary>
+    /// Only called by <see cref="Booking.RecordRefundPayment"/>, which checks the rules first.
+    /// </summary>
+    internal void MarkRefundPaid(DateOnly paidOn, decimal amount, string? note)
+    {
+        RefundPaidOn = paidOn;
+        RefundPaidAmount = amount;
+        RefundNote = note;
+    }
+
+    /// <summary>
+    /// Only called by <see cref="Booking.UndoRefundPayment"/>, the refund is open again.
+    /// </summary>
+    internal void UndoRefundPaid()
+    {
+        RefundPaidOn = null;
+        RefundPaidAmount = null;
+        RefundNote = null;
     }
 }

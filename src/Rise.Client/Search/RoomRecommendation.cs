@@ -1,9 +1,11 @@
+using Rise.Shared.Common;
 using Rise.Shared.Rooms;
 
 namespace Rise.Client.Search;
 
 /// <summary>
 /// one suggested room with its selected rate in the recommendation combination
+/// Room is the room type, the same type comes back once per room the combination takes
 /// </summary>
 public record RecommendedRoom(RoomDto.Available Room, RateDto.Available Rate);
 
@@ -28,11 +30,18 @@ public class RecommendedCombination
         int targetGuests,
         int targetRooms)
     {
-        if (availableRooms is null || availableRooms.Count < targetRooms || targetRooms <= 0 || targetGuests <= 0)
+        if (availableRooms is null || targetRooms <= 0 || targetGuests <= 0)
+            return null;
+
+        // ! one card per room type, a type with 2 free rooms can be taken twice
+        var freeRooms = availableRooms
+            .SelectMany(type => Enumerable.Repeat(type, Math.Max(type.RoomIds.Count, 1)))
+            .ToList();
+        if (freeRooms.Count < targetRooms)
             return null;
 
         // generate all combinations of targetRooms distinct rooms
-        var combinations = GetCombinations(availableRooms.ToList(), targetRooms);
+        var combinations = Combinatorics.GetCombinations(freeRooms, targetRooms);
 
         // filter combinations that can accommodate all targetGuests and where all rooms have at least 1 rate
         var valid = combinations
@@ -54,22 +63,5 @@ public class RecommendedCombination
             .ThenBy(c => c.TotalCapacity - targetGuests)
             .First();
     }
-
-    private static List<List<T>> GetCombinations<T>(List<T> list, int length)
-    {
-        if (length == 0)
-            return [[]];
-
-        var result = new List<List<T>>();
-        for (var i = 0; i <= list.Count - length; i++)
-        {
-            var head = list[i];
-            var tail = list.Skip(i + 1).ToList();
-            foreach (var sub in GetCombinations(tail, length - 1))
-            {
-                result.Add([head, .. sub]);
-            }
-        }
-        return result;
-    }
 }
+

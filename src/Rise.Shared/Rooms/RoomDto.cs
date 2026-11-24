@@ -1,3 +1,5 @@
+using Rise.Shared.Amenities;
+
 namespace Rise.Shared.Rooms;
 
 /// <summary>
@@ -6,12 +8,17 @@ namespace Rise.Shared.Rooms;
 public static class RoomDto
 {
     /// <summary>
-    /// one room free for the searched dates, what a RoomCard needs to display
+    /// one room type with at least one room free for the searched dates, what a RoomCard needs to display
+    /// the guest picks how many rooms of the type he wants, the page books the free rooms of RoomIds
     /// </summary>
     public class Available
     {
-        // id of the room in the db, needed later to book it
-        public required int Id { get; set; }
+        // id of the room type in the db, one card per type
+        public required int RoomTypeId { get; set; }
+
+        // ids of the rooms of this type free for the whole stay, sorted by room number, never empty
+        // the page books the first ones, so the number of rooms left is RoomIds.Count
+        public required IReadOnlyList<int> RoomIds { get; set; }
 
         // name shown as the card title
         public required string Name { get; set; }
@@ -85,8 +92,8 @@ public static class RoomDto
         // floor area in m², null when unknown
         public int? SizeInSquareMeters { get; set; }
 
-        // eg California king bed, null when unknown
-        public string? BedType { get; set; }
+        // beds of the room type in the language of the guest, eg California king bed, null when unknown
+        public string? BedConfiguration { get; set; }
 
         // eg Garden view, null when unknown
         public string? View { get; set; }
@@ -94,7 +101,7 @@ public static class RoomDto
         // occupancy, pet and cot rules written by the hotel, null when there are none
         public string? Policies { get; set; }
 
-        // what the room offers, sorted by name, empty when the room has none
+        // active amenities of the room type in the language of the guest, sorted by name, empty when none
         public IReadOnlyList<AmenityDto.Index> Amenities { get; set; } = [];
     }
 }

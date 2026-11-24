@@ -56,6 +56,15 @@
     gap: var(--space-sm);
 }
 
+/* a phone wraps the refund under the tag */
+.invoice-cancellation {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs) var(--space-sm);
+    margin-top: var(--space-xs);
+}
+
 .invoice-amount {
     display: flex;
     align-items: center;
@@ -82,4 +91,45 @@
 .invoice-booking-link:hover {
     color: var(--color-primary);
     text-decoration-color: currentColor;
+}
+
+/* tells the admin the row opens the bill, same green as the links of the admin */
+.invoice-view-bill {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-xs);
+    color: var(--color-primary);
+    font-size: 0.85rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.invoice-row:hover .invoice-view-bill {
+    text-decoration: underline;
+}
+
+/*
+  ! on phones the amount, the tags and view bill did not fit next to the text and went out of the screen,
+  the amount goes under the text and its tags wrap
+*/
+@media (max-width: 640px) {
+    .invoice-list {
+        padding: var(--space-md);
+    }
+
+    .invoice-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: var(--space-sm);
+        padding: var(--space-md) 0;
+    }
+
+    .invoice-amount {
+        flex-wrap: wrap;
+    }
+
+    /* view bill stays at the right end of the amount line */
+    .invoice-view-bill {
+        margin-left: auto;
+    }
 }

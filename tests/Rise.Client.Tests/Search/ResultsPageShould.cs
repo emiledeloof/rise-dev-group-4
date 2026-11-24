@@ -338,7 +338,7 @@ public class ResultsPageShould : BunitContext
         room.TotalPriceExclVat.ShouldBeNull();
         // * the policy text is kept for the overview
         room.CancellationText.ShouldBe("Free cancellation up to 30 days before arrival, 50% refund up to 7 days before");
-        Navigation.Uri.ShouldEndWith("/guests/create");
+        Navigation.Uri.ShouldEndWith("/booking/extras");
     }
 
     /// <summary>
@@ -441,12 +441,12 @@ public class ResultsPageShould : BunitContext
             [
                 new RoomDto.Available
                 {
-                    Id = 1, Name = "Double Room", MaxGuests = 2, PricePerNight = 100m, Nights = 3, TotalPrice = 300m,
+                    RoomTypeId = 1, RoomIds = [1], Name = "Double Room", MaxGuests = 2, PricePerNight = 100m, Nights = 3, TotalPrice = 300m,
                     Rates = [new RateDto.Available { Id = 10, Name = "Standard", PricePerNight = 100m, TotalPrice = 300m, IsRefundable = false, FullRefundDays = 0, PartialRefundDays = 0, PartialRefundPercent = 0 }]
                 },
                 new RoomDto.Available
                 {
-                    Id = 2, Name = "Deluxe Room", MaxGuests = 2, PricePerNight = 150m, Nights = 3, TotalPrice = 450m,
+                    RoomTypeId = 2, RoomIds = [2], Name = "Deluxe Room", MaxGuests = 2, PricePerNight = 150m, Nights = 3, TotalPrice = 450m,
                     Rates = [new RateDto.Available { Id = 20, Name = "Standard", PricePerNight = 150m, TotalPrice = 450m, IsRefundable = false, FullRefundDays = 0, PartialRefundDays = 0, PartialRefundPercent = 0 }]
                 }
             ]
@@ -475,5 +475,121 @@ public class ResultsPageShould : BunitContext
 
         // assert: only 1 room available with rates, so cannot satisfy 2 rooms
         cut.FindAll(".recommendation-card").ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// some rooms are free but they can't fit the group, the page still suggests the dates that fit
+    /// </summary>
+    [Fact]
+    public void SuggestOtherDatesWhenTheFreeRoomsCantFitTheGroup()
+    {
+        // arrange, the fake keeps its 2 free rooms and adds a period that fits
+        _roomService.Answer.Value.AlternativePeriods =
+        [
+            new RoomResponse.AlternativeStayPeriodDto { CheckIn = Today.AddDays(10), CheckOut = Today.AddDays(13), Nights = 3, PriceFrom = 600m },
+        ];
+
+        // act
+        var cut = RenderWithDates(2, 5);
+
+        // assert, the rooms and the suggestion are both shown
+        cut.FindAll(".room-card").Count.ShouldBe(2);
+        cut.Find(".not-enough-rooms").ShouldNotBeNull();
+        cut.FindAll(".alternative-period-card").Count.ShouldBe(1);
+    }
+
+    // the double type of the fake gets 2 free rooms, 1 and 3
+    private void GiveTheDoubleTypeTwoRooms()
+        => _roomService.Answer.Value.Rooms.First().RoomIds = [1, 3];
+
+    /// <summary>
+    /// the card tells how many rooms of the type are still free
+    /// </summary>
+    [Fact]
+    public void ShowHowManyRoomsOfATypeAreFree()
+    {
+        // arrange
+        GiveTheDoubleTypeTwoRooms();
+
+        // act
+        var cut = RenderWithDates(2, 5);
+
+        // assert, the double type has 2 rooms, the single type 1
+        var available = cut.FindAll(".room-card-available").Select(p => p.TextContent).ToList();
+        available.ShouldBe(["2 rooms available", "1 room available"]);
+    }
+
+    /// <summary>
+    /// the + adds a second room of the type, the summary shows one line per room
+    /// </summary>
+    [Fact]
+    public void AddASecondRoomOfTheSameType()
+    {
+        // arrange
+        GiveTheDoubleTypeTwoRooms();
+        var cut = RenderWithDates(2, 5);
+        cut.Find(".select-btn").Click();
+
+        // act
+        cut.Find("[aria-label='Add a room']").Click();
+
+        // assert, 2 lines and the + is disabled, the type has no 3rd free room
+        cut.Find(".room-card-count-value").TextContent.ShouldBe("2");
+        cut.FindAll(".selection-summary-room").Count.ShouldBe(2);
+        cut.Find("[aria-label='Add a room']").HasAttribute("disabled").ShouldBeTrue();
+    }
+
+    /// <summary>
+    /// the - on the last room of a type takes the type out of the selection
+    /// </summary>
+    [Fact]
+    public void RemoveTheTypeWhenTheLastRoomIsTakenOff()
+    {
+        // arrange
+        GiveTheDoubleTypeTwoRooms();
+        var cut = RenderWithDates(2, 5);
+        cut.Find(".select-btn").Click();
+
+        // act
+        cut.Find("[aria-label='Remove a room']").Click();
+
+        // assert
+        cut.FindAll(".selection-summary-room").ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// the booking needs physical rooms, continue puts the free rooms of the type in the draft
+    /// </summary>
+    [Fact]
+    public void PutTheFreeRoomsOfTheTypeInTheDraftOnContinue()
+    {
+        // arrange
+        GiveTheDoubleTypeTwoRooms();
+        var cut = RenderWithDates(2, 5);
+        cut.Find(".select-btn").Click();
+        cut.Find("[aria-label='Add a room']").Click();
+
+        // act
+        cut.Find(".selection-summary button").Click();
+
+        // assert, rooms 1 and 3 with the rate of the type
+        _draft.Rooms.Select(r => r.RoomId).ShouldBe([1, 3]);
+        _draft.Rooms.ShouldAllBe(r => r.RoomName == "Double Room" && r.RateId == 1);
+    }
+
+    /// <summary>
+    /// a type with one free room has no + and -, only remove
+    /// </summary>
+    [Fact]
+    public void NotShowTheCountForATypeWithOneFreeRoom()
+    {
+        // arrange
+        var cut = RenderWithDates(2, 5);
+
+        // act
+        cut.Find(".select-btn").Click();
+
+        // assert
+        cut.FindAll(".room-card-count").ShouldBeEmpty();
     }
 }

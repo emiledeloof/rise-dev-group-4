@@ -1,21 +1,72 @@
 @inherits LocalizedComponentBase
 @page "/payment/cancel"
-@* Stripe sends the guest here when they leave the checkout page without paying, see Stripe:CancelUrl *@
-@* TODO: translate the texts with the languages task *@
+@* Stripe sends the guest here when checkout fails or is cancelled, see Stripe:CancelUrl *@
 
-<PageTitle>@Text["PaymentCancelled"]</PageTitle>
+<PageTitle>@Text["PaymentFailedOrCancelled"]</PageTitle>
 
-<div class="page">
-    <span class="eyebrow">@Text["BookARoom"]</span>
-    <h1>@Text["PaymentCancelled"]</h1>
-    <p class="subtitle cancel-message">@Text["PaymentCancelledMessage"]</p>
+<div class="page payment-cancel-page">
+    <header class="cancel-header">
+        <span class="cancel-status-tag" role="status">
+            <i class="fas fa-exclamation-circle" aria-hidden="true"></i> @Text["PaymentCancelled"]
+        </span>
+        <h1>@Text["PaymentFailedOrCancelled"]</h1>
+        <p class="subtitle cancel-message">@Text["PaymentFailedMessage"]</p>
+    </header>
 
-    <Button Variant="ButtonVariant.Secondary" Href="" Class="mt-4">@Text["BackToHome"]</Button>
-</div>
-
-@code {
-    protected override async Task OnInitializedAsync()
+    @if (_booking is not null)
     {
-        await LoadTextAsync();
+        <div class="booking-ref-banner">
+            <span>@Text["Booking"]</span>
+            <span class="booking-ref-number">@_booking.BookingNumber</span>
+        </div>
     }
-}
+
+    <section class="next-steps-card" aria-labelledby="next-steps-title">
+        <h2 id="next-steps-title" class="next-steps-title">@Text["NextSteps"]</h2>
+        <ol class="next-steps-list">
+            <li class="next-step-item">
+                <span class="next-step-number" aria-hidden="true">1</span>
+                <p class="next-step-text">@Text["PaymentFailedStep1"]</p>
+            </li>
+            <li class="next-step-item">
+                <span class="next-step-number" aria-hidden="true">2</span>
+                <p class="next-step-text">@Text["PaymentFailedStep2"]</p>
+            </li>
+            <li class="next-step-item">
+                <span class="next-step-number" aria-hidden="true">3</span>
+                <p class="next-step-text">@Text["PaymentFailedStep3"]</p>
+            </li>
+        </ol>
+    </section>
+
+    @if (!string.IsNullOrEmpty(_retryError))
+    {
+        <div class="cancel-error" role="alert">
+            <p>@_retryError</p>
+        </div>
+    }
+
+    <div class="cancel-actions">
+        @if (_booking is not null && !_booking.Payments.Any(p => p.PaidAt is not null))
+        {
+            <Button Variant="ButtonVariant.Primary"
+                    OnClick="RetryPaymentAsync"
+                    IsLoading="_isRetrying"
+                    Class="btn-retry">
+                <i class="fas fa-redo-alt" aria-hidden="true"></i> @Text["RetryPayment"]
+            </Button>
+        }
+        else if (Draft.HasRooms)
+        {
+            <Button Variant="ButtonVariant.Primary"
+                    Href="/booking/overview"
+                    Class="btn-retry">
+                <i class="fas fa-redo-alt" aria-hidden="true"></i> @Text["RetryPayment"]
+            </Button>
+        }
+
+        <Button Variant="ButtonVariant.Secondary" Href="" Class="btn-home">
+            @Text["BackToHome"]
+        </Button>
+    </div>
+</div>

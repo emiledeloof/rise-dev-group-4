@@ -32,7 +32,7 @@ dotnet run --project src/Rise.Server    # the app, wait for "Now listening on: h
 | URL | What it is |
 | --- | --- |
 | https://localhost:5001 | The website |
-| https://localhost:5001/login | Log in as `admin@example.com` / `A1b2C3!` |
+| https://localhost:5001/login | Log in as `admin@example.com` / `Rise-Admin-2026!` |
 | https://localhost:5001/admin | Admin area (after logging in) |
 | https://localhost:5001/swagger | API documentation |
 
@@ -158,7 +158,7 @@ dotnet --version
 
 ## Docker Deployment
 
-> **Releasing to production?** Follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): Part A is the local test deployment, Part B the real deployment (merge `main` → `release`, version tag).
+> **Releasing to production?** Follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): Part A is the local test deployment, Part B the real deployment (merge `main` → `release`, version tag). Staging and production run in Kubernetes; see [.config/README.md](.config/README.md).
 
 The `Dockerfile` builds a production image of `Rise.Server`, which also serves the Blazor client. It is a Release build that runs in the `Production` environment, listens on plain HTTP port 8080 and runs as a non-root user. There are three compose files:
 
@@ -166,7 +166,7 @@ The `Dockerfile` builds a production image of `Rise.Server`, which also serves t
 | --- | --- |
 | `docker-compose.yml` | Development: only PostgreSQL (+ pgAdmin), the app runs with `dotnet run`. |
 | `docker-compose.local.yml` | Local test deployment: app container + its own database (project `rise-local`). |
-| `docker-compose.prod.yml` | Preparation for the real deployment (not used by `deploy.yaml` yet). |
+| `docker-compose.prod.yml` | Runs the image on a single server behind a reverse proxy. Not used by the pipelines: production runs in Kubernetes. |
 
 ### Local test deployment
 
@@ -193,13 +193,14 @@ Outside Development, the database is only migrated or seeded when these settings
 | `ConnectionStrings__DatabaseConnection` | PostgreSQL connection string (required) |
 | `Database__MigrateOnStartup` | Apply EF migrations on startup (without deleting the database) |
 | `Database__Seed` | Run `DbSeeder` after migrating |
+| `Database__Admin__Email`, `Database__Admin__Password` | Login of the seeded admin, required when seeding (only `appsettings.Development.json` sets them) |
 | `Stripe__SecretKey`, `Stripe__WebhookSecret`, `Stripe__SuccessUrl`, `Stripe__CancelUrl`, `Stripe__Currency` | Stripe settings |
 | `UseHttpsRedirection` | `false` in the image, TLS is terminated by a reverse proxy |
 | `Loki__Url` | Optional Grafana Loki URL. When empty, logs only go to the console and files |
 
-### Real deployment (preparation)
+### Single server without Kubernetes
 
-`docker-compose.prod.yml` runs the image `${RISE_IMAGE:-rise-server:latest}` with migrations on and seeding off. The app is only bound to `127.0.0.1:${APP_PORT:-8080}`, and all Stripe variables are required. Put a reverse proxy (nginx, Caddy, …) in front of it that terminates TLS and forwards `X-Forwarded-For` and `X-Forwarded-Proto`; the app evaluates these headers. To switch `.github/workflows/deploy.yaml` over later, the runner would:
+`docker-compose.prod.yml` runs the image `${RISE_IMAGE:-rise-server:latest}` with migrations on and seeding off. The app is only bound to `127.0.0.1:${APP_PORT:-8080}`, and all Stripe variables are required. Put a reverse proxy (nginx, Caddy, …) in front of it that terminates TLS and forwards `X-Forwarded-For` and `X-Forwarded-Proto`; the app evaluates these headers.
 
 ```bash
 docker build -t rise-server:latest .
@@ -230,7 +231,7 @@ The commands below use PowerShell on Windows. On macOS, install the CLI with `br
    dotnet user-secrets set "Stripe:SecretKey"  "sk_test_..." --project .\src\Rise.Server
    dotnet user-secrets set "Stripe:Currency"   "eur" --project .\src\Rise.Server
    dotnet user-secrets set "Stripe:SuccessUrl" "https://localhost:5001/booking/confirmation?session_id={CHECKOUT_SESSION_ID}" --project .\src\Rise.Server
-   dotnet user-secrets set "Stripe:CancelUrl"  "https://localhost:5001/payment/cancel" --project .\src\Rise.Server
+   dotnet user-secrets set "Stripe:CancelUrl"  "https://localhost:5001/payment/cancel?session_id={CHECKOUT_SESSION_ID}" --project .\src\Rise.Server
    ```
 
 3. Store the webhook signing secret. `stripe listen` prints it, and it stays the same for your machine and Stripe account:
@@ -271,7 +272,7 @@ Wait for `Now listening on: https://localhost:5001`. The server reads User Secre
 2. On the Stripe page, pay with card `4242 4242 4242 4242`, any future date, any CVC and any name. Other test cards (declined, 3D Secure, …) are listed in the [Stripe docs](https://docs.stripe.com/testing).
 3. You land on `/booking/confirmation?session_id=cs_test_...`. The page shows "We're confirming your payment…" for a moment, then **Confirmed**.
 4. Window 1 shows `--> checkout.session.completed` followed by `<-- [200] POST https://localhost:5001/api/payments/stripe-webhook`.
-5. Optional: log in as `admin@example.com` / `A1b2C3!` and open `/admin/invoice-list`. The booking shows **Paid**, via Stripe, with "Visa •••• 4242 · Stripe receipt ↗".
+5. Optional: log in as `admin@example.com` / `Rise-Admin-2026!` and open `/admin/invoice-list`. The booking shows **Paid**, via Stripe, with "Visa •••• 4242 · Stripe receipt ↗".
 
 **Cancel flow:** click the back arrow on the Stripe page. You land on `/payment/cancel`, and the booking stays unpaid.
 
@@ -381,10 +382,10 @@ User accounts are hosted and maintained in the application's own database withou
 
 Guests don't need an account. Administrators log in at `/login` and find the admin pages under `/admin`.
 
-You can log in as the seeded administrator with the password:
+In Development you can log in as the seeded administrator (set in `appsettings.Development.json`, `Database:Admin:*`) with the password:
 
 ```text
-A1b2C3!
+Rise-Admin-2026!
 ```
 
 ### Users

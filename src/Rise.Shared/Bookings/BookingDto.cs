@@ -15,6 +15,12 @@ public enum CellStatus
 
     /// <summary>A booking exists but payment has not yet been settled.</summary>
     Temporary,
+
+    /// <summary>the final bill of the booking is closed</summary>
+    Settled,
+
+    /// <summary>The room is blocked by an active closure.</summary>
+    Closed,
 }
 
 public static class BookingDto
@@ -29,25 +35,99 @@ public static class BookingDto
         public required string GuestEmail { get; set; }
         public required decimal TotalAmount { get; set; }
         /// <summary>
-        /// Room numbers of all rooms in this booking, e.g. ["101", "102"].
+        /// Room numbers of the rooms still booked, or of all rooms when the whole booking is cancelled, e.g. ["101", "102"].
         /// </summary>
         public required List<string> RoomNumbers { get; set; }
         /// <summary>
-        /// "Cancelled" for a cancelled booking, else "Paid" when at least one payment is settled, otherwise "Pending".
+        /// "Cancelled" when all rooms are cancelled, else "Paid" when at least one payment is settled, otherwise "Pending".
         /// </summary>
         public required string Status { get; set; }
+        /// <summary>
+        /// Nb of rooms in the booking, cancelled ones included.
+        /// </summary>
+        public required int RoomCount { get; set; }
+        /// <summary>
+        /// Nb of cancelled rooms.
+        /// </summary>
+        public required int CancelledRoomCount { get; set; }
+        /// <summary>
+        /// One of <see cref="BookingRefundStatus"/>, status of the cancelled part.
+        /// </summary>
+        public required string RefundStatus { get; set; }
     }
 
     public class Detail
     {
         public required int Id { get; set; }
         public required string BookingNumber { get; set; }
+
+        /// <summary>
+        /// For the link to the guest booking page, /booking/details/{AccessToken}.
+        /// </summary>
+        public required string AccessToken { get; set; }
         public required DateOnly CheckIn { get; set; }
         public required DateOnly CheckOut { get; set; }
 
         public required GuestDto Guest { get; set; }
         public required List<BookingRoomDto> Rooms { get; set; } = [];
         public required List<PaymentDto> Payments { get; set; } = [];
+
+        /// <summary>
+        /// The bill lines, eg the extras booked with the rooms, empty when there are none.
+        /// </summary>
+        public List<ExtraDto> Extras { get; set; } = [];
+
+        public string? PromotionCode { get; set; }
+        public decimal PromotionDiscount { get; set; }
+    }
+
+    /// <summary>
+    /// A booking as the guest sees it on the booking detail page, without the private data of the admin detail.
+    /// </summary>
+    public class GuestDetail
+    {
+        public required string BookingNumber { get; set; }
+
+        /// <summary>
+        /// One of <see cref="BookingStatus"/>.
+        /// </summary>
+        public required string Status { get; set; }
+        public required DateOnly CheckIn { get; set; }
+        public required DateOnly CheckOut { get; set; }
+
+        /// <summary>
+        /// Nb of guests of the stay.
+        /// </summary>
+        public required int Adults { get; set; }
+        public required List<BookingRoomDto> Rooms { get; set; } = [];
+
+        /// <summary>
+        /// The extra services booked with the rooms, empty when there are none.
+        /// </summary>
+        public List<ExtraDto> Extras { get; set; } = [];
+
+        /// <summary>
+        /// Sum of the settled payments.
+        /// </summary>
+        public required decimal PaidAmount { get; set; }
+    }
+
+    /// <summary>
+    /// A line of the bill shown to the guest, eg "Breakfast · 3 nights × 2 guests".
+    /// </summary>
+    public class ExtraDto
+    {
+        public required string Description { get; set; }
+
+        /// <summary>
+        /// Price of the line, VAT included when VAT applied at booking time.
+        /// </summary>
+        public required decimal Total { get; set; }
+
+        /// <summary>
+        /// True when <see cref="Total"/> includes VAT.
+        /// </summary>
+        public bool IncludesVat { get; set; }
     }
 
     public class GuestDto
@@ -93,9 +173,13 @@ public static class BookingDto
         public required string BookingNumber { get; set; }
         public required DateTime CreatedAt { get; set; }
         /// <summary>
-        /// "Cancelled" for a cancelled booking, else "Paid" when at least one payment is settled, otherwise "Pending".
+        /// "Cancelled" when all rooms are cancelled, else "Paid" when at least one payment is settled, otherwise "Pending".
         /// </summary>
         public required string Status { get; set; }
+        /// <summary>
+        /// One of <see cref="BookingRefundStatus"/>, status of the cancelled part.
+        /// </summary>
+        public required string RefundStatus { get; set; }
         public required DateOnly CheckIn { get; set; }
         public required DateOnly CheckOut { get; set; }
         public required int Nights { get; set; }
@@ -104,34 +188,52 @@ public static class BookingDto
         /// </summary>
         public required int Adults { get; set; }
         /// <summary>
-        /// Total of all rooms for the whole stay.
+        /// Two letter code of the site language the guest booked in, eg nl.
+        /// </summary>
+        public required string Language { get; set; }
+        /// <summary>
+        /// Original total of all rooms for the whole stay, cancelled rooms included.
         /// </summary>
         public required decimal TotalAmount { get; set; }
         /// <summary>
-        /// Sum of the settled payments, the most that can be refunded.
+        /// Total of the rooms still booked.
+        /// </summary>
+        public required decimal ActiveAmount { get; set; }
+        /// <summary>
+        /// Total of the bill lines, eg the extras booked with the rooms, they are charged on top of the rooms.
+        /// </summary>
+        public decimal OtherServicesAmount { get; set; }
+        /// <summary>
+        /// Sum of the settled payments.
         /// </summary>
         public required decimal PaidAmount { get; set; }
         /// <summary>
-        /// Refund due when cancelled today according to the cancellation policy copied at booking time,
-        /// prefills the cancel form, never more than <see cref="PaidAmount"/>.
+        /// Sum of the refunds of the cancelled rooms, paid or open, a paid refund counts with the amount paid back.
         /// </summary>
-        public required decimal SuggestedRefundAmount { get; set; }
+        public required decimal RefundedAmount { get; set; }
         /// <summary>
-        /// Date the room refunds are calculated for: the cancellation date of a cancelled booking, otherwise today.
+        /// Sum of the refunds already paid back.
         /// </summary>
-        public required DateOnly RefundReferenceDate { get; set; }
+        public required decimal RefundPaidAmount { get; set; }
         /// <summary>
-        /// Null while the booking is not cancelled.
+        /// Sum of the refunds decided but not paid back yet.
         /// </summary>
-        public AdminCancellationDto? Cancellation { get; set; }
+        public required decimal RefundOpenAmount { get; set; }
+        /// <summary>
+        /// What can still be refunded: paid minus already refunded, never below 0.
+        /// </summary>
+        public required decimal RefundableAmount { get; set; }
 
         public required AdminGuestDto Guest { get; set; }
         public required List<AdminRoomDto> Rooms { get; set; } = [];
         public required List<AdminPaymentDto> Payments { get; set; } = [];
+
+        public string? PromotionCode { get; set; }
+        public decimal PromotionDiscount { get; set; }
     }
 
     /// <summary>
-    /// Contact details of the guest plus the language and party of the booking, null values are unknown.
+    /// Contact details of the guest, null values are unknown.
     /// </summary>
     public class AdminGuestDto
     {
@@ -153,9 +255,17 @@ public static class BookingDto
     /// </summary>
     public class AdminRoomDto
     {
+        /// <summary>
+        /// Id of the room within this booking, identifies the room when cancelling it.
+        /// </summary>
+        public required int BookingRoomId { get; set; }
         public required int RoomId { get; set; }
         public required string RoomNumber { get; set; }
         public required string RoomName { get; set; }
+        /// <summary>
+        /// Most guests the room fits, to check if the guests still fit after a cancellation.
+        /// </summary>
+        public required int MaxGuests { get; set; }
         /// <summary>
         /// Name of the rate at booking time, a later rename doesn't change it.
         /// </summary>
@@ -165,6 +275,7 @@ public static class BookingDto
         /// Price of this room for all nights.
         /// </summary>
         public required decimal Total { get; set; }
+        public decimal DiscountAmount { get; set; }
 
         /// <summary>
         /// Cancellation policy copied at booking time, later changes to the rate don't apply.
@@ -182,23 +293,43 @@ public static class BookingDto
         /// </summary>
         public DateOnly? PartialRefundUntil { get; set; }
         /// <summary>
-        /// Pct refunded on <see cref="AdminDetail.RefundReferenceDate"/>, eg 100, 50 or 0.
+        /// Date the refund of this room is calculated for: its cancellation date when cancelled, otherwise today.
+        /// </summary>
+        public required DateOnly RefundReferenceDate { get; set; }
+        /// <summary>
+        /// Pct the policy gives back on <see cref="RefundReferenceDate"/>, eg 100, 50 or 0.
         /// </summary>
         public required int RefundPercent { get; set; }
         /// <summary>
-        /// Refund of this room on <see cref="AdminDetail.RefundReferenceDate"/>.
+        /// Refund the policy gives for this room on <see cref="RefundReferenceDate"/>, prefills the cancel form.
         /// </summary>
         public required decimal RefundAmount { get; set; }
+        /// <summary>
+        /// Null while the room is not cancelled.
+        /// </summary>
+        public AdminRoomCancellationDto? Cancellation { get; set; }
     }
 
     /// <summary>
-    /// When and why the booking was cancelled and the refund the admin decided on.
+    /// When and why the room was cancelled, the refund that was decided and whether it was paid back.
     /// </summary>
-    public class AdminCancellationDto
+    public class AdminRoomCancellationDto
     {
         public required DateTime CancelledAt { get; set; }
         public required string Reason { get; set; }
+        /// <summary>
+        /// Refund decided when cancelling, 0 means no refund.
+        /// </summary>
         public required decimal RefundAmount { get; set; }
+        /// <summary>
+        /// Day the refund was paid back, null while it is open.
+        /// </summary>
+        public DateOnly? RefundPaidOn { get; set; }
+        /// <summary>
+        /// What was actually paid back, null while it is open.
+        /// </summary>
+        public decimal? RefundPaidAmount { get; set; }
+        public string? RefundNote { get; set; }
     }
 
     public class AdminPaymentDto
@@ -210,6 +341,19 @@ public static class BookingDto
         public string? CardBrand { get; set; }
         public string? CardLast4 { get; set; }
         public string? StripeReceiptUrl { get; set; }
+        /// <summary>
+        /// One of <see cref="Billing.PaymentMethods"/>.
+        /// </summary>
+        public string Method { get; set; } = Billing.PaymentMethods.Online;
+        public string? Reference { get; set; }
+    }
+
+    public class MatrixClosure
+    {
+        public required int Id { get; set; }
+        public required DateOnly From { get; set; }
+        public required DateOnly To { get; set; }
+        public string? Reason { get; set; }
     }
 
     /// <summary>
@@ -221,6 +365,7 @@ public static class BookingDto
         public required string RoomNumber { get; set; }
         public required string RoomName { get; set; }
         public required List<MatrixBooking> Bookings { get; set; }
+        public required List<MatrixClosure> Closures { get; set; }
     }
 
     /// <summary>

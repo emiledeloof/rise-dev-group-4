@@ -19,6 +19,38 @@
     border-right: 1px solid var(--color-border);
 }
 
+/* menu under the logo, a column that fills the sidebar so the back link can sit at the bottom */
+.admin-menu {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+}
+
+/* burger btn, hidden on bigger screens where the sidebar always shows the menu */
+.admin-burger {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    color: var(--color-primary-dark);
+    font-size: 1.1rem;
+    cursor: pointer;
+}
+
+.admin-burger:hover {
+    background: var(--color-bg);
+}
+
+.admin-burger:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
 /* link back to the guest site, pushed to the bottom, softer than the menu */
 .admin-back {
     display: flex;
@@ -29,6 +61,11 @@
     border-radius: var(--radius);
     color: var(--color-text-muted);
     font-size: 0.8rem;
+}
+
+/* right under back to the site, only the first link is pushed to the bottom */
+.admin-logout {
+    margin-top: 0;
 }
 
 .admin-back:hover {
@@ -71,6 +108,45 @@
     gap: 0.15rem;
 }
 
+/* small muted title above each group of links, a button that folds the group */
+.admin-nav-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    margin: 0.9rem 0 0.2rem;
+    padding: 0.2rem 0.6rem;
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+
+.admin-nav-title:hover {
+    background: var(--color-bg);
+    color: var(--color-primary-dark);
+}
+
+/* the arrow points down when open, right when folded */
+.admin-nav-chevron {
+    font-size: 0.6rem;
+    transition: transform 0.15s ease;
+}
+
+.admin-nav-title[aria-expanded="false"] .admin-nav-chevron {
+    transform: rotate(-90deg);
+}
+
+.admin-nav-title:first-child {
+    margin-top: 0;
+}
+
 ::deep .admin-sidebar nav a {
     padding: 0.5rem 0.6rem;
     border-radius: var(--radius);
@@ -96,19 +172,63 @@
 @media (max-width: 640px) {
     .admin-shell {
         grid-template-columns: 1fr;
+        /* ! without it the grid stretches the top bar to fill the screen height */
+        grid-template-rows: auto 1fr;
     }
 
-    /* on phones the sidebar is a block on top, not a full screen column */
+    /* on phones the sidebar is a bar on top, it stays visible while scrolling */
     .admin-sidebar {
-        position: static;
+        z-index: 20;
         height: auto;
+        max-height: 100vh;
+        padding: 0.6rem var(--space-md);
         border-right: 0;
         border-bottom: 1px solid var(--color-border);
+        background: var(--color-surface);
+    }
+
+    /* logo on the left, burger on the right */
+    .admin-sidebar-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-sm);
+    }
+
+    .admin-brand {
+        margin: 0;
+    }
+
+    .admin-burger {
+        display: flex;
+    }
+
+    /* the menu folds behind the burger, it scrolls when it is longer than the screen */
+    .admin-menu {
+        display: none;
+        min-height: 0;
+        overflow-y: auto;
+        padding: var(--space-sm) 0 var(--space-xs);
+    }
+
+    .admin-menu.is-open {
+        display: flex;
+    }
+
+    /* bigger links, easier to tap with a finger */
+    ::deep .admin-sidebar nav a {
+        padding: 0.7rem 0.6rem;
+        font-size: 0.9rem;
     }
 
     .admin-sidebar nav {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    /* the titles take the full row, the links of the group stay 2 by 2 under it */
+    .admin-nav-title {
+        grid-column: 1 / -1;
     }
 
     /* no empty space to push it down on phones, just under the menu */

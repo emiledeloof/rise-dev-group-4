@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Rise.Domain.ExtraServices;
 using Rise.Domain.Rooms;
 using Rise.Persistence;
 using Rise.Services.Rates;
@@ -18,20 +19,21 @@ public class RateServiceIndexShould
             .Options;
         var dbContext = new ApplicationDbContext(options);
 
-        var doubleRoom = new Room("101", DoubleRoom, 2, new RoomType("Standard"));
-        doubleRoom.AddRate("Flexible", 120m, "Flexible cancellation");
+        var doubleRoom = new Room("101", new RoomType(DoubleRoom));
+        doubleRoom.RoomType.AddRate("Flexible", 120m, "Flexible cancellation");
         // * new rates are refundable by default, this one is not
-        var nonRefundable = doubleRoom.AddRate("Non-refundable", 90m, "No refund");
+        var nonRefundable = doubleRoom.RoomType.AddRate("Non-refundable", 90m, "No refund");
         nonRefundable.CancellationPolicy = CancellationPolicy.NonRefundable;
         nonRefundable.MinNights = 2;
         nonRefundable.IsActive = false;
-        doubleRoom.AddRate("Deleted rate", 70m, "Archived policy").IsDeleted = true;
+        doubleRoom.RoomType.AddRate("Deleted rate", 70m, "Archived policy").IsDeleted = true;
 
-        var singleRoom = new Room("102", SingleRoom, 1, new RoomType("Standard"));
-        singleRoom.AddRate("Standard", 75m);
+        var singleRoom = new Room("102", new RoomType(SingleRoom, maxGuests: 1));
+        singleRoom.RoomType.AddRate("Standard", 75m);
 
-        var deletedRoom = new Room("103", "Deleted Room", 2, new RoomType("Standard")) { IsDeleted = true };
-        deletedRoom.AddRate("Archived", 50m, "Deleted room policy");
+        // the rates belong to the type, so the type is the one that is deleted
+        var deletedRoom = new Room("103", new RoomType("Deleted Room") { IsDeleted = true }) { IsDeleted = true };
+        deletedRoom.RoomType.AddRate("Archived", 50m, "Deleted room policy");
 
         dbContext.Rooms.AddRange(doubleRoom, singleRoom, deletedRoom);
         await dbContext.SaveChangesAsync();
@@ -62,10 +64,10 @@ public class RateServiceIndexShould
             .Options;
         await using var dbContext = new ApplicationDbContext(options);
 
-        var room = new Room("101", DoubleRoom, 2, new RoomType("Standard"));
-        room.AddRate("Autumn", 120m, validFrom: new DateOnly(2026, 10, 1), validTo: new DateOnly(2026, 10, 31));
-        room.AddRate("Autumn special", 100m, validFrom: new DateOnly(2026, 10, 1), validTo: new DateOnly(2026, 10, 31));
-        room.AddRate("Any dates", 90m);
+        var room = new Room("101", new RoomType(DoubleRoom));
+        room.RoomType.AddRate("Autumn", 120m, validFrom: new DateOnly(2026, 10, 1), validTo: new DateOnly(2026, 10, 31));
+        room.RoomType.AddRate("Autumn special", 100m, validFrom: new DateOnly(2026, 10, 1), validTo: new DateOnly(2026, 10, 31));
+        room.RoomType.AddRate("Any dates", 90m);
         dbContext.Rooms.Add(room);
         await dbContext.SaveChangesAsync();
 
@@ -91,9 +93,9 @@ public class RateServiceIndexShould
             .Options;
         await using var dbContext = new ApplicationDbContext(options);
 
-        var room = new Room("101", DoubleRoom, 2, new RoomType("Standard"));
-        room.AddRate("Until October", 120m, validTo: new DateOnly(2026, 10, 31));
-        room.AddRate("From October", 100m, validFrom: new DateOnly(2026, 10, 1));
+        var room = new Room("101", new RoomType(DoubleRoom));
+        room.RoomType.AddRate("Until October", 120m, validTo: new DateOnly(2026, 10, 31));
+        room.RoomType.AddRate("From October", 100m, validFrom: new DateOnly(2026, 10, 1));
         dbContext.Rooms.Add(room);
         await dbContext.SaveChangesAsync();
 
@@ -214,5 +216,31 @@ public class RateServiceIndexShould
         flexible.PartialRefundDays.ShouldBe(7);
         flexible.PartialRefundPercent.ShouldBe(50);
         flexible.IsActive.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ReturnIncludedServicesForEachRate()
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseInMemoryDatabase(nameof(ReturnIncludedServicesForEachRate))
+            .Options;
+        await using var dbContext = new ApplicationDbContext(options);
+
+        var room = new Room("101", new RoomType("Deluxe"));
+        var rate = room.RoomType.AddRate("Package Deal", 150m);
+        var breakfast = new ExtraService("Breakfast Buffet", 18m, ChargeCadence.PerNight, isPerPerson: true);
+        rate.AddIncludedService(breakfast);
+
+        dbContext.Rooms.Add(room);
+        dbContext.ExtraServices.Add(breakfast);
+        await dbContext.SaveChangesAsync();
+
+        var result = await new RateService(dbContext).GetIndexAsync(new RateRequest.Index());
+
+        result.IsSuccess.ShouldBeTrue();
+        var packageRate = result.Value.Rates.Single(r => r.Name == "Package Deal");
+        packageRate.IncludedServices.Count().ShouldBe(1);
+        packageRate.IncludedServices.Single().Name.ShouldBe("Breakfast Buffet");
+        packageRate.IncludedServices.Single().Price.ShouldBe(18m);
     }
 }

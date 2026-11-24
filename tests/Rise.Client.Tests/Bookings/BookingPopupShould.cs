@@ -16,7 +16,7 @@ public class BookingPopupShould : BunitContext
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IBookingService>(_bookingService);
-        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 
     [Fact]
@@ -65,6 +65,21 @@ public class BookingPopupShould : BunitContext
             .Add(x => x.Y, 100));
 
         cut.Find(".popup-status .tag.is-warning").TextContent.Trim().ShouldBe("Pending");
+    }
+
+    [Fact]
+    public void RenderSettledStatusWhenTheBillIsSettled()
+    {
+        var booking = TestAdminDetails.Full();
+        booking.Status = BookingStatus.Settled;
+        _bookingService.AdminDetailAnswer = Result.Success(booking);
+
+        var cut = Render<BookingPopup>(p => p
+            .Add(x => x.BookingId, 7)
+            .Add(x => x.X, 100)
+            .Add(x => x.Y, 100));
+
+        cut.Find(".popup-status .tag.is-primary").TextContent.Trim().ShouldBe("Settled");
     }
 
     [Fact]

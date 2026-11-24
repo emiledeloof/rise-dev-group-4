@@ -60,6 +60,44 @@
     border-color: var(--color-text-muted);
 }
 
+/* go to a date, next to the arrows, same height and look */
+.matrix-jump {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.matrix-jump-label {
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+}
+
+.matrix-jump-date,
+.matrix-today-btn {
+    height: 2.25rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 0.875rem;
+}
+
+.matrix-jump-date:focus {
+    outline: none;
+    border-color: var(--color-primary);
+}
+
+.matrix-today-btn {
+    cursor: pointer;
+}
+
+.matrix-today-btn:hover {
+    border-color: var(--color-primary);
+    color: var(--color-primary-dark);
+}
+
 .matrix-window-box {
     display: flex;
     align-items: center;
@@ -117,12 +155,16 @@
 
 .legend-chip.available { background: color-mix(in srgb, var(--color-primary) 20%, var(--color-surface)); color: var(--color-primary-dark); }
 .legend-chip.occupied  { background: var(--color-warning-bg); color: var(--color-text); }
+.legend-chip.settled   { background: var(--color-primary); color: var(--color-surface); }
 .legend-chip.temporary { background: color-mix(in srgb, var(--color-gold) 20%, var(--color-surface)); color: var(--color-gold); border: 1px dashed var(--color-gold); }
+.legend-chip.closed    { background: var(--color-danger-bg, #fde8e8); color: var(--color-danger, #e02424); border: 1px solid var(--color-danger, #e02424); }
 
 /* ──────────────────────────────────────────────
    Scroll container (horizontal on smaller screens)
 ─────────────────────────────────────────────── */
+/* ! relative so the hidden sr-only texts and the switches stay inside the scroll box, without it the whole page scrolled sideways on phones */
 .matrix-scroll {
+    position: relative;
     overflow-x: auto;
     background: var(--color-surface);
     border-radius: var(--radius-card);
@@ -289,10 +331,45 @@
     text-decoration: none;
 }
 
+/* Settled — the bill is closed, solid primary like the settled status tag */
+.matrix-cell-settled {
+    background-color: var(--color-primary);
+    color: var(--color-surface);
+    display: flex;
+    align-items: center;
+    padding: 0 0.75rem;
+    overflow: hidden;
+    position: relative;
+    cursor: pointer;
+    text-decoration: none;
+}
+
 .matrix-cell-occupied:hover,
-.matrix-cell-temporary:hover {
+.matrix-cell-temporary:hover,
+.matrix-cell-settled:hover {
     text-decoration: none;
     filter: brightness(0.96);
+}
+
+/* Closed — blocked room dates */
+.matrix-cell-closed {
+    background-color: var(--color-danger-bg, #fde8e8);
+    border-right: 1px solid var(--color-border);
+    display: flex;
+    align-items: center;
+    padding: 0 0.75rem;
+    overflow: hidden;
+    position: relative;
+    color: var(--color-danger, #e02424);
+}
+
+.cell-closure-reason {
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--color-danger, #e02424);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 /* Guest name label — shared by Occupied and Temporary cells */
@@ -416,4 +493,37 @@
 .empty-state-body {
     font-size: 0.9rem;
     margin: 0;
+}
+
+/* ──────────────────────────────────────────────
+   Phones
+─────────────────────────────────────────────── */
+@media (max-width: 640px) {
+    .matrix-page {
+        padding: var(--space-md);
+    }
+
+    /* ! the 5 chips did not fit on one line and pushed the page sideways */
+    .matrix-legend {
+        flex-wrap: wrap;
+    }
+
+    /* narrower room column and days, about 4 days fit on the screen instead of 1.5 */
+    .matrix-grid {
+        grid-template-columns: 7.5rem repeat(var(--window-days, 16), minmax(2.75rem, 1fr));
+        min-width: calc(7.5rem + var(--window-days, 16) * 2.75rem);
+    }
+
+    .matrix-room-header,
+    .matrix-room-label {
+        padding-left: 0.75rem;
+    }
+
+    .matrix-category-banner {
+        padding-inline: 0.75rem;
+    }
+
+    .room-number-text {
+        font-size: 0.8rem;
+    }
 }
