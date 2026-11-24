@@ -23,13 +23,13 @@ public sealed class StripeWebhookService(
     {
         var localPayment = await dbContext.Payments
             .Include(x => x.Booking)
-                .ThenInclude(x => x.Rooms)
-            .Include(x => x.Booking)
-                .ThenInclude(x => x.BillLines)
                 .ThenInclude(b => b.Guest)
+            .Include(x => x.Booking)
+                .ThenInclude(b => b.BillLines)
             .Include(x => x.Booking)
                 .ThenInclude(b => b.Rooms)
                     .ThenInclude(br => br.Room)
+                        .ThenInclude(r => r.RoomType)
             .SingleOrDefaultAsync(x => x.Id == payment.PaymentId, cancellationToken);
 
         if (localPayment is null)
@@ -87,7 +87,7 @@ public sealed class StripeWebhookService(
                     .Select(r => new BookingConfirmationRoom
                     {
                         RoomNumber = r.Room.RoomNumber,
-                        RoomName = r.Room.Name,
+                        RoomName = r.Room.RoomType.Name,
                         RateName = r.RateName,
                         PricePerNight = r.PricePerNight,
                         Total = PriceCalculator.Total(r.PricePerNight, nights),
