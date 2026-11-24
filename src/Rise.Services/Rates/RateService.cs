@@ -61,18 +61,6 @@ public sealed class RateService(ApplicationDbContext dbContext) : IRateService
         {
             Id = rate.Id,
             Name = rate.Name,
-            RoomName = rate.RoomType.Name,
-            PricePerNight = rate.PricePerNight,
-            IsActive = rate.IsActive,
-            Description = rate.Description,
-            StartDate = rate.StartDate,
-            EndDate = rate.EndDate,
-            IncludedServices = rate.IncludedServices.Select(s => new RateDto.IncludedService
-            {
-                Id = s.Id,
-                Name = s.Name,
-                Price = s.Price
-            }).ToList()
         });
     }
 

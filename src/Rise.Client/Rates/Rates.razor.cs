@@ -362,6 +362,7 @@ public partial class Rates : ComponentBase
 
         try
         {
+            // the rates belong to a room type, so only the names of the types, not the public room cards with photos and prices
             var result = await RoomTypeService.GetIndexAsync();
             if (!result.IsSuccess)
             {

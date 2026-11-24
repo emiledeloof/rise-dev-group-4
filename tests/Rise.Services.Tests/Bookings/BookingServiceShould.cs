@@ -306,7 +306,7 @@ public class BookingServiceShould
         room.RoomName.ShouldBe("Single Room");
         room.Total.ShouldBe((decimal)expectedTotal);
         room.TotalExclVat.ShouldBe((decimal?)expectedTotalExclVat);
-        result.Value.Payments.Single().Amount.ShouldBe((decimal)expectedTotal);
+        result.Value.IsPaid.ShouldBeFalse();
     }
 
     [Fact]
@@ -742,6 +742,49 @@ public class BookingServiceShould
         result.Value.TotalAmount.ShouldBe(218m);
         result.Value.Status.ShouldBe("Pending");
         result.Value.Payments.ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// the popup summary holds only the stay, the guest contact and the room numbers
+    /// </summary>
+    [Fact]
+    public async Task ReturnTheSummaryOfABookingForThePopup()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnTheSummaryOfABookingForThePopup), booking =>
+        {
+            booking.AddPayment(218m, "cs_test_1").MarkAsPaid(new DateTime(2026, 10, 1, 10, 0, 0, DateTimeKind.Utc), "in_1", "INV-1");
+        });
+        var bookingId = (await dbContext.Bookings.SingleAsync()).Id;
+
+        // act
+        var result = await CreateService(dbContext).GetSummaryAsync(bookingId);
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Ok);
+        var summary = result.Value;
+        summary.BookingNumber.ShouldBe("20261001-SVM-000001");
+        summary.Status.ShouldBe("Paid");
+        summary.CheckIn.ShouldBe(new DateOnly(2026, 10, 10));
+        summary.CheckOut.ShouldBe(new DateOnly(2026, 10, 12));
+        summary.Nights.ShouldBe(2);
+        summary.GuestName.ShouldBe("Jan Janssens");
+        summary.GuestEmail.ShouldBe(ExistingEmail);
+        summary.GuestPhone.ShouldBe("+32 470 12 34 56");
+        summary.RoomNumbers.ShouldBe(["102"]);
+    }
+
+    [Fact]
+    public async Task ReturnNotFoundForTheSummaryOfAnUnknownBooking()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnNotFoundForTheSummaryOfAnUnknownBooking));
+
+        // act
+        var result = await CreateService(dbContext).GetSummaryAsync(9999);
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.NotFound);
     }
 
     [Fact]

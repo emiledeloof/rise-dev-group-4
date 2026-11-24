@@ -168,7 +168,7 @@ docker compose -f docker-compose.local.yml down -v         # stop and reset the 
 ```
 
 - Uses the same `.env` as development (`POSTGRES_PASSWORD` is required). It has its own database volume and no published DB port, so it runs side by side with the dev stack and dev runs never wipe its data.
-- On startup the app applies the migrations and seeds the test data (`APP_SEED=true`, same users as in development). The seeder skips data that already exists, so restarts are safe.
+- On startup the app applies the migrations and seeds the static data (`APP_SEED=true`): roles, the admin user, the rooms, the extra services and the email templates. Demo guests and bookings are only seeded in Development. The seeder skips data that already exists, so restarts are safe.
 - Stripe: booking features need `Stripe:SecretKey`. Without `STRIPE_SECRET_KEY` in `.env` the app gets a placeholder, so everything works except payments. To test payments, put your Stripe test keys in `.env` (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_SUCCESS_URL`, `STRIPE_CANCEL_URL`), run `up -d` again and forward the webhook to this app:
 
   ```bash
@@ -183,7 +183,7 @@ Outside Development, the database is only migrated or seeded when these settings
 | --- | --- |
 | `ConnectionStrings__DatabaseConnection` | PostgreSQL connection string (required) |
 | `Database__MigrateOnStartup` | Apply EF migrations on startup (without deleting the database) |
-| `Database__Seed` | Run `DbSeeder` after migrating |
+| `Database__Seed` | Run `DbSeeder` after migrating. Outside Development it only seeds the static data (roles, admin, rooms, extra services, email templates), no demo guests or bookings |
 | `Database__Admin__Email`, `Database__Admin__Password` | Login of the seeded admin, required when seeding (only `appsettings.Development.json` sets them) |
 | `Stripe__SecretKey`, `Stripe__WebhookSecret`, `Stripe__SuccessUrl`, `Stripe__CancelUrl`, `Stripe__Currency` | Stripe settings |
 | `UseHttpsRedirection` | `false` in the image, TLS is terminated by a reverse proxy |
