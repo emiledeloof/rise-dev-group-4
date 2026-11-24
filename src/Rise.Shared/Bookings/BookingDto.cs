@@ -32,7 +32,6 @@ public static class BookingDto
         public required DateOnly CheckIn { get; set; }
         public required DateOnly CheckOut { get; set; }
         public required string GuestName { get; set; }
-        public required string GuestEmail { get; set; }
         public required decimal TotalAmount { get; set; }
         /// <summary>
         /// Room numbers of the rooms still booked, or of all rooms when the whole booking is cancelled, e.g. ["101", "102"].
@@ -69,8 +68,12 @@ public static class BookingDto
         public required DateOnly CheckOut { get; set; }
 
         public required GuestDto Guest { get; set; }
-        public required List<BookingRoomDto> Rooms { get; set; } = [];
-        public required List<PaymentDto> Payments { get; set; } = [];
+        public required List<ConfirmationRoomDto> Rooms { get; set; } = [];
+
+        /// <summary>
+        /// True when at least one payment is settled.
+        /// </summary>
+        public required bool IsPaid { get; set; }
 
         /// <summary>
         /// The bill lines, eg the extras booked with the rooms, empty when there are none.
@@ -99,7 +102,7 @@ public static class BookingDto
         /// Nb of guests of the stay.
         /// </summary>
         public required int Adults { get; set; }
-        public required List<BookingRoomDto> Rooms { get; set; } = [];
+        public required List<GuestRoomDto> Rooms { get; set; } = [];
 
         /// <summary>
         /// The extra services booked with the rooms, empty when there are none.
@@ -130,21 +133,22 @@ public static class BookingDto
         public bool IncludesVat { get; set; }
     }
 
+    /// <summary>
+    /// Only the address the confirmation email goes to, the page is reachable without login.
+    /// </summary>
     public class GuestDto
     {
-        public required int Id { get; set; }
-        public required string Name { get; set; }
+        [LogMasked]
         public required string Email { get; set; }
-        public required string Phone { get; set; }
     }
 
-    public class BookingRoomDto
+    /// <summary>
+    /// A booked room on the confirmation page.
+    /// </summary>
+    public class ConfirmationRoomDto
     {
-        public required int Id { get; set; }
-        public required int RoomId { get; set; }
         public required string RoomNumber { get; set; }
         public required string RoomName { get; set; }
-        public required decimal PricePerNight { get; set; }
         /// <summary>
         /// Price of this room for all nights, VAT included when VAT applied at booking time.
         /// </summary>
@@ -156,11 +160,26 @@ public static class BookingDto
         public decimal? TotalExclVat { get; set; }
     }
 
-    public class PaymentDto
+    /// <summary>
+    /// A booked room on the guest booking page.
+    /// </summary>
+    public class GuestRoomDto
     {
+        /// <summary>
+        /// Id of the booked room, not of the room itself.
+        /// </summary>
         public required int Id { get; set; }
-        public required decimal Amount { get; set; }
-        public DateTime? PaidAt { get; set; }
+        public required string RoomName { get; set; }
+
+        /// <summary>
+        /// Price of this room for all nights, VAT included when VAT applied at booking time.
+        /// </summary>
+        public required decimal Total { get; set; }
+
+        /// <summary>
+        /// True when <see cref="Total"/> includes VAT.
+        /// </summary>
+        public bool IncludesVat { get; set; }
     }
 
     /// <summary>
@@ -354,6 +373,32 @@ public static class BookingDto
         /// </summary>
         public string Method { get; set; } = Billing.PaymentMethods.Online;
         public string? Reference { get; set; }
+    }
+
+    /// <summary>
+    /// The few facts the booking popup of the matrix shows, without the refund rules, payments and address of the admin detail.
+    /// </summary>
+    public class Summary
+    {
+        public required string BookingNumber { get; set; }
+
+        /// <summary>
+        /// One of <see cref="BookingStatus"/>.
+        /// </summary>
+        public required string Status { get; set; }
+        public required DateOnly CheckIn { get; set; }
+        public required DateOnly CheckOut { get; set; }
+        public required int Nights { get; set; }
+        public required string GuestName { get; set; }
+        [LogMasked]
+        public required string GuestEmail { get; set; }
+        [LogMasked]
+        public required string GuestPhone { get; set; }
+
+        /// <summary>
+        /// Room numbers of the booking, cancelled ones included, e.g. ["101", "103"].
+        /// </summary>
+        public required List<string> RoomNumbers { get; set; }
     }
 
     public class MatrixClosure
