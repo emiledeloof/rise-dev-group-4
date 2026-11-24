@@ -36,8 +36,8 @@ public partial class GuestDetails : LocalizedComponentBase
 
     private decimal Total => (_booking?.Rooms.Sum(x => x.Total) ?? 0) + (_booking?.Extras.Sum(x => x.Total) ?? 0);
 
-    // the server only sends a VAT-exclusive amount when VAT applied at booking time, so then the prices include VAT
-    private bool IncludesVat => _booking?.Rooms.Any(x => x.TotalExclVat is not null) == true;
+    // the prices include VAT when VAT applied at booking time
+    private bool IncludesVat => _booking?.Rooms.Any(x => x.IncludesVat) == true;
 
     // ── cancel ──────────────────────────────────────────────────────────────
 

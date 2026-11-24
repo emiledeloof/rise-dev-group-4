@@ -46,6 +46,7 @@ public class EndpointAccessShould
             // ! same url as the public guest create, only the get is for the admin
             ["guest list"] = Configured<GuestsEndpoints.Index>(Substitute.For<IGuestService>()),
             ["booking detail"] = Configured<BookingsEndpoints.Detail>(Substitute.For<IBookingService>()),
+            ["booking summary"] = Configured<BookingsEndpoints.Summary>(Substitute.For<IBookingService>()),
             ["booking cancel"] = Configured<BookingsEndpoints.Cancel>(Substitute.For<IBookingService>()),
             ["booking matrix"] = Configured<BookingsEndpoints.Matrix>(Substitute.For<IBookingService>()),
             ["invoice list"] = Configured<InvoicesEndpoints.Index>(Substitute.For<IInvoiceService>()),

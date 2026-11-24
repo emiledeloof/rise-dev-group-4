@@ -534,14 +534,22 @@ public sealed class BookingService(
         // same rooms and extras as the confirmation page
         var detail = ToDetailDto(booking);
         return new BookingDto.GuestDetail
+        var nights = booking.CheckOut.DayNumber - booking.CheckIn.DayNumber;
+        return Result.Success(new BookingDto.GuestDetail
         {
             BookingNumber = booking.BookingNumber,
             Status = BookingStatusRule.For(booking),
             CheckIn = booking.CheckIn,
             CheckOut = booking.CheckOut,
             Adults = booking.Adults,
-            Rooms = detail.Rooms,
-            Extras = detail.Extras,
+            Rooms = ShownRooms(booking).Select(x => new BookingDto.GuestRoomDto
+            {
+                Id = x.Id,
+                RoomName = x.Room.RoomType.Name,
+                Total = PriceCalculator.Total(x.PricePerNight, nights),
+                IncludesVat = x.VatPercentage > 0m,
+            }).ToList(),
+            Extras = ToExtraDtos(booking),
             PaidAmount = booking.PaidAmount,
             CancellableRoomIds = booking.ActiveRooms.Where(x => booking.CanGuestCancel(x, today)).Select(x => x.Id).ToList(),
         };
@@ -571,6 +579,54 @@ public sealed class BookingService(
         }
 
         return Result.Success(ToAdminDetailDto(booking));
+    }
+
+    /// <summary>
+    /// Loads only what the booking popup of the matrix shows, a projection so the refund rules, payments and address stay in the db.
+    /// A deleted booking is treated as not found.
+    /// </summary>
+    public async Task<Result<BookingDto.Summary>> GetSummaryAsync(int bookingId, CancellationToken ctx = default)
+    {
+        var row = await dbContext.Bookings
+            .AsNoTracking()
+            .Where(x => x.Id == bookingId && !x.IsDeleted)
+            .Select(b => new
+            {
+                b.BookingNumber,
+                b.CheckIn,
+                b.CheckOut,
+                GuestName = b.Guest.Name,
+                GuestEmail = b.Guest.Email,
+                GuestPhone = b.Guest.Phone,
+                Rooms = b.Rooms
+                    .Where(r => !r.IsDeleted)
+                    .OrderBy(r => r.Room.RoomNumber)
+                    .Select(r => new { r.Room.RoomNumber, IsCancelled = r.CancelledAt != null })
+                    .ToList(),
+                IsBillSettled = b.SettledAt != null,
+                HasSettledPayment = b.Payments.AsQueryable().Any(BookingStatusRule.IsSettled),
+            })
+            .SingleOrDefaultAsync(ctx);
+
+        if (row is null)
+        {
+            return Result.NotFound($"Booking with ID '{bookingId}' was not found.");
+        }
+
+        // same rule as Booking.IsCancelled, all rooms that are not deleted are cancelled
+        var isCancelled = row.Rooms.Count > 0 && row.Rooms.All(r => r.IsCancelled);
+        return Result.Success(new BookingDto.Summary
+        {
+            BookingNumber = row.BookingNumber,
+            Status = BookingStatusRule.For(isCancelled, row.IsBillSettled, row.HasSettledPayment),
+            CheckIn = row.CheckIn,
+            CheckOut = row.CheckOut,
+            Nights = row.CheckOut.DayNumber - row.CheckIn.DayNumber,
+            GuestName = row.GuestName,
+            GuestEmail = row.GuestEmail,
+            GuestPhone = row.GuestPhone,
+            RoomNumbers = row.Rooms.Select(r => r.RoomNumber).ToList(),
+        });
     }
 
     private static BookingDto.AdminDetail ToAdminDetailDto(Booking booking)
@@ -949,45 +1005,42 @@ public sealed class BookingService(
             CheckOut = booking.CheckOut,
             Guest = new BookingDto.GuestDto
             {
-                Id = booking.Guest.Id,
-                Name = booking.Guest.Name,
                 Email = booking.Guest.Email,
-                Phone = booking.Guest.Phone,
             },
-            // the guest sees the rooms still booked, or all of them when the whole booking is cancelled
-            Rooms = (booking.IsCancelled ? booking.Rooms : booking.ActiveRooms).Select(x =>
+            Rooms = ShownRooms(booking).Select(x =>
             {
                 var total = PriceCalculator.Total(x.PricePerNight, nights);
-                return new BookingDto.BookingRoomDto
+                return new BookingDto.ConfirmationRoomDto
                 {
-                    Id = x.Id,
-                    RoomId = x.Room.Id,
                     RoomNumber = x.Room.RoomNumber,
                     // same name as on the search and room pages
                     RoomName = x.Room.RoomType.Name,
-                    PricePerNight = x.PricePerNight,
                     Total = total,
                     // from the VAT pct stored at booking time, so a later VAT change doesn't alter the breakdown
                     TotalExclVat = x.VatPercentage > 0m ? PriceCalculator.ExclusiveOfVat(total, x.VatPercentage) : null,
                     MaxGuests = x.Room.RoomType.MaxGuests,
                 };
             }).ToList(),
-            Payments = booking.Payments.Select(x => new BookingDto.PaymentDto
-            {
-                Id = x.Id,
-                Amount = x.Amount,
-                PaidAt = x.PaidAt,
-            }).ToList(),
-            Extras = booking.BillLines.Where(x => !x.IsDeleted).OrderBy(x => x.Id).Select(x => new BookingDto.ExtraDto
-            {
-                Description = x.Description,
-                Total = x.Total,
-                IncludesVat = x.VatPercentage > 0m,
-            }).ToList(),
+            IsPaid = booking.Payments.Any(x => x.PaidAt is not null),
+            Extras = ToExtraDtos(booking),
             PromotionCode = booking.AppliedPromotionCode,
             PromotionDiscount = booking.PromotionDiscount,
         };
     }
+
+    /// <summary>
+    /// the guest sees the rooms still booked, or all of them when the whole booking is cancelled
+    /// </summary>
+    private static IEnumerable<BookingRoom> ShownRooms(Booking booking)
+        => booking.IsCancelled ? booking.Rooms : booking.ActiveRooms;
+
+    private static List<BookingDto.ExtraDto> ToExtraDtos(Booking booking)
+        => booking.BillLines.Where(x => !x.IsDeleted).OrderBy(x => x.Id).Select(x => new BookingDto.ExtraDto
+        {
+            Description = x.Description,
+            Total = x.Total,
+            IncludesVat = x.VatPercentage > 0m,
+        }).ToList();
 
     private async Task<string> GenerateBookingNumberAsync(CancellationToken ctx)
     {
@@ -1064,7 +1117,6 @@ public sealed class BookingService(
                 b.CheckIn,
                 b.CheckOut,
                 GuestName = b.Guest.Name,
-                GuestEmail = b.Guest.Email,
                 Rooms = b.Rooms
                     .Where(r => !r.IsDeleted)
                     .Select(r => new
@@ -1096,7 +1148,6 @@ public sealed class BookingService(
                 CheckIn = x.CheckIn,
                 CheckOut = x.CheckOut,
                 GuestName = x.GuestName,
-                GuestEmail = x.GuestEmail,
                 TotalAmount = shownRooms.Sum(r => PriceCalculator.Total(r.PricePerNight, nights)),
                 RoomNumbers = shownRooms.Select(r => r.RoomNumber).ToList(),
                 Status = BookingStatusRule.For(isCancelled, x.IsBillSettled, x.HasSettledPayment),

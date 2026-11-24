@@ -13,6 +13,12 @@ public interface IBookingService
     /// Returns everything about one booking for the admin detail page, including private guest data.
     /// </summary>
     Task<Result<BookingDto.AdminDetail>> GetDetailAsync(int bookingId, CancellationToken ctx = default);
+
+    /// <summary>
+    /// The short version of a booking for the popup of the matrix, NotFound when it does not exist or is deleted.
+    /// </summary>
+    Task<Result<BookingDto.Summary>> GetSummaryAsync(int bookingId, CancellationToken ctx = default);
+
     /// <summary>
     /// Returns the booking for the guest when the token from the link and the email address both match, otherwise NotFound.
     /// </summary>

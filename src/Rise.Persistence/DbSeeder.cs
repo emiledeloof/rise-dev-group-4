@@ -20,16 +20,26 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
 {
     private string AdminEmail => RequiredSetting("Database:Admin:Email");
 
-    public async Task SeedAsync()
+    /// <summary>
+    /// Seeds the static data the customer needs from day one, optionally followed by the demo data.
+    /// </summary>
+    /// <param name="includeDemoData">true in Development: also adds the fake guests and bookings.</param>
+    public async Task SeedAsync(bool includeDemoData)
     {
+        // static data: roles, admin, the real rooms, the extra services and the email templates
         await RolesAsync();
         await UsersAsync();
         await AdminsAsync();
         await RoomsAsync();
-        await GuestsAsync();
-        await BookingsAsync();
         await ExtraServicesAsync();
         await EmailTemplatesAsync();
+
+        if (!includeDemoData)
+            return;
+
+        // demo data for development only
+        await GuestsAsync();
+        await BookingsAsync();
     }
 
     // no default: an environment that seeds must supply its own admin credentials

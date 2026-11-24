@@ -12,6 +12,7 @@ public static partial class RoomRequest
     {
         /// <summary>
         /// max nb of rooms in the answer, 3 by default, one row of cards on the landing page
+        /// 0 sends no rooms, only the totals, eg for the limits of the search bar
         /// </summary>
         public int Take { get; set; } = 3;
 
@@ -30,10 +31,10 @@ public static partial class RoomRequest
             /// </summary>
             public Validator()
             {
-                // at least 1 room, and never more than 20 so a call can't ask for the whole db
+                // 0 for only the totals, and never more than 20 so a call can't ask for the whole db
                 RuleFor(x => x.Take)
-                    .InclusiveBetween(1, 20)
-                    .WithMessage("Take must be between 1 and 20.");
+                    .InclusiveBetween(0, 20)
+                    .WithMessage("Take must be between 0 and 20.");
             }
         }
     }
