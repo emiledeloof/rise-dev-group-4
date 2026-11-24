@@ -44,7 +44,7 @@ public static partial class BookingRequest
     public sealed class GuestCancel : GuestDetail
     {
         /// <summary>
-        /// The booked rooms to cancel, the ids of <see cref="BookingDto.BookingRoomDto.Id"/>.
+        /// The booked rooms to cancel, the ids of <see cref="BookingDto.GuestRoomDto.Id"/>.
         /// </summary>
         public List<int> BookingRoomIds { get; set; } = [];
 

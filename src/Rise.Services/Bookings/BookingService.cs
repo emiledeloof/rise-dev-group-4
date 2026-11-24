@@ -532,10 +532,8 @@ public sealed class BookingService(
     private static BookingDto.GuestDetail ToGuestDetailDto(Booking booking, DateOnly today)
     {
         // same rooms and extras as the confirmation page
-        var detail = ToDetailDto(booking);
-        return new BookingDto.GuestDetail
         var nights = booking.CheckOut.DayNumber - booking.CheckIn.DayNumber;
-        return Result.Success(new BookingDto.GuestDetail
+        return new BookingDto.GuestDetail
         {
             BookingNumber = booking.BookingNumber,
             Status = BookingStatusRule.For(booking),
@@ -548,6 +546,7 @@ public sealed class BookingService(
                 RoomName = x.Room.RoomType.Name,
                 Total = PriceCalculator.Total(x.PricePerNight, nights),
                 IncludesVat = x.VatPercentage > 0m,
+                MaxGuests = x.Room.RoomType.MaxGuests,
             }).ToList(),
             Extras = ToExtraDtos(booking),
             PaidAmount = booking.PaidAmount,
@@ -1018,7 +1017,6 @@ public sealed class BookingService(
                     Total = total,
                     // from the VAT pct stored at booking time, so a later VAT change doesn't alter the breakdown
                     TotalExclVat = x.VatPercentage > 0m ? PriceCalculator.ExclusiveOfVat(total, x.VatPercentage) : null,
-                    MaxGuests = x.Room.RoomType.MaxGuests,
                 };
             }).ToList(),
             IsPaid = booking.Payments.Any(x => x.PaidAt is not null),

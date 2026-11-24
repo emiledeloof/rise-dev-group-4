@@ -133,13 +133,10 @@ public class GuestDetailsShould : BunitContext
         var booking = Booking();
         booking.Adults = 3;
         booking.Rooms[0].MaxGuests = 2;
-        booking.Rooms.Add(new BookingDto.BookingRoomDto
+        booking.Rooms.Add(new BookingDto.GuestRoomDto
         {
             Id = 2,
-            RoomId = 2,
-            RoomNumber = "102",
             RoomName = "Garden Single",
-            PricePerNight = 80m,
             Total = 240m,
             MaxGuests = 1,
         });

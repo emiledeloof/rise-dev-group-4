@@ -58,7 +58,7 @@ public partial class GuestDetails : LocalizedComponentBase
     private string? _cancelError;
 
     // ! the server decides which rooms can still be cancelled (day before check-in, estate time), the page only shows them
-    private List<BookingDto.BookingRoomDto> CancellableRooms =>
+    private List<BookingDto.GuestRoomDto> CancellableRooms =>
         _booking?.Rooms.Where(x => _booking.CancellableRoomIds.Contains(x.Id)).ToList() ?? [];
 
     private DateOnly LastCancelDay => _booking?.CheckIn.AddDays(-1) ?? default;

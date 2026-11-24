@@ -164,11 +164,6 @@ public static class BookingDto
         /// Null when no VAT applied at booking time.
         /// </summary>
         public decimal? TotalExclVat { get; set; }
-
-        /// <summary>
-        /// Most guests the room type sleeps, so the guest page knows when the guests no longer fit after a cancellation.
-        /// </summary>
-        public int MaxGuests { get; set; }
     }
 
     /// <summary>
@@ -191,6 +186,11 @@ public static class BookingDto
         /// True when <see cref="Total"/> includes VAT.
         /// </summary>
         public bool IncludesVat { get; set; }
+
+        /// <summary>
+        /// Most guests the room type sleeps, so the guest page knows when the guests no longer fit after a cancellation.
+        /// </summary>
+        public int MaxGuests { get; set; }
     }
 
     /// <summary>
