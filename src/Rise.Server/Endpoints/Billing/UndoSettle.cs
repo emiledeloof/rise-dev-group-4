@@ -10,7 +10,7 @@ public sealed class UndoSettle(IBillingService billingService)
     public override void Configure()
     {
         Post("/api/bookings/{BookingId}/bill/settle/undo");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result<BillingDto.Bill>> ExecuteAsync(BillingRequest.UndoSettlement req, CancellationToken ct)

@@ -10,7 +10,7 @@ public class AdminCreate(IRoomAdminService roomAdminService) : Endpoint<RoomRequ
     public override void Configure()
     {
         Post("/api/admin/rooms");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     /// <summary>only called with a valid body, the validator already gave a 400 otherwise</summary>

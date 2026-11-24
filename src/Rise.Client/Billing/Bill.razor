@@ -1,6 +1,6 @@
 @page "/admin/bookings/{BookingId:int}/bill"
 @layout AdminLayout
-@attribute [Authorize(Roles = AppRoles.Administrator)]
+@attribute [Authorize(Policy = AppPolicies.AdministratorsOnly)]
 @using Rise.Client.Common
 @using Rise.Shared.Billing
 @using Rise.Shared.Bookings

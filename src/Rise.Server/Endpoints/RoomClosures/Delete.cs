@@ -11,7 +11,7 @@ public class Delete(IRoomClosureService roomClosureService) : EndpointWithoutReq
     {
         Verbs(Http.DELETE);
         Routes("/api/room-closures/{id:int}");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result> ExecuteAsync(CancellationToken ct)

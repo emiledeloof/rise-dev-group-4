@@ -6,6 +6,6 @@ namespace Rise.Shared.Identity;
 /// </summary>
 public class AppPolicies
 {
-    public static string AdministratorsOnly => nameof(AdministratorsOnly);
+    public const string AdministratorsOnly = nameof(AdministratorsOnly);
     // Add more policies here.
 }

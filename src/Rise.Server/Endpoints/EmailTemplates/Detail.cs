@@ -8,7 +8,7 @@ public class Detail(IEmailTemplateService templateService) : Endpoint<EmailTempl
     public override void Configure()
     {
         Get("/api/email-templates/{key}");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result<EmailTemplateDto>> ExecuteAsync(EmailTemplateRequest.GetByKey req, CancellationToken ct)

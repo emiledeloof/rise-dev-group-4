@@ -12,6 +12,7 @@ public sealed class CreateCheckoutSession(IBookingService bookingService)
     {
         Post("/api/bookings/{BookingId}/checkout-session");
         AllowAnonymous();
+        Options(x => x.RequireRateLimiting("anonymous-write"));
     }
 
     public override Task<Result<BookingResponse.CheckoutSession>> ExecuteAsync(

@@ -20,7 +20,7 @@ public class AmenitiesPageShould : BunitContext
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IAmenityService>(_amenityService);
-        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
         // the navigation lock calls js to ask the browser before a reload
         JSInterop.Mode = JSRuntimeMode.Loose;
     }

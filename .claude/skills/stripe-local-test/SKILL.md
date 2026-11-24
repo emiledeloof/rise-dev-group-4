@@ -68,7 +68,7 @@ Unless the user asked you to drive the browser, give them these steps:
 1. Open https://localhost:5001, choose dates and a room, enter guest details, click **Pay now**.
 2. Pay with `4242 4242 4242 4242`, any future date, any CVC, any name.
 3. Expect `/booking/confirmation` to show **Confirmed**.
-4. Optional: log in as `admin@example.com` / `A1b2C3!` and open `/admin/invoice-list`. The booking
+4. Optional: log in as `admin@example.com` / `Rise-Admin-2026!` and open `/admin/invoice-list`. The booking
    shows **Paid**.
 
 Cancel flow: the back arrow on the Stripe page leads to `/payment/cancel`, and the booking stays unpaid.

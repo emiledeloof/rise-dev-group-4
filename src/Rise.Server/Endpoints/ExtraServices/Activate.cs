@@ -11,7 +11,7 @@ public class Activate(IExtraServiceService extraServiceService) : EndpointWithou
     public override void Configure()
     {
         Post("/api/extra-services/{id:int}/activate");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result> ExecuteAsync(CancellationToken ct)

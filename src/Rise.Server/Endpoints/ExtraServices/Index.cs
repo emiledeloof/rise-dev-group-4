@@ -11,7 +11,7 @@ public class Index(IExtraServiceService extraServiceService) : EndpointWithoutRe
     public override void Configure()
     {
         Get("/api/extra-services");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result<ExtraServiceResponse.Index>> ExecuteAsync(CancellationToken ct)
