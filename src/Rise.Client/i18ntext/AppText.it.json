@@ -274,6 +274,15 @@
   "CancellationConfirmed": "Le camere annullate non sono più prenotate. Qui sotto vedi la tua prenotazione com’è ora.",
   "CancelNoLongerPossible": "Questa prenotazione non può più essere annullata online. Contattaci.",
   "CancelError": "Spiacenti, non siamo riusciti ad annullare la prenotazione. Riprova più tardi.",
+  "PromotionCode": "Codice promozionale",
+  "EnterPromotionCode": "Inserisci codice",
+  "Apply": "Applica",
+  "RemovePromotionCode": "Rimuovi codice promozionale",
+  "Subtotal": "Subtotale",
+  "Discount": "Sconto",
+  "PromotionCodeInvalid": "Il codice promozionale non è valido.",
+  "PromotionCodeValidationError": "Impossibile convalidare il codice promozionale. Riprova.",
   "OpenMenu": "Apri il menu",
-  "CloseMenu": "Chiudi il menu"
+  "CloseMenu": "Chiudi il menu",
+  "ResetDates": "Reimposta date"
 }

@@ -12,7 +12,7 @@ public sealed class RecordPayment(IBillingService billingService)
     public override void Configure()
     {
         Post("/api/bookings/{BookingId}/bill/payments");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result<BillingDto.Bill>> ExecuteAsync(BillingRequest.RecordPayment req, CancellationToken ct)

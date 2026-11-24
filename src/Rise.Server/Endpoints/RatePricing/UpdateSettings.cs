@@ -10,7 +10,7 @@ public class UpdateSettings(IRatePricingService ratePricingService)
     public override void Configure()
     {
         Put("/api/rate-pricing/settings");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result<GeneralSettingsDto>> ExecuteAsync(

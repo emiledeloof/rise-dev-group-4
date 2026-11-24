@@ -16,12 +16,14 @@ directory `kubernetes/`). That repository also manages the database server the p
 ├── base/                      ← manifests shared by every environment       → base/README.md
 │   ├── kustomization.yaml
 │   ├── deployment.yaml        ← rise-server: 3 replicas, probes, limits, per-pod log volume
-│   ├── service.yaml           ← ClusterIP rise-server-service, port 80 → 8080
+│   ├── service.yaml           ← ClusterIP rise-server-service, port 80 → 8080, sticky sessions
 │   ├── pdb.yaml               ← PodDisruptionBudget, max. 1 pod down during maintenance
 │   ├── ingress.yaml           ← Traefik ingress, host filled in per environment
+│   ├── migrate-job.yaml       ← rise-migrate: database migrations before every sync
+│   ├── networkpolicy.yaml     ← default deny, then only the traffic Rise needs
 │   └── maintenance/           ← maintenance page shown when rise-server is down → base/maintenance/README.md
 ├── overlays/                  ← per-environment changes                     → overlays/README.md
-│   ├── staging/               ← namespace staging, pinned gussderuss/rise-staging:<short sha>
+│   ├── staging/               ← namespace staging, pinned emiledeloofhg/devops:src-<hash>
 │   └── production/            ← namespace production, pinned emiledeloofhg/devops:<version>
 └── arc/                       ← Actions Runner Controller (CI runners in the cluster) → arc/README.md
     ├── applications.yaml
@@ -36,9 +38,10 @@ directory `kubernetes/`). That repository also manages the database server the p
    push main ─────────────┐                     ┌──────────── tag vX.Y.Z
                           ▼                     ▼
              staging.yaml (Actions)        uat.yaml (Actions)
-             build on ARC runner           build on ARC runner
-             push gussderuss/rise-staging  push emiledeloofhg/devops:X.Y.Z
-             commit newTag to `main`       backup DB, commit newTag to `release`
+             build on ARC runner           ARC runner, no build: retag the
+             push emiledeloofhg/devops     tested src-<hash> as X.Y.Z,
+                  :src-<hash>              backup DB, commit newTag to `release`
+             commit newTag to `main`
                           │                     │
                           ▼                     ▼
    ┌──────────────────── k3s cluster ──────────────────────────────────┐
@@ -70,8 +73,12 @@ Key points:
   managed by Ansible in the ops repo. Pods reach it from their node's IP, which is why the
   nodes are listed in that repo's Ansible inventory (group `k3s_cluster`), from which the DB server's
   `pg_hba.conf` and firewall rules are generated.
-- **Secrets are not in git.** `rise-secrets` and `regcred` are created by hand in each namespace
-  (see [Secrets](#secrets)).
+- **Secrets are not in git.** Ansible in the ops repo creates `rise-secrets`; `regcred` is
+  created by hand in each namespace (see [Secrets](#secrets)).
+- **Only the traffic Rise needs.** NetworkPolicies deny everything else in both namespaces
+  (see `base/README.md`).
+- **TLS ends outside the cluster.** The external reverse proxy terminates HTTPS and forwards
+  plain HTTP to Traefik on port 80 (see the ops repo's `kubernetes/README.md`).
 
 ## Environments
 
@@ -81,15 +88,15 @@ Key points:
 | Argo CD Application | `rise-staging` | `rise-production` |
 | Git branch Argo CD follows | `main` | `release` |
 | Overlay | `overlays/staging` | `overlays/production` |
-| Image | `gussderuss/rise-staging:<short sha>`, pinned in git | `emiledeloofhg/devops:<version>`, pinned in git |
+| Image | `emiledeloofhg/devops:src-<hash>`, pinned in git | `emiledeloofhg/devops:<version>`, the same image retagged, pinned in git |
 | Deployed by | `staging.yaml` on every push to `main` | `uat.yaml` on every tag `vX.Y.Z` |
 | How a new version reaches the pods | the pipeline commits the new `newTag` to `main`, Argo CD rolls it out | the pipeline commits the new `newTag` to `release`, Argo CD rolls it out |
-| Rollback | `git revert` the `ci: deploy <sha> to staging` commit | `git revert` the `ci: deploy X.Y.Z to production` commit |
-| Host | `staging.bnb1-gent01.vichogent.be` | `kubernetes.bnb1-gent01.vichogent.be` |
+| Rollback | `git revert` the `ci: deploy src-<hash> to staging` commit | `git revert` the `ci: deploy X.Y.Z to production` commit |
+| Host | `staging.bnb1-gent01.vichogent.be` | `bnb1-gent01.vichogent.be` |
 | Database | `devops-test` | `devops` |
 
-Production also still runs as a Docker container on the prod VM (job `deploy` in `uat.yaml`)
-until the migration to Kubernetes is finished. See [Migration status](#migration-status).
+Production runs only in the cluster; the old Docker deployment on the prod VM is gone, and
+that VM (`web`) is now a cluster node.
 
 ## Argo CD Applications
 
@@ -131,7 +138,8 @@ kubectl -n argocd get secret -l argocd.argoproj.io/secret-type=repository
 
 ## Secrets
 
-None of these are in git. Each namespace that runs the app needs two secrets:
+None of these are in git. Each namespace that runs the app needs two secrets, and the ARC
+runners two more:
 
 | Secret | Type | Namespace(s) | Used by | Contents |
 | --- | --- | --- | --- | --- |
@@ -144,11 +152,16 @@ The ARC secrets are explained in [arc/README.md](arc/README.md).
 
 ### `rise-secrets`
 
-The keys are the same environment variables the app reads in the Docker deployment.
-Ansible in the ops repo already writes them to env files on the prod VM (role `app`):
+Ansible in the ops repo manages it (roles `app` and `k8s_secret`, host `k3s-control`). It
+writes the values from its vault to env files on the control plane:
 
 - `/opt/rise/.env`: production values (database `devops`, production Stripe URLs)
 - `/opt/rise/.env-test`: staging values (database `devops-test`, staging Stripe URLs)
+
+and turns them into `rise-secrets` in `production` and `staging` on every playbook run. When the
+secret changes it also restarts `rise-server`, because pods only read it at startup. To change a
+value, edit it in the ops repo (`ansible/group_vars/all/app.yaml` or the vault) and let the ops
+pipeline run.
 
 | Key | Example / note |
 | --- | --- |
@@ -156,29 +169,21 @@ Ansible in the ops repo already writes them to env files on the prod VM (role `a
 | `ConnectionStrings__DatabaseConnection` | `Host=10.11.2.113;Port=5432;Database=devops;Username=devops;Password=…` |
 | `Database__MigrateOnStartup` | `true`; overridden to `false` in the Deployment (migrations run in the `rise-migrate` Job) |
 | `Database__Seed` | `false` |
+| `Database__Admin__Email`, `Database__Admin__Password` | only needed when `Database__Seed` is `true`: login of the seeded admin |
 | `Stripe__SecretKey` | Stripe secret key |
 | `Stripe__WebhookSecret` | Stripe webhook signing secret |
 | `Stripe__SuccessUrl` | `https://<host>/booking/confirmation?session_id={CHECKOUT_SESSION_ID}` |
 | `Stripe__CancelUrl` | `https://<host>/payment/cancel` |
-| `Loki__Url` | `http://loki.monitoring.svc.cluster.local:3100`; empty turns the Loki sink off (prod VM) |
+| `Loki__Url` | `http://loki.monitoring.svc.cluster.local:3100`; empty turns the Loki sink off |
 
-The env files have the `KEY=value` format `kubectl` expects, so on a machine that has both
-the file and cluster access:
+By hand, on `k3s-control` (the same command the role runs):
 
 ```bash
 kubectl create secret generic rise-secrets -n production --from-env-file=/opt/rise/.env --dry-run=client -o yaml | kubectl apply -f -
-kubectl create secret generic rise-secrets -n staging --from-env-file=/opt/rise/.env-test --dry-run=client -o yaml | kubectl apply -f -
-```
-
-The `--dry-run=client -o yaml | kubectl apply` form also updates an existing secret. Pods
-read the secret at startup only, so restart the deployment after changing it:
-
-```bash
 kubectl rollout restart deployment/rise-server -n production
 ```
 
-Check the Stripe URLs before you copy the production file. They must point to the host the
-users actually use (see [Migration status](#migration-status)).
+The next playbook run overwrites manual changes with the values from Ansible.
 
 ### `regcred`
 
@@ -186,21 +191,23 @@ users actually use (see [Migration status](#migration-status)).
 kubectl create secret docker-registry regcred -n production --docker-server=https://index.docker.io/v1/ --docker-username=<docker hub user> --docker-password=<access token>
 ```
 
-Use a Docker Hub **access token** with read-only scope, not a password. Staging needs the
-same secret for the staging image's account.
+Use a Docker Hub **access token** with read-only scope, not a password. Create the same secret
+in `staging`: both environments pull from `emiledeloofhg/devops`.
 
 ## How a change reaches the cluster
 
 ### Application code (staging)
 
 1. A PR is merged into `main`.
-2. `staging.yaml`, job `build-test-env` (ARC runner `rise-build`), builds the `Dockerfile` and
-   pushes `gussderuss/rise-staging:<short sha>`.
-3. Job `update-manifest` (VM runner `build-server`) sets `newTag: "<short sha>"` in
+2. `staging.yaml`, job `build-test-env` (ARC runner `rise-build`), computes the **source tag**
+   `src-<hash>`: a hash of `src/`, `Dockerfile` and `.dockerignore`. If
+   `emiledeloofhg/devops:src-<hash>` already exists (e.g. a merge that only changed docs or
+   tests), it skips the build; otherwise it builds the `Dockerfile` and pushes that tag.
+3. Job `update-manifest` (also on `rise-build`) sets `newTag: "src-<hash>"` in
    `overlays/staging/kustomization.yaml` and pushes the commit
-   `ci: deploy <sha> to staging [skip ci]` to `main` with the SSH deploy key in secret
+   `ci: deploy src-<hash> to staging [skip ci]` to `main` with the SSH deploy key in secret
    `STAGING_DEPLOY` (environment `staging`). If `main` moved in the meantime, it rebases and
-   retries (3 attempts).
+   retries (3 attempts). If staging already runs that tag, there's nothing to commit.
 4. Argo CD notices the new commit on `main` and starts a rolling update: one new pod at a time
    (`maxSurge: 1`), and every new pod has to pass its readiness probe before an old pod is
    stopped (`maxUnavailable: 0`).
@@ -227,17 +234,17 @@ Environments → staging**. Then delete both files.
 
 1. `main` is merged into `release` with a merge commit (see `docs/DEPLOYMENT.md`).
 2. A tag `vX.Y.Z` is pushed on `release`.
-3. `uat.yaml`:
-   1. `build` (ARC runner): checks that the tag is on `release`, then builds and pushes
-      `emiledeloofhg/devops:X.Y.Z` and `:latest`.
-   2. `backup` (VM runner): SSHs to the DB server and makes a labelled backup
-      `pre-deploy-X.Y.Z`.
-   3. `update-manifest` (VM runner): checks out `release`, sets `newTag: "X.Y.Z"` in
+3. `uat.yaml`, every job on the ARC runner `rise-build`:
+   1. `promote`: checks that the tag is on `release`, computes the same `src-<hash>` as
+      staging and copies `emiledeloofhg/devops:src-<hash>` to `:X.Y.Z` in the registry. There
+      is no build: production runs the exact image staging tested. If that source was never
+      built by staging, the job fails; merge it through `main` first.
+   2. `backup`: SSHs to the DB server and makes a labelled backup `pre-deploy-X.Y.Z`.
+   3. `update-manifest`: checks out `release`, sets `newTag: "X.Y.Z"` in
       `overlays/production/kustomization.yaml` and pushes the commit
       `ci: deploy X.Y.Z to production` with the `RELEASE_DEPLOY` SSH key. No workflow
       triggers on pushes to `release`, so this doesn't start another run.
-   4. `deploy` (prod VM runner): the old Docker deployment, still active during the migration.
-   5. `notify`: posts the result of all jobs to Discord.
+   4. `notify`: posts the result of all jobs to Discord.
 4. Argo CD notices the new commit on `release` (it polls git every few minutes, or click
    **Refresh**) and rolls out the new image with the same rolling update as staging.
 
@@ -311,36 +318,13 @@ undone by Argo CD; change the file instead (or add a `replicas` patch in an over
 | Argo CD sync stuck or failed at `PreSync` | `rise-migrate` Job failed (migration error, DB unreachable) or ran over 10 min | `kubectl logs job/rise-migrate -n <ns>`; fix and sync again, the old pods keep running |
 | Pods `Running` but `0/1` ready | app answers `/` with an error | `kubectl logs`, `kubectl describe pod` (readiness probe events) |
 | App logs `no pg_hba.conf entry for host "10.11.x.x"` | the node's IP isn't allowed on the DB server | add the node to the `k3s_cluster` group in the ops repo's `ansible/inventory.yaml` and run Ansible |
-| App logs connection timeouts to `10.11.2.113` | DB server firewall or network | `nc -zv 10.11.2.113 5432` from the node |
+| App logs connection timeouts to `10.11.2.113`, Loki or Stripe | a NetworkPolicy blocks it, or the DB server firewall | `kubectl get networkpolicy -n <ns>`; `nc -zv 10.11.2.113 5432` from the node; see `base/README.md` |
 | Pod `OOMKilled` | uses more than 1 Gi | `kubectl describe pod` (Last State), raise `limits.memory` |
 | Pod `Evicted` (ephemeral storage) | logs or temp files over 1 Gi | `kubectl describe pod`, check `/app/Logs` |
 | Rollout stuck, old pods keep running | new pods never become ready; by design nothing is lost | `kubectl rollout status`, fix the cause, or revert the change |
 | Argo CD `OutOfSync` that doesn't go away | something changes a field that's also in git | Argo CD UI → **Diff** |
 | Argo CD `Unknown` / "Failed to load target state" | repository credentials or rendering error | `kubectl -n argocd logs deploy/argocd-repo-server --since=15m` |
 | 404 from Traefik | ingress host doesn't match the URL used | `kubectl get ingress -n <ns>` |
-
-## Migration status
-
-Production is being moved from the Docker container on the prod VM (`10.11.2.112`) to the
-cluster. Done:
-
-- Base deployment hardened (probes, limits, rolling updates without capacity loss, PDB,
-  per-pod log volume).
-- Production image pinned in git and updated by the release pipeline.
-- Kubernetes nodes allowed on the DB server (inventory group `k3s_cluster` in the ops repo).
-
-Still open before the VM deployment can be switched off:
-
-1. `rise-secrets` and `regcred` in the `production` namespace.
-2. **Host and Stripe URLs.** The production ingress uses `kubernetes.bnb1-gent01.vichogent.be`,
-   while Ansible's production Stripe URLs use `https://bnb1-gent01.vichogent.be`
-   (`app_base_url` in the ops repo). Decide which host production uses, then make the ingress,
-   `Stripe__SuccessUrl`, `Stripe__CancelUrl` and the webhook endpoint in the Stripe dashboard
-   match it.
-3. **HTTPS.** The app ingresses have no TLS section. Traefik serves them on its default
-   self-signed certificate at best. cert-manager with Let's Encrypt is the usual fix.
-4. After the switch: remove the `deploy` job from `uat.yaml`, retire the `prod-server` runner,
-   and remove the Docker deployment from the prod VM in Ansible.
 
 ## Known limitations
 

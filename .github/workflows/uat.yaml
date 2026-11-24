@@ -8,7 +8,6 @@ on:
 
 env:
   IMAGE_NAME: emiledeloofhg/devops
-  CONTAINER_NAME: rise-server-prod
 
 #geen twee productie-deploys tesamen
 concurrency:

@@ -10,7 +10,7 @@ public class Index(IRateService rateService)
     public override void Configure()
     {
         Get("/api/rates");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
     public override Task<Result<RateResponse.Index>> ExecuteAsync(RateRequest.Index req, CancellationToken ct)
         => rateService.GetIndexAsync(req, ct);

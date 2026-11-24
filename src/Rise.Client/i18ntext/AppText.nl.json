@@ -274,6 +274,15 @@
   "CancellationConfirmed": "De kamers die u annuleerde zijn niet meer geboekt. Hieronder ziet u uw boeking zoals ze nu is.",
   "CancelNoLongerPossible": "Deze boeking kan niet meer online geannuleerd worden. Neem contact met ons op.",
   "CancelError": "Sorry, we konden uw boeking niet annuleren. Probeer het later opnieuw.",
+  "PromotionCode": "Promotiecode",
+  "EnterPromotionCode": "Code invoeren",
+  "Apply": "Toepassen",
+  "RemovePromotionCode": "Promotiecode verwijderen",
+  "Subtotal": "Subtotaal",
+  "Discount": "Korting",
+  "PromotionCodeInvalid": "Promotiecode is niet geldig.",
+  "PromotionCodeValidationError": "Kon promotiecode niet valideren. Probeer het opnieuw.",
   "OpenMenu": "Menu openen",
-  "CloseMenu": "Menu sluiten"
+  "CloseMenu": "Menu sluiten",
+  "ResetDates": "Datums wissen"
 }

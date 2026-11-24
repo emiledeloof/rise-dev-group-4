@@ -12,7 +12,7 @@ public sealed class Cancel(IBookingService bookingService)
     public override void Configure()
     {
         Post("/api/bookings/{BookingId}/cancel");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result<BookingResponse.Cancel>> ExecuteAsync(

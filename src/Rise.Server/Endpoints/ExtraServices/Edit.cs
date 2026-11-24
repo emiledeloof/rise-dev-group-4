@@ -11,7 +11,7 @@ public class Edit(IExtraServiceService extraServiceService) : Endpoint<ExtraServ
     public override void Configure()
     {
         Put("/api/extra-services");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result> ExecuteAsync(ExtraServiceRequest.Edit req, CancellationToken ct)

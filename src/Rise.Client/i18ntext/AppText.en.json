@@ -283,6 +283,15 @@
   "CancellationConfirmed": "The rooms you cancelled are no longer booked. You can see your booking as it is now below.",
   "CancelNoLongerPossible": "This booking can no longer be cancelled online. Please contact us.",
   "CancelError": "Sorry, we could not cancel your booking. Please try again later.",
+  "PromotionCode": "Promotion code",
+  "EnterPromotionCode": "Enter code",
+  "Apply": "Apply",
+  "RemovePromotionCode": "Remove promotion code",
+  "Subtotal": "Subtotal",
+  "Discount": "Discount",
+  "PromotionCodeInvalid": "Promotion code is not valid.",
+  "PromotionCodeValidationError": "Could not validate promotion code. Please try again.",
   "OpenMenu": "Open the menu",
-  "CloseMenu": "Close the menu"
+  "CloseMenu": "Close the menu",
+  "ResetDates": "Reset dates"
 }

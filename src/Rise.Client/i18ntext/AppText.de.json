@@ -274,6 +274,15 @@
   "CancellationConfirmed": "Die stornierten Zimmer sind nicht mehr gebucht. Unten sehen Sie Ihre Buchung, wie sie jetzt ist.",
   "CancelNoLongerPossible": "Diese Buchung kann nicht mehr online storniert werden. Bitte kontaktieren Sie uns.",
   "CancelError": "Leider konnten wir Ihre Buchung nicht stornieren. Bitte versuchen Sie es später erneut.",
+  "PromotionCode": "Aktionscode",
+  "EnterPromotionCode": "Code eingeben",
+  "Apply": "Anwenden",
+  "RemovePromotionCode": "Aktionscode entfernen",
+  "Subtotal": "Zwischensumme",
+  "Discount": "Rabatt",
+  "PromotionCodeInvalid": "Aktionscode ist ungültig.",
+  "PromotionCodeValidationError": "Aktionscode konnte nicht validiert werden. Bitte versuchen Sie es erneut.",
   "OpenMenu": "Menü öffnen",
-  "CloseMenu": "Menü schließen"
+  "CloseMenu": "Menü schließen",
+  "ResetDates": "Daten zurücksetzen"
 }

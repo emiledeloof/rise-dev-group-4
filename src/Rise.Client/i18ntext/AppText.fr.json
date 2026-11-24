@@ -281,6 +281,15 @@
   "CancellationConfirmed": "Les chambres annulées ne sont plus réservées. Vous voyez ci-dessous votre réservation telle qu’elle est maintenant.",
   "CancelNoLongerPossible": "Cette réservation ne peut plus être annulée en ligne. Veuillez nous contacter.",
   "CancelError": "Désolé, nous n’avons pas pu annuler votre réservation. Réessayez plus tard.",
+  "PromotionCode": "Code promotionnel",
+  "EnterPromotionCode": "Entrer le code",
+  "Apply": "Appliquer",
+  "RemovePromotionCode": "Supprimer le code promotionnel",
+  "Subtotal": "Sous-total",
+  "Discount": "Remise",
+  "PromotionCodeInvalid": "Le code promotionnel n'est pas valide.",
+  "PromotionCodeValidationError": "Impossible de valider le code promotionnel. Veuillez réessayer.",
   "OpenMenu": "Ouvrir le menu",
-  "CloseMenu": "Fermer le menu"
+  "CloseMenu": "Fermer le menu",
+  "ResetDates": "Réinitialiser les dates"
 }

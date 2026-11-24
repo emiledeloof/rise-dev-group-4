@@ -19,7 +19,7 @@ public class ManageClosuresShould : BunitContext
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IRoomClosureService>(_closureService);
         Services.AddSingleton<IRoomAdminService>(_roomAdminService);
-        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 

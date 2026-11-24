@@ -1,3 +1,4 @@
+using Rise.Domain.Promotions;
 using Rise.Services.Pricing;
 
 namespace Rise.Services.Tests.Pricing;
@@ -83,5 +84,134 @@ public class PriceCalculatorShould
     public void RoundHalfACentUp(decimal amount, decimal expected)
     {
         PriceCalculator.RoundToCents(amount).ShouldBe(expected);
+    }
+
+    [Fact]
+    public void CalculatePercentageDiscountOnEligibleAmountExclVatWithVatEnabled()
+    {
+        // 200 EUR net, 10% discount = 20 EUR net discount. With 10% VAT = 22.00 EUR gross discount.
+        var discount = PriceCalculator.CalculatePromotionDiscount(
+            eligibleAmountExclVat: 200m,
+            discountType: PromotionDiscountType.Percentage,
+            promoValue: 10m,
+            isVatEnabled: true,
+            vatPercentage: 10m);
+
+        discount.ShouldBe(22.00m);
+    }
+
+    [Fact]
+    public void CalculatePercentageDiscountOnEligibleAmountExclVatWithVatDisabled()
+    {
+        // 200 EUR net, 10% discount = 20 EUR net discount. With VAT disabled = 20.00 EUR gross discount.
+        var discount = PriceCalculator.CalculatePromotionDiscount(
+            eligibleAmountExclVat: 200m,
+            discountType: PromotionDiscountType.Percentage,
+            promoValue: 10m,
+            isVatEnabled: false,
+            vatPercentage: 10m);
+
+        discount.ShouldBe(20.00m);
+    }
+
+    [Fact]
+    public void CalculateFixedDiscountOnEligibleAmountExclVatWithVatEnabled()
+    {
+        // 200 EUR net, 50 EUR fixed discount. With 10% VAT = 55.00 EUR gross discount.
+        var discount = PriceCalculator.CalculatePromotionDiscount(
+            eligibleAmountExclVat: 200m,
+            discountType: PromotionDiscountType.Fixed,
+            promoValue: 50m,
+            isVatEnabled: true,
+            vatPercentage: 10m);
+
+        discount.ShouldBe(55.00m);
+    }
+
+    [Fact]
+    public void CapFixedDiscountToEligibleAmountExclVat()
+    {
+        // 200 EUR net, 300 EUR fixed discount -> capped to 200 EUR net discount. With 10% VAT = 220.00 EUR gross discount.
+        var discount = PriceCalculator.CalculatePromotionDiscount(
+            eligibleAmountExclVat: 200m,
+            discountType: PromotionDiscountType.Fixed,
+            promoValue: 300m,
+            isVatEnabled: true,
+            vatPercentage: 10m);
+
+        discount.ShouldBe(220.00m);
+    }
+
+    [Theory]
+    [InlineData(0, 10)]
+    [InlineData(-10, 10)]
+    [InlineData(100, 0)]
+    [InlineData(100, -5)]
+    public void ReturnZeroDiscountForInvalidInputs(decimal eligibleNet, decimal promoValue)
+    {
+        var discount = PriceCalculator.CalculatePromotionDiscount(
+            eligibleAmountExclVat: eligibleNet,
+            discountType: PromotionDiscountType.Percentage,
+            promoValue: promoValue,
+            isVatEnabled: true,
+            vatPercentage: 10m);
+
+        discount.ShouldBe(0m);
+    }
+
+    [Fact]
+    public void DistributePercentageDiscountAcrossRooms()
+    {
+        // 2 rooms: 100 EUR and 200 EUR net, 20% discount, 10% VAT
+        // Room 1: 100 * 20% = 20 net, with VAT = 22.00 EUR
+        // Room 2: 200 * 20% = 40 net, with VAT = 44.00 EUR
+        var discounts = PriceCalculator.DistributePromotionDiscount(
+            [100m, 200m],
+            PromotionDiscountType.Percentage,
+            20m,
+            isVatEnabled: true,
+            vatPercentage: 10m);
+
+        discounts.Length.ShouldBe(2);
+        discounts[0].ShouldBe(22.00m);
+        discounts[1].ShouldBe(44.00m);
+    }
+
+    [Fact]
+    public void DistributeFixedDiscountProportionallyAcrossRooms()
+    {
+        // 2 rooms: 100 EUR and 100 EUR net, 50 EUR fixed discount without VAT
+        var discounts = PriceCalculator.DistributePromotionDiscount(
+            [100m, 100m],
+            PromotionDiscountType.Fixed,
+            50m,
+            isVatEnabled: false,
+            vatPercentage: 0m);
+
+        discounts.Length.ShouldBe(2);
+        discounts[0].ShouldBe(25.00m);
+        discounts[1].ShouldBe(25.00m);
+        discounts.Sum().ShouldBe(50.00m);
+    }
+
+    [Fact]
+    public void DistributeFixedDiscountWithRoundingRemainder()
+    {
+        // 3 rooms of 100 EUR net each = 300 EUR total. 50 EUR fixed discount without VAT.
+        // Room 0: 50 * (100/300) = 16.67
+        // Room 1: 50 * (100/300) = 16.67
+        // Room 2: 50 - 33.34 = 16.66
+        var discounts = PriceCalculator.DistributePromotionDiscount(
+            [100m, 100m, 100m],
+            PromotionDiscountType.Fixed,
+            50m,
+            isVatEnabled: false,
+            vatPercentage: 0m);
+
+        discounts.Length.ShouldBe(3);
+        discounts[0].ShouldBe(16.67m);
+        discounts[1].ShouldBe(16.67m);
+        discounts[2].ShouldBe(16.66m);
+        discounts.Sum().ShouldBe(50.00m);
     }
 }
