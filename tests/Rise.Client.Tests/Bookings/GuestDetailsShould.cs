@@ -155,13 +155,28 @@ public class GuestDetailsShould : BunitContext
         => cut.FindAll("button").Single(x => x.TextContent.Contains(text)).Click();
 
     [Fact]
-    public void NotOfferToCancelWhenNothingCanBeCancelled()
+    public void ExplainWhyThereIsNoCancelButton()
     {
         _bookingService.GuestDetailAnswer = Result.Success(Booking());
 
         var cut = SubmitEmail("marie@example.com");
 
         cut.FindAll(".guest-booking-cancel").ShouldBeEmpty();
+        var closed = cut.Find(".guest-booking-cancel-closed");
+        closed.TextContent.ShouldContain("can no longer be cancelled online");
+        closed.QuerySelector("a")!.GetAttribute("href").ShouldBe("contact");
+    }
+
+    [Fact]
+    public void NotExplainTheMissingButtonOfACancelledBooking()
+    {
+        var booking = Booking();
+        booking.Status = BookingStatus.Cancelled;
+        _bookingService.GuestDetailAnswer = Result.Success(booking);
+
+        var cut = SubmitEmail("marie@example.com");
+
+        cut.FindAll(".guest-booking-cancel-closed").ShouldBeEmpty();
     }
 
     [Fact]
@@ -188,6 +203,7 @@ public class GuestDetailsShould : BunitContext
         cut.Find(".guest-booking-cancel-done").TextContent.ShouldContain("Your cancellation is confirmed");
         cut.Find(".guest-booking-status").TextContent.ShouldBe("Cancelled");
         cut.FindAll(".guest-booking-cancel").ShouldBeEmpty();
+        cut.FindAll(".guest-booking-cancel-closed").ShouldBeEmpty();
     }
 
     [Fact]

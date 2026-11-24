@@ -183,5 +183,12 @@
                 }
             </section>
         }
+        else if (_booking.Status != BookingStatus.Cancelled)
+        {
+            @* without this the guest looks for a button that is not there *@
+            <p class="guest-booking-muted guest-booking-cancel-closed">
+                <a href="contact">@Text["CancelNoLongerPossible"]</a>
+            </p>
+        }
     }
 </div>
