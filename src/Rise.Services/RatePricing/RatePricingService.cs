@@ -40,8 +40,10 @@ public class RatePricingService(ApplicationDbContext dbContext) : IRatePricingSe
     public async Task<Result> EditAsync(RatePricingRequest.Edit request, CancellationToken ctx = default)
     {
         // ! tracked on purpose, EF must follow the rate to save the changes
+        // ! the policy is loaded too, EF only clears the link of a non refundable rate when it knows the old one
         var rate = await dbContext.Rates
             .Include(r => r.IncludedServices)
+            .Include(r => r.RefundPolicy)
             .FirstOrDefaultAsync(r => r.Id == request.RateId && !r.IsDeleted, ctx);
 
         if (rate is null)
