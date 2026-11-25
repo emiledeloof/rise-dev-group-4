@@ -56,7 +56,7 @@
             <section class="box guest-booking-card guest-booking-cancel-done" role="status" aria-labelledby="guest-booking-cancel-done-title">
                 <h2 id="guest-booking-cancel-done-title" class="guest-booking-card-title">@Text["CancellationConfirmedTitle"]</h2>
                 <p class="guest-booking-muted">@Text["CancellationConfirmed"]</p>
-                @* no amount on purpose, the admin decides and pays the refund by hand *@
+                @* no amount here, it was shown before the guest confirmed and the admin pays it by hand *@
                 <p class="guest-booking-muted guest-booking-refund-note">@Text["CancelRefundNote"]</p>
             </section>
         }
@@ -146,6 +146,28 @@
                                     <span class="guest-booking-cancel-room-name">@room.RoomName</span>
                                     <span>@Format.Amount(room.Total)</span>
                                 </label>
+                                @if (room.RefundDeadlines.Count == 0)
+                                {
+                                    <p class="guest-booking-deadlines">@Text["NonRefundableRoom"]</p>
+                                }
+                                else
+                                {
+                                    <ul class="guest-booking-deadlines">
+                                        @foreach (var deadline in room.RefundDeadlines)
+                                        {
+                                            <li class="guest-booking-deadline @(IsCurrent(room, deadline) ? "is-current" : "")">
+                                                @string.Format(Text["RefundUntil"], Format.Date(deadline.Until), Format.Percent(deadline.Percent))
+                                                @if (deadline.Until < _booking.Today)
+                                                {
+                                                    <span>(@Text["RefundDeadlinePassed"])</span>
+                                                }
+                                            </li>
+                                        }
+                                        <li class="guest-booking-deadline @(IsCurrent(room, null) ? "is-current" : "")">
+                                            @string.Format(Text["NoRefundAfter"], Format.Date(room.RefundDeadlines[^1].Until))
+                                        </li>
+                                    </ul>
+                                }
                             </li>
                         }
                     </ul>
@@ -161,6 +183,24 @@
                         </div>
                     }
 
+                    @* always rendered, a screen reader only announces changes inside an existing live region *@
+                    <div aria-live="polite">
+                        @if (_selected.Count > 0)
+                        {
+                            <p class="guest-booking-line guest-booking-refund">
+                                <span>@RefundLabel</span>
+                                <span>@Format.Amount(Refund)</span>
+                            </p>
+                            @if (IsRefundCapped)
+                            {
+                                <p class="guest-booking-muted guest-booking-refund-capped">@Text["RefundCappedNote"]</p>
+                            }
+                        }
+                    </div>
+                    @if (_booking.Extras.Count > 0)
+                    {
+                        <p class="guest-booking-muted guest-booking-refund-extras">@Text["RefundExtrasNote"]</p>
+                    }
                     <p class="guest-booking-muted guest-booking-refund-note">@Text["CancelRefundNote"]</p>
 
                     @if (_cancelError is not null)
@@ -175,6 +215,10 @@
                     <div class="guest-booking-cancel-confirm" role="alert">
                         <p class="guest-booking-cancel-question">@Text["CancelAreYouSure"]</p>
                         <p class="guest-booking-cancel-summary">@SelectedRoomNames</p>
+                        <p class="guest-booking-line guest-booking-refund">
+                            <span>@RefundLabel</span>
+                            <span>@Format.Amount(Refund)</span>
+                        </p>
                     </div>
                     <div class="buttons guest-booking-cancel-buttons">
                         <Button Variant="ButtonVariant.Danger" IsLoading="_isCancelling" OnClick="CancelAsync">@Text["YesCancel"]</Button>
