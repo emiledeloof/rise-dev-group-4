@@ -1,7 +1,7 @@
 namespace Rise.Services.Email;
 
 /// <summary>
-/// Sends nothing, used until an SMTP server is configured (CI, local development).
+/// Sends nothing, used when no SMTP server is configured (CI, local development).
 /// </summary>
 public sealed class NullEmailSender : IEmailSender
 {
