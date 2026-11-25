@@ -260,8 +260,8 @@ public class BillingServiceSettleShould(PostgresFixture database) : IAsyncLifeti
 
         await using var dbContext = database.CreateDbContext();
         var bookingRoomId = await dbContext.BookingRooms.Where(x => x.Booking.Id == bookingId).Select(x => x.Id).SingleAsync();
-        // stripe and the configuration are not used when cancelling
-        var result = await new BookingService(dbContext, null!, null!, new FakeLanguageProvider()).CancelAsync(new BookingRequest.Cancel
+        // stripe, the configuration and the email are not used when the cancellation is refused
+        var result = await new BookingService(dbContext, null!, null!, new FakeLanguageProvider(), null!).CancelAsync(new BookingRequest.Cancel
         {
             BookingId = bookingId,
             Reason = "Guest is ill",
