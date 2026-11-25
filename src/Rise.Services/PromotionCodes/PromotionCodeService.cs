@@ -188,7 +188,7 @@ public class PromotionCodeService(ApplicationDbContext dbContext) : IPromotionCo
         if (!promo.IsActive)
             return Result.Invalid(new ValidationError(nameof(request.Code), $"Promotion code '{promo.Code}' is not active."));
 
-        var today = PromotionCodeRequest.GetCurrentDate();
+        var today = EstateClock.Today();
         if (today < promo.ValidFrom)
             return Result.Invalid(new ValidationError(nameof(request.Code), $"Promotion code '{promo.Code}' is not yet valid."));
 

@@ -321,19 +321,16 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         await dbContext.SaveChangesAsync();
     }
 
-    private async Task EmailTemplatesAsync()
+    /// <summary>
+    /// Adds the templates that are not there yet, the ones the admin already edited stay as they are.
+    /// </summary>
+    public async Task EmailTemplatesAsync()
     {
-        if (dbContext.EmailTemplates.Any())
-            return;
+        // per key, a database that was seeded before still gets the templates added later
+        var existingKeys = await dbContext.EmailTemplates.Select(x => x.Key).ToListAsync();
 
-        var confirmationTemplate = new Rise.Domain.Email.EmailTemplate(
-            Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationKey,
-            Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationName,
-            Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationSubject,
-            Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationBody,
-            Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationDescription);
-
-        dbContext.EmailTemplates.Add(confirmationTemplate);
+        dbContext.EmailTemplates.AddRange(
+            Rise.Domain.Email.DefaultEmailTemplates.All().Where(x => !existingKeys.Contains(x.Key)));
         await dbContext.SaveChangesAsync();
     }
 }
