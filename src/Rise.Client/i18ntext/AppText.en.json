@@ -282,7 +282,7 @@
   "KeepMyBooking": "Keep my booking",
   "GuestsStaying": "Guests staying",
   "RemainingRoomsFit": "The rooms you keep sleep at most {0} guests.",
-  "CancelRefundNote": "Refunds follow the conditions of your rate. The estate will contact you about it.",
+  "CancelRefundNote": "If you already paid, the estate will review your refund and contact you about it.",
   "CancellationConfirmedTitle": "Your cancellation is confirmed",
   "CancellationConfirmed": "The rooms you cancelled are no longer booked. You can see your booking as it is now below.",
   "CancelNoLongerPossible": "This booking can no longer be cancelled online. Please contact us.",
