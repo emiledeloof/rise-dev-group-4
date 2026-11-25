@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Components;
+using Rise.Client.VatRates;
 using Rise.Shared.ExtraServices;
+using Rise.Shared.VatRates;
 
 namespace Rise.Client.ExtraServices;
 
@@ -18,10 +20,28 @@ public partial class ExtraServices : ComponentBase
     private string? _formError;
     private bool _isSaving;
     private readonly HashSet<int> _pendingActivations = [];
+    private IReadOnlyList<VatRateDto.Index> _vatRates = [];
 
     [Inject] public required IExtraServiceService ExtraServiceService { get; set; }
+    [Inject] public required IVatRateService VatRateService { get; set; }
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadVatRatesAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadVatRatesAsync()
+    {
+        var result = await VatRateService.GetIndexAsync();
+        if (result.IsSuccess)
+        {
+            _vatRates = result.Value.VatRates;
+            return;
+        }
+
+        ShowMessage("The VAT rates could not be loaded.", isError: true);
+    }
 
     private async Task LoadAsync()
     {
@@ -45,7 +65,8 @@ public partial class ExtraServices : ComponentBase
         {
             Price = 15m,
             Cadence = ChargeCadence.PerNight,
-            IsPerPerson = true
+            IsPerPerson = true,
+            VatPercentage = VatRateOptions.Default(_vatRates)
         };
     }
 
@@ -60,6 +81,7 @@ public partial class ExtraServices : ComponentBase
             Price = service.Price,
             Cadence = service.Cadence,
             IsPerPerson = service.IsPerPerson,
+            VatPercentage = VatRateOptions.Match(_vatRates, service.VatPercentage),
             IsActive = service.IsActive
         };
     }
