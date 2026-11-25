@@ -69,24 +69,35 @@
                 {
                     <NavLink href="/admin/email-templates">Email templates</NavLink>
                 }
+
+                <button type="button" class="admin-nav-title" aria-expanded="@(IsCollapsed("settings") ? "false" : "true")" @onclick='() => Toggle("settings")'>
+                    Settings
+                    <i class="fas fa-chevron-down admin-nav-chevron" aria-hidden="true"></i>
+                </button>
+                @if (!IsCollapsed("settings"))
+                {
+                    <NavLink href="/admin/settings/vat-rates">VAT rates</NavLink>
+                }
             </nav>
 
-            @* back to the guest side of the site, at the bottom of the sidebar *@
-            <a class="admin-back" href="/">
-                <i class="fas fa-arrow-left" aria-hidden="true"></i>
-                Back to the site
-            </a>
+            @* back to the site, password and logout together at the bottom of the sidebar *@
+            <div class="admin-sidebar-footer">
+                <a class="admin-back" href="/">
+                    <i class="fas fa-arrow-left" aria-hidden="true"></i>
+                    Back to the site
+                </a>
 
-            <a class="admin-back" href="/admin/change-password">
-                <i class="fas fa-key" aria-hidden="true"></i>
-                Change password
-            </a>
+                <a class="admin-back" href="/admin/change-password">
+                    <i class="fas fa-key" aria-hidden="true"></i>
+                    Change password
+                </a>
 
-            @* the logout page of the template ends the session and offers to log in again *@
-            <a class="admin-back admin-logout" href="/logout">
-                <i class="fas fa-right-from-bracket" aria-hidden="true"></i>
-                Log out
-            </a>
+                @* the logout page of the template ends the session and offers to log in again *@
+                <a class="admin-back admin-logout" href="/logout">
+                    <i class="fas fa-right-from-bracket" aria-hidden="true"></i>
+                    Log out
+                </a>
+            </div>
         </div>
     </aside>
     <main class="admin-content">
@@ -101,15 +112,16 @@
     // only used on phones, on bigger screens the sidebar always shows the menu
     private bool _isMenuOpen;
 
-    // groups folded by the admin, the layout stays alive between admin pages so the choice is kept while browsing
-    private readonly HashSet<string> _collapsedGroups = [];
+    // groups opened by the admin, all are folded at the start
+    // the layout stays alive between admin pages so the choice is kept while browsing
+    private readonly HashSet<string> _expandedGroups = [];
 
-    private bool IsCollapsed(string group) => _collapsedGroups.Contains(group);
+    private bool IsCollapsed(string group) => !_expandedGroups.Contains(group);
 
     private void Toggle(string group)
     {
-        if (!_collapsedGroups.Remove(group))
-            _collapsedGroups.Add(group);
+        if (!_expandedGroups.Remove(group))
+            _expandedGroups.Add(group);
     }
 
     protected override void OnInitialized()
