@@ -43,9 +43,10 @@ public class BookingServiceCancelRoomsShould
 
             var flexible = new Room("201", new RoomType("Flexible Room"));
             var flexibleRate = flexible.RoomType.AddRate("Flexible", 100m);
+            flexibleRate.MakeRefundable(new RefundPolicy("Flexible", 30, 7, 50));
             var saver = new Room("202", new RoomType("Saver Room", maxGuests: 1));
+            // * a new rate is non refundable
             var saverRate = saver.RoomType.AddRate("Saver", 50m);
-            saverRate.CancellationPolicy = CancellationPolicy.NonRefundable;
 
             var guest = new Guest("Jan Janssens", "jan@example.com", "+32 470 12 34 56", new GuestAddress("Koningstraat 12", null, "Belgium"));
             var checkIn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(daysUntilCheckIn);
