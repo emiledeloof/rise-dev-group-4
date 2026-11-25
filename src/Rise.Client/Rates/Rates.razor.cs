@@ -695,4 +695,4 @@ public partial class Rates : ComponentBase
                 ? null
                 : DateOnly.ParseExact(dates[1], "yyyy-MM-dd", CultureInfo.InvariantCulture));
     }
-}
+}
