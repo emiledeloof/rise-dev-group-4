@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Bookings;
 using Rise.Persistence;
-using Rise.Services.Pricing;
 using Rise.Shared.Common;
 using Rise.Shared.Email;
 using Stripe;
@@ -82,15 +81,27 @@ public sealed class StripeWebhookService(
                 CheckOut = booking.CheckOut,
                 Nights = nights,
                 Adults = booking.Adults,
-                TotalAmount = booking.Rooms.Sum(r => PriceCalculator.Total(r.PricePerNight, nights)),
-                Rooms = booking.Rooms
+                // cancelled rooms are left out, the total is what the guest pays after the discount plus the extras
+                TotalAmount = booking.AmountDue,
+                Discount = booking.ActivePromotionDiscount,
+                Rooms = booking.ActiveRooms
                     .Select(r => new BookingConfirmationRoom
                     {
                         RoomNumber = r.Room.RoomNumber,
                         RoomName = r.Room.RoomType.Name,
                         RateName = r.RateName,
                         PricePerNight = r.PricePerNight,
-                        Total = PriceCalculator.Total(r.PricePerNight, nights),
+                        Total = r.TotalPrice,
+                    })
+                    .ToList(),
+                Extras = booking.BillLines
+                    .Where(x => !x.IsDeleted)
+                    .Select(x => new BookingConfirmationExtra
+                    {
+                        Description = x.Description,
+                        Quantity = x.Quantity,
+                        UnitPrice = x.UnitPrice,
+                        Total = x.Total,
                     })
                     .ToList(),
             };

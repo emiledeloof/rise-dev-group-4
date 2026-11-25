@@ -104,6 +104,23 @@ public sealed class SmtpEmailService : IEmailService
             sb.AppendLine("</tr>");
         }
 
+        foreach (var extra in email.Extras)
+        {
+            sb.AppendLine("<tr style='border-bottom:1px solid #ddd'>");
+            sb.AppendLine($"<td colspan='2' style='padding:8px'>{H(extra.Description)} \u00d7 {extra.Quantity.ToString(CultureInfo.InvariantCulture)}</td>");
+            sb.AppendLine($"<td style='padding:8px;text-align:right'>\u20ac{extra.UnitPrice.ToString("F2", CultureInfo.InvariantCulture)}</td>");
+            sb.AppendLine($"<td style='padding:8px;text-align:right'>\u20ac{extra.Total.ToString("F2", CultureInfo.InvariantCulture)}</td>");
+            sb.AppendLine("</tr>");
+        }
+
+        if (email.Discount > 0)
+        {
+            sb.AppendLine("<tr style='border-bottom:1px solid #ddd'>");
+            sb.AppendLine("<td colspan='3' style='padding:8px;text-align:right'>Discount</td>");
+            sb.AppendLine($"<td style='padding:8px;text-align:right'>\u2212\u20ac{email.Discount.ToString("F2", CultureInfo.InvariantCulture)}</td>");
+            sb.AppendLine("</tr>");
+        }
+
         sb.AppendLine("<tr style='font-weight:bold;background:#f5f5f5'>");
         sb.AppendLine("<td colspan='3' style='padding:8px;text-align:right'>Total</td>");
         sb.AppendLine($"<td style='padding:8px;text-align:right'>\u20ac{email.TotalAmount.ToString("F2", CultureInfo.InvariantCulture)}</td>");
