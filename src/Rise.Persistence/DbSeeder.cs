@@ -312,19 +312,34 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         await dbContext.SaveChangesAsync();
     }
 
+    /// <summary>
+    /// Adds every default template whose key is missing, so existing databases also get templates added later.
+    /// Templates that exist are left alone, the admin may have edited them.
+    /// </summary>
     private async Task EmailTemplatesAsync()
     {
-        if (dbContext.EmailTemplates.Any())
+        var defaults = new[]
+        {
+            new Rise.Domain.Email.EmailTemplate(
+                Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationKey,
+                Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationName,
+                Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationSubject,
+                Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationBody,
+                Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationDescription),
+            new Rise.Domain.Email.EmailTemplate(
+                Rise.Domain.Email.DefaultEmailTemplates.RefundDecisionKey,
+                Rise.Domain.Email.DefaultEmailTemplates.RefundDecisionName,
+                Rise.Domain.Email.DefaultEmailTemplates.RefundDecisionSubject,
+                Rise.Domain.Email.DefaultEmailTemplates.RefundDecisionBody,
+                Rise.Domain.Email.DefaultEmailTemplates.RefundDecisionDescription),
+        };
+
+        var existingKeys = await dbContext.EmailTemplates.Select(t => t.Key).ToListAsync();
+        var missing = defaults.Where(t => !existingKeys.Contains(t.Key)).ToList();
+        if (missing.Count == 0)
             return;
 
-        var confirmationTemplate = new Rise.Domain.Email.EmailTemplate(
-            Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationKey,
-            Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationName,
-            Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationSubject,
-            Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationBody,
-            Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationDescription);
-
-        dbContext.EmailTemplates.Add(confirmationTemplate);
+        dbContext.EmailTemplates.AddRange(missing);
         await dbContext.SaveChangesAsync();
     }
 }

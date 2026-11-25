@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Rise.Domain.Email;
 using Rise.Persistence;
 using Rise.Services.IntegrationTests.Infrastructure;
 
@@ -79,5 +80,30 @@ public class DbSeederShould(PostgresFixture database) : IAsyncLifetime
         await SeedAsync(includeDemoData: false);
 
         (await CountAsync()).ShouldBe(afterFirstRun);
+    }
+
+    [Fact]
+    public async Task AddMissingEmailTemplatesWithoutTouchingEditedOnes()
+    {
+        await SeedAsync(includeDemoData: false);
+        await using (var dbContext = database.CreateDbContext())
+        {
+            // like a database seeded before the refund decision template existed, with an edited confirmation
+            // a hard delete, Remove would only be turned into a soft delete by the trigger
+            await dbContext.EmailTemplates
+                .Where(t => t.Key == DefaultEmailTemplates.RefundDecisionKey)
+                .ExecuteDeleteAsync();
+            var confirmation = await dbContext.EmailTemplates.SingleAsync(t => t.Key == DefaultEmailTemplates.BookingConfirmationKey);
+            confirmation.Update("Edited subject", "<p>Edited body</p>");
+            await dbContext.SaveChangesAsync();
+        }
+
+        await SeedAsync(includeDemoData: false);
+
+        await using var check = database.CreateDbContext();
+        (await check.EmailTemplates.SingleAsync(t => t.Key == DefaultEmailTemplates.RefundDecisionKey))
+            .Subject.ShouldBe(DefaultEmailTemplates.RefundDecisionSubject);
+        (await check.EmailTemplates.SingleAsync(t => t.Key == DefaultEmailTemplates.BookingConfirmationKey))
+            .Subject.ShouldBe("Edited subject");
     }
 }
