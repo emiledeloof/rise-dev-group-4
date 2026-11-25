@@ -56,14 +56,14 @@ public sealed class BookingService(
         if (booking.IsCancelled)
             return Result.Conflict("The booking has been cancelled.");
 
-        if (booking.Payments.Any(x => x.IsPaid))
-            return Result.Conflict("The booking has already been paid.");
-
         // cancelled rooms are not charged, the extras booked with the rooms are
-        var amount = booking.AmountDue;
+        if (booking.AmountDue <= 0)
+            return Result.Invalid(new ValidationError("The booking amount must be greater than zero."));
+
+        var amount = Math.Max(0m, booking.AmountDue - booking.PaidAmount);
 
         if (amount <= 0)
-            return Result.Invalid(new ValidationError("The booking amount must be greater than zero."));
+            return Result.Conflict("The booking has already been paid.");
 
         var payment = booking.Payments
             .SingleOrDefault(x => !x.IsPaid && string.IsNullOrWhiteSpace(x.StripeCheckoutSession));
@@ -100,7 +100,7 @@ public sealed class BookingService(
                 booking.Language),
             cancellationToken);
 
-        payment.SetStripeCheckoutSession(stripeSession.SessionId);
+        payment.SetStripeCheckoutSession(stripeSession.SessionId, stripeSession.CheckoutUrl);
         await dbContext.SaveChangesAsync(cancellationToken);
 
         return Result.Success(new BookingResponse.CheckoutSession
