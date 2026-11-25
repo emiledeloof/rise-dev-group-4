@@ -21,6 +21,11 @@ internal class RateConfiguration : EntityConfiguration<Rate>
         builder.Property(x => x.IsActive).IsRequired().HasDefaultValue(true);
         builder.Property(x => x.Description).HasMaxLength(500);
 
+        // ! restrict, a policy still used by a rate can't be deleted, the service checks it first
+        builder.HasOne(x => x.RefundPolicy)
+            .WithMany()
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasMany(x => x.IncludedServices)
             .WithMany()
             .UsingEntity("RateIncludedServices");

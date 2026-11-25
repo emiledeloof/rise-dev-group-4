@@ -1,3 +1,4 @@
+using Rise.Shared.Common;
 using Rise.Shared.PromotionCodes;
 using Shouldly;
 
@@ -12,8 +13,8 @@ public class PromotionCodeCreateValidatorShould
         Code = "SPRING2026",
         DiscountType = PromotionCodeDiscountType.Percentage,
         Value = 15m,
-        ValidFrom = PromotionCodeRequest.GetCurrentDate(),
-        ValidTo = PromotionCodeRequest.GetCurrentDate().AddDays(30),
+        ValidFrom = EstateClock.Today(),
+        ValidTo = EstateClock.Today().AddDays(30),
         EmailRestriction = null,
         AppliesTo = PromotionCodeAppliesTo.AllRates,
         IsActive = true,
@@ -139,7 +140,7 @@ public class PromotionCodeCreateValidatorShould
     public void RefuseStartDateInThePast()
     {
         var request = ValidRequest();
-        request.ValidFrom = PromotionCodeRequest.GetCurrentDate().AddDays(-1);
+        request.ValidFrom = EstateClock.Today().AddDays(-1);
 
         var result = _validator.Validate(request);
         result.IsValid.ShouldBeFalse();
@@ -150,8 +151,8 @@ public class PromotionCodeCreateValidatorShould
     public void RefuseEndDateBeforeStartDate()
     {
         var request = ValidRequest();
-        request.ValidFrom = PromotionCodeRequest.GetCurrentDate().AddDays(10);
-        request.ValidTo = PromotionCodeRequest.GetCurrentDate().AddDays(5);
+        request.ValidFrom = EstateClock.Today().AddDays(10);
+        request.ValidTo = EstateClock.Today().AddDays(5);
 
         var result = _validator.Validate(request);
         result.IsValid.ShouldBeFalse();

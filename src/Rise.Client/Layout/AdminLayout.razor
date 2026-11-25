@@ -57,6 +57,7 @@
                 @if (!IsCollapsed("pricing"))
                 {
                     <NavLink href="/admin/rates">Rates</NavLink>
+                    <NavLink href="/admin/policies">Policies</NavLink>
                     <NavLink href="/admin/extra-services">Extra services</NavLink>
                     <NavLink href="/admin/promotion-codes">Promotion codes</NavLink>
                 }
@@ -75,6 +76,11 @@
             <a class="admin-back" href="/">
                 <i class="fas fa-arrow-left" aria-hidden="true"></i>
                 Back to the site
+            </a>
+
+            <a class="admin-back" href="/admin/change-password">
+                <i class="fas fa-key" aria-hidden="true"></i>
+                Change password
             </a>
 
             @* the logout page of the template ends the session and offers to log in again *@

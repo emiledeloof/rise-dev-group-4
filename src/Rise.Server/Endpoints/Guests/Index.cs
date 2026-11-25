@@ -14,7 +14,7 @@ public class Index(IGuestService guestService) : Endpoint<GuestRequest.Index, Re
     public override void Configure()
     {
         Get("/api/guests");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     /// <summary>

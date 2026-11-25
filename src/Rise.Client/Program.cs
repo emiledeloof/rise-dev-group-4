@@ -9,6 +9,7 @@ using Rise.Client.Bookings;
 using Rise.Client.Guests;
 using Rise.Client.Identity;
 using Rise.Client.Invoice;
+using Rise.Shared.Identity;
 using Rise.Shared.Invoice;
 using Rise.Client.Rooms;
 using Rise.Shared.Billing;
@@ -25,6 +26,8 @@ using Rise.Client.RoomTypes;
 using Rise.Shared.RoomTypes;
 using Rise.Client.ExtraServices;
 using Rise.Shared.ExtraServices;
+using Rise.Client.RefundPolicies;
+using Rise.Shared.RefundPolicies;
 using Rise.Client.PromotionCodes;
 using Rise.Shared.PromotionCodes;
 using Rise.Shared.Amenities;
@@ -59,7 +62,7 @@ try
     builder.Services.AddScoped<IAppTextProvider, AppTextProvider>();
 
     // set up authorization
-    builder.Services.AddAuthorizationCore();
+    builder.Services.AddAuthorizationCore(o => o.AddPolicy(AppPolicies.AdministratorsOnly, p => p.RequireRole(AppRoles.Administrator)));
 
     // register the custom state provider
     builder.Services.AddScoped<AuthenticationStateProvider, CookieAuthenticationStateProvider>();
@@ -113,6 +116,12 @@ try
 
     // the rate pricing endpoints need the admin role, so send the auth cookie along
     builder.Services.AddHttpClient<IRatePricingService, RatePricingService>(client =>
+    {
+        client.BaseAddress = backendUrl;
+    }).AddHttpMessageHandler<CookieHandler>();
+
+    // the refund policy endpoints need the admin role, so send the auth cookie along
+    builder.Services.AddHttpClient<IRefundPolicyService, RefundPolicyService>(client =>
     {
         client.BaseAddress = backendUrl;
     }).AddHttpMessageHandler<CookieHandler>();

@@ -17,7 +17,7 @@ public class ExtraServicesPageShould : BunitContext
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IExtraServiceService>(_service);
-        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 
     [Fact]

@@ -10,7 +10,7 @@ public sealed class Settle(IBillingService billingService)
     public override void Configure()
     {
         Post("/api/bookings/{BookingId}/bill/settle");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result<BillingDto.Bill>> ExecuteAsync(BillingRequest.Settle req, CancellationToken ct)

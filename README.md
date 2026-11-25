@@ -32,7 +32,7 @@ dotnet run --project src/Rise.Server    # the app, wait for "Now listening on: h
 | URL | What it is |
 | --- | --- |
 | https://localhost:5001 | The website |
-| https://localhost:5001/login | Log in as `admin@example.com` / `A1b2C3!` |
+| https://localhost:5001/login | Log in as `admin@example.com` / `Rise-Admin-2026!` |
 | https://localhost:5001/admin | Admin area (after logging in) |
 | https://localhost:5001/swagger | API documentation |
 
@@ -123,6 +123,15 @@ dotnet --version
 
    Without this setting the app starts, but every booking feature fails. With the placeholder, only **Pay now** fails. To test payments, replace it with your own test key, see [Testing Stripe Payments Locally](#testing-stripe-payments-locally).
 
+   Optional: to send booking confirmation emails through [Resend](https://resend.com), set the SMTP host and your Resend API key (the other email settings are in `appsettings.json`). Without them, emails are skipped and only logged.
+
+   ```bash
+   dotnet user-secrets set "Email:SmtpHost" "smtp.resend.com" --project src/Rise.Server
+   dotnet user-secrets set "Email:Password" "re_..." --project src/Rise.Server
+   ```
+
+   `onboarding@resend.dev` only delivers to the address of your own Resend account. For Docker, set `SMTP_HOST` and `SMTP_PASSWORD` in `.env` instead.
+
 7. Trust the local HTTPS development certificate:
 
    ```bash
@@ -149,7 +158,7 @@ dotnet --version
 
 ## Docker Deployment
 
-> **Releasing to production?** Follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): Part A is the local test deployment, Part B the real deployment (merge `main` → `release`, version tag).
+> **Releasing to production?** Follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): Part A is the local test deployment, Part B the real deployment (merge `main` → `release`, version tag). Staging and production run in Kubernetes; see [.config/README.md](.config/README.md).
 
 The `Dockerfile` builds a production image of `Rise.Server`, which also serves the Blazor client. It is a Release build that runs in the `Production` environment, listens on plain HTTP port 8080 and runs as a non-root user. There are three compose files:
 
@@ -157,7 +166,7 @@ The `Dockerfile` builds a production image of `Rise.Server`, which also serves t
 | --- | --- |
 | `docker-compose.yml` | Development: only PostgreSQL (+ pgAdmin), the app runs with `dotnet run`. |
 | `docker-compose.local.yml` | Local test deployment: app container + its own database (project `rise-local`). |
-| `docker-compose.prod.yml` | Preparation for the real deployment (not used by `deploy.yaml` yet). |
+| `docker-compose.prod.yml` | Runs the image on a single server behind a reverse proxy. Not used by the pipelines: production runs in Kubernetes. |
 
 ### Local test deployment
 
@@ -168,7 +177,7 @@ docker compose -f docker-compose.local.yml down -v         # stop and reset the 
 ```
 
 - Uses the same `.env` as development (`POSTGRES_PASSWORD` is required). It has its own database volume and no published DB port, so it runs side by side with the dev stack and dev runs never wipe its data.
-- On startup the app applies the migrations and seeds the test data (`APP_SEED=true`, same users as in development). The seeder skips data that already exists, so restarts are safe.
+- On startup the app applies the migrations and seeds the static data (`APP_SEED=true`): roles, the admin user, the rooms, the extra services and the email templates. Demo guests and bookings are only seeded in Development. The seeder skips data that already exists, so restarts are safe.
 - Stripe: booking features need `Stripe:SecretKey`. Without `STRIPE_SECRET_KEY` in `.env` the app gets a placeholder, so everything works except payments. To test payments, put your Stripe test keys in `.env` (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_SUCCESS_URL`, `STRIPE_CANCEL_URL`), run `up -d` again and forward the webhook to this app:
 
   ```bash
@@ -183,14 +192,15 @@ Outside Development, the database is only migrated or seeded when these settings
 | --- | --- |
 | `ConnectionStrings__DatabaseConnection` | PostgreSQL connection string (required) |
 | `Database__MigrateOnStartup` | Apply EF migrations on startup (without deleting the database) |
-| `Database__Seed` | Run `DbSeeder` after migrating |
+| `Database__Seed` | Run `DbSeeder` after migrating. Outside Development it only seeds the static data (roles, admin, rooms, extra services, email templates), no demo guests or bookings |
+| `Database__Admin__Email`, `Database__Admin__Password` | Login of the seeded admin, required when seeding (only `appsettings.Development.json` sets them) |
 | `Stripe__SecretKey`, `Stripe__WebhookSecret`, `Stripe__SuccessUrl`, `Stripe__CancelUrl`, `Stripe__Currency` | Stripe settings |
 | `UseHttpsRedirection` | `false` in the image, TLS is terminated by a reverse proxy |
 | `Loki__Url` | Optional Grafana Loki URL. When empty, logs only go to the console and files |
 
-### Real deployment (preparation)
+### Single server without Kubernetes
 
-`docker-compose.prod.yml` runs the image `${RISE_IMAGE:-rise-server:latest}` with migrations on and seeding off. The app is only bound to `127.0.0.1:${APP_PORT:-8080}`, and all Stripe variables are required. Put a reverse proxy (nginx, Caddy, …) in front of it that terminates TLS and forwards `X-Forwarded-For` and `X-Forwarded-Proto`; the app evaluates these headers. To switch `.github/workflows/deploy.yaml` over later, the runner would:
+`docker-compose.prod.yml` runs the image `${RISE_IMAGE:-rise-server:latest}` with migrations on and seeding off. The app is only bound to `127.0.0.1:${APP_PORT:-8080}`, and all Stripe variables are required. Put a reverse proxy (nginx, Caddy, …) in front of it that terminates TLS and forwards `X-Forwarded-For` and `X-Forwarded-Proto`; the app evaluates these headers.
 
 ```bash
 docker build -t rise-server:latest .
@@ -262,7 +272,7 @@ Wait for `Now listening on: https://localhost:5001`. The server reads User Secre
 2. On the Stripe page, pay with card `4242 4242 4242 4242`, any future date, any CVC and any name. Other test cards (declined, 3D Secure, …) are listed in the [Stripe docs](https://docs.stripe.com/testing).
 3. You land on `/booking/confirmation?session_id=cs_test_...`. The page shows "We're confirming your payment…" for a moment, then **Confirmed**.
 4. Window 1 shows `--> checkout.session.completed` followed by `<-- [200] POST https://localhost:5001/api/payments/stripe-webhook`.
-5. Optional: log in as `admin@example.com` / `A1b2C3!` and open `/admin/invoice-list`. The booking shows **Paid**, via Stripe, with "Visa •••• 4242 · Stripe receipt ↗".
+5. Optional: log in as `admin@example.com` / `Rise-Admin-2026!` and open `/admin/invoice-list`. The booking shows **Paid**, via Stripe, with "Visa •••• 4242 · Stripe receipt ↗".
 
 **Cancel flow:** click the back arrow on the Stripe page. You land on `/payment/cancel`, and the booking stays unpaid.
 
@@ -372,10 +382,10 @@ User accounts are hosted and maintained in the application's own database withou
 
 Guests don't need an account. Administrators log in at `/login` and find the admin pages under `/admin`.
 
-You can log in as the seeded administrator with the password:
+In Development you can log in as the seeded administrator (set in `appsettings.Development.json`, `Database:Admin:*`) with the password:
 
 ```text
-A1b2C3!
+Rise-Admin-2026!
 ```
 
 ### Users

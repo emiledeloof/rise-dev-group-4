@@ -11,6 +11,8 @@ namespace Rise.Server.Endpoints.Identity.Accounts;
 /// <param name="userManager"></param>
 public class Info(UserManager<IdentityUser> userManager) : EndpointWithoutRequest<Result<AccountResponse.Info>>
 {
+    private const string SecurityStampClaimType = "AspNet.Identity.SecurityStamp";
+
     public override void Configure()
     {
         Get("/api/identity/accounts/info");
@@ -32,7 +34,10 @@ public class Info(UserManager<IdentityUser> userManager) : EndpointWithoutReques
         {
             Email = user.Email!,
             IsEmailConfirmed = await userManager.IsEmailConfirmedAsync(user),
-            Claims = claimsPrincipal.Claims.ToDictionary(c => c.Type, c => c.Value),
+            // Email and Roles are already sent on their own; the security stamp is server-only.
+            Claims = claimsPrincipal.Claims
+                .Where(c => c.Type is not (ClaimTypes.Name or ClaimTypes.Email or ClaimTypes.Role or SecurityStampClaimType))
+                .ToDictionary(c => c.Type, c => c.Value),
             Roles = claimsPrincipal.Claims.Where(c => c.Type == ClaimTypes.Role).Select(c => c.Value).ToList()
         };
     }

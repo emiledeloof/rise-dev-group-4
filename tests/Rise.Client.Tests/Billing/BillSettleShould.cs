@@ -18,7 +18,7 @@ public class BillSettleShould : BunitContext
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IBillingService>(_billingService);
         Services.AddSingleton<IExtraServiceService>(new FakeExtraServiceService());
-        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 
     private IRenderedComponent<Bill> RenderPage()

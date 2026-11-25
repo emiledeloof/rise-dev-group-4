@@ -20,10 +20,8 @@ public static partial class RateRequest
         // ! non refundable by default, the admin checks the box to make it refundable
         public bool IsRefundable { get; set; }
 
-        // refund values, only used for a refundable rate, the client rules by default
-        public int FullRefundDays { get; set; } = 30;
-        public int PartialRefundDays { get; set; } = 7;
-        public int PartialRefundPercent { get; set; } = 50;
+        // policy picked in the list of the admin policies page, only used for a refundable rate
+        public int? RefundPolicyId { get; set; }
 
         /// <summary>
         /// IDs of extra services included in this rate package.
@@ -61,20 +59,12 @@ public static partial class RateRequest
                     .GreaterThan(0)
                     .WithMessage("A stay must be at least 1 night.");
 
-                // ! refund rules only for a refundable rate
-                RuleFor(x => x.PartialRefundPercent)
-                    .InclusiveBetween(0, 100)
-                    .WithMessage("The partial refund must be between 0 and 100%.")
-                    .When(x => x.IsRefundable);
-
-                RuleFor(x => x.FullRefundDays)
-                    .GreaterThan(x => x.PartialRefundDays)
-                    .WithMessage("The full refund period must be longer than the partial one.")
-                    .When(x => x.IsRefundable);
-
-                RuleFor(x => x.PartialRefundDays)
-                    .GreaterThanOrEqualTo(0)
-                    .WithMessage("The number of days can't be negative.")
+                // ! a refundable rate needs the policy that holds its refund rules
+                RuleFor(x => x.RefundPolicyId)
+                    .NotNull()
+                    .WithMessage("Select a refund policy.")
+                    .GreaterThan(0)
+                    .WithMessage("Select a refund policy.")
                     .When(x => x.IsRefundable);
 
                 RuleFor(x => x.EndDate)
@@ -94,12 +84,5 @@ public static partial class RateResponse
     {
         public required int Id { get; set; }
         public required string Name { get; set; }
-        public required decimal PricePerNight { get; set; }
-        public required bool IsActive { get; set; }
-        public string? Description { get; set; }
-        public required string RoomName { get; set; }
-        public DateOnly? StartDate { get; set; }
-        public DateOnly? EndDate { get; set; }
-        public IEnumerable<Rise.Shared.Rooms.RateDto.IncludedService> IncludedServices { get; set; } = [];
     }
 }

@@ -14,7 +14,7 @@ public class Deactivate(IRoomTypeService roomTypeService) : EndpointWithoutReque
     public override void Configure()
     {
         Post("/api/room-types/{roomTypeId:int}/deactivate");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     /// <summary>

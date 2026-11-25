@@ -270,6 +270,19 @@
   "BookingNotFound": "We could not find your booking with these details. Please check them and try again.",
   "BookingLoadError": "Sorry, we could not load your booking. Please try again later.",
   "Cancelled": "Cancelled",
+  "CancelYourBooking": "Cancel your booking",
+  "CancelUntil": "You can cancel online until {0}, the day before your arrival.",
+  "CancelSelectedRooms": "Cancel selected rooms",
+  "CancelAreYouSure": "Are you sure? A cancellation cannot be undone.",
+  "YesCancel": "Yes, cancel",
+  "KeepMyBooking": "Keep my booking",
+  "GuestsStaying": "Guests staying",
+  "RemainingRoomsFit": "The rooms you keep sleep at most {0} guests.",
+  "CancelRefundNote": "Refunds follow the conditions of your rate. The estate will contact you about it.",
+  "CancellationConfirmedTitle": "Your cancellation is confirmed",
+  "CancellationConfirmed": "The rooms you cancelled are no longer booked. You can see your booking as it is now below.",
+  "CancelNoLongerPossible": "This booking can no longer be cancelled online. Please contact us.",
+  "CancelError": "Sorry, we could not cancel your booking. Please try again later.",
   "PromotionCode": "Promotion code",
   "EnterPromotionCode": "Enter code",
   "Apply": "Apply",
@@ -279,5 +292,6 @@
   "PromotionCodeInvalid": "Promotion code is not valid.",
   "PromotionCodeValidationError": "Could not validate promotion code. Please try again.",
   "OpenMenu": "Open the menu",
-  "CloseMenu": "Close the menu"
+  "CloseMenu": "Close the menu",
+  "ResetDates": "Reset dates"
 }

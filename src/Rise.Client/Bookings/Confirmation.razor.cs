@@ -38,7 +38,7 @@ public partial class Confirmation : LocalizedComponentBase, IDisposable
 
     // sum of the rooms and the extras minus promotion discount, the payment can differ after a refund or a 2nd payment
     private decimal Total => Math.Max(0m, (booking?.Rooms.Sum(x => x.Total) ?? 0) + (booking?.Extras.Sum(x => x.Total) ?? 0) - (booking?.PromotionDiscount ?? 0m));
-    private bool IsPaid => booking?.Payments.Any(x => x.PaidAt is not null) == true;
+    private bool IsPaid => booking?.IsPaid == true;
 
     // the server only sends a VAT-exclusive amount when VAT applied at booking time, so then the prices include VAT
     private bool IncludesVat => booking?.Rooms.Any(x => x.TotalExclVat is not null) == true;

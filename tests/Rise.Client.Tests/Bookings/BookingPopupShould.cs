@@ -16,7 +16,7 @@ public class BookingPopupShould : BunitContext
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IBookingService>(_bookingService);
-        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 
     [Fact]
@@ -33,7 +33,7 @@ public class BookingPopupShould : BunitContext
     [Fact]
     public void RenderBookingDetailsWhenFetchSucceeds()
     {
-        _bookingService.AdminDetailAnswer = Result.Success(TestAdminDetails.Full());
+        _bookingService.SummaryAnswer = Result.Success(TestAdminDetails.Summary());
 
         var cut = Render<BookingPopup>(p => p
             .Add(x => x.BookingId, 7)
@@ -55,9 +55,9 @@ public class BookingPopupShould : BunitContext
     [Fact]
     public void RenderPendingStatusWhenBookingIsPending()
     {
-        var booking = TestAdminDetails.Full();
+        var booking = TestAdminDetails.Summary();
         booking.Status = "Pending";
-        _bookingService.AdminDetailAnswer = Result.Success(booking);
+        _bookingService.SummaryAnswer = Result.Success(booking);
 
         var cut = Render<BookingPopup>(p => p
             .Add(x => x.BookingId, 7)
@@ -70,9 +70,9 @@ public class BookingPopupShould : BunitContext
     [Fact]
     public void RenderSettledStatusWhenTheBillIsSettled()
     {
-        var booking = TestAdminDetails.Full();
+        var booking = TestAdminDetails.Summary();
         booking.Status = BookingStatus.Settled;
-        _bookingService.AdminDetailAnswer = Result.Success(booking);
+        _bookingService.SummaryAnswer = Result.Success(booking);
 
         var cut = Render<BookingPopup>(p => p
             .Add(x => x.BookingId, 7)
@@ -85,7 +85,7 @@ public class BookingPopupShould : BunitContext
     [Fact]
     public void RenderEmptyStateWhenFetchFails()
     {
-        _bookingService.AdminDetailAnswer = Result.NotFound();
+        _bookingService.SummaryAnswer = Result.NotFound();
 
         var cut = Render<BookingPopup>(p => p
             .Add(x => x.BookingId, 999)
