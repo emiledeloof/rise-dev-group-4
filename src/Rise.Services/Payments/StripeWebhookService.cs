@@ -69,6 +69,14 @@ public sealed class StripeWebhookService(
     /// </summary>
     private async Task SendConfirmationEmailAsync(Booking booking, CancellationToken ct)
     {
+        // all rooms were cancelled before the payment, the overpaid warning above covers the refund
+        if (booking.IsCancelled)
+        {
+            Log.Information("Skipping the confirmation email for booking {BookingNumber}, all its rooms are cancelled.",
+                booking.BookingNumber);
+            return;
+        }
+
         try
         {
             var nights = booking.CheckOut.DayNumber - booking.CheckIn.DayNumber;
