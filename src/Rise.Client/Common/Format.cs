@@ -32,6 +32,12 @@ public static class Format
         => date.ToString("dd MMM yyyy", CultureInfo.InvariantCulture);
 
     /// <summary>
+    /// eg 02 Oct 2026, 14:30 in local time
+    /// </summary>
+    public static string DateTime(DateTime date)
+        => date.ToLocalTime().ToString("dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture);
+
+    /// <summary>
     /// Stripe sends lowercase brands like "visa" or "mastercard", eg Visa •••• 4242
     /// </summary>
     public static string Card(string? brand, string last4)

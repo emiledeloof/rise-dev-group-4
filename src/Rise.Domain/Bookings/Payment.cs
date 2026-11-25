@@ -16,6 +16,7 @@ public class Payment : Entity
     /// </summary>
     public string? Reference { get; private set; }
     public string? StripeCheckoutSession { get; private set; }
+    public string? StripeCheckoutUrl { get; private set; }
     /// <summary>
     /// Used to download the Stripe invoice.
     /// </summary>
@@ -47,11 +48,12 @@ public class Payment : Entity
     {
     }
 
-    internal Payment(Booking booking, decimal amount, string? stripeCheckoutSession)
+    internal Payment(Booking booking, decimal amount, string? stripeCheckoutSession, string? stripeCheckoutUrl = null)
     {
         Booking = Guard.Against.Null(booking);
         Amount = Guard.Against.NegativeOrZero(amount);
         StripeCheckoutSession = stripeCheckoutSession;
+        StripeCheckoutUrl = string.IsNullOrWhiteSpace(stripeCheckoutUrl) ? null : stripeCheckoutUrl.Trim();
     }
 
     /// <summary>
@@ -85,7 +87,7 @@ public class Payment : Entity
         Amount = Guard.Against.NegativeOrZero(amount);
     }
 
-    public void SetStripeCheckoutSession(string stripeCheckoutSession)
+    public void SetStripeCheckoutSession(string stripeCheckoutSession, string? stripeCheckoutUrl = null)
     {
         if (string.IsNullOrWhiteSpace(stripeCheckoutSession))
             throw new ArgumentException("A Stripe Checkout Session is required.", nameof(stripeCheckoutSession));
@@ -95,6 +97,8 @@ public class Payment : Entity
             throw new InvalidOperationException("The payment already has a different Stripe Checkout Session.");
 
         StripeCheckoutSession = stripeCheckoutSession;
+        if (!string.IsNullOrWhiteSpace(stripeCheckoutUrl))
+            StripeCheckoutUrl = stripeCheckoutUrl.Trim();
     }
 
     public void MarkAsPaid(DateTime paidAt, string? stripeInvoice = null, string? invoiceNumber = null)

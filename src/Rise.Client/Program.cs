@@ -26,6 +26,8 @@ using Rise.Client.RoomTypes;
 using Rise.Shared.RoomTypes;
 using Rise.Client.ExtraServices;
 using Rise.Shared.ExtraServices;
+using Rise.Client.RefundPolicies;
+using Rise.Shared.RefundPolicies;
 using Rise.Client.PromotionCodes;
 using Rise.Shared.PromotionCodes;
 using Rise.Shared.Amenities;
@@ -116,6 +118,12 @@ try
 
     // the rate pricing endpoints need the admin role, so send the auth cookie along
     builder.Services.AddHttpClient<IRatePricingService, RatePricingService>(client =>
+    {
+        client.BaseAddress = backendUrl;
+    }).AddHttpMessageHandler<CookieHandler>();
+
+    // the refund policy endpoints need the admin role, so send the auth cookie along
+    builder.Services.AddHttpClient<IRefundPolicyService, RefundPolicyService>(client =>
     {
         client.BaseAddress = backendUrl;
     }).AddHttpMessageHandler<CookieHandler>();

@@ -301,28 +301,37 @@
                             Refundable
                         </label>
 
-                        @* refund values only for a refundable rate, they show and hide as soon as the box is clicked *@
+                        @* the rules live on the policies page, a refundable rate picks one of them *@
                         @if (_editModel.IsRefundable)
                         {
-                            <div class="rate-create-fields">
-                                <label class="rate-create-field">
-                                    <span>Full refund up to (days before arrival)</span>
-                                    <InputNumber @bind-Value="_editModel.FullRefundDays" id="full-refund-days" />
-                                    <ValidationMessage For="() => _editModel.FullRefundDays" class="help is-danger" />
-                                </label>
-
-                                <label class="rate-create-field">
-                                    <span>Partial refund up to (days before arrival)</span>
-                                    <InputNumber @bind-Value="_editModel.PartialRefundDays" id="partial-refund-days" />
-                                    <ValidationMessage For="() => _editModel.PartialRefundDays" class="help is-danger" />
-                                </label>
-
-                                <label class="rate-create-field">
-                                    <span>Partial refund (%)</span>
-                                    <InputNumber @bind-Value="_editModel.PartialRefundPercent" id="partial-refund-percent" />
-                                    <ValidationMessage For="() => _editModel.PartialRefundPercent" class="help is-danger" />
-                                </label>
-                            </div>
+                            <fieldset class="rate-policy-picker">
+                                <legend class="rate-field-label">Refund policy</legend>
+                                @if (_refundPolicies.Count == 0)
+                                {
+                                    <p class="rate-policy-empty">
+                                        No refund policies yet.
+                                        <a href="/admin/policies">Create one on the Policies page</a>.
+                                    </p>
+                                }
+                                else
+                                {
+                                    <InputRadioGroup @bind-Value="_editModel.RefundPolicyId" Name="edit-refund-policy">
+                                        <div class="rate-policy-options">
+                                            @foreach (var policy in _refundPolicies)
+                                            {
+                                                <label class="rate-policy-option" @key="policy.Id">
+                                                    <InputRadio Value="(int?)policy.Id" id="@($"edit-refund-policy-{policy.Id}")" />
+                                                    <span class="rate-policy-option-text">
+                                                        <strong>@policy.Name</strong>
+                                                        <span>@FormatRules(policy)</span>
+                                                    </span>
+                                                </label>
+                                            }
+                                        </div>
+                                    </InputRadioGroup>
+                                }
+                                <ValidationMessage For="@(() => _editModel.RefundPolicyId)" class="help is-danger" />
+                            </fieldset>
                         }
 
                         <div class="rate-included-services">
@@ -434,38 +443,48 @@
                             </label>
                         </div>
 
+                        <label class="checkbox rate-refundable">
+                            <InputCheckbox @bind-Value="_createModel.IsActive" id="create-is-active" />
+                            Active (available to guests)
+                        </label>
+
                         @* ! unchecked by default, a new rate is non refundable until the admin checks it *@
                         <label class="checkbox rate-refundable">
                             <InputCheckbox @bind-Value="_createModel.IsRefundable" id="create-is-refundable" />
                             Refundable
                         </label>
 
-                        <label class="checkbox rate-refundable">
-                            <InputCheckbox @bind-Value="_createModel.IsActive" id="create-is-active" />
-                            Active (available to guests)
-                        </label>
-
+                        @* the rules live on the policies page, a refundable rate picks one of them *@
                         @if (_createModel.IsRefundable)
                         {
-                            <div class="rate-create-policy">
-                                <label class="rate-create-field">
-                                    <span>Full refund up to (days before arrival)</span>
-                                    <InputNumber @bind-Value="_createModel.FullRefundDays" id="create-full-refund-days" />
-                                    <ValidationMessage For="@(() => _createModel.FullRefundDays)" class="help is-danger" />
-                                </label>
-
-                                <label class="rate-create-field">
-                                    <span>Partial refund up to (days before arrival)</span>
-                                    <InputNumber @bind-Value="_createModel.PartialRefundDays" id="create-partial-refund-days" />
-                                    <ValidationMessage For="@(() => _createModel.PartialRefundDays)" class="help is-danger" />
-                                </label>
-
-                                <label class="rate-create-field">
-                                    <span>Partial refund (%)</span>
-                                    <InputNumber @bind-Value="_createModel.PartialRefundPercent" id="create-partial-refund-percent" />
-                                    <ValidationMessage For="@(() => _createModel.PartialRefundPercent)" class="help is-danger" />
-                                </label>
-                            </div>
+                            <fieldset class="rate-policy-picker">
+                                <legend class="rate-field-label">Refund policy</legend>
+                                @if (_refundPolicies.Count == 0)
+                                {
+                                    <p class="rate-policy-empty">
+                                        No refund policies yet.
+                                        <a href="/admin/policies">Create one on the Policies page</a>.
+                                    </p>
+                                }
+                                else
+                                {
+                                    <InputRadioGroup @bind-Value="_createModel.RefundPolicyId" Name="create-refund-policy">
+                                        <div class="rate-policy-options">
+                                            @foreach (var policy in _refundPolicies)
+                                            {
+                                                <label class="rate-policy-option" @key="policy.Id">
+                                                    <InputRadio Value="(int?)policy.Id" id="@($"create-refund-policy-{policy.Id}")" />
+                                                    <span class="rate-policy-option-text">
+                                                        <strong>@policy.Name</strong>
+                                                        <span>@FormatRules(policy)</span>
+                                                    </span>
+                                                </label>
+                                            }
+                                        </div>
+                                    </InputRadioGroup>
+                                }
+                                <ValidationMessage For="@(() => _createModel.RefundPolicyId)" class="help is-danger" />
+                            </fieldset>
                         }
 
                         <div class="rate-included-services">

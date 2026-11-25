@@ -54,43 +54,37 @@ public class RateShould
         room.RoomType.Rates.ShouldBeEmpty();
     }
 
-    /// <summary>
-    /// a new rate uses the client rules, 100% up to 30 days, 50% up to 7 days
-    /// </summary>
     [Fact]
-    public void BeRefundableByDefault()
+    public void BeNonRefundableWithoutAPolicyByDefault()
     {
         var rate = new RoomType("Single Room", maxGuests: 1).AddRate("Standard", 79m);
+
+        rate.CancellationPolicy.ShouldBe(CancellationPolicy.NonRefundable);
+        rate.RefundPolicy.ShouldBeNull();
+    }
+
+    [Fact]
+    public void FollowTheRefundPolicyItIsGiven()
+    {
+        var rate = new RoomType("Single Room", maxGuests: 1).AddRate("Standard", 79m);
+        var policy = new RefundPolicy("Flexible", 30, 7, 50);
+
+        rate.MakeRefundable(policy);
 
         rate.CancellationPolicy.ShouldBe(CancellationPolicy.Refundable);
-        rate.FullRefundDays.ShouldBe(30);
-        rate.PartialRefundDays.ShouldBe(7);
-        rate.PartialRefundPercent.ShouldBe(50);
+        rate.RefundPolicy.ShouldBe(policy);
     }
 
-    /// <summary>
-    /// a negative nb of days is refused by the Guard
-    /// </summary>
     [Fact]
-    public void RejectNegativeRefundDays()
+    public void DropItsRefundPolicyWhenMadeNonRefundable()
     {
         var rate = new RoomType("Single Room", maxGuests: 1).AddRate("Standard", 79m);
+        rate.MakeRefundable(new RefundPolicy("Flexible", 30, 7, 50));
 
-        Should.Throw<ArgumentException>(() => rate.FullRefundDays = -1);
-        Should.Throw<ArgumentException>(() => rate.PartialRefundDays = -1);
-    }
+        rate.MakeNonRefundable();
 
-    /// <summary>
-    /// a pct outside 0 to 100 is refused by the Guard
-    /// </summary>
-    [Theory]
-    [InlineData(-1)]
-    [InlineData(101)]
-    public void RejectAPartialRefundOutsideZeroToHundred(int percent)
-    {
-        var rate = new RoomType("Single Room", maxGuests: 1).AddRate("Standard", 79m);
-
-        Should.Throw<ArgumentOutOfRangeException>(() => rate.PartialRefundPercent = percent);
+        rate.CancellationPolicy.ShouldBe(CancellationPolicy.NonRefundable);
+        rate.RefundPolicy.ShouldBeNull();
     }
 
     [Fact]
@@ -163,18 +157,5 @@ public class RateShould
             79m,
             validFrom: new DateOnly(2026, 10, 31),
             validTo: new DateOnly(2026, 10, 1)));
-    }
-
-    /// <summary>
-    /// ! the 50 pct period cannot start before the 100 pct one, only the form refuses it today, not the entity
-    /// eg 100 pct up to 30 days and 50 pct up to 40 days makes no sense for the guest
-    /// </summary>
-    [Fact(Skip = "known gap, Rate accepts a partial refund period longer than the full one, remove Skip once the entity guards it")]
-    public void RejectAPartialRefundPeriodLongerThanTheFullOne()
-    {
-        var rate = new RoomType("Single Room", maxGuests: 1).AddRate("Standard", 79m);
-        rate.FullRefundDays = 30;
-
-        Should.Throw<ArgumentException>(() => rate.PartialRefundDays = 40);
     }
 }

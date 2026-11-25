@@ -6,6 +6,7 @@ using Rise.Client.VatRates;
 using Rise.Shared.Common;
 using Rise.Shared.ExtraServices;
 using Rise.Shared.RatePricing;
+using Rise.Shared.RefundPolicies;
 using Rise.Shared.Settings;
 using Rise.Shared.Rates;
 using Rise.Shared.Rooms;
@@ -42,6 +43,9 @@ public partial class Rates : ComponentBase
     // edit a rate, values of the open form, null when no rate is being edited
     private RatePricingRequest.Edit? _editModel;
     private readonly HashSet<int> _editSelectedServiceIds = [];
+
+    // policies of the admin policies page, a refundable rate picks one of them
+    private IReadOnlyList<RefundPolicyDto.Index> _refundPolicies = [];
 
     // extra services available for packages
     private IEnumerable<ExtraServiceDto.Index> _availableExtraServices = [];
@@ -117,10 +121,12 @@ public partial class Rates : ComponentBase
 
     [Inject] public required IVatRateService VatRateService { get; set; }
 
+    [Inject] public required IRefundPolicyService RefundPolicyService { get; set; }
+
     [Inject] public required ILogger<Rates> Logger { get; set; }
 
     protected override async Task OnInitializedAsync()
-        => await Task.WhenAll(LoadPageAsync(), LoadGeneralSettingsAsync(), LoadExtraServicesAsync(), LoadVatRatesAsync());
+        => await Task.WhenAll(LoadPageAsync(), LoadGeneralSettingsAsync(), LoadExtraServicesAsync(), LoadVatRatesAsync(), LoadRefundPoliciesAsync());
 
     private async Task LoadVatRatesAsync()
     {
@@ -135,6 +141,23 @@ public partial class Rates : ComponentBase
         catch (Exception ex)
         {
             Logger.LogWarning(ex, "Could not load the VAT rates for the general settings.");
+        }
+    }
+
+    /// <summary>
+    /// the policies the rate forms offer, a failure only hides the list, the rest of the page still works
+    /// </summary>
+    private async Task LoadRefundPoliciesAsync()
+    {
+        try
+        {
+            var result = await RefundPolicyService.GetIndexAsync();
+            if (result.IsSuccess)
+                _refundPolicies = result.Value.Policies.ToList();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Could not load the refund policies for the rate forms.");
         }
     }
 
@@ -355,6 +378,9 @@ public partial class Rates : ComponentBase
             await LoadExtraServicesAsync();
         }
 
+        // * a policy made on the policies page in another tab shows up without a reload
+        await LoadRefundPoliciesAsync();
+
         try
         {
             // the rates belong to a room type, so only the names of the types, not the public room cards with photos and prices
@@ -462,9 +488,7 @@ public partial class Rates : ComponentBase
             IsActive = rate.IsActive,
             MinNights = rate.MinNights,
             IsRefundable = rate.IsRefundable,
-            FullRefundDays = rate.FullRefundDays,
-            PartialRefundDays = rate.PartialRefundDays,
-            PartialRefundPercent = rate.PartialRefundPercent,
+            RefundPolicyId = rate.RefundPolicyId,
             StartDate = rate.StartDate,
             EndDate = rate.EndDate,
             IncludedServiceIds = _editSelectedServiceIds.ToList()
@@ -522,12 +546,9 @@ public partial class Rates : ComponentBase
         // refundable or not, the checkbox
         var refundableChanged = edit.IsRefundable != original.IsRefundable;
 
-        // ! refund values only count for a refundable rate, the service ignores them otherwise
-        var fullRefundChanged = edit.IsRefundable
-            && edit.FullRefundDays != original.FullRefundDays;
-        var partialRefundChanged = edit.IsRefundable
-            && (edit.PartialRefundDays != original.PartialRefundDays
-                || edit.PartialRefundPercent != original.PartialRefundPercent);
+        // ! the policy only counts for a refundable rate, the service ignores it otherwise
+        var policyChanged = edit.IsRefundable && original.IsRefundable
+            && edit.RefundPolicyId != original.RefundPolicyId;
 
         var originalServiceIds = original.IncludedServices?.Select(s => s.Id).ToHashSet() ?? [];
         var servicesChanged = !_editSelectedServiceIds.SetEquals(originalServiceIds);
@@ -539,8 +560,7 @@ public partial class Rates : ComponentBase
         if (minNightsChanged) changes.Add("minimum nights");
         if (datesChanged) changes.Add("availability dates");
         if (refundableChanged) changes.Add(edit.IsRefundable ? "cancellation policy (refundable)" : "cancellation policy (non-refundable)");
-        if (fullRefundChanged) changes.Add("full refund period");
-        if (partialRefundChanged) changes.Add("partial refund");
+        if (policyChanged) changes.Add("refund policy");
         if (servicesChanged) changes.Add("included services");
 
         // close the form and reload so the table shows the saved values, the page and filters stay
@@ -593,9 +613,7 @@ public partial class Rates : ComponentBase
                 StartDate = rate.StartDate,
                 EndDate = rate.EndDate,
                 IsRefundable = rate.IsRefundable,
-                FullRefundDays = rate.FullRefundDays,
-                PartialRefundDays = rate.PartialRefundDays,
-                PartialRefundPercent = rate.PartialRefundPercent,
+                RefundPolicyId = rate.RefundPolicyId,
                 IncludedServiceIds = rate.IncludedServices?.Select(s => s.Id).ToList()
             });
 
@@ -624,12 +642,18 @@ public partial class Rates : ComponentBase
     }
 
     /// <summary>
-    /// text of the policy for the table, eg 100 pct up to 30 days, 50 pct up to 7 days
+    /// text of the policy for the table, eg Flexible · 100% up to 30 days, 50% up to 7 days
     /// </summary>
     private static string FormatPolicy(RateDto.Index rate)
         => rate.IsRefundable
-            ? $"100% up to {rate.FullRefundDays} days, {rate.PartialRefundPercent}% up to {rate.PartialRefundDays} days"
+            ? $"{rate.RefundPolicyName} · 100% up to {rate.FullRefundDays} days, {rate.PartialRefundPercent}% up to {rate.PartialRefundDays} days"
             : RatePolicies.NonRefundable;
+
+    /// <summary>
+    /// rules of one policy in the picker of the rate forms
+    /// </summary>
+    private static string FormatRules(RefundPolicyDto.Index policy)
+        => $"100% up to {policy.FullRefundDays} days, {policy.PartialRefundPercent}% up to {policy.PartialRefundDays} days before arrival";
 
     /// <summary>
     /// joins the words with commas and a last and, eg price, minimum nights and cancellation policy

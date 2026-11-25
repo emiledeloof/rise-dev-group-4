@@ -21,6 +21,7 @@ internal class PaymentConfiguration : EntityConfiguration<Payment>
         builder.Property(x => x.StripeCheckoutSession).HasMaxLength(250);
         // Unique, but nullable: multiple payments without a checkout session are allowed.
         builder.HasIndex(x => x.StripeCheckoutSession).IsUnique();
+        builder.Property(x => x.StripeCheckoutUrl).HasMaxLength(500);
         builder.Property(x => x.StripeInvoice).HasMaxLength(250);
         builder.Property(x => x.InvoiceNumber).HasMaxLength(50);
         // sort on the invoice list, low gain

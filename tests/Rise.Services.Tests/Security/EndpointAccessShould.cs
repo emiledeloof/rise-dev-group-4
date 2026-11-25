@@ -10,6 +10,7 @@ using Rise.Shared.Identity;
 using Rise.Shared.Invoice;
 using Rise.Shared.RatePricing;
 using Rise.Shared.Rates;
+using Rise.Shared.RefundPolicies;
 using Rise.Shared.Rooms;
 using Rise.Shared.RoomTypes;
 using Rise.Shared.VatRates;
@@ -20,6 +21,7 @@ using InvoicesEndpoints = Rise.Server.Endpoints.Invoice;
 using PaymentsEndpoints = Rise.Server.Endpoints.Payments;
 using RatePricingEndpoints = Rise.Server.Endpoints.RatePricing;
 using RatesEndpoints = Rise.Server.Endpoints.Rates;
+using RefundPoliciesEndpoints = Rise.Server.Endpoints.RefundPolicies;
 using RoomsEndpoints = Rise.Server.Endpoints.Rooms;
 using RoomTypesEndpoints = Rise.Server.Endpoints.RoomTypes;
 using VatRatesEndpoints = Rise.Server.Endpoints.VatRates;
@@ -44,6 +46,7 @@ public class EndpointAccessShould
             ["bill add line"] = Configured<BillingEndpoints.AddLine>(Substitute.For<IBillingService>()),
             ["bill edit line"] = Configured<BillingEndpoints.EditLine>(Substitute.For<IBillingService>()),
             ["bill delete line"] = Configured<BillingEndpoints.DeleteLine>(Substitute.For<IBillingService>()),
+            ["bill payment link"] = Configured<BillingEndpoints.CreatePaymentLink>(Substitute.For<IBillingService>()),
             ["booking list"] = Configured<BookingsEndpoints.Index>(Substitute.For<IBookingService>()),
             // ! same url as the public guest create, only the get is for the admin
             ["guest list"] = Configured<GuestsEndpoints.Index>(Substitute.For<IGuestService>()),
@@ -57,6 +60,10 @@ public class EndpointAccessShould
             ["vat settings update"] = Configured<RatePricingEndpoints.UpdateSettings>(Substitute.For<IRatePricingService>()),
             ["rate list"] = Configured<RatesEndpoints.Index>(Substitute.For<IRateService>()),
             ["rate create"] = Configured<RatesEndpoints.Create>(Substitute.For<IRateService>()),
+            ["refund policy list"] = Configured<RefundPoliciesEndpoints.Index>(Substitute.For<IRefundPolicyService>()),
+            ["refund policy create"] = Configured<RefundPoliciesEndpoints.Create>(Substitute.For<IRefundPolicyService>()),
+            ["refund policy edit"] = Configured<RefundPoliciesEndpoints.Edit>(Substitute.For<IRefundPolicyService>()),
+            ["refund policy delete"] = Configured<RefundPoliciesEndpoints.Delete>(Substitute.For<IRefundPolicyService>()),
             ["physical room list"] = Configured<RoomsEndpoints.AdminIndex>(Substitute.For<IRoomAdminService>()),
             ["physical room create"] = Configured<RoomsEndpoints.AdminCreate>(Substitute.For<IRoomAdminService>()),
             ["room type list"] = Configured<RoomTypesEndpoints.Index>(Substitute.For<IRoomTypeService>()),

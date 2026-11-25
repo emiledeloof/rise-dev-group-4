@@ -1,5 +1,7 @@
 using Ardalis.Result;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using NSubstitute;
 using Rise.Domain.Bookings;
 using Rise.Domain.Guests;
 using Rise.Domain.Rooms;
@@ -7,6 +9,7 @@ using Rise.Domain.Settings;
 using Rise.Persistence;
 using Rise.Persistence.Triggers;
 using Rise.Services.Billing;
+using Rise.Services.Payments;
 using Rise.Shared.Billing;
 using Rise.Shared.Bookings;
 using Rise.Services.Tests.Fakers;
@@ -764,6 +767,151 @@ public class BillingServiceShould
 
         result.Status.ShouldBe(ResultStatus.NotFound);
         (await dbContext.Payments.SingleAsync()).IsDeleted.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task CreateAStripePaymentLinkAndKeepOutstandingBalanceUnchangedUntilPaid()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(CreateAStripePaymentLinkAndKeepOutstandingBalanceUnchangedUntilPaid));
+        await using var _db = dbContext;
+
+        var stripe = Substitute.For<IStripePaymentGateway>();
+        stripe.CreateCheckoutSessionAsync(Arg.Any<StripeCheckoutSessionRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new StripeCheckoutSession("cs_test_additional_123", "https://checkout.stripe.com/c/pay/cs_test_additional_123"));
+
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Stripe:Currency"] = "eur",
+            ["Stripe:SuccessUrl"] = "https://localhost:5001/booking/confirmation?session_id={CHECKOUT_SESSION_ID}",
+            ["Stripe:CancelUrl"] = "https://localhost:5001/payment/cancel?session_id={CHECKOUT_SESSION_ID}",
+        }).Build();
+
+        var service = new BillingService(dbContext, stripe, config);
+
+        var result = await service.CreatePaymentLinkAsync(new BillingRequest.CreatePaymentLink
+        {
+            BookingId = booking.Id,
+            Amount = 50m,
+        });
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.PaymentLinkUrl.ShouldBe("https://checkout.stripe.com/c/pay/cs_test_additional_123");
+
+        var bill = result.Value.Bill;
+        var payment = bill.Payments.ShouldHaveSingleItem();
+        payment.Amount.ShouldBe(50m);
+        payment.Method.ShouldBe(PaymentMethods.Online);
+        payment.IsPaid.ShouldBeFalse();
+        payment.CheckoutUrl.ShouldBe("https://checkout.stripe.com/c/pay/cs_test_additional_123");
+
+        // The unpaid link is displayed but NOT added to the calculation yet
+        bill.PaidAmount.ShouldBe(0m);
+        bill.OutstandingBalance.ShouldBe(464m);
+
+        // When the payment is marked as paid, it IS added to the calculation
+        var localPayment = await dbContext.Payments.SingleAsync();
+        localPayment.MarkAsPaid(DateTime.UtcNow);
+        await dbContext.SaveChangesAsync();
+
+        var updatedBill = (await service.GetBillAsync(booking.Id)).Value;
+        var updatedPayment = updatedBill.Payments.ShouldHaveSingleItem();
+        updatedPayment.IsPaid.ShouldBeTrue();
+        updatedBill.PaidAmount.ShouldBe(50m);
+        updatedBill.OutstandingBalance.ShouldBe(414m);
+    }
+
+    [Fact]
+    public async Task RefusePaymentLinkOnCancelledBooking()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(RefusePaymentLinkOnCancelledBooking));
+        await using var _db = dbContext;
+
+        booking.CancelRooms([new(booking.Rooms[0], 0m), new(booking.Rooms[1], 0m)], DateTime.UtcNow, "Guest cancelled");
+        await dbContext.SaveChangesAsync();
+
+        var stripe = Substitute.For<IStripePaymentGateway>();
+        var config = Substitute.For<IConfiguration>();
+        var service = new BillingService(dbContext, stripe, config);
+
+        var result = await service.CreatePaymentLinkAsync(new BillingRequest.CreatePaymentLink
+        {
+            BookingId = booking.Id,
+            Amount = 50m,
+        });
+
+        result.Status.ShouldBe(ResultStatus.Conflict);
+    }
+
+    [Fact]
+    public async Task RefusePaymentLinkOnSettledBooking()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(RefusePaymentLinkOnSettledBooking));
+        await using var _db = dbContext;
+
+        booking.Settle(DateTime.UtcNow);
+        await dbContext.SaveChangesAsync();
+
+        var stripe = Substitute.For<IStripePaymentGateway>();
+        var config = Substitute.For<IConfiguration>();
+        var service = new BillingService(dbContext, stripe, config);
+
+        var result = await service.CreatePaymentLinkAsync(new BillingRequest.CreatePaymentLink
+        {
+            BookingId = booking.Id,
+            Amount = 50m,
+        });
+
+        result.Status.ShouldBe(ResultStatus.Conflict);
+    }
+
+    [Fact]
+    public async Task CleanUpPaymentWhenStripeFails()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(CleanUpPaymentWhenStripeFails));
+        await using var _db = dbContext;
+
+        var stripe = Substitute.For<IStripePaymentGateway>();
+        stripe.CreateCheckoutSessionAsync(Arg.Any<StripeCheckoutSessionRequest>(), Arg.Any<CancellationToken>())
+            .Returns<StripeCheckoutSession>(_ => throw new InvalidOperationException("Stripe API down"));
+
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Stripe:Currency"] = "eur",
+            ["Stripe:SuccessUrl"] = "https://localhost:5001/booking/confirmation?session_id={CHECKOUT_SESSION_ID}",
+            ["Stripe:CancelUrl"] = "https://localhost:5001/payment/cancel?session_id={CHECKOUT_SESSION_ID}",
+        }).Build();
+
+        var service = new BillingService(dbContext, stripe, config);
+
+        await Should.ThrowAsync<InvalidOperationException>(() =>
+            service.CreatePaymentLinkAsync(new BillingRequest.CreatePaymentLink
+            {
+                BookingId = booking.Id,
+                Amount = 50m,
+            }));
+
+        // The payment should be soft-deleted and not left active in the DB
+        (await dbContext.Payments.AnyAsync(x => !x.IsDeleted)).ShouldBeFalse();
+        (await dbContext.Payments.SingleAsync()).IsDeleted.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task RefusePaymentLinkAboveOutstandingBalance()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(RefusePaymentLinkAboveOutstandingBalance));
+        await using var _db = dbContext;
+
+        var stripe = Substitute.For<IStripePaymentGateway>();
+        var config = Substitute.For<IConfiguration>();
+        var service = new BillingService(dbContext, stripe, config);
+
+        var result = await service.CreatePaymentLinkAsync(new BillingRequest.CreatePaymentLink
+        {
+            BookingId = booking.Id,
+            Amount = 500m, // outstanding is 464m
+        });
+
+        result.Status.ShouldBe(ResultStatus.Invalid);
     }
 
     [Fact]
