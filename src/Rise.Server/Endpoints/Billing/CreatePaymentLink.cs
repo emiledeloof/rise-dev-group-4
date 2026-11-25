@@ -12,7 +12,7 @@ public sealed class CreatePaymentLink(IBillingService billingService)
     public override void Configure()
     {
         Post("/api/bookings/{BookingId}/bill/payment-link");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result<BillingDto.PaymentLinkResult>> ExecuteAsync(BillingRequest.CreatePaymentLink req, CancellationToken ct)
