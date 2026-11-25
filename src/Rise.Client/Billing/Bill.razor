@@ -192,12 +192,20 @@
                 <section class="box bill-card bill-payments">
                     <div class="bill-card-header">
                         <span class="eyebrow">Payments</span>
-                        @if (CanRecordPayment)
-                        {
-                            <Button Variant="ButtonVariant.Secondary" OnClick="OpenRecordPayment" Class="bill-record-payment">
-                                <i class="fas fa-plus" aria-hidden="true"></i><span>Record payment</span>
-                            </Button>
-                        }
+                        <div class="bill-payment-header-actions">
+                            @if (CanCreatePaymentLink)
+                            {
+                                <Button Variant="ButtonVariant.Secondary" OnClick="OpenPaymentLink" Class="bill-create-payment-link">
+                                    <i class="fas fa-link" aria-hidden="true"></i><span>Create payment link</span>
+                                </Button>
+                            }
+                            @if (CanRecordPayment)
+                            {
+                                <Button Variant="ButtonVariant.Secondary" OnClick="OpenRecordPayment" Class="bill-record-payment">
+                                    <i class="fas fa-plus" aria-hidden="true"></i><span>Record payment</span>
+                                </Button>
+                            }
+                        </div>
                     </div>
 
                     @if (_bill.Payments.Count > 0 || CancelledRooms.Count > 0)
@@ -223,7 +231,7 @@
                                     else
                                     {
                                         <div class="bill-line-text">
-                                            <p class="bill-line-title">@(payment.PaidAt is { } paidAt ? $"Paid {Format.Date(paidAt)}" : "Awaiting payment")</p>
+                                            <p class="bill-line-title">@(payment.PaidAt is { } paidAt ? $"Paid {Format.Date(paidAt)}" : payment.CreatedAt != default ? $"Awaiting payment · Created {Format.DateTime(payment.CreatedAt)}" : "Awaiting payment")</p>
                                             <p class="bill-muted bill-payment-info">
                                                 <span class="bill-payment-method">
                                                     <i class="fas @MethodIcon(payment.Method)" aria-hidden="true"></i> @PaymentMethods.Label(payment.Method)
@@ -247,6 +255,17 @@
                                                 @if (!payment.IsPaid)
                                                 {
                                                     <span>Not counted until paid</span>
+                                                    @if (payment.CheckoutUrl is not null)
+                                                    {
+                                                        <span>·</span>
+                                                        <a href="@payment.CheckoutUrl" target="_blank" rel="noopener" class="bill-payment-link-url">Payment link ↗</a>
+                                                        <button type="button" class="bill-icon-btn bill-copy-link @(_copiedPaymentId == payment.Id ? "is-copied" : null)"
+                                                                @onclick="() => CopyToClipboardAsync(payment.CheckoutUrl, payment.Id)"
+                                                                title="@(_copiedPaymentId == payment.Id ? "Copied!" : "Copy payment link")"
+                                                                aria-label="@(_copiedPaymentId == payment.Id ? "Copied!" : "Copy payment link")">
+                                                            <i class="fas @(_copiedPaymentId == payment.Id ? "fa-check" : "fa-copy")" aria-hidden="true"></i>
+                                                        </button>
+                                                    }
                                                 }
                                             </p>
                                         </div>
@@ -656,6 +675,60 @@
                         <div class="bill-sheet-actions">
                             <Button Variant="ButtonVariant.Secondary" OnClick="ClosePaymentSheet" IsDisabled="_isRecording">Cancel</Button>
                             <Button Type="submit" Variant="ButtonVariant.Primary" IsLoading="_isRecording" Class="bill-payment-save">Record payment</Button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        }
+
+        @* ---------- send a payment link via Stripe ---------- *@
+        @if (_paymentLinkForm is not null)
+        {
+            <div class="modal is-active bill-line-dialog bill-payment-dialog bill-payment-link-dialog" role="dialog" aria-modal="true" aria-labelledby="bill-payment-link-title">
+                <div class="modal-background" @onclick="ClosePaymentLinkSheet"></div>
+                <div class="modal-content bill-line-sheet">
+                    <EditForm Model="_paymentLinkForm" OnValidSubmit="CreatePaymentLinkAsync">
+                        <FluentValidationValidator />
+
+                        <span class="eyebrow">Bill @_bill.BookingNumber</span>
+                        <h2 id="bill-payment-link-title" class="bill-sheet-title">Create payment link</h2>
+                        <p class="bill-muted">Outstanding <strong class="bill-payment-outstanding">@Format.Amount(_bill.OutstandingBalance)</strong></p>
+
+                        <div class="field mt-4">
+                            <label class="label is-required" for="bill-payment-link-amount">Amount (€)</label>
+                            <div class="control">
+                                <InputNumber @bind-Value="_paymentLinkForm.Amount" id="bill-payment-link-amount" class="input" min="0.01" step="0.01" inputmode="decimal" />
+                            </div>
+                            <ValidationMessage For="() => _paymentLinkForm.Amount" class="help is-danger" />
+                        </div>
+
+                        @if (_createdPaymentLinkUrl is not null)
+                        {
+                            <div class="notification is-success is-light mt-4 bill-payment-link-success" role="status">
+                                <p class="has-text-weight-bold">Payment link created!</p>
+                                <p class="is-size-7 my-2 bill-link-text">@_createdPaymentLinkUrl</p>
+                                <div class="buttons mt-2">
+                                    <button type="button" class="button is-small is-primary bill-copy-link-btn" @onclick="() => CopyToClipboardAsync(_createdPaymentLinkUrl)">
+                                        <i class="fas fa-copy mr-1" aria-hidden="true"></i> @(_copiedLink ? "Copied!" : "Copy link")
+                                    </button>
+                                    <a href="@_createdPaymentLinkUrl" target="_blank" rel="noopener" class="button is-small is-link is-light bill-open-link-btn">
+                                        <i class="fas fa-arrow-up-right-from-square mr-1" aria-hidden="true"></i> Open in Stripe
+                                    </a>
+                                </div>
+                            </div>
+                        }
+
+                        @if (_paymentLinkError is not null)
+                        {
+                            <p class="help is-danger bill-line-error bill-payment-link-error" role="alert">@_paymentLinkError</p>
+                        }
+
+                        <div class="bill-sheet-actions mt-4">
+                            <Button Variant="ButtonVariant.Secondary" OnClick="ClosePaymentLinkSheet" IsDisabled="_isCreatingPaymentLink">@(_createdPaymentLinkUrl is not null ? "Done" : "Cancel")</Button>
+                            @if (_createdPaymentLinkUrl is null)
+                            {
+                                <Button Type="submit" Variant="ButtonVariant.Primary" IsLoading="_isCreatingPaymentLink" Class="bill-payment-link-submit">Create payment link</Button>
+                            }
                         </div>
                     </EditForm>
                 </div>

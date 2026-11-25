@@ -111,4 +111,45 @@ public class BillPdfShould
         result.Status.ShouldBe(ResultStatus.Conflict);
         result.Errors.ShouldHaveSingleItem().ShouldContain("only a settled bill can be printed as a duplicate");
     }
+
+    [Fact]
+    public void CreateAPdfWithMultiplePayments()
+    {
+        var bill = Bill();
+        bill.Payments =
+        [
+            new()
+            {
+                Id = 1,
+                Amount = 100m,
+                Method = PaymentMethods.Online,
+                PaidAt = new DateTime(2026, 10, 10, 14, 0, 0, DateTimeKind.Utc),
+                CardBrand = "visa",
+                CardLast4 = "4242",
+            },
+            new()
+            {
+                Id = 2,
+                Amount = 58m,
+                Method = PaymentMethods.Online,
+                PaidAt = new DateTime(2026, 10, 11, 10, 0, 0, DateTimeKind.Utc),
+                CardBrand = "mastercard",
+                CardLast4 = "5555",
+            },
+            new()
+            {
+                Id = 3,
+                Amount = 50m,
+                Method = PaymentMethods.Online,
+                PaidAt = null, // open, should not be in the paid payments table
+            }
+        ];
+        bill.PaidAmount = 158m;
+        bill.OutstandingBalance = 50m;
+
+        var bytes = BillPdf.Create(bill, withVatDetails: true);
+
+        bytes.Take(4).ShouldBe("%PDF"u8.ToArray());
+        bytes.Length.ShouldBeGreaterThan(1000);
+    }
 }

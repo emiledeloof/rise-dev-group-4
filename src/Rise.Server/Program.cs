@@ -72,7 +72,7 @@ try
         .AddHttpContextAccessor()
         .AddScoped<ILanguageProvider, AcceptLanguageProvider>() // Language of the guest from the Accept-Language header.
         .AddScoped<ISessionContextProvider, HttpContextSessionProvider>() // Current user for the services (e.g. admin-only manual bookings).
-        .AddApplicationServices() // You'll need to add your own services in this function call.
+        .AddApplicationServices(builder.Configuration) // You'll need to add your own services in this function call.
         .AddAuthorization(o => o.AddPolicy(AppPolicies.AdministratorsOnly, p => p.RequireRole(AppRoles.Administrator)))
         .AddFastEndpoints(o =>
         {

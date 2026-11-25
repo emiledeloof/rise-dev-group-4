@@ -101,93 +101,45 @@ public class RatePricingEditValidatorShould
         _validator.Validate(request).IsValid.ShouldBeFalse();
     }
 
-    // a valid refundable request, the default values of the client
+    // a valid refundable request, with a policy of the policies page
     private static RatePricingRequest.Edit ValidRefundableRequest() => new()
     {
         RateId = 1,
         PricePerNight = 175m,
         MinNights = 1,
         IsRefundable = true,
-        FullRefundDays = 30,
-        PartialRefundDays = 7,
-        PartialRefundPercent = 50
+        RefundPolicyId = 3,
     };
 
-    /// <summary>
-    /// 100% up to 30 days, 50% up to 7 days passes
-    /// </summary>
     [Fact]
-    public void AcceptValidRefundRules()
+    public void AcceptARefundableRateWithAPolicy()
     {
         _validator.Validate(ValidRefundableRequest()).IsValid.ShouldBeTrue();
     }
 
     /// <summary>
-    /// 0 and 100 are the limits, both still pass
+    /// the refund rules live in the policy, a refundable rate without one would refund nothing
     /// </summary>
     [Theory]
+    [InlineData(null)]
     [InlineData(0)]
-    [InlineData(100)]
-    public void AcceptAPartialRefundOfZeroOrHundred(int percent)
+    public void RejectARefundableRateWithoutAPolicy(int? refundPolicyId)
     {
         var request = ValidRefundableRequest();
-        request.PartialRefundPercent = percent;
+        request.RefundPolicyId = refundPolicyId;
 
-        _validator.Validate(request).IsValid.ShouldBeTrue();
+        var result = _validator.Validate(request);
+
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == nameof(RatePricingRequest.Edit.RefundPolicyId));
     }
 
-    /// <summary>
-    /// a pct outside 0 to 100 makes no sense
-    /// </summary>
-    [Theory]
-    [InlineData(-1)]
-    [InlineData(101)]
-    public void RejectAPartialRefundOutsideZeroToHundred(int percent)
-    {
-        var request = ValidRefundableRequest();
-        request.PartialRefundPercent = percent;
-
-        _validator.Validate(request).IsValid.ShouldBeFalse();
-    }
-
-    /// <summary>
-    /// the full refund period must be strictly longer than the partial one
-    /// </summary>
-    [Theory]
-    [InlineData(7, 7)]
-    [InlineData(5, 7)]
-    public void RejectAFullPeriodNotLongerThanThePartialOne(int fullDays, int partialDays)
-    {
-        var request = ValidRefundableRequest();
-        request.FullRefundDays = fullDays;
-        request.PartialRefundDays = partialDays;
-
-        _validator.Validate(request).IsValid.ShouldBeFalse();
-    }
-
-    /// <summary>
-    /// a negative nb of days is refused
-    /// </summary>
     [Fact]
-    public void RejectNegativePartialDays()
-    {
-        var request = ValidRefundableRequest();
-        request.PartialRefundDays = -1;
-
-        _validator.Validate(request).IsValid.ShouldBeFalse();
-    }
-
-    /// <summary>
-    /// ! for a non refundable rate the refund values are not checked, the .When skips them
-    /// </summary>
-    [Fact]
-    public void IgnoreRefundValuesForANonRefundableRate()
+    public void NotNeedAPolicyForANonRefundableRate()
     {
         var request = ValidRequest();
         request.IsRefundable = false;
-        request.FullRefundDays = 0;
-        request.PartialRefundDays = -1;
-        request.PartialRefundPercent = 150;
+        request.RefundPolicyId = null;
 
         _validator.Validate(request).IsValid.ShouldBeTrue();
     }

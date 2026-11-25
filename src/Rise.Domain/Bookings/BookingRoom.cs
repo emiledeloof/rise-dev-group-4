@@ -27,17 +27,17 @@ public class BookingRoom : Entity
     public CancellationPolicy CancellationPolicy { get; private set; }
 
     /// <summary>
-    /// copy of <see cref="Rate.FullRefundDays"/> at booking time
+    /// copy of <see cref="RefundPolicy.FullRefundDays"/> at booking time
     /// </summary>
     public int FullRefundDays { get; private set; }
 
     /// <summary>
-    /// copy of <see cref="Rate.PartialRefundDays"/> at booking time
+    /// copy of <see cref="RefundPolicy.PartialRefundDays"/> at booking time
     /// </summary>
     public int PartialRefundDays { get; private set; }
 
     /// <summary>
-    /// copy of <see cref="Rate.PartialRefundPercent"/> at booking time
+    /// copy of <see cref="RefundPolicy.PartialRefundPercent"/> at booking time
     /// </summary>
     public int PartialRefundPercent { get; private set; }
 
@@ -120,9 +120,15 @@ public class BookingRoom : Entity
         RateName = rate.Name;
         // * snapshot of the cancellation policy, later changes on the rate dont touch this booking
         CancellationPolicy = rate.CancellationPolicy;
-        FullRefundDays = rate.FullRefundDays;
-        PartialRefundDays = rate.PartialRefundDays;
-        PartialRefundPercent = rate.PartialRefundPercent;
+
+        // ! the policy must be loaded, a refundable room without its rules would refund nothing
+        if (rate.CancellationPolicy is CancellationPolicy.Refundable && rate.RefundPolicy is null)
+            throw new InvalidOperationException("The refund policy of a refundable rate must be loaded.");
+
+        // * 0 for a non refundable rate, the refund calculator never reads them then
+        FullRefundDays = rate.RefundPolicy?.FullRefundDays ?? 0;
+        PartialRefundDays = rate.RefundPolicy?.PartialRefundDays ?? 0;
+        PartialRefundPercent = rate.RefundPolicy?.PartialRefundPercent ?? 0;
     }
 
     internal void ApplyDiscount(decimal discountAmount)
