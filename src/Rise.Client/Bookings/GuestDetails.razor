@@ -159,7 +159,8 @@
                                                 @string.Format(Text["RefundUntil"], Format.Date(deadline.Until), Format.Percent(deadline.Percent))
                                                 @if (deadline.Until < _booking.Today)
                                                 {
-                                                    <span>(@Text["RefundDeadlinePassed"])</span>
+                                                    @* razor trims the space before an element, so it is in the string *@
+                                                    @($" ({Text["RefundDeadlinePassed"]})")
                                                 }
                                             </li>
                                         }

@@ -261,7 +261,7 @@ public class GuestDetailsShould : BunitContext
 
         cut.FindAll(".guest-booking-deadline").Count.ShouldBe(3);
         cut.FindAll(".guest-booking-deadline.is-current").ShouldHaveSingleItem().TextContent.ShouldContain(current);
-        cut.FindAll(".guest-booking-deadline").Count(x => x.TextContent.Contains("(passed)")).ShouldBe(passed);
+        cut.FindAll(".guest-booking-deadline").Count(x => x.TextContent.Contains("back (passed)")).ShouldBe(passed);
         cut.Find("p.guest-booking-deadlines").TextContent.ShouldContain("Non-refundable");
     }
 
