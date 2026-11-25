@@ -284,5 +284,9 @@
   "PromotionCodeValidationError": "Impossibile convalidare il codice promozionale. Riprova.",
   "OpenMenu": "Apri il menu",
   "CloseMenu": "Chiudi il menu",
+  "NotEnoughRoomsForGroup": "Non ci sono abbastanza camere libere per il vostro gruppo in queste date.",
+  "SpecialRequests": "Richieste speciali",
+  "SpecialRequestsSubtitle": "Non garantite, ma la struttura farà del suo meglio per soddisfarle.",
+  "SpecialRequestsPlaceholder": "Es. check-in posticipato, camera al piano terra, culla necessaria…",
   "ResetDates": "Reimposta date"
 }

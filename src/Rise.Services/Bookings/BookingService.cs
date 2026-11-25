@@ -240,6 +240,7 @@ public sealed class BookingService(
         var bookingNumber = await GenerateBookingNumberAsync(ctx);
         // the site language of the guest, from the Accept-Language header the client sends
         var booking = new Booking(bookingNumber, guest, request.CheckIn, request.CheckOut, request.Adults, languageProvider.Language, request.Source, paymentOption);
+        booking.SetRemarks(request.Remarks);
 
         foreach (var (room, rate) in selections)
         {
@@ -714,6 +715,7 @@ public sealed class BookingService(
                     Reference = x.Reference,
                 })
                 .ToList(),
+            Remarks = booking.Remarks,
             PromotionCode = booking.AppliedPromotionCode,
             PromotionDiscount = booking.PromotionDiscount,
         };

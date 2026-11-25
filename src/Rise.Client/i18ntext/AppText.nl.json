@@ -284,5 +284,9 @@
   "PromotionCodeValidationError": "Kon promotiecode niet valideren. Probeer het opnieuw.",
   "OpenMenu": "Menu openen",
   "CloseMenu": "Menu sluiten",
+  "NotEnoughRoomsForGroup": "Er zijn niet genoeg kamers vrij voor uw groep op deze data.",
+  "SpecialRequests": "Speciale verzoeken",
+  "SpecialRequestsSubtitle": "Niet gegarandeerd, maar de accommodatie doet haar uiterste best.",
+  "SpecialRequestsPlaceholder": "Bv. laat inchecken, kamer op de begane grond, kinderbedje gewenst…",
   "ResetDates": "Datums wissen"
 }

@@ -291,5 +291,9 @@
   "PromotionCodeValidationError": "Impossible de valider le code promotionnel. Veuillez réessayer.",
   "OpenMenu": "Ouvrir le menu",
   "CloseMenu": "Fermer le menu",
+  "NotEnoughRoomsForGroup": "Il n'y a pas assez de chambres libres pour votre groupe à ces dates.",
+  "SpecialRequests": "Demandes particulières",
+  "SpecialRequestsSubtitle": "Non garanties, mais l’établissement fera de son mieux.",
+  "SpecialRequestsPlaceholder": "Ex. arrivée tardive, chambre au rez-de-chaussée, lit bébé nécessaire…",
   "ResetDates": "Réinitialiser les dates"
 }
