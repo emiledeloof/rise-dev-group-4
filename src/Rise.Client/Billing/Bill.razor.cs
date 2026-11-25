@@ -100,6 +100,8 @@ public partial class Bill
 
     private bool _copiedLink;
 
+    private int? _copiedPaymentId;
+
     // on-site payment that asks "delete this payment?", only 1 at a time
     private int? _confirmDeletePaymentId;
 
@@ -402,7 +404,7 @@ public partial class Bill
         _bill = result.Value.Bill;
     }
 
-    private async Task CopyToClipboardAsync(string? url)
+    private async Task CopyToClipboardAsync(string? url, int? paymentId = null)
     {
         if (JSRuntime is null || string.IsNullOrWhiteSpace(url))
             return;
@@ -410,7 +412,20 @@ public partial class Bill
         try
         {
             await JSRuntime.InvokeVoidAsync("navigator.clipboard.writeText", url);
-            _copiedLink = true;
+            if (paymentId is { } id)
+            {
+                _copiedPaymentId = id;
+                StateHasChanged();
+                await Task.Delay(2000);
+                if (_copiedPaymentId == id)
+                {
+                    _copiedPaymentId = null;
+                }
+            }
+            else
+            {
+                _copiedLink = true;
+            }
         }
         catch
         {

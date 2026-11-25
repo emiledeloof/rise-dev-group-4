@@ -259,9 +259,11 @@
                                                     {
                                                         <span>·</span>
                                                         <a href="@payment.CheckoutUrl" target="_blank" rel="noopener" class="bill-payment-link-url">Payment link ↗</a>
-                                                        <button type="button" class="bill-icon-btn bill-copy-link" @onclick="() => CopyToClipboardAsync(payment.CheckoutUrl)"
-                                                                title="Copy payment link" aria-label="Copy payment link">
-                                                            <i class="fas fa-copy" aria-hidden="true"></i>
+                                                        <button type="button" class="bill-icon-btn bill-copy-link @(_copiedPaymentId == payment.Id ? "is-copied" : null)"
+                                                                @onclick="() => CopyToClipboardAsync(payment.CheckoutUrl, payment.Id)"
+                                                                title="@(_copiedPaymentId == payment.Id ? "Copied!" : "Copy payment link")"
+                                                                aria-label="@(_copiedPaymentId == payment.Id ? "Copied!" : "Copy payment link")">
+                                                            <i class="fas @(_copiedPaymentId == payment.Id ? "fa-check" : "fa-copy")" aria-hidden="true"></i>
                                                         </button>
                                                     }
                                                 }
