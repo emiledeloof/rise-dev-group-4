@@ -14,9 +14,9 @@ namespace Rise.Services.Email;
 /// Sends transactional emails via SMTP using MailKit.
 /// Connection details are read from <see cref="EmailOptions"/> (bound from the <c>Email</c> configuration section).
 /// Only registered when <see cref="EmailOptions.SmtpHost"/> is configured;
-/// otherwise <see cref="NullEmailService"/> is used.
+/// otherwise <see cref="NullEmailService"/> and <see cref="NullEmailSender"/> are used.
 /// </summary>
-public sealed class SmtpEmailService : IEmailService
+public sealed class SmtpEmailService : IEmailService, IEmailSender
 {
     private readonly EmailOptions _options;
 
@@ -29,21 +29,26 @@ public sealed class SmtpEmailService : IEmailService
 
     public async Task SendBookingConfirmationAsync(BookingConfirmationEmail email, CancellationToken ct = default)
     {
-        var message = new MimeMessage();
-        message.From.Add(new MailboxAddress(_options.FromName, _options.FromAddress));
-        message.To.Add(new MailboxAddress(email.GuestName, email.GuestEmail));
-        message.Subject = $"Booking Confirmation \u2013 {email.BookingNumber}";
-        message.Body = new TextPart(TextFormat.Html) { Text = BuildHtmlBody(email) };
-
-        await SendAsync(message, ct);
+        await SendAsync(
+            email.GuestEmail,
+            email.GuestName,
+            $"Booking Confirmation \u2013 {email.BookingNumber}",
+            BuildHtmlBody(email),
+            ct);
 
         Log.Information(
             "Confirmation email sent for booking {BookingNumber} to {GuestEmail}.",
             email.BookingNumber, email.GuestEmail);
     }
 
-    private async Task SendAsync(MimeMessage message, CancellationToken ct)
+    public async Task SendAsync(string toEmail, string toName, string subject, string htmlBody, CancellationToken ct = default)
     {
+        var message = new MimeMessage();
+        message.From.Add(new MailboxAddress(_options.FromName, _options.FromAddress));
+        message.To.Add(new MailboxAddress(toName, toEmail));
+        message.Subject = subject;
+        message.Body = new TextPart(TextFormat.Html) { Text = htmlBody };
+
         using var client = new SmtpClient
         {
             // Revocation lists are often unreachable (notably on macOS), which makes the handshake fail
