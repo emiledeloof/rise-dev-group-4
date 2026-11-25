@@ -36,6 +36,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> opts) :
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<BillLine> BillLines => Set<BillLine>();
     public DbSet<GeneralSettings> GeneralSettings => Set<GeneralSettings>();
+    public DbSet<VatRate> VatRates => Set<VatRate>();
     public DbSet<ExtraService> ExtraServices => Set<ExtraService>();
     public DbSet<PromotionCode> PromotionCodes => Set<PromotionCode>();
     public DbSet<Rise.Domain.Email.EmailTemplate> EmailTemplates => Set<Rise.Domain.Email.EmailTemplate>();

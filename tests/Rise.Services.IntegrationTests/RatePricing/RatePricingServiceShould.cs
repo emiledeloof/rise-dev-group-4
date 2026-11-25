@@ -25,6 +25,7 @@ public class RatePricingServiceShould(PostgresFixture database) : IAsyncLifetime
     {
         await using var dbContext = database.CreateDbContext();
         dbContext.GeneralSettings.Add(new GeneralSettings(false, 0m));
+        dbContext.AddItalianVatRates();
         var flexible = new RefundPolicy("Flexible", 30, 7, 50);
         dbContext.RefundPolicies.Add(flexible);
 
@@ -145,13 +146,28 @@ public class RatePricingServiceShould(PostgresFixture database) : IAsyncLifetime
         var updated = await ActAsync(s => s.UpdateGeneralSettingsAsync(new GeneralSettingsRequest.Update
         {
             IsVatEnabled = true,
-            VatPercentage = 12m,
+            VatPercentage = 10m,
         }));
 
         updated.IsSuccess.ShouldBeTrue();
         updated.Value.IsVatEnabled.ShouldBeTrue();
-        updated.Value.VatPercentage.ShouldBe(12m);
-        (await ActAsync(s => s.GetGeneralSettingsAsync())).Value.VatPercentage.ShouldBe(12m);
+        updated.Value.VatPercentage.ShouldBe(10m);
+        (await ActAsync(s => s.GetGeneralSettingsAsync())).Value.VatPercentage.ShouldBe(10m);
+    }
+
+    [Fact]
+    public async Task RefuseAGlobalVatThatIsNotAManagedRate()
+    {
+        await SeedAsync();
+
+        var updated = await ActAsync(s => s.UpdateGeneralSettingsAsync(new GeneralSettingsRequest.Update
+        {
+            IsVatEnabled = true,
+            VatPercentage = 12m,
+        }));
+
+        updated.Status.ShouldBe(ResultStatus.Invalid);
+        (await ActAsync(s => s.GetGeneralSettingsAsync())).Value.VatPercentage.ShouldBe(0m);
     }
 
     [Fact]
