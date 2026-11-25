@@ -24,9 +24,30 @@ public class BookingConfirmationEmail
     public required List<BookingConfirmationRoom> Rooms { get; init; }
 
     /// <summary>
-    /// Grand total for all rooms and all nights, inclusive of VAT (the price the guest paid).
+    /// Extra services billed on the booking (one entry per bill line).
+    /// </summary>
+    public List<BookingConfirmationExtra> Extras { get; init; } = [];
+
+    /// <summary>
+    /// Promotion discount on the rooms, shown as a negative line above the total.
+    /// </summary>
+    public decimal Discount { get; init; }
+
+    /// <summary>
+    /// Amount due for the active rooms after the discount plus the extras, inclusive of VAT (the price the guest paid).
     /// </summary>
     public required decimal TotalAmount { get; init; }
+}
+
+/// <summary>
+/// A single extra service line inside a <see cref="BookingConfirmationEmail"/>.
+/// </summary>
+public class BookingConfirmationExtra
+{
+    public required string Description { get; init; }
+    public required int Quantity { get; init; }
+    public required decimal UnitPrice { get; init; }
+    public required decimal Total { get; init; }
 }
 
 /// <summary>
