@@ -33,6 +33,7 @@ public class BillingServiceSettleShould(PostgresFixture database) : IAsyncLifeti
         tweak?.Invoke(booking);
 
         dbContext.Bookings.Add(booking);
+        dbContext.AddItalianVatRates();
         await dbContext.SaveChangesAsync();
         return booking.Id;
     }
@@ -154,6 +155,7 @@ public class BillingServiceSettleShould(PostgresFixture database) : IAsyncLifeti
             Description = "Minibar",
             Quantity = 1,
             UnitPrice = 8m,
+            VatPercentage = 22m,
         });
 
         result.IsSuccess.ShouldBeTrue();
@@ -211,6 +213,7 @@ public class BillingServiceSettleShould(PostgresFixture database) : IAsyncLifeti
             Description = "Minibar",
             Quantity = 1,
             UnitPrice = 8m,
+            VatPercentage = 22m,
         });
 
         result.Status.ShouldBe(ResultStatus.Conflict);

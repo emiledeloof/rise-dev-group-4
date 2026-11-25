@@ -8,19 +8,21 @@ using Rise.Domain.Settings;
 using Rise.Persistence;
 using Rise.Persistence.Triggers;
 using Rise.Services.Billing;
+using Rise.Services.Tests.Fakers;
 using Rise.Shared.Billing;
 
 namespace Rise.Services.Tests.Billing;
 
 /// <summary>
 /// tests for the extra services the admin adds to a booking, see <see cref="BillingService.AddExtraServiceAsync"/>
-/// 1 booking of 2 nights for 2 guests in room 101 at 110 a night, VAT 10 % in the settings,
-/// breakfast 15 per person per night, wine tasting 45 per person once and an inactive spa
+/// 1 booking of 2 nights for 2 guests in room 101 at 110 a night, VAT on in the settings,
+/// breakfast 15 per person per night and wine tasting 45 per person once at 10 % VAT, an inactive spa,
+/// an excursion of 100 once at 22 % VAT
 /// </summary>
 public class BillingServiceExtraServicesShould
 {
     private sealed record Seed(ApplicationDbContext DbContext, BillingService Service, int BookingId,
-        int BreakfastId, int WineId, int SpaId);
+        int BreakfastId, int WineId, int SpaId, int ExcursionId);
 
     private static async Task<Seed> SeedAsync(string databaseName, Action<Booking>? tweak = null)
     {
@@ -38,19 +40,21 @@ public class BillingServiceExtraServicesShould
         booking.AddRoom(room, rate, 110m, vatPercentage: 10m);
         tweak?.Invoke(booking);
 
-        var breakfast = new ExtraService("Breakfast", 15m, ChargeCadence.PerNight, isPerPerson: true);
-        var wine = new ExtraService("Wine tasting", 45m, ChargeCadence.Once, isPerPerson: true);
-        var spa = new ExtraService("Spa", 30m, ChargeCadence.Once);
+        var breakfast = new ExtraService("Breakfast", 15m, ChargeCadence.PerNight, isPerPerson: true, vatPercentage: 10m);
+        var wine = new ExtraService("Wine tasting", 45m, ChargeCadence.Once, isPerPerson: true, vatPercentage: 10m);
+        var spa = new ExtraService("Spa", 30m, ChargeCadence.Once, vatPercentage: 10m);
         spa.Deactivate();
+        var excursion = new ExtraService("Excursion", 100m, ChargeCadence.Once, vatPercentage: 22m);
 
         dbContext.Rooms.Add(room);
         dbContext.Bookings.Add(booking);
-        dbContext.ExtraServices.AddRange(breakfast, wine, spa);
+        dbContext.ExtraServices.AddRange(breakfast, wine, spa, excursion);
+        dbContext.AddItalianVatRates();
         await dbContext.SaveChangesAsync();
         // the service must load what it needs itself, tracked entities would hide a missing include
         dbContext.ChangeTracker.Clear();
 
-        return new Seed(dbContext, new BillingService(dbContext), booking.Id, breakfast.Id, wine.Id, spa.Id);
+        return new Seed(dbContext, new BillingService(dbContext), booking.Id, breakfast.Id, wine.Id, spa.Id, excursion.Id);
     }
 
     private static BillingRequest.AddExtraService Add(Seed seed, int extraServiceId, int quantity) => new()
@@ -59,6 +63,20 @@ public class BillingServiceExtraServicesShould
         ExtraServiceId = extraServiceId,
         Quantity = quantity,
     };
+
+    [Fact]
+    public async Task UseTheVatOfTheExtraServiceItself()
+    {
+        var seed = await SeedAsync(nameof(UseTheVatOfTheExtraServiceItself));
+        await using var _db = seed.DbContext;
+
+        var result = await seed.Service.AddExtraServiceAsync(Add(seed, seed.ExcursionId, 1));
+
+        result.IsSuccess.ShouldBeTrue();
+        var line = await seed.DbContext.BillLines.SingleAsync();
+        line.VatPercentage.ShouldBe(22m);
+        line.UnitPrice.ShouldBe(122m);
+    }
 
     [Fact]
     public async Task PutTheExtraServiceOnTheBillWithVat()

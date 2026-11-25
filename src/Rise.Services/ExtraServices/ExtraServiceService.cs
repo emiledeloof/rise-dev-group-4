@@ -6,6 +6,7 @@ using Rise.Shared.ExtraServices;
 using DomainCadence = Rise.Domain.ExtraServices.ChargeCadence;
 using DomainExtraService = Rise.Domain.ExtraServices.ExtraService;
 using SharedCadence = Rise.Shared.ExtraServices.ChargeCadence;
+using Rise.Services.VatRates;
 
 namespace Rise.Services.ExtraServices;
 
@@ -35,6 +36,7 @@ public class ExtraServiceService(ApplicationDbContext dbContext) : IExtraService
                 Price = s.Price,
                 Cadence = (SharedCadence)s.Cadence,
                 IsPerPerson = s.IsPerPerson,
+                VatPercentage = s.VatPercentage,
                 IsActive = s.IsActive
             })
             .ToListAsync(ctx);
@@ -50,9 +52,9 @@ public class ExtraServiceService(ApplicationDbContext dbContext) : IExtraService
 
         var result = await GetIndexAsync(onlyActive: true, ctx);
 
-        // the admin enters the price without VAT like the rates, the guest sees what they pay
+        // the admin enters the price without VAT like the rates, the guest sees what they pay, with the VAT of the extra itself
         foreach (var service in result.Value.Services)
-            service.Price = PriceCalculator.InclusiveOfVat(service.Price, settings.IsVatEnabled, settings.VatPercentage);
+            service.Price = PriceCalculator.InclusiveOfVat(service.Price, settings.IsVatEnabled, service.VatPercentage);
 
         return result;
     }
@@ -62,12 +64,16 @@ public class ExtraServiceService(ApplicationDbContext dbContext) : IExtraService
         if (await NameIsTakenAsync(request.Name, null, ctx))
             return Result.Conflict($"An extra service named '{request.Name.Trim()}' already exists.");
 
+        if (await VatRateGuard.EnsureManagedAsync(dbContext, request.VatPercentage, nameof(request.VatPercentage), ctx) is { } invalidVat)
+            return invalidVat;
+
         var service = new DomainExtraService(
             request.Name,
             request.Price,
             (DomainCadence)request.Cadence,
             request.IsPerPerson,
-            request.Description);
+            request.Description,
+            request.VatPercentage);
 
         dbContext.ExtraServices.Add(service);
         await dbContext.SaveChangesAsync(ctx);
@@ -92,12 +98,16 @@ public class ExtraServiceService(ApplicationDbContext dbContext) : IExtraService
         if (await NameIsTakenAsync(request.Name, service.Id, ctx))
             return Result.Conflict($"An extra service named '{request.Name.Trim()}' already exists.");
 
+        if (await VatRateGuard.EnsureManagedAsync(dbContext, request.VatPercentage, nameof(request.VatPercentage), ctx) is { } invalidVat)
+            return invalidVat;
+
         service.Update(
             request.Name,
             request.Price,
             (DomainCadence)request.Cadence,
             request.IsPerPerson,
-            request.Description);
+            request.Description,
+            request.VatPercentage);
 
         service.IsActive = request.IsActive;
 

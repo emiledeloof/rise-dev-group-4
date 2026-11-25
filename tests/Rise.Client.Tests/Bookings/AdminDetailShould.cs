@@ -1065,4 +1065,29 @@ public class AdminDetailShould : BunitContext
 
         cut.Find(".booking-detail-no-payments").TextContent.ShouldContain(expectedText);
     }
+
+    [Fact]
+    public void ShowRemarksWhenPresent()
+    {
+        var booking = TestAdminDetails.Full();
+        booking.Remarks = "Late check-in please";
+        _bookingService.AdminDetailAnswer = Result.Success(booking);
+
+        var cut = RenderPage();
+
+        var remarks = cut.Find(".booking-detail-remarks-text");
+        remarks.TextContent.ShouldBe("Late check-in please");
+    }
+
+    [Fact]
+    public void HideRemarksSectionWhenNull()
+    {
+        var booking = TestAdminDetails.Full();
+        booking.Remarks = null;
+        _bookingService.AdminDetailAnswer = Result.Success(booking);
+
+        var cut = RenderPage();
+
+        cut.FindAll(".booking-detail-remarks").ShouldBeEmpty();
+    }
 }

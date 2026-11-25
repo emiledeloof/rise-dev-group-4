@@ -423,6 +423,14 @@
                     </dl>
                 </section>
 
+                @if (_booking.Remarks is { } remarks)
+                {
+                    <section class="box booking-detail-card booking-detail-remarks">
+                        <span class="eyebrow">Special requests</span>
+                        <p class="booking-detail-remarks-text">@remarks</p>
+                    </section>
+                }
+
                 <section class="box booking-detail-card booking-detail-price">
                     <span class="eyebrow">Price</span>
 

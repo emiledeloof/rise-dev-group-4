@@ -1,0 +1,119 @@
+@page "/admin/settings/vat-rates"
+@layout AdminLayout
+@attribute [Authorize(Policy = AppPolicies.AdministratorsOnly)]
+@using Rise.Shared.Identity
+@using Rise.Shared.VatRates
+@* the VAT pcts the admin can pick for the rooms, the extra services and the free bill lines, styles in VatRates.razor.css *@
+
+<PageTitle>VAT rates</PageTitle>
+<UnsavedChangesGuard @ref="_guard" IsDirty="IsDirty" />
+
+<div class="page">
+    <div class="vat-heading">
+        <div>
+            <h1 class="title">VAT rates</h1>
+            <p class="vat-intro">The rates you can pick for the rooms, the extra services and the free lines of a bill. Existing bills keep their VAT.</p>
+        </div>
+        <Button OnClick="OpenCreateFormAsync">New VAT rate</Button>
+    </div>
+
+    @if (_rates is null)
+    {
+        <p><em>Loading...</em></p>
+    }
+    else
+    {
+        @if (_message is not null)
+        {
+            <p class="notification @(_messageIsError ? "is-danger" : "is-success") is-light" role="status">@_message</p>
+        }
+
+        <div class="box vat-list">
+            @* ! no empty state after a failed load, the list is not really empty *@
+            @if (_rates.Count == 0 && !_loadFailed)
+            {
+                <p class="vat-muted">No VAT rates yet.</p>
+            }
+            else
+            {
+                @* a table from tablets on, one card per rate on phones, see the css *@
+                <table class="vat-table">
+                    <thead>
+                    <tr>
+                        <th scope="col">Rate</th>
+                        <th scope="col">Name</th>
+                        <th scope="col"><span class="is-sr-only">Actions</span></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var rate in _rates)
+                    {
+                        <tr @key="rate.Id" class="vat-row">
+                            <td class="vat-percentage">@Format.Percent(rate.Percentage)</td>
+                            <td class="vat-name" data-label="Name">@rate.Name</td>
+                            <td class="vat-actions">
+                                <div class="vat-actions-inner">
+                                @if (_confirmDeleteId == rate.Id)
+                                {
+                                    <span class="vat-confirm">Delete this rate?</span>
+                                    <Button Variant="ButtonVariant.Danger" IsLoading="_isDeleting" OnClick="() => DeleteAsync(rate)" Class="vat-delete-confirm">Delete</Button>
+                                    <Button Variant="ButtonVariant.Secondary" OnClick="CancelDelete" Class="vat-delete-cancel">Keep</Button>
+                                }
+                                else
+                                {
+                                    <Button Variant="ButtonVariant.Secondary" OnClick="() => OpenEditFormAsync(rate)" Class="vat-edit">Edit</Button>
+                                    <Button Variant="ButtonVariant.Danger" OnClick="() => AskDelete(rate)" Class="vat-delete">Delete</Button>
+                                }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            }
+        </div>
+
+        @* one form for create and edit, the type of the model decides which api is called *@
+        @if (_formModel is not null)
+        {
+            <AdminDialog LabelledBy="vat-form-heading" OnClose="CancelFormAsync">
+                <section class="vat-panel" aria-labelledby="vat-form-heading">
+                    <h3 id="vat-form-heading">@(_formModel is VatRateRequest.Edit ? "Edit VAT rate" : "New VAT rate")</h3>
+
+                    <EditForm Model="_formModel" OnValidSubmit="SaveAsync">
+                        <FluentValidationValidator />
+
+                        <div class="vat-fields">
+                            <label class="vat-field">
+                                <span class="is-required">Percentage (%)</span>
+                                <InputNumber @bind-Value="_formModel.Percentage" id="vat-percentage" min="0" max="100" step="0.01" inputmode="decimal" />
+                                <ValidationMessage For="() => _formModel.Percentage" class="help is-danger" />
+                            </label>
+
+                            <label class="vat-field">
+                                <span class="is-required">Name</span>
+                                <InputText @bind-Value="_formModel.Name" id="vat-name" maxlength="100" placeholder="e.g. Aliquota ordinaria" />
+                                <ValidationMessage For="() => _formModel.Name" class="help is-danger" />
+                            </label>
+                        </div>
+
+                        @if (_formModel is VatRateRequest.Edit)
+                        {
+                            <p class="vat-help">The rooms and extra services with the old percentage get the new one. Existing bills keep their VAT.</p>
+                        }
+
+                        @if (_formError is not null)
+                        {
+                            <p class="notification is-danger is-light" role="alert">@_formError</p>
+                        }
+
+                        <div class="vat-form-actions">
+                            <Button Type="submit" IsLoading="_isSaving" Class="vat-save">Save</Button>
+                            <Button Variant="ButtonVariant.Secondary" OnClick="CancelFormAsync" Class="vat-cancel">Cancel</Button>
+                        </div>
+                    </EditForm>
+                </section>
+            </AdminDialog>
+        }
+    }
+</div>
