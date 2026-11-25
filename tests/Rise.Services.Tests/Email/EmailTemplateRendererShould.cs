@@ -1,65 +1,41 @@
-using Microsoft.EntityFrameworkCore;
-using Rise.Domain.Email;
-using Rise.Persistence;
 using Rise.Services.Email;
-using Shouldly;
-using Xunit;
 
 namespace Rise.Services.Tests.Email;
 
+/// <summary>
+/// tests for <see cref="EmailTemplateRenderer"/>
+/// </summary>
 public class EmailTemplateRendererShould
 {
-    private static ApplicationDbContext CreateDbContext(string dbName)
-        => new(new DbContextOptionsBuilder<ApplicationDbContext>().UseInMemoryDatabase(dbName).Options);
+    private static readonly Dictionary<string, string> NoHtml = [];
 
-    private static readonly Dictionary<string, string> Values = new()
-    {
-        ["{GuestName}"] = "John Doe",
-        ["{BookingNumber}"] = "BK-1",
-    };
+    private static Dictionary<string, string> Guest(string name) => new() { ["{GuestName}"] = name };
 
     [Fact]
-    public async Task ReplacePlaceholdersFromStoredTemplate()
-    {
-        await using var db = CreateDbContext(nameof(ReplacePlaceholdersFromStoredTemplate));
-        db.EmailTemplates.Add(new EmailTemplate(
-            DefaultEmailTemplates.RefundDecisionKey, "Refund Decision", "Cancelled {BookingNumber}",
-            "<p>Dear {GuestName}, booking {BookingNumber}</p>", "Description"));
-        await db.SaveChangesAsync();
-
-        var rendered = await new EmailTemplateRenderer(db)
-            .RenderAsync(DefaultEmailTemplates.RefundDecisionKey, Values, Values);
-
-        rendered.Subject.ShouldBe("Cancelled BK-1");
-        rendered.HtmlBody.ShouldBe("<p>Dear John Doe, booking BK-1</p>");
-    }
+    public void FillAPlaceholderEverywhere()
+        => EmailTemplateRenderer.Body("<p>{GuestName}, {GuestName}</p>", Guest("Marie"), NoHtml).ShouldBe("<p>Marie, Marie</p>");
 
     [Fact]
-    public async Task UseSubjectValuesForSubjectAndBodyValuesForBody()
-    {
-        await using var db = CreateDbContext(nameof(UseSubjectValuesForSubjectAndBodyValuesForBody));
-        db.EmailTemplates.Add(new EmailTemplate(
-            DefaultEmailTemplates.RefundDecisionKey, "Refund Decision", "{GuestName}", "{GuestName}", "Description"));
-        await db.SaveChangesAsync();
-
-        var rendered = await new EmailTemplateRenderer(db).RenderAsync(
-            DefaultEmailTemplates.RefundDecisionKey,
-            new Dictionary<string, string> { ["{GuestName}"] = "Tom & Jerry" },
-            new Dictionary<string, string> { ["{GuestName}"] = "Tom &amp; Jerry" });
-
-        rendered.Subject.ShouldBe("Tom & Jerry");
-        rendered.HtmlBody.ShouldBe("Tom &amp; Jerry");
-    }
+    public void EncodeWhatTheGuestTyped()
+        => EmailTemplateRenderer.Body("<p>{GuestName}</p>", Guest("<b>Marie</b>"), NoHtml).ShouldBe("<p>&lt;b&gt;Marie&lt;/b&gt;</p>");
 
     [Fact]
-    public async Task FallBackToDefaultWhenTemplateMissing()
-    {
-        await using var db = CreateDbContext(nameof(FallBackToDefaultWhenTemplateMissing));
+    public void KeepTheHtmlOfAList()
+        => EmailTemplateRenderer.Body("{Rooms}", Guest("Marie"), new Dictionary<string, string> { ["{Rooms}"] = EmailTemplateRenderer.List(["Suite & Spa"]) })
+            .ShouldBe("<ul><li>Suite &amp; Spa</li></ul>");
 
-        var rendered = await new EmailTemplateRenderer(db)
-            .RenderAsync(DefaultEmailTemplates.RefundDecisionKey, Values, Values);
+    [Fact]
+    public void NotFillAPlaceholderInsideAValue()
+        => EmailTemplateRenderer.Body("{GuestName}", new Dictionary<string, string> { ["{GuestName}"] = "{CheckIn}", ["{CheckIn}"] = "1 May" }, NoHtml)
+            .ShouldBe("{CheckIn}");
 
-        rendered.Subject.ShouldBe("Your cancellation – BK-1");
-        rendered.HtmlBody.ShouldContain("Dear John Doe");
-    }
+    [Fact]
+    public void LeaveUnknownPlaceholdersAndCss()
+        => EmailTemplateRenderer.Body("<style>p { color: red }</style>{Nope}", Guest("Marie"), NoHtml)
+            .ShouldBe("<style>p { color: red }</style>{Nope}");
+
+    [Fact]
+    public void KeepTheSubjectPlainAndOnOneLine()
+        => EmailTemplateRenderer.Subject("For {GuestName}", Guest("Marie & Jo\r\nBcc: x@example.com"))
+            .ShouldBe("For Marie & Jo  Bcc: x@example.com");
 }

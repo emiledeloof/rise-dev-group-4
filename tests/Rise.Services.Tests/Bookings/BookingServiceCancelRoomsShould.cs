@@ -808,10 +808,10 @@ public class BookingServiceCancelRoomsShould
     /// the cancellation is saved before the email, a failing smtp server must not undo it
     /// </summary>
     [Fact]
-    public async Task KeepTheCancellationWhenTheEmailFails()
+    public async Task KeepTheCancellationWhenTheRefundEmailFails()
     {
         // arrange
-        var databaseName = nameof(KeepTheCancellationWhenTheEmailFails);
+        var databaseName = nameof(KeepTheCancellationWhenTheRefundEmailFails);
         var seed = await SeedAsync(databaseName);
         await using var _ = seed.DbContext;
         seed.Email.SendRefundDecisionAsync(Arg.Any<RefundDecisionEmail>(), Arg.Any<CancellationToken>())

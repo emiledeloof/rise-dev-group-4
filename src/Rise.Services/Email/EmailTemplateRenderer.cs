@@ -1,67 +1,37 @@
-using Microsoft.EntityFrameworkCore;
-using Rise.Domain.Email;
-using Rise.Persistence;
+using System.Net;
+using System.Text.RegularExpressions;
 
 namespace Rise.Services.Email;
 
 /// <summary>
-/// Renders an email from the template the admin can edit on the Email Templates page, so their changes are used when sending.
+/// Fills the placeholders of an email template, eg {GuestName}. Placeholders without a value stay as they are.
 /// </summary>
-public sealed class EmailTemplateRenderer(ApplicationDbContext dbContext)
+public static partial class EmailTemplateRenderer
 {
+    // one pass over the template, so a placeholder inside a value (eg a guest named "{CheckIn}") is not filled
+    [GeneratedRegex(@"\{\w+\}")]
+    private static partial Regex Placeholder();
+
+    /// <param name="template">HTML of the template</param>
+    /// <param name="text">values that are HTML encoded, everything the guest can type goes here</param>
+    /// <param name="html">values that are already HTML, eg a list of rooms, encode their content first</param>
+    public static string Body(string template, IReadOnlyDictionary<string, string> text, IReadOnlyDictionary<string, string> html)
+        => Placeholder().Replace(template, match =>
+            html.TryGetValue(match.Value, out var raw) ? raw
+            : text.TryGetValue(match.Value, out var value) ? WebUtility.HtmlEncode(value)
+            : match.Value);
+
     /// <summary>
-    /// Subject and HTML body of the template with every placeholder replaced.
+    /// A subject is plain text, so nothing is encoded, and one line, so a line break can't add a header to the email.
     /// </summary>
-    /// <param name="key">key of the template, eg <see cref="DefaultEmailTemplates.RefundDecisionKey"/></param>
-    /// <param name="subjectValues">placeholder tag, eg "{GuestName}", to its plain-text value for the subject</param>
-    /// <param name="bodyValues">placeholder tag to its value for the HTML body
-    /// ! these go into the HTML as they are, the caller HTML-encodes everything that comes from users</param>
-    public async Task<RenderedEmail> RenderAsync(
-        string key,
-        IReadOnlyDictionary<string, string> subjectValues,
-        IReadOnlyDictionary<string, string> bodyValues,
-        CancellationToken ct = default)
-    {
-        var template = await dbContext.EmailTemplates
-            .AsNoTracking()
-            .Where(t => t.Key == key && !t.IsDeleted)
-            .Select(t => new { t.Subject, t.Body })
-            .FirstOrDefaultAsync(ct);
+    public static string Subject(string template, IReadOnlyDictionary<string, string> text)
+        => Placeholder().Replace(template, match => text.GetValueOrDefault(match.Value, match.Value))
+            .Replace('\r', ' ')
+            .Replace('\n', ' ');
 
-        string subject;
-        string body;
-        if (template is null)
-        {
-            // * the email still goes out, the seeder adds the template again on the next start
-            (subject, body) = Default(key);
-            Log.Warning("Email template {TemplateKey} was not found, the default template is used.", key);
-        }
-        else
-        {
-            (subject, body) = (template.Subject, template.Body);
-        }
-
-        return new RenderedEmail(Replace(subject, subjectValues), Replace(body, bodyValues));
-    }
-
-    private static (string Subject, string Body) Default(string key) => key switch
-    {
-        DefaultEmailTemplates.BookingConfirmationKey =>
-            (DefaultEmailTemplates.BookingConfirmationSubject, DefaultEmailTemplates.BookingConfirmationBody),
-        DefaultEmailTemplates.RefundDecisionKey =>
-            (DefaultEmailTemplates.RefundDecisionSubject, DefaultEmailTemplates.RefundDecisionBody),
-        _ => throw new ArgumentException($"There is no default email template with key '{key}'.", nameof(key)),
-    };
-
-    private static string Replace(string text, IReadOnlyDictionary<string, string> values)
-    {
-        foreach (var (tag, value) in values)
-            text = text.Replace(tag, value, StringComparison.Ordinal);
-        return text;
-    }
+    /// <summary>
+    /// HTML list of the items, encoded.
+    /// </summary>
+    public static string List(IEnumerable<string> items)
+        => $"<ul>{string.Concat(items.Select(x => $"<li>{WebUtility.HtmlEncode(x)}</li>"))}</ul>";
 }
-
-/// <summary>
-/// An email ready to send, see <see cref="EmailTemplateRenderer"/>.
-/// </summary>
-public sealed record RenderedEmail(string Subject, string HtmlBody);

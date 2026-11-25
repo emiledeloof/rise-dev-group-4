@@ -27,7 +27,7 @@ public class SmtpEmailServiceIntegrationShould
         await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseInMemoryDatabase(nameof(SendRealEmailToMailpitIfRunning))
             .Options);
-        var service = new SmtpEmailService(options, new EmailTemplateRenderer(db));
+        var service = new SmtpEmailService(options, new StoredEmailTemplateRenderer(db));
 
         var email = new BookingConfirmationEmail
         {

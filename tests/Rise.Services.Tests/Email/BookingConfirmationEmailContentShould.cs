@@ -80,7 +80,7 @@ public class BookingConfirmationEmailContentShould
         await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseInMemoryDatabase(nameof(FillEveryPlaceholderOfTheDefaultTemplate)).Options);
 
-        var rendered = await new EmailTemplateRenderer(db).RenderAsync(
+        var rendered = await new StoredEmailTemplateRenderer(db).RenderAsync(
             DefaultEmailTemplates.BookingConfirmationKey,
             BookingConfirmationEmailContent.SubjectValues(Email()),
             BookingConfirmationEmailContent.BodyValues(Email()));

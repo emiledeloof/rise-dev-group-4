@@ -24,6 +24,7 @@ public static class BookingConfirmationEmailContent
         [BookingConfirmationPlaceholders.Adults] = Number(email.Adults),
         [BookingConfirmationPlaceholders.TotalAmount] = Euro(email.TotalAmount),
         [BookingConfirmationPlaceholders.RoomsTable] = RoomsTable(email),
+        [BookingConfirmationPlaceholders.BookingLink] = BookingLink(email.BookingUrl),
     };
 
     /// <summary>
@@ -87,6 +88,18 @@ public static class BookingConfirmationEmailContent
         sb.AppendLine($"<td style='padding:8px;text-align:right'>{Euro(email.TotalAmount)}</td>");
         sb.AppendLine("</tr></tbody></table>");
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// button to the guest booking page, empty without a url so the placeholder disappears
+    /// </summary>
+    private static string BookingLink(string? url)
+    {
+        if (url is null)
+            return string.Empty;
+
+        return $"<p style='margin-top:1.5rem'><a href='{HtmlEncode(url)}' style='display:inline-block;padding:12px 24px;background:#2c5f8a;color:#fff;text-decoration:none'>View your booking</a></p>"
+            + "<p>To open it, enter the email address you booked with. This link is personal, please don't share it.</p>";
     }
 
     private static string Date(DateOnly date) => date.ToString("D", CultureInfo.InvariantCulture);

@@ -1,7 +1,9 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Rise.Services.Email;
 using Rise.Services.Payments;
 using Rise.Shared.Bookings;
+using Rise.Shared.Email;
 
 namespace Rise.Services.Tests;
 
@@ -49,6 +51,24 @@ public class ServiceRegistrationShould
         var services = new ServiceCollection().AddApplicationServices(EmptyConfiguration);
 
         services.ShouldContain(descriptor => descriptor.ServiceType == serviceType);
+    }
+
+    /// <summary>
+    /// ! the last registration wins, so exactly one, a second one would silently switch the emails off
+    /// </summary>
+    [Theory]
+    [InlineData("smtp.example.com", "SmtpEmailService", "SmtpEmailService")]
+    [InlineData("", "NullEmailService", "NullEmailSender")]
+    public void SendEmailsOnlyWithAnSmtpHost(string smtpHost, string emailService, string emailSender)
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection([new KeyValuePair<string, string?>("Email:SmtpHost", smtpHost)])
+            .Build();
+
+        var services = new ServiceCollection().AddApplicationServices(configuration);
+
+        services.Where(x => x.ServiceType == typeof(IEmailService)).ShouldHaveSingleItem().ImplementationType!.Name.ShouldBe(emailService);
+        services.Where(x => x.ServiceType == typeof(IEmailSender)).ShouldHaveSingleItem().ImplementationType!.Name.ShouldBe(emailSender);
     }
 
     /// <summary>

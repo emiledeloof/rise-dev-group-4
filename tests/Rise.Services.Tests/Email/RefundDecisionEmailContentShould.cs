@@ -81,7 +81,7 @@ public class RefundDecisionEmailContentShould
         await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseInMemoryDatabase(nameof(FillEveryPlaceholderOfTheDefaultTemplate)).Options);
 
-        var rendered = await new EmailTemplateRenderer(db).RenderAsync(
+        var rendered = await new StoredEmailTemplateRenderer(db).RenderAsync(
             DefaultEmailTemplates.RefundDecisionKey,
             RefundDecisionEmailContent.SubjectValues(Email(100m)),
             RefundDecisionEmailContent.BodyValues(Email(100m)));

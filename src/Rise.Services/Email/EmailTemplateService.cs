@@ -37,6 +37,7 @@ public class EmailTemplateService(ApplicationDbContext dbContext) : IEmailTempla
         {
             EmailTemplateKeys.BookingConfirmation => BookingConfirmationPlaceholders.All.ToList(),
             EmailTemplateKeys.RefundDecision => RefundDecisionPlaceholders.All.ToList(),
+            EmailTemplateKeys.BookingCancellation => BookingCancellationPlaceholders.All.ToList(),
             _ => new List<EmailPlaceholderDto>()
         };
 
