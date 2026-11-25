@@ -246,10 +246,11 @@ public sealed class BookingService(
         }
 
         // the extras go on the bill with their price at booking time, so the checkout charges them and the admin sees them
-        var vatPercentage = settings.IsVatEnabled ? settings.VatPercentage : 0m;
+        // each extra has its own VAT pct, the rooms above use the global one
         foreach (var (extra, quantity) in extras.Value)
         {
-            var unitPrice = PriceCalculator.InclusiveOfVat(extra.Price, settings.IsVatEnabled, settings.VatPercentage);
+            var vatPercentage = settings.IsVatEnabled ? extra.VatPercentage : 0m;
+            var unitPrice = PriceCalculator.InclusiveOfVat(extra.Price, settings.IsVatEnabled, extra.VatPercentage);
             // ponytail: a free extra gets no line, a bill line needs a price, add a zero price line when the kitchen needs to see free extras
             if (unitPrice == 0m)
                 continue;

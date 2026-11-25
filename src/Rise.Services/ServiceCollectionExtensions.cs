@@ -23,6 +23,8 @@ using Rise.Shared.RoomTypes;
 using Rise.Services.PromotionCodes;
 using Rise.Shared.PromotionCodes;
 using Rise.Services.Amenities;
+using Rise.Services.VatRates;
+using Rise.Shared.VatRates;
 using Rise.Shared.Amenities;
 
 namespace Rise.Services;
@@ -46,6 +48,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRoomAdminService, RoomAdminService>();
         services.AddScoped<IRoomClosureService, RoomClosureService>();
         services.AddScoped<IAmenityService, AmenityService>();
+        services.AddScoped<IVatRateService, VatRateService>();
         services.AddScoped<Rise.Shared.Email.IEmailTemplateService, Rise.Services.Email.EmailTemplateService>();
         services.AddTransient<DbSeeder>();
 
