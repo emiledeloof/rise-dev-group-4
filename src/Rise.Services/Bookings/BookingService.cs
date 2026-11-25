@@ -439,12 +439,11 @@ public sealed class BookingService(
         var today = EstateClock.Today();
         var nights = booking.CheckOut.DayNumber - booking.CheckIn.DayNumber;
 
-        // ! these checks repeat Booking.CanGuestCancel and Booking.CancelRooms so the guest gets a Result with a clear msg,
-        // the domain checks everything again and throws, it stays the backstop
+        // ! only the rules of the guest, the ones shared with the admin are in SaveCancellationAsync
         var rooms = new List<BookingRoom>();
         foreach (var id in request.BookingRoomIds)
         {
-            var bookingRoom = booking.Rooms.SingleOrDefault(x => x.Id == id && !x.IsDeleted);
+            var bookingRoom = FindRoom(booking, id);
             if (bookingRoom is null)
             {
                 return Result.NotFound();
@@ -458,21 +457,10 @@ public sealed class BookingService(
             rooms.Add(bookingRoom);
         }
 
-        var remainingRooms = booking.ActiveRooms.Except(rooms).ToList();
-        if (remainingRooms.Count > 0)
+        // a guest may lower the nb of guests to make them fit, not raise it, extras per person were paid for the old nb
+        if (request.Adults > booking.Adults)
         {
-            // a guest may lower the nb of guests to make them fit, not raise it, extras per person were paid for the old nb
-            if (request.Adults > booking.Adults)
-            {
-                return Result.Invalid(new ValidationError(nameof(request.Adults), $"Please enter at most {booking.Adults} guests."));
-            }
-
-            var capacity = remainingRooms.Sum(x => x.Room.RoomType.MaxGuests);
-            if ((request.Adults ?? booking.Adults) > capacity)
-            {
-                return Result.Invalid(new ValidationError(nameof(request.Adults),
-                    $"The remaining rooms fit at most {capacity} guests, please enter the new number of guests."));
-            }
+            return Result.Invalid(new ValidationError(nameof(request.Adults), $"Please enter at most {booking.Adults} guests."));
         }
 
         // the policy says how much, what is still paid and not refunded caps it, an unpaid booking gets nothing back
@@ -485,16 +473,10 @@ public sealed class BookingService(
             cancellations.Add(new RoomCancellation(bookingRoom, refund));
         }
 
-        booking.CancelRooms(cancellations, DateTime.UtcNow, GuestCancelReason, request.Adults);
-
-        try
+        var saved = await SaveCancellationAsync(booking, cancellations, DateTime.UtcNow, GuestCancelReason, request.Adults, ctx);
+        if (!saved.IsSuccess)
         {
-            await dbContext.SaveChangesAsync(ctx);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            // the admin cancelled one of these rooms between loading and saving
-            return Result.Conflict("Your booking was changed in the meantime, please reload the page.");
+            return saved;
         }
 
         // only after the save, so nobody gets an email about a cancellation that failed
@@ -764,11 +746,11 @@ public sealed class BookingService(
 
         // ! the validator checks the request, these checks repeat the rules of Booking.CancelRooms that need the loaded booking,
         // so the admin gets a Result with a clear msg, the domain checks everything again and throws, it stays the backstop
-        // change a rule in both places
+        // change a rule in both places, the rules shared with the guest are in SaveCancellationAsync
         var cancellations = new List<RoomCancellation>();
         foreach (var selection in request.Rooms)
         {
-            var bookingRoom = booking.Rooms.SingleOrDefault(x => x.Id == selection.BookingRoomId && !x.IsDeleted);
+            var bookingRoom = FindRoom(booking, selection.BookingRoomId);
             if (bookingRoom is null)
             {
                 return Result.NotFound($"Booking {booking.BookingNumber} has no room with ID '{selection.BookingRoomId}'.");
@@ -796,19 +778,50 @@ public sealed class BookingService(
                 $"The refunds can't be more than what can still be refunded ({Euro(Math.Max(refundable, 0m))})."));
         }
 
-        var remainingRooms = booking.ActiveRooms.Where(x => cancellations.All(c => c.Room != x)).ToList();
-        if (remainingRooms.Count > 0)
+        var cancelledAt = DateTime.UtcNow;
+        var saved = await SaveCancellationAsync(booking, cancellations, cancelledAt, request.Reason, request.Adults, ctx);
+        if (!saved.IsSuccess)
         {
-            var capacity = remainingRooms.Sum(x => x.Room.RoomType.MaxGuests);
-            if ((request.Adults ?? booking.Adults) > capacity)
-            {
-                return Result.Invalid(new ValidationError(
-                    $"The remaining rooms fit at most {capacity} guests, please enter the new number of guests."));
-            }
+            return saved;
         }
 
-        var cancelledAt = DateTime.UtcNow;
-        booking.CancelRooms(cancellations, cancelledAt, request.Reason, request.Adults);
+        return Result.Success(new BookingResponse.Cancel
+        {
+            BookingId = booking.Id,
+            BookingNumber = booking.BookingNumber,
+            CancelledAt = cancelledAt,
+            RefundAmount = refundAmount,
+            CancelledRoomCount = cancellations.Count,
+            RemainingRoomCount = booking.ActiveRooms.Count,
+        });
+    }
+
+    private static BookingRoom? FindRoom(Booking booking, int bookingRoomId)
+        => booking.Rooms.SingleOrDefault(x => x.Id == bookingRoomId && !x.IsDeleted);
+
+    /// <summary>
+    /// The end of every cancellation, by the admin and by the guest: checks that the guests fit in the rooms that stay,
+    /// cancels the rooms and saves. The domain checks the same again and throws, it stays the backstop.
+    /// </summary>
+    private async Task<Result> SaveCancellationAsync(
+        Booking booking,
+        IReadOnlyCollection<RoomCancellation> cancellations,
+        DateTime cancelledAt,
+        string reason,
+        int? adults,
+        CancellationToken ctx)
+    {
+        var remainingRooms = booking.ActiveRooms.Except(cancellations.Select(x => x.Room)).ToList();
+        var capacity = remainingRooms.Sum(x => x.Room.RoomType.MaxGuests);
+
+        // when every room goes nobody has to fit anywhere
+        if (remainingRooms.Count > 0 && (adults ?? booking.Adults) > capacity)
+        {
+            return Result.Invalid(new ValidationError(nameof(BookingRequest.Cancel.Adults),
+                $"The remaining rooms fit at most {capacity} guests, please enter the new number of guests."));
+        }
+
+        booking.CancelRooms(cancellations, cancelledAt, reason, adults);
 
         try
         {
@@ -820,15 +833,7 @@ public sealed class BookingService(
             return Result.Conflict($"A room of booking {booking.BookingNumber} was cancelled in the meantime, please reload the booking.");
         }
 
-        return Result.Success(new BookingResponse.Cancel
-        {
-            BookingId = booking.Id,
-            BookingNumber = booking.BookingNumber,
-            CancelledAt = cancelledAt,
-            RefundAmount = refundAmount,
-            CancelledRoomCount = cancellations.Count,
-            RemainingRoomCount = remainingRooms.Count,
-        });
+        return Result.Success();
     }
 
     /// <summary>
@@ -843,7 +848,7 @@ public sealed class BookingService(
             return Result.NotFound($"Booking with ID '{request.BookingId}' was not found.");
         }
 
-        var bookingRoom = booking.Rooms.SingleOrDefault(x => x.Id == request.BookingRoomId && !x.IsDeleted);
+        var bookingRoom = FindRoom(booking, request.BookingRoomId);
         if (bookingRoom is null)
         {
             return Result.NotFound($"Booking {booking.BookingNumber} has no room with ID '{request.BookingRoomId}'.");
@@ -906,7 +911,7 @@ public sealed class BookingService(
             return Result.NotFound($"Booking with ID '{request.BookingId}' was not found.");
         }
 
-        var bookingRoom = booking.Rooms.SingleOrDefault(x => x.Id == request.BookingRoomId && !x.IsDeleted);
+        var bookingRoom = FindRoom(booking, request.BookingRoomId);
         if (bookingRoom is null)
         {
             return Result.NotFound($"Booking {booking.BookingNumber} has no room with ID '{request.BookingRoomId}'.");
