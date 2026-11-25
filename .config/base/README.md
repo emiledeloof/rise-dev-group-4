@@ -305,7 +305,7 @@ Each namespace starts from **default deny**, in and out, and opens only what Ris
 | `default-deny` | all | nothing (in and out) |
 | `allow-dns` | all | out to CoreDNS in `kube-system`, port 53 UDP/TCP |
 | `allow-from-traefik` | `app: rise`, `app: rise-maintenance` | in from Traefik in `kube-system`, port 8080 |
-| `rise-egress` | `app: rise`, `app: rise-migrate` | out to PostgreSQL `10.11.2.113:5432`, Loki in `monitoring` port 3100, and any **public** address on 443 (Stripe) |
+| `rise-egress` | `app: rise`, `app: rise-migrate` | out to PostgreSQL `10.11.2.113:5432`, Loki in `monitoring` port 3100, and any **public** address on 443 (Stripe) and 587/465 (SMTP) |
 
 - The DB server is outside the cluster, so it's an `ipBlock`. If its IP changes, change it here.
 - NetworkPolicies can't match hostnames, so Stripe is "any address outside the private ranges on
