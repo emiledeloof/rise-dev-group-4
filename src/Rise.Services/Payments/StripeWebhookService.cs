@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Rise.Domain.Bookings;
 using Rise.Persistence;
 using Rise.Shared.Common;
@@ -14,7 +15,8 @@ namespace Rise.Services.Payments;
 public sealed class StripeWebhookService(
     ApplicationDbContext dbContext,
     IStripePaymentGateway paymentGateway,
-    IEmailService emailService) : IStripeWebhookService
+    IEmailService emailService,
+    IConfiguration configuration) : IStripeWebhookService
 {
     private static readonly TimeSpan EmailTimeout = TimeSpan.FromSeconds(10);
 
@@ -115,6 +117,7 @@ public sealed class StripeWebhookService(
                         Total = x.Total,
                     })
                     .ToList(),
+                BookingUrl = BookingUrl(booking),
             };
 
             using var timeout = new CancellationTokenSource(EmailTimeout);
@@ -126,6 +129,22 @@ public sealed class StripeWebhookService(
                 "Failed to send confirmation email for booking {BookingNumber}. The payment is still marked as paid.",
                 booking.BookingNumber);
         }
+    }
+
+    /// <summary>
+    /// The site is the one Stripe sends the guest back to after paying, so there is no second url to configure.
+    /// ! not the host of the request: Stripe calls the webhook, the guest doesn't, and a host header can be faked
+    /// </summary>
+    private string? BookingUrl(Booking booking)
+    {
+        if (Uri.TryCreate(configuration["Stripe:SuccessUrl"], UriKind.Absolute, out var successUrl)
+            && (successUrl.Scheme == Uri.UriSchemeHttp || successUrl.Scheme == Uri.UriSchemeHttps))
+        {
+            return $"{successUrl.GetLeftPart(UriPartial.Authority)}/booking/details/{booking.AccessToken}";
+        }
+
+        Log.Warning("Stripe:SuccessUrl is not a valid url, the confirmation email of booking {BookingNumber} has no link.", booking.BookingNumber);
+        return null;
     }
 
     /// <summary>

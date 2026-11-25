@@ -71,7 +71,8 @@ public sealed class SmtpEmailService : IEmailService, IEmailSender
         await client.DisconnectAsync(quit: true, ct);
     }
 
-    private static string BuildHtmlBody(BookingConfirmationEmail email)
+    // public for the tests, the rest of this class needs a mail server
+    public static string BuildHtmlBody(BookingConfirmationEmail email)
     {
         // All user-sourced strings are HTML-encoded to prevent injection / malformed output.
         var sb = new StringBuilder();
@@ -130,6 +131,12 @@ public sealed class SmtpEmailService : IEmailService, IEmailSender
         sb.AppendLine("<td colspan='3' style='padding:8px;text-align:right'>Total</td>");
         sb.AppendLine($"<td style='padding:8px;text-align:right'>\u20ac{email.TotalAmount.ToString("F2", CultureInfo.InvariantCulture)}</td>");
         sb.AppendLine("</tr></tbody></table>");
+
+        if (email.BookingUrl is not null)
+        {
+            sb.AppendLine($"<p style='margin-top:1.5rem'><a href='{H(email.BookingUrl)}' style='display:inline-block;padding:12px 24px;background:#2c5f8a;color:#fff;text-decoration:none'>View your booking</a></p>");
+            sb.AppendLine("<p>To open it, enter the email address you booked with. This link is personal, please don't share it.</p>");
+        }
 
         sb.AppendLine("<p style='margin-top:1.5rem'>We look forward to welcoming you!</p>");
         sb.AppendLine("<p>Kind regards,<br/><strong>The Rise Hotel Team</strong></p>");
