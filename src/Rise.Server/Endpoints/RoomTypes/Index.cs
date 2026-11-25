@@ -14,7 +14,7 @@ public class Index(IRoomTypeService roomTypeService) : EndpointWithoutRequest<Re
     public override void Configure()
     {
         Get("/api/room-types");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     /// <summary>

@@ -72,5 +72,8 @@ public class LogoutShould : BunitContext
         }
 
         public Task<bool> CheckAuthenticatedAsync() => Task.FromResult(IsAuthenticated);
+
+        public Task<Ardalis.Result.Result> ChangePasswordAsync(Rise.Shared.Identity.Accounts.AccountRequest.ChangePassword request)
+            => Task.FromResult(Ardalis.Result.Result.Success());
     }
 }

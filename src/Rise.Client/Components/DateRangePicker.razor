@@ -55,7 +55,18 @@
                 }
             </div>
 
-            <p class="drp-hint">@HintText</p>
+            <div class="drp-footer">
+                <p class="drp-hint">@HintText</p>
+                @if (HasSelection)
+                {
+                    <button type="button"
+                            class="drp-reset-btn"
+                            aria-label="@Text["ResetDates"]"
+                            @onclick="ResetAsync">
+                        @Text["ResetDates"]
+                    </button>
+                }
+            </div>
         </div>
     }
 </div>

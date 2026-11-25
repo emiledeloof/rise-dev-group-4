@@ -10,6 +10,11 @@ namespace Rise.Domain.Bookings;
 public class Booking : Entity
 {
     /// <summary>
+    /// Max length of <see cref="Source"/>.
+    /// </summary>
+    public const int SourceMaxLength = 100;
+
+    /// <summary>
     /// Readable booking number with booking date and hotel initials, e.g. 20261007-SVM-000042.
     /// </summary>
     public string BookingNumber { get; private set; } = default!;
@@ -23,6 +28,16 @@ public class Booking : Entity
     public Guest Guest { get; private set; } = default!;
     public DateOnly CheckIn { get; private set; }
     public DateOnly CheckOut { get; private set; }
+
+    /// <summary>
+    /// Channel through which a manual booking was received (e.g. Phone, E-mail), null for regular website bookings.
+    /// </summary>
+    public string? Source { get; private set; }
+
+    /// <summary>
+    /// Payment arrangement agreed when creating the booking, defaults to <see cref="BookingPaymentOption.Stripe"/>.
+    /// </summary>
+    public BookingPaymentOption PaymentOption { get; private set; } = BookingPaymentOption.Stripe;
 
     /// <summary>
     /// Nb of guests of the stay, chosen in the search, at least 1.
@@ -134,14 +149,28 @@ public class Booking : Entity
     }
 
     /// <param name="language">site language of the guest, must be supported, english when not given</param>
+    /// <param name="source">channel through which a manual booking was received, null for regular website bookings</param>
+    /// <param name="paymentOption">payment arrangement agreed when creating the booking, defaults to Stripe</param>
     public Booking(string bookingNumber, Guest guest, DateOnly checkIn, DateOnly checkOut, int adults,
-        string language = Common.Language.Default)
+        string language = Common.Language.Default, string? source = null,
+        BookingPaymentOption paymentOption = BookingPaymentOption.Stripe)
     {
         BookingNumber = Guard.Against.NullOrWhiteSpace(bookingNumber).Trim();
         Guest = Guard.Against.Null(guest);
         Adults = Guard.Against.NegativeOrZero(adults);
         Language = Common.Language.EnsureSupported(language);
+        Guard.Against.EnumOutOfRange(paymentOption);
+        PaymentOption = paymentOption;
         ChangeDates(checkIn, checkOut);
+
+        if (!string.IsNullOrWhiteSpace(source))
+        {
+            var trimmedSource = source.Trim();
+            if (trimmedSource.Length > SourceMaxLength)
+                throw new ArgumentException($"The source can't be longer than {SourceMaxLength} characters.", nameof(source));
+
+            Source = trimmedSource;
+        }
     }
 
     public void ChangeDates(DateOnly checkIn, DateOnly checkOut)

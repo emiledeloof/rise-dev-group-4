@@ -9,7 +9,7 @@ public class Edit(IPromotionCodeService promotionCodeService)
     public override void Configure()
     {
         Put("/api/promotion-codes");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result> ExecuteAsync(

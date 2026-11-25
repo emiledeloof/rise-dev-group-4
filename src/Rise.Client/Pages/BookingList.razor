@@ -1,6 +1,6 @@
 @page "/admin/booking-list"
 @layout AdminLayout
-@attribute [Authorize(Roles = AppRoles.Administrator)]
+@attribute [Authorize(Policy = AppPolicies.AdministratorsOnly)]
 @using Rise.Client.Common
 @using Rise.Shared.Bookings
 @using Rise.Shared.Identity
@@ -8,7 +8,10 @@
 <PageTitle>Bookings</PageTitle>
 
 <div class="page">
-    <h1 class="title">Bookings</h1>
+    <div class="booking-list-heading">
+        <h1 class="title">Bookings</h1>
+        <Button OnClick="OpenManualBookingDialog" Class="booking-manual-open">New booking</Button>
+    </div>
 
     @* outside the loading branch, so it stays available when a filter finds nothing *@
     <FilterBar>
@@ -138,5 +141,47 @@
                 </p>
             }
         </div>
+    }
+
+    @if (_manualBookingForm is not null)
+    {
+        <AdminDialog LabelledBy="manual-booking-heading" OnClose="CloseManualBookingDialog">
+            <section class="manual-booking-panel" aria-labelledby="manual-booking-heading">
+                <h3 id="manual-booking-heading">New manual booking</h3>
+                <p class="booking-muted manual-booking-subtitle">
+                    Enter the source of this reservation before starting the booking workflow.
+                </p>
+
+                <EditForm Model="_manualBookingForm" OnValidSubmit="StartManualBooking">
+                    <FluentValidationValidator />
+
+                    <div class="manual-booking-presets" role="group" aria-label="Common booking sources">
+                        @foreach (var preset in SourcePresets)
+                        {
+                            <button type="button"
+                                    class="manual-booking-preset @(_manualBookingForm.Source == preset ? "is-selected" : null)"
+                                    @onclick="() => SelectSourcePreset(preset)">
+                                @preset
+                            </button>
+                        }
+                    </div>
+
+                    <label class="manual-booking-field" for="manual-booking-source">
+                        <span>Booking source</span>
+                        <InputText @bind-Value="_manualBookingForm.Source"
+                                   id="manual-booking-source"
+                                   class="input"
+                                   placeholder="e.g. Phone, E-mail, Walk-in"
+                                   maxlength="@BookingRequest.Create.SourceMaxLength" />
+                        <ValidationMessage For="() => _manualBookingForm.Source" class="help is-danger" />
+                    </label>
+
+                    <div class="manual-booking-actions">
+                        <Button Type="submit" Class="manual-booking-start">Continue to search</Button>
+                        <Button Variant="ButtonVariant.Secondary" OnClick="CloseManualBookingDialog" Class="manual-booking-cancel">Cancel</Button>
+                    </div>
+                </EditForm>
+            </section>
+        </AdminDialog>
     }
 </div>

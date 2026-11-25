@@ -37,7 +37,6 @@ public class InvoiceService(ApplicationDbContext dbContext) : IInvoiceService
                 Amount = p.Amount,
                 PaidAt = p.PaidAt,
                 InvoiceNumber = p.InvoiceNumber,
-                StripeInvoice = p.StripeInvoice,
                 StripePaymentIntent = p.StripePaymentIntent,
                 StripeReceiptUrl = p.StripeReceiptUrl,
                 CardBrand = p.CardBrand,
