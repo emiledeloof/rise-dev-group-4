@@ -72,13 +72,14 @@ public class BillLineValidatorShould
         _validator.Validate(line).IsValid.ShouldBeFalse();
     }
 
+    // the managed rates live in the database, the server checks them, the validator only checks the format
     [Theory]
     [InlineData(0)]
     [InlineData(4)]
-    [InlineData(5)]
     [InlineData(10)]
     [InlineData(22)]
-    public void AcceptTheItalianVatRates(decimal vatPercentage)
+    [InlineData(7.5)]
+    public void AcceptAVatPercentageBetween0And100(decimal vatPercentage)
     {
         var line = ValidLine();
         line.VatPercentage = vatPercentage;
@@ -87,9 +88,10 @@ public class BillLineValidatorShould
     }
 
     [Theory]
-    [InlineData(6)]
-    [InlineData(21)]
-    public void RejectAVatPercentageThatIsNoPreset(decimal vatPercentage)
+    [InlineData(-1)]
+    [InlineData(100.01)]
+    [InlineData(10.555)]
+    public void RejectAnInvalidVatPercentage(decimal vatPercentage)
     {
         var line = ValidLine();
         line.VatPercentage = vatPercentage;

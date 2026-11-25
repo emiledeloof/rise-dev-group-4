@@ -1,8 +1,10 @@
 using Ardalis.Result;
 using Rise.Client.Tests.ExtraServices;
+using Rise.Client.VatRates;
 using Rise.Shared.Billing;
 using Rise.Shared.ExtraServices;
 using Rise.Shared.Identity;
+using Rise.Shared.VatRates;
 using Shouldly;
 using Xunit.Abstractions;
 
@@ -212,7 +214,7 @@ public class BillShould : BunitContext
         request.BookingId.ShouldBe(7);
         request.Description.ShouldBe("Guided vineyard tour");
         request.UnitPrice.ShouldBe(45m);
-        request.VatPercentage.ShouldBe(VatRates.Default);
+        request.VatPercentage.ShouldBe(22m);
         cut.FindAll(".bill-line-dialog").ShouldBeEmpty();
         cut.Find(".bill-total-amount").TextContent.ShouldBe("€391.00");
     }
@@ -246,6 +248,33 @@ public class BillShould : BunitContext
         var request = _billingService.EditRequests.ShouldHaveSingleItem();
         request.LineId.ShouldBe(11);
         request.VatPercentage.ShouldBe(22m);
+    }
+
+    [Fact]
+    public void OfferTheManagedVatRatesForALine()
+    {
+        var cut = RenderPage();
+
+        cut.Find(".bill-add-line").Click();
+
+        cut.FindAll("#bill-line-vat option").Select(x => x.GetAttribute("value")).ShouldBe(["22", "10", "5", "4", "0"]);
+    }
+
+    [Fact]
+    public void KeepTheVatOfALineWhoseRateWasRemoved()
+    {
+        var vatRates = new FakeVatRateService();
+        vatRates.IndexAnswer = Result.Success(new VatRateResponse.Index
+        {
+            VatRates = FakeVatRateService.ItalianRates.Where(x => x.Percentage != 22m).ToList(),
+        });
+        Services.AddSingleton<IVatRateService>(vatRates);
+        var cut = RenderPage();
+
+        cut.Find(".bill-edit-line").Click();
+
+        cut.Find("#bill-line-vat").GetAttribute("value").ShouldBe("22");
+        cut.Find("#bill-line-vat option").TextContent.ShouldBe("22 % (no longer available)");
     }
 
     [Fact]

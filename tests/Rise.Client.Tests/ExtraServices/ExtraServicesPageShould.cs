@@ -73,4 +73,50 @@ public class ExtraServicesPageShould : BunitContext
         cut.Find("#service-form-heading").TextContent.ShouldBe("Edit extra service");
         cut.Find("input[role='switch'][aria-label='Active (available for bookings and rates)']").ShouldNotBeNull();
     }
+
+    [Fact]
+    public void ShowTheVatOfEachService()
+    {
+        var cut = Render<Rise.Client.ExtraServices.ExtraServices>();
+
+        var rows = cut.FindAll(".service-table tbody tr");
+        rows[0].TextContent.ShouldContain("10 %");
+        rows[1].TextContent.ShouldContain("22 %");
+    }
+
+    [Fact]
+    public void OfferTheManagedVatRatesInTheForm()
+    {
+        var cut = Render<Rise.Client.ExtraServices.ExtraServices>();
+
+        cut.Find(".service-heading button").Click();
+
+        cut.FindAll("#service-vat option").Select(x => x.TextContent)
+            .ShouldBe(["22 % · Aliquota ordinaria", "10 % · Aliquota ridotta", "5 % · Aliquota ridotta", "4 % · Aliquota minima", "0 % · Esente"]);
+        // the standard rate is picked for a new service
+        cut.Find("#service-vat").GetAttribute("value").ShouldBe("22");
+    }
+
+    [Fact]
+    public void CreateAServiceWithThePickedVatRate()
+    {
+        var cut = Render<Rise.Client.ExtraServices.ExtraServices>();
+        cut.Find(".service-heading button").Click();
+
+        cut.Find("#service-name").Change("Wine tasting");
+        cut.Find("#service-vat").Change("10");
+        cut.Find(".service-panel form").Submit();
+
+        _service.LastCreate.ShouldNotBeNull().VatPercentage.ShouldBe(10m);
+    }
+
+    [Fact]
+    public void PrefillTheVatRateWhenEditing()
+    {
+        var cut = Render<Rise.Client.ExtraServices.ExtraServices>();
+
+        cut.FindAll(".rate-edit-btn")[0].Click();
+
+        cut.Find("#service-vat").GetAttribute("value").ShouldBe("10");
+    }
 }

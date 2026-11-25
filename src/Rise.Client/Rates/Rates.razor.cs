@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net.Http;
 using System.Text.Json;
 using Microsoft.AspNetCore.Components;
+using Rise.Client.VatRates;
 using Rise.Shared.Common;
 using Rise.Shared.ExtraServices;
 using Rise.Shared.RatePricing;
@@ -9,6 +10,7 @@ using Rise.Shared.Settings;
 using Rise.Shared.Rates;
 using Rise.Shared.Rooms;
 using Rise.Shared.RoomTypes;
+using Rise.Shared.VatRates;
 
 namespace Rise.Client.Rates;
 
@@ -95,6 +97,7 @@ public partial class Rates : ComponentBase
     private string? _settingsErrorMessage;
     private GeneralSettingsDto? _generalSettings;
     private GeneralSettingsRequest.Update _generalSettingsModel = new();
+    private IReadOnlyList<VatRateDto.Index> _vatRates = [];
 
     private int TotalPages => _totalCount == 0 ? 1 : (int)Math.Ceiling(_totalCount / (double)PageSize);
 
@@ -112,10 +115,28 @@ public partial class Rates : ComponentBase
 
     [Inject] public required IExtraServiceService ExtraServiceService { get; set; }
 
+    [Inject] public required IVatRateService VatRateService { get; set; }
+
     [Inject] public required ILogger<Rates> Logger { get; set; }
 
     protected override async Task OnInitializedAsync()
-        => await Task.WhenAll(LoadPageAsync(), LoadGeneralSettingsAsync(), LoadExtraServicesAsync());
+        => await Task.WhenAll(LoadPageAsync(), LoadGeneralSettingsAsync(), LoadExtraServicesAsync(), LoadVatRatesAsync());
+
+    private async Task LoadVatRatesAsync()
+    {
+        try
+        {
+            var result = await VatRateService.GetIndexAsync();
+            if (result.IsSuccess)
+            {
+                _vatRates = result.Value.VatRates;
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Could not load the VAT rates for the general settings.");
+        }
+    }
 
     private async Task LoadExtraServicesAsync()
     {
@@ -183,7 +204,7 @@ public partial class Rates : ComponentBase
         _generalSettingsModel = new GeneralSettingsRequest.Update
         {
             IsVatEnabled = _generalSettings!.IsVatEnabled,
-            VatPercentage = _generalSettings.VatPercentage,
+            VatPercentage = VatRateOptions.Match(_vatRates, _generalSettings.VatPercentage),
         };
         _isSettingsOpen = true;
     }
@@ -671,4 +692,4 @@ public partial class Rates : ComponentBase
                 ? null
                 : DateOnly.ParseExact(dates[1], "yyyy-MM-dd", CultureInfo.InvariantCulture));
     }
-}
+}

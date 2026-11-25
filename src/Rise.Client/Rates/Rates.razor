@@ -2,6 +2,7 @@
 @layout AdminLayout
 @attribute [Authorize(Policy = AppPolicies.AdministratorsOnly)]
 @using Rise.Shared.Identity
+@using Rise.Client.VatRates
 
 <PageTitle>Rates</PageTitle>
 <div class="page">
@@ -212,14 +213,26 @@
                     <EditForm Model="_generalSettingsModel" OnValidSubmit="SaveGeneralSettingsAsync">
                         <FluentValidationValidator />
                         <div class="rate-create-fields">
-                            <label class="rate-create-field">
-                                <span>VAT percentage</span>
-                                <InputNumber @bind-Value="_generalSettingsModel.VatPercentage"
-                                             id="general-vat-percentage"
-                                             step="0.01"
-                                             disabled="@(!_generalSettingsModel.IsVatEnabled)" />
-                                <ValidationMessage For="() => _generalSettingsModel.VatPercentage" class="help is-danger" />
-                            </label>
+                            @* the rooms use this rate, each extra service has its own *@
+                            <SelectField Label="VAT rate of the rooms">
+                                <ChildContent>
+                                    <InputSelect @bind-Value="_generalSettingsModel.VatPercentage"
+                                                 id="general-vat-percentage"
+                                                 disabled="@(!_generalSettingsModel.IsVatEnabled)">
+                                        @if (VatRateOptions.IsRemoved(_vatRates, _generalSettingsModel.VatPercentage))
+                                        {
+                                            <option value="@_generalSettingsModel.VatPercentage">@Format.Percent(_generalSettingsModel.VatPercentage) (no longer available)</option>
+                                        }
+                                        @foreach (var rate in _vatRates)
+                                        {
+                                            <option value="@rate.Percentage">@VatRateOptions.Label(rate)</option>
+                                        }
+                                    </InputSelect>
+                                </ChildContent>
+                                <Validation>
+                                    <ValidationMessage For="() => _generalSettingsModel.VatPercentage" class="help is-danger" />
+                                </Validation>
+                            </SelectField>
                         </div>
                         <label class="rate-settings-toggle">
                             <span>Enable VAT</span>

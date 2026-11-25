@@ -3,6 +3,7 @@
 @attribute [Authorize(Policy = AppPolicies.AdministratorsOnly)]
 @using Rise.Client.Common
 @using Rise.Shared.Billing
+@using Rise.Client.VatRates
 @using Rise.Shared.Bookings
 @using Rise.Shared.Identity
 @* admin final bill of a booking, opened from the booking detail, styles in Bill.razor.css *@
@@ -489,9 +490,14 @@
                                 <div class="control">
                                     <div class="select is-fullwidth">
                                         <InputSelect @bind-Value="_lineForm.VatPercentage" id="bill-line-vat">
-                                            @foreach (var rate in VatRates.Presets)
+                                            @* ! the select renders once more after the save closed the sheet, so the form can be null here *@
+                                            @if (_lineForm is { } lineForm && VatRateOptions.IsRemoved(_vatRates ?? [], lineForm.VatPercentage))
                                             {
-                                                <option value="@rate">@Format.Percent(rate)</option>
+                                                <option value="@lineForm.VatPercentage">@Format.Percent(lineForm.VatPercentage) (no longer available)</option>
+                                            }
+                                            @foreach (var rate in _vatRates ?? [])
+                                            {
+                                                <option value="@rate.Percentage">@VatRateOptions.Label(rate)</option>
                                             }
                                         </InputSelect>
                                     </div>

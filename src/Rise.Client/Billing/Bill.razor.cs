@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Components;
 using Rise.Client.Common;
 using Rise.Shared.Billing;
+using Rise.Client.VatRates;
 using Rise.Shared.ExtraServices;
+using Rise.Shared.VatRates;
 
 namespace Rise.Client.Billing;
 
@@ -28,6 +30,11 @@ public partial class Bill
     [Inject] public required IBillingService BillingService { get; set; }
 
     [Inject] public required IExtraServiceService ExtraServiceService { get; set; }
+
+    [Inject] public required IVatRateService VatRateService { get; set; }
+
+    // the managed VAT rates for the line sheet, loaded the 1st time the sheet opens
+    private IReadOnlyList<VatRateDto.Index>? _vatRates;
 
     // bill from the api, null while loading or when it could not be loaded
     private BillingDto.Bill? _bill;
@@ -164,17 +171,35 @@ public partial class Bill
         _isLoading = false;
     }
 
-    private void OpenAddLine()
+    private async Task<IReadOnlyList<VatRateDto.Index>> LoadVatRatesAsync()
     {
-        _lineError = null;
-        _confirmDeleteId = null;
-        _lineForm = new BillingRequest.EditLine { BookingId = BookingId };
+        if (_vatRates is not null)
+            return _vatRates;
+
+        var result = await VatRateService.GetIndexAsync();
+        if (!result.IsSuccess)
+        {
+            _lineError = "The VAT rates could not be loaded.";
+            return [];
+        }
+
+        _vatRates = result.Value.VatRates;
+        return _vatRates;
     }
 
-    private void OpenEditLine(BillingDto.OtherServiceLine line)
+    private async Task OpenAddLine()
     {
         _lineError = null;
         _confirmDeleteId = null;
+        var rates = await LoadVatRatesAsync();
+        _lineForm = new BillingRequest.EditLine { BookingId = BookingId, VatPercentage = VatRateOptions.Default(rates) };
+    }
+
+    private async Task OpenEditLine(BillingDto.OtherServiceLine line)
+    {
+        _lineError = null;
+        _confirmDeleteId = null;
+        var rates = await LoadVatRatesAsync();
         _lineForm = new BillingRequest.EditLine
         {
             BookingId = BookingId,
@@ -182,8 +207,8 @@ public partial class Bill
             Description = line.Description,
             Quantity = line.Quantity,
             UnitPrice = line.UnitPrice,
-            // the db gives eg 22.00, the dropdown only knows 22
-            VatPercentage = VatRates.Presets.FirstOrDefault(x => x == line.VatPercentage, VatRates.Default),
+            // a rate removed since stays on the line, the sheet shows it as an extra option
+            VatPercentage = VatRateOptions.Match(rates, line.VatPercentage),
         };
     }
 

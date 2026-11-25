@@ -443,6 +443,23 @@ public class RatesPageShould : BunitContext
     }
 
     [Fact]
+    public void PickTheVatOfTheRoomsFromTheManagedRates()
+    {
+        _ratePricingService.GeneralSettingsAnswer = Result.Success(new GeneralSettingsDto
+        {
+            IsVatEnabled = true,
+            VatPercentage = 10m,
+        });
+        var cut = Render<Rates>();
+
+        cut.FindAll(".rate-page-heading button")[1].Click();
+
+        cut.Find("#general-vat-percentage").TagName.ShouldBe("SELECT");
+        cut.FindAll("#general-vat-percentage option").Select(x => x.GetAttribute("value")).ShouldBe(["22", "10", "5", "4", "0"]);
+        cut.Find("#general-vat-percentage").GetAttribute("value").ShouldBe("10");
+    }
+
+    [Fact]
     public void OpenGeneralSettingsWithSavedVatValuesAndNoVatColumn()
     {
         _ratePricingService.GeneralSettingsAnswer = Result.Success(new GeneralSettingsDto
@@ -467,15 +484,15 @@ public class RatesPageShould : BunitContext
 
         cut.FindAll(".rate-page-heading button")[1].Click();
         cut.Find("input[role='switch'][aria-label='Enable VAT']").Change(true);
-        cut.Find("#general-vat-percentage").Change("21");
+        cut.Find("#general-vat-percentage").Change("10");
         cut.Find(".rate-settings-panel form").Submit();
 
         _ratePricingService.GeneralSettingsRequests.ShouldHaveSingleItem().ShouldSatisfyAllConditions(request =>
         {
             request.IsVatEnabled.ShouldBeTrue();
-            request.VatPercentage.ShouldBe(21m);
+            request.VatPercentage.ShouldBe(10m);
         });
-        cut.Find(".rate-vat-status").TextContent.ShouldBe("VAT active · 21%");
+        cut.Find(".rate-vat-status").TextContent.ShouldBe("VAT active · 10%");
         cut.FindAll(".rate-settings-panel").ShouldBeEmpty();
     }
 
