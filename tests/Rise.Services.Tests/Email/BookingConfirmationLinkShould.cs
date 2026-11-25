@@ -4,9 +4,9 @@ using Rise.Shared.Email;
 namespace Rise.Services.Tests.Email;
 
 /// <summary>
-/// tests for the text of <see cref="SmtpEmailService"/>
+/// tests for the booking link in the confirmation email, see <see cref="BookingConfirmationEmailContent"/>
 /// </summary>
-public class SmtpEmailServiceShould
+public class BookingConfirmationLinkShould
 {
     private static BookingConfirmationEmail Email(string? bookingUrl) => new()
     {
@@ -22,15 +22,18 @@ public class SmtpEmailServiceShould
         BookingUrl = bookingUrl,
     };
 
+    private static string Link(BookingConfirmationEmail email)
+        => BookingConfirmationEmailContent.BodyValues(email)[BookingConfirmationPlaceholders.BookingLink];
+
     [Fact]
     public void LinkToTheBooking()
-        => SmtpEmailService.BuildHtmlBody(Email("https://rise.example.com/booking/details/0123")).ShouldContain("<a href='https://rise.example.com/booking/details/0123'");
+        => Link(Email("https://rise.example.com/booking/details/0123")).ShouldContain("<a href='https://rise.example.com/booking/details/0123'");
 
     [Fact]
     public void EncodeTheLink()
-        => SmtpEmailService.BuildHtmlBody(Email("https://rise.example.com/'><script>")).ShouldNotContain("<script>");
+        => Link(Email("https://rise.example.com/'><script>")).ShouldNotContain("<script>");
 
     [Fact]
     public void LeaveTheLinkOutWithoutUrl()
-        => SmtpEmailService.BuildHtmlBody(Email(null)).ShouldNotContain("<a ");
+        => Link(Email(null)).ShouldBeEmpty();
 }

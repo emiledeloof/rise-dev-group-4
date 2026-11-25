@@ -47,6 +47,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRateService, RateService>();
         services.AddScoped<IRoomService, RoomService>();
         services.AddScoped<IRatePricingService, RatePricingService>();
+        services.AddScoped<StoredEmailTemplateRenderer>();
         services.AddScoped<IRefundPolicyService, RefundPolicyService>();
         services
             .AddOptions<EmailOptions>()

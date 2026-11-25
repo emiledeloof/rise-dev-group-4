@@ -16,4 +16,13 @@ internal sealed class NullEmailService : IEmailService
             email.BookingNumber);
         return Task.CompletedTask;
     }
+
+    public Task SendRefundDecisionAsync(RefundDecisionEmail email, CancellationToken ct = default)
+    {
+        Log.Warning(
+            "Email sending is disabled (no SMTP host configured). " +
+            "Refund decision for {BookingNumber} was not sent.",
+            email.BookingNumber);
+        return Task.CompletedTask;
+    }
 }

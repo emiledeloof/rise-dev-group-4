@@ -12,6 +12,7 @@ using Rise.Persistence;
 using Rise.Services.Bookings;
 using Rise.Services.Payments;
 using Rise.Shared.Bookings;
+using Rise.Shared.Email;
 using Rise.Shared.Guests;
 
 namespace Rise.Services.Tests.Bookings;
@@ -26,7 +27,7 @@ public class BookingServiceCancelRoomsShould
 {
     private const string Reason = "Guest asked to cancel by phone";
 
-    private sealed record Seed(ApplicationDbContext DbContext, BookingService Service, int BookingId, int FlexibleId, int SaverId);
+    private sealed record Seed(ApplicationDbContext DbContext, BookingService Service, int BookingId, int FlexibleId, int SaverId, IEmailService Email);
 
     private static async Task<Seed> SeedAsync(
         string databaseName,
@@ -63,14 +64,16 @@ public class BookingServiceCancelRoomsShould
 
         var dbContext = CreateContext(databaseName, interceptor);
         var rooms = await dbContext.BookingRooms.AsNoTracking().Include(x => x.Room).ThenInclude(x => x.RoomType).ToListAsync();
-        var service = new BookingService(dbContext, stripe ?? Substitute.For<IStripePaymentGateway>(), configuration ?? Substitute.For<IConfiguration>(), new FakeLanguageProvider());
+        var email = Substitute.For<IEmailService>();
+        var service = new BookingService(dbContext, stripe ?? Substitute.For<IStripePaymentGateway>(), configuration ?? Substitute.For<IConfiguration>(), new FakeLanguageProvider(), email);
 
         return new Seed(
             dbContext,
             service,
             (await dbContext.Bookings.AsNoTracking().SingleAsync()).Id,
             rooms.Single(x => x.Room.RoomType.Name == "Flexible Room").Id,
-            rooms.Single(x => x.Room.RoomType.Name == "Saver Room").Id);
+            rooms.Single(x => x.Room.RoomType.Name == "Saver Room").Id,
+            email);
     }
 
     private static ApplicationDbContext CreateContext(string databaseName, IInterceptor? interceptor = null)
@@ -751,5 +754,90 @@ public class BookingServiceCancelRoomsShould
 
         // assert
         result.Value.Rooms.ShouldHaveSingleItem().RoomNumber.ShouldBe("201");
+    }
+
+    // ── refund decision email ──────────────────────────────────────────────────
+
+    /// <summary>
+    /// the guest gets the refund of each cancelled room, the room that stays booked is not in the email
+    /// </summary>
+    [Fact]
+    public async Task EmailTheRefundDecisionToTheGuest()
+    {
+        // arrange
+        var seed = await SeedAsync(nameof(EmailTheRefundDecisionToTheGuest));
+        await using var _ = seed.DbContext;
+        RefundDecisionEmail? sent = null;
+        await seed.Email.SendRefundDecisionAsync(Arg.Do<RefundDecisionEmail>(x => sent = x), Arg.Any<CancellationToken>());
+
+        // act
+        var result = await seed.Service.CancelAsync(Request(seed.BookingId, adults: 1, (seed.FlexibleId, 150m)));
+
+        // assert
+        result.Value.GuestNotified.ShouldBeTrue();
+        sent.ShouldNotBeNull();
+        sent.GuestEmail.ShouldBe("jan@example.com");
+        sent.GuestName.ShouldBe("Jan Janssens");
+        sent.Reason.ShouldBe(Reason);
+        sent.RemainingRoomCount.ShouldBe(1);
+        var room = sent.Rooms.ShouldHaveSingleItem();
+        room.RoomNumber.ShouldBe("201");
+        room.IsRefundable.ShouldBeTrue();
+        room.RefundAmount.ShouldBe(150m);
+        sent.TotalRefund.ShouldBe(150m);
+    }
+
+    [Fact]
+    public async Task NotEmailTheGuestWhenTheAdminUnticksIt()
+    {
+        // arrange
+        var seed = await SeedAsync(nameof(NotEmailTheGuestWhenTheAdminUnticksIt));
+        await using var _ = seed.DbContext;
+        var request = Request(seed.BookingId, adults: 2, (seed.SaverId, 0m));
+        request.NotifyGuest = false;
+
+        // act
+        var result = await seed.Service.CancelAsync(request);
+
+        // assert
+        result.Value.GuestNotified.ShouldBeFalse();
+        await seed.Email.DidNotReceiveWithAnyArgs().SendRefundDecisionAsync(default!, default);
+    }
+
+    /// <summary>
+    /// the cancellation is saved before the email, a failing smtp server must not undo it
+    /// </summary>
+    [Fact]
+    public async Task KeepTheCancellationWhenTheRefundEmailFails()
+    {
+        // arrange
+        var databaseName = nameof(KeepTheCancellationWhenTheRefundEmailFails);
+        var seed = await SeedAsync(databaseName);
+        await using var _ = seed.DbContext;
+        seed.Email.SendRefundDecisionAsync(Arg.Any<RefundDecisionEmail>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException(new InvalidOperationException("SMTP down")));
+
+        // act
+        var result = await seed.Service.CancelAsync(Request(seed.BookingId, adults: 2, (seed.SaverId, 0m)));
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Ok);
+        result.Value.GuestNotified.ShouldBeFalse();
+        (await StoredAsync(databaseName)).Rooms.Single(x => x.Id == seed.SaverId).IsCancelled.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task NotEmailTheGuestWhenTheCancellationIsRefused()
+    {
+        // arrange
+        var seed = await SeedAsync(nameof(NotEmailTheGuestWhenTheCancellationIsRefused));
+        await using var _ = seed.DbContext;
+
+        // act, more than the price of the room
+        var result = await seed.Service.CancelAsync(Request(seed.BookingId, adults: 2, (seed.SaverId, 500m)));
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        await seed.Email.DidNotReceiveWithAnyArgs().SendRefundDecisionAsync(default!, default);
     }
 }

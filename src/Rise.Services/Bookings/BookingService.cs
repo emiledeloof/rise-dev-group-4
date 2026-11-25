@@ -16,6 +16,7 @@ using Rise.Services.Payments;
 using Rise.Services.Pricing;
 using Rise.Shared.Bookings;
 using Rise.Shared.Common;
+using Rise.Shared.Email;
 using Rise.Shared.Guests;
 using Rise.Shared.Identity;
 using Rise.Shared.PromotionCodes;
@@ -33,9 +34,12 @@ public sealed class BookingService(
     IStripePaymentGateway stripePaymentGateway,
     IConfiguration configuration,
     ILanguageProvider languageProvider,
+    IEmailService emailService,
     ISessionContextProvider? sessionContextProvider = null,
     BookingCancellationMailer? cancellationMailer = null) : IBookingService
 {
+    private static readonly TimeSpan EmailTimeout = TimeSpan.FromSeconds(10);
+
     public async Task<Result<BookingResponse.CheckoutSession>> CreateCheckoutSessionAsync(
         BookingRequest.CreateCheckoutSession request,
         CancellationToken cancellationToken = default)
@@ -735,6 +739,7 @@ public sealed class BookingService(
                 .ThenInclude(x => x.Room)
                     .ThenInclude(x => x.RoomType)
             .Include(x => x.Payments)
+            .Include(x => x.Guest)
             .SingleOrDefaultAsync(x => x.Id == request.BookingId && !x.IsDeleted, ctx);
 
         if (booking is null)
@@ -793,6 +798,10 @@ public sealed class BookingService(
             return saved;
         }
 
+        var remainingRoomCount = booking.ActiveRooms.Count;
+        var guestNotified = request.NotifyGuest
+            && await TrySendRefundDecisionAsync(booking, cancellations, cancelledAt, request.Reason, remainingRoomCount);
+
         return Result.Success(new BookingResponse.Cancel
         {
             BookingId = booking.Id,
@@ -800,7 +809,8 @@ public sealed class BookingService(
             CancelledAt = cancelledAt,
             RefundAmount = refundAmount,
             CancelledRoomCount = cancellations.Count,
-            RemainingRoomCount = booking.ActiveRooms.Count,
+            RemainingRoomCount = remainingRoomCount,
+            GuestNotified = guestNotified,
         });
     }
 
@@ -842,6 +852,51 @@ public sealed class BookingService(
         }
 
         return Result.Success();
+    }
+
+    /// <summary>
+    /// Emails the refund decision of a cancellation to the guest.
+    /// ! the cancellation is already saved, a failing email is only logged so the admin is told but the cancellation stays
+    /// </summary>
+    /// <returns>true when the email was sent</returns>
+    private async Task<bool> TrySendRefundDecisionAsync(
+        Booking booking, List<RoomCancellation> cancellations, DateTime cancelledAt, string reason, int remainingRoomCount)
+    {
+        try
+        {
+            var email = new RefundDecisionEmail
+            {
+                GuestName = booking.Guest.Name,
+                GuestEmail = booking.Guest.Email,
+                BookingNumber = booking.BookingNumber,
+                CheckIn = booking.CheckIn,
+                CheckOut = booking.CheckOut,
+                CancelledAt = cancelledAt,
+                Reason = reason.Trim(),
+                RemainingRoomCount = remainingRoomCount,
+                Rooms = cancellations
+                    .Select(x => new RefundDecisionRoom
+                    {
+                        RoomNumber = x.Room.Room.RoomNumber,
+                        RoomName = x.Room.Room.RoomType.Name,
+                        IsRefundable = x.Room.CancellationPolicy is CancellationPolicy.Refundable,
+                        RefundAmount = x.RefundAmount,
+                    })
+                    .ToList(),
+            };
+
+            // * not the request token, the cancellation is saved so the email should not stop when the admin leaves the page
+            using var timeout = new CancellationTokenSource(EmailTimeout);
+            await emailService.SendRefundDecisionAsync(email, timeout.Token);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex,
+                "Failed to send the refund decision email for booking {BookingNumber}. The cancellation is saved.",
+                booking.BookingNumber);
+            return false;
+        }
     }
 
     /// <summary>
