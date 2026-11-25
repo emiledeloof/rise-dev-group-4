@@ -47,6 +47,11 @@ public interface IBookingService
     Task<Result<BookingResponse.Cancel>> CancelAsync(BookingRequest.Cancel request, CancellationToken ctx = default);
 
     /// <summary>
+    /// Decides the refund of a room the guest cancelled online, the policy only recommends an amount.
+    /// </summary>
+    Task<Result<BookingResponse.Refund>> DecideRefundAsync(BookingRequest.DecideRefund request, CancellationToken ctx = default);
+
+    /// <summary>
     /// Records that the refund of a cancelled room was paid back by hand.
     /// </summary>
     Task<Result<BookingResponse.Refund>> RecordRefundAsync(BookingRequest.RecordRefund request, CancellationToken ctx = default);
