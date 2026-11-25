@@ -20,7 +20,7 @@ public class BookingListShould : BunitContext
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IBookingService>(_bookingService);
-        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 
     [Fact]
@@ -131,7 +131,6 @@ public class BookingListShould : BunitContext
                 Id = i,
                 BookingNumber = $"20261001-SVM-00000{i}",
                 GuestName = $"Guest {i}",
-                GuestEmail = $"guest{i}@example.com",
                 CheckIn = new DateOnly(2026, 10, 1),
                 CheckOut = new DateOnly(2026, 10, 3),
                 TotalAmount = 100m,
@@ -358,6 +357,37 @@ public class BookingListShould : BunitContext
         navigation.Uri.ShouldEndWith("/search");
     }
 
+    [Fact]
+    public void RequireSourceBeforeStartingAManualBooking()
+    {
+        var draft = new BookingDraft();
+        Services.AddSingleton(draft);
+        var cut = Render<BookingList>();
+
+        cut.Find(".booking-manual-open").Click();
+        cut.Find(".manual-booking-panel form").Submit();
+
+        cut.Find(".manual-booking-panel .help.is-danger").TextContent.ShouldBe("Please enter the booking source.");
+        draft.IsManualBooking.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void StartAManualBookingWithTheEnteredSourceAndGoToSearch()
+    {
+        var draft = new BookingDraft();
+        Services.AddSingleton(draft);
+        var navigation = Services.GetRequiredService<NavigationManager>();
+        var cut = Render<BookingList>();
+
+        cut.Find(".booking-manual-open").Click();
+        cut.Find("#manual-booking-source").Change("Phone");
+        cut.Find(".manual-booking-panel form").Submit();
+
+        draft.IsManualBooking.ShouldBeTrue();
+        draft.Source.ShouldBe("Phone");
+        navigation.Uri.ShouldEndWith("/search");
+    }
+
     /// <summary>
     /// picks the category of the filter in the first select, then the filter itself in the second one
     /// </summary>
@@ -383,7 +413,6 @@ public class BookingListShould : BunitContext
         Id = id,
         BookingNumber = $"20261001-SVM-00000{id}",
         GuestName = $"Guest {id}",
-        GuestEmail = $"guest{id}@example.com",
         CheckIn = new DateOnly(2026, 10, 1),
         CheckOut = new DateOnly(2026, 10, 3),
         TotalAmount = 100m,

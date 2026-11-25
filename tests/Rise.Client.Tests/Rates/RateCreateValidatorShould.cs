@@ -101,27 +101,36 @@ public class RateCreateValidatorShould
         _validator.Validate(request).IsValid.ShouldBeFalse();
     }
 
-    /// <summary>
-    /// the refund rules are checked for a refundable rate
-    /// </summary>
-    [Fact]
-    public void RejectAFullPeriodShorterThanThePartialOne()
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    public void RejectARefundableRateWithoutAPolicy(int? refundPolicyId)
     {
         var request = ValidRequest();
         request.IsRefundable = true;
-        request.FullRefundDays = 5;
+        request.RefundPolicyId = refundPolicyId;
 
-        _validator.Validate(request).IsValid.ShouldBeFalse();
+        var result = _validator.Validate(request);
+
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == nameof(RateRequest.Create.RefundPolicyId));
     }
 
-    /// <summary>
-    /// ! for a non refundable rate the refund values are not checked
-    /// </summary>
     [Fact]
-    public void IgnoreRefundValuesForANonRefundableRate()
+    public void AcceptARefundableRateWithAPolicy()
     {
         var request = ValidRequest();
-        request.PartialRefundPercent = 150;
+        request.IsRefundable = true;
+        request.RefundPolicyId = 3;
+
+        _validator.Validate(request).IsValid.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void NotNeedAPolicyForANonRefundableRate()
+    {
+        var request = ValidRequest();
+        request.RefundPolicyId = null;
 
         _validator.Validate(request).IsValid.ShouldBeTrue();
     }

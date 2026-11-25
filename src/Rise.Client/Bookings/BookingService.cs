@@ -22,12 +22,36 @@ public class BookingService(HttpClient httpClient, Toolbelt.Blazor.I18nText.I18n
             cancellationToken: cancellationToken))!;
     }
 
+    public async Task<Result<BookingDto.Summary>> GetSummaryAsync(
+        int bookingId,
+        CancellationToken cancellationToken = default)
+    {
+        // same error handling as GetDetailAsync, a 404 still holds the NotFound Result
+        var response = await httpClient.GetAsync($"/api/bookings/{bookingId}/summary", cancellationToken);
+
+        if (!response.IsSuccessStatusCode && response.StatusCode != System.Net.HttpStatusCode.NotFound)
+            return Result.Error($"The server answered {(int)response.StatusCode}.");
+
+        return (await response.Content.ReadFromJsonAsync<Result<BookingDto.Summary>>(
+            cancellationToken: cancellationToken))!;
+    }
+
     public async Task<Result<BookingDto.GuestDetail>> GetGuestDetailAsync(
         BookingRequest.GuestDetail request,
         CancellationToken ctx = default)
     {
         // POST so the token and the email address stay out of the url and the server logs
         var response = await httpClient.PostAsJsonAsync("/api/bookings/guest-detail", request, ctx);
+
+        return await ReadCommandResultAsync<BookingDto.GuestDetail>(response, ctx);
+    }
+
+    public async Task<Result<BookingDto.GuestDetail>> GuestCancelAsync(
+        BookingRequest.GuestCancel request,
+        CancellationToken ctx = default)
+    {
+        // POST like the detail, the token and the email address stay out of the url
+        var response = await httpClient.PostAsJsonAsync("/api/bookings/guest-cancel", request, ctx);
 
         return await ReadCommandResultAsync<BookingDto.GuestDetail>(response, ctx);
     }

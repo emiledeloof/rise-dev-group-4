@@ -12,7 +12,7 @@ public class InvoiceListShould : BunitContext
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddScoped<IInvoiceService, FakeInvoiceService>();
-        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 
     [Fact]

@@ -16,7 +16,7 @@ public class BillBackLinkShould : BunitContext
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IBillingService>(new FakeBillingService());
         Services.AddSingleton<IExtraServiceService>(new FakeExtraServiceService());
-        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 
     [Fact]

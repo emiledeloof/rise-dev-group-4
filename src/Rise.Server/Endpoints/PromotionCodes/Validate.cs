@@ -10,6 +10,7 @@ public class Validate(IPromotionCodeService promotionCodeService)
     {
         Post("/api/promotion-codes/validate");
         AllowAnonymous();
+        Options(x => x.RequireRateLimiting("anonymous-write"));
     }
 
     public override Task<Result<PromotionCodeResponse.Validate>> ExecuteAsync(

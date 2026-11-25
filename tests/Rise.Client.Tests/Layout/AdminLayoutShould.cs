@@ -23,7 +23,7 @@ public class AdminLayoutShould : BunitContext
     {
         var cut = RenderLayout();
 
-        cut.FindAll(".admin-back").Select(a => a.GetAttribute("href")).ShouldBe(["/", "/logout"]);
+        cut.FindAll(".admin-back").Select(a => a.GetAttribute("href")).ShouldBe(["/", "/admin/change-password", "/logout"]);
     }
 
     [Fact]
@@ -32,7 +32,7 @@ public class AdminLayoutShould : BunitContext
         var cut = RenderLayout();
 
         cut.FindAll(".admin-nav-title").Select(x => x.TextContent.Trim()).ShouldBe(["Reservations", "Accommodation", "Pricing", "Emails"]);
-        cut.FindAll(".admin-sidebar nav a").Count.ShouldBe(12);
+        cut.FindAll(".admin-sidebar nav a").Count.ShouldBe(13);
     }
 
     [Fact]
@@ -42,7 +42,7 @@ public class AdminLayoutShould : BunitContext
 
         cut.FindAll(".admin-nav-title")[0].Click();
 
-        cut.FindAll(".admin-sidebar nav a").Count.ShouldBe(8);
+        cut.FindAll(".admin-sidebar nav a").Count.ShouldBe(9);
         cut.FindAll(".admin-nav-title")[0].GetAttribute("aria-expanded").ShouldBe("false");
     }
 
@@ -54,7 +54,7 @@ public class AdminLayoutShould : BunitContext
 
         cut.FindAll(".admin-nav-title")[0].Click();
 
-        cut.FindAll(".admin-sidebar nav a").Count.ShouldBe(12);
+        cut.FindAll(".admin-sidebar nav a").Count.ShouldBe(13);
     }
 
     [Fact]

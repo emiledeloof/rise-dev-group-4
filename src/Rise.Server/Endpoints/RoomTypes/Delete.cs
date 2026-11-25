@@ -16,7 +16,7 @@ public class Delete(IRoomTypeService roomTypeService) : EndpointWithoutRequest<R
         // ? verbs and routes instead of the delete helper, the class has the same name
         Verbs(Http.DELETE);
         Routes("/api/room-types/{roomTypeId:int}");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     /// <summary>

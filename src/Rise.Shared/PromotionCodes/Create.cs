@@ -1,35 +1,9 @@
+using Rise.Shared.Common;
+
 namespace Rise.Shared.PromotionCodes;
 
 public static partial class PromotionCodeRequest
 {
-    private static readonly TimeZoneInfo EstateTimeZone = ResolveEstateTimeZone();
-
-    private static TimeZoneInfo ResolveEstateTimeZone()
-    {
-        try
-        {
-            return TimeZoneInfo.FindSystemTimeZoneById("Europe/Rome");
-        }
-        catch
-        {
-            try
-            {
-                return TimeZoneInfo.FindSystemTimeZoneById("W. Europe Standard Time");
-            }
-            catch
-            {
-                return TimeZoneInfo.Utc;
-            }
-        }
-    }
-
-    /// <summary>
-    /// Current date in the estate's timezone (Sardinia - Europe/Rome).
-    /// Keeps client and server in sync on what date "today" is regardless of host machine timezone.
-    /// </summary>
-    public static DateOnly GetCurrentDate() =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, EstateTimeZone).DateTime);
-
     public abstract class Form
     {
         private string _code = string.Empty;
@@ -110,8 +84,8 @@ public static partial class PromotionCodeRequest
     {
         public Create()
         {
-            ValidFrom = GetCurrentDate();
-            ValidTo = GetCurrentDate().AddMonths(1);
+            ValidFrom = EstateClock.Today();
+            ValidTo = EstateClock.Today().AddMonths(1);
         }
 
         public class Validator : FormValidator<Create>
@@ -119,7 +93,7 @@ public static partial class PromotionCodeRequest
             public Validator()
             {
                 RuleFor(x => x.ValidFrom)
-                    .GreaterThanOrEqualTo(_ => GetCurrentDate())
+                    .GreaterThanOrEqualTo(_ => EstateClock.Today())
                     .WithMessage("Start date cannot be in the past.");
             }
         }

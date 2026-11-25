@@ -84,6 +84,20 @@ public class FakeBillingService : IBillingService
         UndoSettlementRequests.Add(request);
         return Task.FromResult(ChangeAnswer);
     }
+
+    public List<BillingRequest.CreatePaymentLink> CreatePaymentLinkRequests { get; } = [];
+    public Result<BillingDto.PaymentLinkResult>? PaymentLinkAnswer { get; set; }
+
+    public Task<Result<BillingDto.PaymentLinkResult>> CreatePaymentLinkAsync(BillingRequest.CreatePaymentLink request, CancellationToken ctx = default)
+    {
+        CreatePaymentLinkRequests.Add(request);
+        var answer = PaymentLinkAnswer ?? Result.Success(new BillingDto.PaymentLinkResult
+        {
+            PaymentLinkUrl = "https://checkout.stripe.com/c/pay/cs_test_fake",
+            Bill = ChangeAnswer.Value
+        });
+        return Task.FromResult(answer);
+    }
 }
 
 /// <summary>

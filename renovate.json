@@ -1,0 +1,73 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "timezone": "Europe/Brussels",
+  "schedule": ["on monday"],
+  "labels": ["dependencies"],
+  "prConcurrentLimit": 5,
+  "osvVulnerabilityAlerts": true,
+  "ignoreDeps": ["emiledeloofhg/devops", "rise-server", "ghcr.io/emiledeloof/rise-runner"],
+  "argocd": {
+    "managerFilePatterns": ["/^\\.config/arc/applications\\.ya?ml$/"]
+  },
+  "kubernetes": {
+    "managerFilePatterns": ["/^\\.config/base/.+\\.ya?ml$/"]
+  },
+  "helm-values": {
+    "managerFilePatterns": ["/^\\.config/arc/values-.+\\.ya?ml$/"]
+  },
+  "packageRules": [
+    {
+      "description": "Same release train, versions must stay equal",
+      "matchPackageNames": ["/^Microsoft\\.(AspNetCore|EntityFrameworkCore|Extensions)\\./", "Npgsql.EntityFrameworkCore.PostgreSQL"],
+      "groupName": "ASP.NET Core and EF Core"
+    },
+    {
+      "description": "Stay on .NET 10 (LTS): a new major needs a TargetFramework change, so do it by hand",
+      "matchPackageNames": ["/^Microsoft\\.(AspNetCore|EntityFrameworkCore|Extensions)\\./", "Npgsql.EntityFrameworkCore.PostgreSQL", "/^mcr\\.microsoft\\.com\\/dotnet\\//"],
+      "allowedVersions": "/^10\\./"
+    },
+    {
+      "matchPackageNames": ["/^FastEndpoints/"],
+      "groupName": "FastEndpoints"
+    },
+    {
+      "matchPackageNames": ["Serilog", "/^Serilog\\./"],
+      "groupName": "Serilog"
+    },
+    {
+      "description": "Test-only packages don't change the image, so CI is enough",
+      "matchPackageNames": ["xunit", "/^xunit\\./", "bunit", "coverlet.collector", "Microsoft.NET.Test.Sdk", "NSubstitute", "Shouldly", "Respawn", "/^Testcontainers/"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "test packages",
+      "automerge": true
+    },
+    {
+      "description": "Controller and scale set charts must have the same version",
+      "matchPackageNames": ["/gha-runner-scale-set/"],
+      "groupName": "Actions Runner Controller"
+    },
+    {
+      "description": "The image tag in .config/arc/values-rise-build.yaml has to follow once runner-image.yaml has pushed the new image",
+      "matchPackageNames": ["ghcr.io/actions/actions-runner"],
+      "prBodyNotes": ["After merging: wait for **runner-image.yaml** to push `ghcr.io/emiledeloof/rise-runner:{{{newVersion}}}`, then set that tag in `.config/arc/values-rise-build.yaml`."]
+    },
+    {
+      "description": "Production runs PostgreSQL 17 on the db VM; a major upgrade needs a dump and restore",
+      "matchPackageNames": ["postgres"],
+      "allowedVersions": "/^17(\\.|-|$)/"
+    },
+    {
+      "description": "Base images by digest: security patches arrive as PRs and change the image hash",
+      "matchManagers": ["dockerfile"],
+      "matchPackageNames": ["/^mcr\\.microsoft\\.com\\/dotnet\\//"],
+      "pinDigests": true
+    },
+    {
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "GitHub Actions",
+      "automerge": true
+    }
+  ]
+}

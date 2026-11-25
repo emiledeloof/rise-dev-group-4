@@ -12,7 +12,7 @@ public sealed class Detail(IBillingService billingService)
     public override void Configure()
     {
         Get("/api/bookings/{bookingId}/bill");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result<BillingDto.Bill>> ExecuteAsync(CancellationToken ct)

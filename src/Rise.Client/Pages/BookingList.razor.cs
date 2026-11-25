@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
 using Rise.Client.Bookings;
 using Rise.Shared.Bookings;
 
@@ -7,11 +8,14 @@ namespace Rise.Client.Pages;
 public partial class BookingList
 {
     private const int PageSize = 10;
+    private static readonly IReadOnlyList<string> SourcePresets = ["Phone", "E-mail", "Walk-in", "Booking.com"];
 
     private IEnumerable<BookingDto.Index>? _bookings;
     private string? _errorMessage;
     private int _currentPage = 1;
     private int _totalCount;
+    private BookingRequest.StartManual? _manualBookingForm;
+    private readonly BookingDraft _fallbackDraft = new();
     // values of the first select, it only picks which detailed statuses the second select offers
     private const string AllCategory = "All";
     private const string PaymentCategory = "Payment";
@@ -48,12 +52,39 @@ public partial class BookingList
 
     [Inject] public required IBookingService BookingService { get; set; }
     [Inject] public required NavigationManager Navigation { get; set; }
-    [Inject] public required IServiceProvider ServiceProvider { get; set; }
+    [Inject] private IServiceProvider ServiceProvider { get; set; } = default!;
+
+    private BookingDraft Draft => ServiceProvider.GetService<BookingDraft>() ?? _fallbackDraft;
 
     private void StartSimulation()
     {
-        var draft = ServiceProvider.GetService<BookingDraft>();
-        draft?.StartSimulation();
+        ServiceProvider.GetService<BookingDraft>()?.StartSimulation();
+        Navigation.NavigateTo("/search");
+    }
+
+    private void OpenManualBookingDialog()
+    {
+        _manualBookingForm = new BookingRequest.StartManual();
+    }
+
+    private void CloseManualBookingDialog()
+    {
+        _manualBookingForm = null;
+    }
+
+    private void SelectSourcePreset(string preset)
+    {
+        if (_manualBookingForm is not null)
+            _manualBookingForm.Source = preset;
+    }
+
+    private void StartManualBooking()
+    {
+        if (_manualBookingForm is null || string.IsNullOrWhiteSpace(_manualBookingForm.Source))
+            return;
+
+        Draft.StartManualBooking(_manualBookingForm.Source);
+        _manualBookingForm = null;
         Navigation.NavigateTo("/search");
     }
 

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Rise.Domain.Admins;
 using Rise.Domain.Bookings;
 using Rise.Domain.ExtraServices;
@@ -14,19 +15,40 @@ namespace Rise.Persistence;
 /// <param name="dbContext"></param>
 /// <param name="roleManager"></param>
 /// <param name="userManager"></param>
-public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> roleManager, UserManager<IdentityUser> userManager)
+/// <param name="configuration">Provides the admin credentials (Database:Admin:Email / Database:Admin:Password).</param>
+public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> roleManager, UserManager<IdentityUser> userManager, IConfiguration configuration)
 {
-    const string PasswordDefault = "A1b2C3!";
-    public async Task SeedAsync()
+    private string AdminEmail => RequiredSetting("Database:Admin:Email");
+
+    /// <summary>
+    /// Seeds the static data the customer needs from day one, optionally followed by the demo data.
+    /// </summary>
+    /// <param name="includeDemoData">true in Development: also adds the fake guests and bookings.</param>
+    public async Task SeedAsync(bool includeDemoData)
     {
+        // static data: roles, admin, the real rooms, the extra services and the email templates
         await RolesAsync();
         await UsersAsync();
         await AdminsAsync();
         await RoomsAsync();
-        await GuestsAsync();
-        await BookingsAsync();
         await ExtraServicesAsync();
         await EmailTemplatesAsync();
+
+        if (!includeDemoData)
+            return;
+
+        // demo data for development only
+        await GuestsAsync();
+        await BookingsAsync();
+    }
+
+    // no default: an environment that seeds must supply its own admin credentials
+    private string RequiredSetting(string key)
+    {
+        var value = configuration[key];
+        if (string.IsNullOrWhiteSpace(value))
+            throw new InvalidOperationException($"Set {key} to seed the admin user.");
+        return value;
     }
 
     private async Task RolesAsync()
@@ -46,11 +68,13 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
 
         var admin = new IdentityUser
         {
-            UserName = "admin@example.com",
-            Email = "admin@example.com",
+            UserName = AdminEmail,
+            Email = AdminEmail,
             EmailConfirmed = true,
         };
-        await userManager.CreateAsync(admin, PasswordDefault);
+        var result = await userManager.CreateAsync(admin, RequiredSetting("Database:Admin:Password"));
+        if (!result.Succeeded)
+            throw new InvalidOperationException(string.Join(", ", result.Errors.Select(e => e.Description)));
 
         await userManager.AddToRoleAsync(admin, "Administrator");
         await dbContext.SaveChangesAsync();
@@ -61,7 +85,7 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         if (dbContext.Admins.Any())
             return;
 
-        var adminAccount = await userManager.FindByEmailAsync("admin@example.com");
+        var adminAccount = await userManager.FindByEmailAsync(AdminEmail);
 
         if (adminAccount is null)
             return;
@@ -97,19 +121,24 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         for (var i = 1; i <= 4; i++)
             deluxeBathtubType.AddPhoto($"images/rooms/deluxe-room-bathtub-{i}.jpg");
 
+        // the standard policy of the client, 100% up to 30 days, 50% up to 7 days, shared by the refundable rates
+        var flexible = new RefundPolicy("Flexible", 30, 7, 50);
+        // stricter example so the admin sees more than one policy to pick from
+        var semiFlexible = new RefundPolicy("Semi-flexible", 14, 3, 25);
+        dbContext.RefundPolicies.AddRange(flexible, semiFlexible);
+
         var standard = new Room("101", standardType);
-        // non-refundable policy to match the name, the default is refundable
-        standardType.AddRate("Non-refundable", 133m, "No refund after booking").CancellationPolicy = CancellationPolicy.NonRefundable;
-        // refundable by default, 100% up to 30 days, 50% up to 7 days
-        standardType.AddRate("Refundable", 150m);
+        // a new rate is non refundable, the name matches
+        standardType.AddRate("Non-refundable", 133m, "No refund after booking");
+        standardType.AddRate("Refundable", 150m).MakeRefundable(flexible);
 
         var deluxe = new Room("102", deluxeType);
-        deluxeType.AddRate("Non-refundable", 175m, "No refund after booking").CancellationPolicy = CancellationPolicy.NonRefundable;
-        deluxeType.AddRate("Refundable", 195m);
+        deluxeType.AddRate("Non-refundable", 175m, "No refund after booking");
+        deluxeType.AddRate("Refundable", 195m).MakeRefundable(flexible);
 
         var deluxeBathtub = new Room("103", deluxeBathtubType);
-        deluxeBathtubType.AddRate("Non-refundable", 175m, "No refund after booking").CancellationPolicy = CancellationPolicy.NonRefundable;
-        deluxeBathtubType.AddRate("Refundable", 195m);
+        deluxeBathtubType.AddRate("Non-refundable", 175m, "No refund after booking");
+        deluxeBathtubType.AddRate("Refundable", 195m).MakeRefundable(flexible);
 
         // characteristics and amenities taken from the texts above, the beds belong to the room type
         // TODO: size and view from the client, left empty so the page shows no made up values
@@ -288,19 +317,16 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         await dbContext.SaveChangesAsync();
     }
 
-    private async Task EmailTemplatesAsync()
+    /// <summary>
+    /// Adds the templates that are not there yet, the ones the admin already edited stay as they are.
+    /// </summary>
+    public async Task EmailTemplatesAsync()
     {
-        if (dbContext.EmailTemplates.Any())
-            return;
+        // per key, a database that was seeded before still gets the templates added later
+        var existingKeys = await dbContext.EmailTemplates.Select(x => x.Key).ToListAsync();
 
-        var confirmationTemplate = new Rise.Domain.Email.EmailTemplate(
-            Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationKey,
-            Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationName,
-            Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationSubject,
-            Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationBody,
-            Rise.Domain.Email.DefaultEmailTemplates.BookingConfirmationDescription);
-
-        dbContext.EmailTemplates.Add(confirmationTemplate);
+        dbContext.EmailTemplates.AddRange(
+            Rise.Domain.Email.DefaultEmailTemplates.All().Where(x => !existingKeys.Contains(x.Key)));
         await dbContext.SaveChangesAsync();
     }
 }

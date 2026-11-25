@@ -8,7 +8,7 @@ public class Index(IEmailTemplateService templateService) : EndpointWithoutReque
     public override void Configure()
     {
         Get("/api/email-templates");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result<IEnumerable<EmailTemplateSummaryDto>>> ExecuteAsync(CancellationToken ct)
