@@ -143,6 +143,27 @@ public class RefundCalculatorShould
         RefundCalculator.RefundPercent(bookingRoom, CheckIn, CheckIn.AddDays(-30)).ShouldBe(100);
     }
 
+    /// <summary>
+    /// a step without refund has no deadline, and the day before check-in is the last day a guest can cancel
+    /// </summary>
+    [Theory]
+    [InlineData(30, 7, 50, "30:100 7:50")]
+    [InlineData(30, 7, 0, "30:100")]
+    [InlineData(30, 0, 50, "30:100 1:50")]
+    [InlineData(1, 0, 50, "1:100")]
+    public void ListTheDeadlineOfEveryRefundStep(int fullRefundDays, int partialRefundDays, int partialRefundPercent, string expected)
+    {
+        var bookingRoom = CreateBookingRoom(CancellationPolicy.Refundable, fullRefundDays, partialRefundDays, partialRefundPercent);
+
+        var deadlines = RefundCalculator.Deadlines(bookingRoom, CheckIn);
+
+        string.Join(' ', deadlines.Select(x => $"{CheckIn.DayNumber - x.Until.DayNumber}:{x.Percent}")).ShouldBe(expected);
+    }
+
+    [Fact]
+    public void ListNoDeadlineForANonRefundableRate()
+        => RefundCalculator.Deadlines(CreateBookingRoom(CancellationPolicy.NonRefundable), CheckIn).ShouldBeEmpty();
+
     [Fact]
     public void GiveNoAmountForANonRefundableRate()
     {
