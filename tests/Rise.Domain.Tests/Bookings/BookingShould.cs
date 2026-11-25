@@ -193,9 +193,8 @@ public class BookingShould
     {
         var room = new Room("101", new RoomType("Single Room", maxGuests: 1));
         var rate = room.RoomType.AddRate("Flexible", 79m);
-        rate.FullRefundDays = 45;
-        rate.PartialRefundDays = 10;
-        rate.PartialRefundPercent = 30;
+        var policy = new RefundPolicy("Flexible", 45, 10, 30);
+        rate.MakeRefundable(policy);
         var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2);
 
         var bookingRoom = booking.AddRoom(room, rate);
@@ -205,14 +204,27 @@ public class BookingShould
         bookingRoom.PartialRefundDays.ShouldBe(10);
         bookingRoom.PartialRefundPercent.ShouldBe(30);
 
-        // the admin changes the rate after the booking
-        rate.CancellationPolicy = CancellationPolicy.NonRefundable;
-        rate.FullRefundDays = 60;
-        rate.PartialRefundPercent = 0;
+        // the admin changes the policy and the rate after the booking
+        policy.Update("Flexible", 60, 10, 0);
+        rate.MakeNonRefundable();
 
         bookingRoom.CancellationPolicy.ShouldBe(CancellationPolicy.Refundable);
         bookingRoom.FullRefundDays.ShouldBe(45);
         bookingRoom.PartialRefundPercent.ShouldBe(30);
+    }
+
+    [Fact]
+    public void CopyNoRefundRulesForANonRefundableRate()
+    {
+        var room = new Room("101", new RoomType("Single Room", maxGuests: 1));
+        var rate = room.RoomType.AddRate("Non-refundable", 79m);
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2);
+
+        var bookingRoom = booking.AddRoom(room, rate);
+
+        bookingRoom.CancellationPolicy.ShouldBe(CancellationPolicy.NonRefundable);
+        bookingRoom.FullRefundDays.ShouldBe(0);
+        bookingRoom.PartialRefundPercent.ShouldBe(0);
     }
 
     private static readonly DateTime CancelledAt = new(2026, 10, 5, 8, 0, 0, DateTimeKind.Utc);

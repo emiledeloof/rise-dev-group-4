@@ -82,6 +82,11 @@ public static class RateDto
         // true for a refundable rate, shared cant see the domain enum
         public required bool IsRefundable { get; set; }
 
+        // policy of a refundable rate, null for a non refundable one
+        public int? RefundPolicyId { get; set; }
+        public string? RefundPolicyName { get; set; }
+
+        // rules of the policy, 0 for a non refundable rate
         // 100 pct refund up to this nb of days before arrival
         public required int FullRefundDays { get; set; }
 
