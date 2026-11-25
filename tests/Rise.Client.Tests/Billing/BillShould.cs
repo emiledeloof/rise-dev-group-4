@@ -402,4 +402,53 @@ public class BillShould : BunitContext
         cut.Find(".bill-payment-error").TextContent.ShouldContain("only owes");
         cut.FindAll(".bill-payment-dialog").Count.ShouldBe(1);
     }
+
+    [Fact]
+    public void OpenPaymentLinkSheetAndSubmit()
+    {
+        var cut = RenderPage();
+
+        cut.Find(".bill-create-payment-link").Click();
+        cut.FindAll(".bill-payment-link-dialog").Count.ShouldBe(1);
+
+        cut.Find("#bill-payment-link-amount").Change("50.00");
+        cut.Find(".bill-payment-link-dialog form").Submit();
+
+        var request = _billingService.CreatePaymentLinkRequests.ShouldHaveSingleItem();
+        request.BookingId.ShouldBe(7);
+        request.Amount.ShouldBe(50.00m);
+
+        cut.Find(".bill-payment-link-success").ShouldNotBeNull();
+        cut.Find(".bill-link-text").TextContent.ShouldContain("checkout.stripe.com");
+    }
+
+    [Fact]
+    public void HideCreatePaymentLinkForACancelledBooking()
+    {
+        _billingService.BillAnswer = Result.Success(TestBills.Cancelled());
+
+        var cut = RenderPage();
+
+        cut.FindAll(".bill-create-payment-link").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowPaymentLinkInUnpaidPaymentItemWhenAvailable()
+    {
+        var bill = TestBills.Open();
+        bill.Payments.Add(new BillingDto.Payment
+        {
+            Id = 99,
+            Amount = 50m,
+            Method = PaymentMethods.Online,
+            PaidAt = null,
+            CheckoutUrl = "https://checkout.stripe.com/pay/cs_test_sample",
+        });
+        _billingService.BillAnswer = Result.Success(bill);
+
+        var cut = RenderPage();
+
+        cut.Find(".bill-payment-link-url").GetAttribute("href").ShouldBe("https://checkout.stripe.com/pay/cs_test_sample");
+        cut.FindAll(".bill-copy-link").Count.ShouldBeGreaterThan(0);
+    }
 }

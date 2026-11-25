@@ -42,6 +42,7 @@ public class EndpointAccessShould
             ["bill add line"] = Configured<BillingEndpoints.AddLine>(Substitute.For<IBillingService>()),
             ["bill edit line"] = Configured<BillingEndpoints.EditLine>(Substitute.For<IBillingService>()),
             ["bill delete line"] = Configured<BillingEndpoints.DeleteLine>(Substitute.For<IBillingService>()),
+            ["bill payment link"] = Configured<BillingEndpoints.CreatePaymentLink>(Substitute.For<IBillingService>()),
             ["booking list"] = Configured<BookingsEndpoints.Index>(Substitute.For<IBookingService>()),
             // ! same url as the public guest create, only the get is for the admin
             ["guest list"] = Configured<GuestsEndpoints.Index>(Substitute.For<IGuestService>()),
