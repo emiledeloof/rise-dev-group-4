@@ -292,21 +292,25 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
             15m,
             ChargeCadence.PerNight,
             isPerPerson: true,
-            "Fresh buffet breakfast with local pastries, juices, coffee, and cooked options.");
+            "Fresh buffet breakfast with local pastries, juices, coffee, and cooked options.",
+            // food served by the guesthouse has the reduced Italian rate
+            vatPercentage: 10m);
 
         var extraCleaning = new ExtraService(
             "Extra Cleaning",
             45m,
             ChargeCadence.Once,
             isPerPerson: false,
-            "Deep cleaning service requested during the stay.");
+            "Deep cleaning service requested during the stay.",
+            vatPercentage: 22m);
 
         var bikeRental = new ExtraService(
             "Bicycle Rental",
             12m,
             ChargeCadence.PerNight,
             isPerPerson: true,
-            "City bicycle rental per day.");
+            "City bicycle rental per day.",
+            vatPercentage: 22m);
 
         dbContext.ExtraServices.AddRange(breakfast, extraCleaning, bikeRental);
         await dbContext.SaveChangesAsync();
