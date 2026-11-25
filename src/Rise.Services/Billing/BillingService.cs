@@ -258,6 +258,12 @@ public class BillingService(
             return Result.Conflict($"Booking {booking.BookingNumber} is already settled.");
         }
 
+        // ! the decision changes what the guest pays for the cancelled room, so it comes before the bill is closed
+        if (booking.Rooms.Any(x => !x.IsDeleted && x.NeedsRefundDecision))
+        {
+            return Result.Conflict($"Decide the refund of the cancelled rooms of booking {booking.BookingNumber} before settling it.");
+        }
+
         booking.Settle(DateTime.UtcNow);
         await dbContext.SaveChangesAsync(ctx);
 
@@ -640,6 +646,7 @@ public class BillingService(
                         CancelledAt = cancelledAt,
                         Reason = room.CancellationReason!,
                         RefundAmount = refund,
+                        NeedsRefundDecision = room.NeedsRefundDecision,
                     }
                     : null,
             });

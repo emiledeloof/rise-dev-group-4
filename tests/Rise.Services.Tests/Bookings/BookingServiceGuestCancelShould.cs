@@ -91,10 +91,10 @@ public class BookingServiceGuestCancelShould
     }
 
     [Fact]
-    public async Task CancelARoomWithTheRefundOfItsPolicy()
+    public async Task CancelARoomAndLeaveTheRefundToTheAdmin()
     {
         // arrange, 40 days before check-in the flexible room gives everything back
-        var seed = await SeedAsync(nameof(CancelARoomWithTheRefundOfItsPolicy), daysUntilCheckIn: 40);
+        var seed = await SeedAsync(nameof(CancelARoomAndLeaveTheRefundToTheAdmin), daysUntilCheckIn: 40);
 
         // act, the saver room fits the 1 guest left
         var result = await seed.Service.GuestCancelAsync(Request(seed, adults: 1, seed.FlexibleId));
@@ -104,65 +104,69 @@ public class BookingServiceGuestCancelShould
         result.Value.Rooms.ShouldHaveSingleItem().RoomName.ShouldBe("Saver Room");
         result.Value.CancellableRoomIds.ShouldBe([seed.SaverId]);
         result.Value.Adults.ShouldBe(1);
-        var room = (await SavedBookingAsync(nameof(CancelARoomWithTheRefundOfItsPolicy))).Rooms.Single(x => x.Id == seed.FlexibleId);
+        var room = (await SavedBookingAsync(nameof(CancelARoomAndLeaveTheRefundToTheAdmin))).Rooms.Single(x => x.Id == seed.FlexibleId);
         room.IsCancelled.ShouldBeTrue();
-        room.RefundAmount.ShouldBe(200m);
+        room.RefundAmount.ShouldBeNull();
+        room.NeedsRefundDecision.ShouldBeTrue();
         room.CancellationReason.ShouldBe(BookingService.GuestCancelReason);
     }
 
     [Fact]
-    public async Task ShowAnOpenRefundToTheAdmin()
+    public async Task ShowTheAdminARefundToDecide()
     {
         // arrange
-        var seed = await SeedAsync(nameof(ShowAnOpenRefundToTheAdmin), daysUntilCheckIn: 40);
+        var seed = await SeedAsync(nameof(ShowTheAdminARefundToDecide), daysUntilCheckIn: 40);
 
         // act
         await seed.Service.GuestCancelAsync(Request(seed, adults: 1, seed.FlexibleId));
 
-        // assert, the admin sees it must still pay 200 back
-        var booking = await SavedBookingAsync(nameof(ShowAnOpenRefundToTheAdmin));
-        BookingStatusRule.RefundStatusFor(booking).ShouldBe(BookingRefundStatus.RefundPending);
-        booking.RefundOpenAmount.ShouldBe(200m);
+        // assert, nothing is promised to the guest yet
+        var booking = await SavedBookingAsync(nameof(ShowTheAdminARefundToDecide));
+        BookingStatusRule.RefundStatusFor(booking).ShouldBe(BookingRefundStatus.RefundToDecide);
+        booking.RefundOpenAmount.ShouldBe(0m);
     }
 
     [Theory]
+    [InlineData(40, 200)] // 30 days or more: everything
     [InlineData(10, 100)] // between 30 and 7 days: 50 pct of 200
-    [InlineData(1, 0)]    // the day before check-in: still allowed, nothing back
-    public async Task FollowTheRefundDaysOfThePolicy(int daysUntilCheckIn, decimal refund)
+    [InlineData(1, 0)]    // the day before check-in: still allowed, nothing recommended
+    public async Task RecommendTheRefundOfThePolicyToTheAdmin(int daysUntilCheckIn, decimal recommended)
     {
         // arrange
-        var name = $"{nameof(FollowTheRefundDaysOfThePolicy)}{daysUntilCheckIn}";
+        var name = $"{nameof(RecommendTheRefundOfThePolicyToTheAdmin)}{daysUntilCheckIn}";
         var seed = await SeedAsync(name, daysUntilCheckIn);
 
         // act
-        var result = await seed.Service.GuestCancelAsync(Request(seed, adults: 1, seed.FlexibleId));
+        await seed.Service.GuestCancelAsync(Request(seed, adults: 1, seed.FlexibleId));
 
         // assert
-        result.Status.ShouldBe(ResultStatus.Ok);
-        (await SavedBookingAsync(name)).Rooms.Single(x => x.Id == seed.FlexibleId).RefundAmount.ShouldBe(refund);
+        var booking = await SavedBookingAsync(name);
+        var room = (await seed.Service.GetDetailAsync(booking.Id)).Value.Rooms.Single(x => x.BookingRoomId == seed.FlexibleId);
+        room.RefundAmount.ShouldBe(recommended);
+        room.Cancellation.ShouldNotBeNull().RefundAmount.ShouldBeNull();
     }
 
     [Fact]
-    public async Task LetTheGuestCancelANonRefundableRoomWithoutRefund()
+    public async Task LetTheAdminAlsoDecideForANonRefundableRoom()
     {
         // arrange
-        var seed = await SeedAsync(nameof(LetTheGuestCancelANonRefundableRoomWithoutRefund));
+        var seed = await SeedAsync(nameof(LetTheAdminAlsoDecideForANonRefundableRoom));
 
         // act, the flexible room left fits 2 of the 3 guests
         var result = await seed.Service.GuestCancelAsync(Request(seed, adults: 2, seed.SaverId));
 
         // assert
         result.Status.ShouldBe(ResultStatus.Ok);
-        var room = (await SavedBookingAsync(nameof(LetTheGuestCancelANonRefundableRoomWithoutRefund))).Rooms.Single(x => x.Id == seed.SaverId);
+        var room = (await SavedBookingAsync(nameof(LetTheAdminAlsoDecideForANonRefundableRoom))).Rooms.Single(x => x.Id == seed.SaverId);
         room.IsCancelled.ShouldBeTrue();
-        room.RefundAmount.ShouldBe(0m);
+        room.NeedsRefundDecision.ShouldBeTrue();
     }
 
     [Fact]
-    public async Task GiveNothingBackForAnUnpaidBooking()
+    public async Task HaveNothingToDecideForAnUnpaidBooking()
     {
         // arrange
-        var seed = await SeedAsync(nameof(GiveNothingBackForAnUnpaidBooking), daysUntilCheckIn: 40, paid: 0m);
+        var seed = await SeedAsync(nameof(HaveNothingToDecideForAnUnpaidBooking), daysUntilCheckIn: 40, paid: 0m);
 
         // act, both rooms, so nobody has to fit anywhere
         var result = await seed.Service.GuestCancelAsync(Request(seed, null, seed.FlexibleId, seed.SaverId));
@@ -170,52 +174,10 @@ public class BookingServiceGuestCancelShould
         // assert
         result.Status.ShouldBe(ResultStatus.Ok);
         result.Value.Status.ShouldBe(BookingStatus.Cancelled);
-        var booking = await SavedBookingAsync(nameof(GiveNothingBackForAnUnpaidBooking));
+        var booking = await SavedBookingAsync(nameof(HaveNothingToDecideForAnUnpaidBooking));
         booking.IsCancelled.ShouldBeTrue();
         booking.Rooms.ShouldAllBe(x => x.RefundAmount == 0m);
-    }
-
-    [Fact]
-    public async Task NotRefundMoreThanWasPaid()
-    {
-        // arrange, the policy says 200 but only 120 was paid
-        var seed = await SeedAsync(nameof(NotRefundMoreThanWasPaid), daysUntilCheckIn: 40, paid: 120m);
-
-        // act
-        var result = await seed.Service.GuestCancelAsync(Request(seed, adults: 1, seed.FlexibleId));
-
-        // assert
-        result.Status.ShouldBe(ResultStatus.Ok);
-        (await SavedBookingAsync(nameof(NotRefundMoreThanWasPaid))).Rooms.Single(x => x.Id == seed.FlexibleId).RefundAmount.ShouldBe(120m);
-    }
-
-    /// <summary>
-    /// 120 paid for 2 refundable rooms, the policy gives back more than that, so the rooms share the 120
-    /// </summary>
-    [Fact]
-    public async Task ShareAPartialPaymentTheSameWayInAnyRoomOrder()
-    {
-        // act
-        var inOrder = await RefundsAsync(nameof(ShareAPartialPaymentTheSameWayInAnyRoomOrder), reversed: false);
-        var reversed = await RefundsAsync($"{nameof(ShareAPartialPaymentTheSameWayInAnyRoomOrder)}Reversed", reversed: true);
-
-        // assert
-        inOrder.Sum().ShouldBe(120m);
-        reversed.ShouldBe(inOrder);
-
-        static async Task<List<decimal?>> RefundsAsync(string name, bool reversed)
-        {
-            var seed = await SeedAsync(name, daysUntilCheckIn: 40, paid: 120m);
-            var saver = await seed.DbContext.BookingRooms.SingleAsync(x => x.Id == seed.SaverId);
-            seed.DbContext.Entry(saver).Property(x => x.CancellationPolicy).CurrentValue = CancellationPolicy.Refundable;
-            await seed.DbContext.SaveChangesAsync();
-            int[] ids = [.. new[] { seed.FlexibleId, seed.SaverId }.Order()];
-
-            var result = await seed.Service.GuestCancelAsync(Request(seed, null, reversed ? [ids[1], ids[0]] : ids));
-
-            result.Status.ShouldBe(ResultStatus.Ok);
-            return (await SavedBookingAsync(name)).Rooms.OrderBy(x => x.Id).Select(x => x.RefundAmount).ToList();
-        }
+        BookingStatusRule.RefundStatusFor(booking).ShouldBe(BookingRefundStatus.NoRefund);
     }
 
     [Fact]
