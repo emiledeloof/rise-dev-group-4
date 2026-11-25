@@ -844,6 +844,25 @@ public class BillingServiceShould
     }
 
     [Fact]
+    public async Task RefusePaymentLinkAboveOutstandingBalance()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(RefusePaymentLinkAboveOutstandingBalance));
+        await using var _db = dbContext;
+
+        var stripe = Substitute.For<IStripePaymentGateway>();
+        var config = Substitute.For<IConfiguration>();
+        var service = new BillingService(dbContext, stripe, config);
+
+        var result = await service.CreatePaymentLinkAsync(new BillingRequest.CreatePaymentLink
+        {
+            BookingId = booking.Id,
+            Amount = 500m, // outstanding is 464m
+        });
+
+        result.Status.ShouldBe(ResultStatus.Invalid);
+    }
+
+    [Fact]
     public async Task IncludePromotionCodeAndDiscountInBill()
     {
         var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(IncludePromotionCodeAndDiscountInBill));

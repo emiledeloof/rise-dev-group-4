@@ -120,6 +120,7 @@
     justify-content: space-between;
     align-items: center;
     gap: var(--space-sm);
+    flex-wrap: wrap;
 }
 
 .bill-card-header ::deep .bill-add-line,
@@ -130,6 +131,7 @@
 
 .bill-payment-header-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--space-xs);
     align-items: center;
 }

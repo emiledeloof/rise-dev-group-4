@@ -376,6 +376,18 @@ public class BillingService(
             return Result.Conflict($"Booking {booking.BookingNumber} is settled, its bill can't be changed.");
         }
 
+        var outstanding = ToBill(booking).OutstandingBalance;
+        if (outstanding <= 0)
+        {
+            return Result.Invalid(new ValidationError(nameof(request.Amount), "Nothing is outstanding on this bill."));
+        }
+
+        if (request.Amount > outstanding)
+        {
+            return Result.Invalid(new ValidationError(nameof(request.Amount),
+                $"The guest only owes {outstanding.ToString("0.00", CultureInfo.InvariantCulture)} EUR."));
+        }
+
         if (stripePaymentGateway is null || configuration is null)
         {
             throw new InvalidOperationException("Stripe is not configured for payment links.");

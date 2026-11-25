@@ -136,7 +136,7 @@ public partial class Bill
     // a payment only makes sense while something is still open and the bill isn't closed yet
     private bool CanRecordPayment => _bill is { IsClosed: false, OutstandingBalance: > 0 };
 
-    private bool CanCreatePaymentLink => _bill is { IsClosed: false };
+    private bool CanCreatePaymentLink => _bill is { IsClosed: false, OutstandingBalance: > 0 };
 
     // a settled bill is closed, its payments stay as they are
     private bool CanDeletePayments => _bill is { IsClosed: false };
