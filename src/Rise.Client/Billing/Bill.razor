@@ -231,7 +231,7 @@
                                     else
                                     {
                                         <div class="bill-line-text">
-                                            <p class="bill-line-title">@(payment.PaidAt is { } paidAt ? $"Paid {Format.Date(paidAt)}" : "Awaiting payment")</p>
+                                            <p class="bill-line-title">@(payment.PaidAt is { } paidAt ? $"Paid {Format.Date(paidAt)}" : payment.CreatedAt != default ? $"Awaiting payment · Created {Format.DateTime(payment.CreatedAt)}" : "Awaiting payment")</p>
                                             <p class="bill-muted bill-payment-info">
                                                 <span class="bill-payment-method">
                                                     <i class="fas @MethodIcon(payment.Method)" aria-hidden="true"></i> @PaymentMethods.Label(payment.Method)

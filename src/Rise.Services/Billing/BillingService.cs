@@ -549,11 +549,12 @@ public class BillingService(
             VatAmount = vatAmount,
             Total = total,
             Payments = payments
-                .OrderBy(x => x.Id)
+                .OrderByDescending(x => x.Id)
                 .Select(x => new BillingDto.Payment
                 {
                     Id = x.Id,
                     Amount = x.Amount,
+                    CreatedAt = x.CreatedAt,
                     PaidAt = x.PaidAt,
                     InvoiceNumber = x.InvoiceNumber,
                     CardBrand = x.CardBrand,

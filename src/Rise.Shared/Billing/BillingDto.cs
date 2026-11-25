@@ -153,6 +153,7 @@ public static class BillingDto
     {
         public required int Id { get; set; }
         public required decimal Amount { get; set; }
+        public DateTime CreatedAt { get; set; }
         public DateTime? PaidAt { get; set; }
         public string? InvoiceNumber { get; set; }
         public string? CardBrand { get; set; }
