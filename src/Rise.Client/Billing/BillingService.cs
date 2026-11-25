@@ -61,6 +61,20 @@ public class BillingService(HttpClient httpClient) : IBillingService
         return await ReadAsync(response, ctx);
     }
 
+    public async Task<Result<BillingDto.PaymentLinkResult>> CreatePaymentLinkAsync(BillingRequest.CreatePaymentLink request, CancellationToken ctx = default)
+    {
+        var response = await httpClient.PostAsJsonAsync($"/api/bookings/{request.BookingId}/bill/payment-link", request, ctx);
+        var result = response.StatusCode is HttpStatusCode.OK or HttpStatusCode.BadRequest
+            or HttpStatusCode.NotFound or HttpStatusCode.Conflict
+            ? await response.Content.ReadFromJsonAsync<Result<BillingDto.PaymentLinkResult>>(cancellationToken: ctx)
+            : null;
+
+        if (result is null || result.IsSuccess != response.IsSuccessStatusCode)
+            return Result.Error($"The server answered {(int)response.StatusCode}.");
+
+        return result;
+    }
+
     /// <summary>
     /// same rules as BookingService.CancelAsync, only these codes hold a Result body, a 401 or a 503 has none
     /// </summary>
