@@ -6,6 +6,7 @@ using Rise.Domain.Guests;
 using Rise.Domain.Rooms;
 using Rise.Persistence;
 using Rise.Services.Payments;
+using Rise.Shared.Email;
 using Stripe;
 
 namespace Rise.Services.Tests.Payments;
@@ -17,6 +18,7 @@ public class StripeWebhookServiceShould
     private static readonly DateTime ChargeCreated = new(2026, 10, 1, 14, 5, 0, DateTimeKind.Utc);
 
     private readonly IStripePaymentGateway paymentGateway = Substitute.For<IStripePaymentGateway>();
+    private readonly IEmailService emailService = Substitute.For<IEmailService>();
 
     private static async Task<(ApplicationDbContext DbContext, Payment Payment)> CreateSeededDbContextAsync(string databaseName)
     {
@@ -43,6 +45,9 @@ public class StripeWebhookServiceShould
         return (dbContext, payment);
     }
 
+    private StripeWebhookService CreateService(ApplicationDbContext dbContext)
+        => new(dbContext, paymentGateway, emailService);
+
     [Fact]
     public async Task StoreStripePaymentDetails()
     {
@@ -51,7 +56,7 @@ public class StripeWebhookServiceShould
         await using var _ = dbContext;
         paymentGateway.GetPaymentDetailsAsync(SessionId, Arg.Any<CancellationToken>())
             .Returns(new StripePaymentDetails("pi_test_1", "https://pay.stripe.com/receipts/test_1", "visa", "4242", ChargeCreated));
-        var service = new StripeWebhookService(dbContext, paymentGateway);
+        var service = CreateService(dbContext);
 
         // Act
         var result = await service.HandleCheckoutSessionCompletedAsync(
@@ -75,7 +80,7 @@ public class StripeWebhookServiceShould
         await using var _ = dbContext;
         paymentGateway.GetPaymentDetailsAsync(SessionId, Arg.Any<CancellationToken>())
             .ThrowsAsync(new StripeException("Stripe is unreachable."));
-        var service = new StripeWebhookService(dbContext, paymentGateway);
+        var service = CreateService(dbContext);
 
         // Act
         var result = await service.HandleCheckoutSessionCompletedAsync(
@@ -114,7 +119,7 @@ public class StripeWebhookServiceShould
         await using var dbContext = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseInMemoryDatabase(databaseName)
             .Options);
-        var service = new StripeWebhookService(dbContext, paymentGateway);
+        var service = CreateService(dbContext);
 
         // Act
         var result = await service.HandleCheckoutSessionCompletedAsync(
@@ -136,7 +141,7 @@ public class StripeWebhookServiceShould
         await using var _ = dbContext;
         payment.MarkAsPaid(SessionCreated);
         await dbContext.SaveChangesAsync();
-        var service = new StripeWebhookService(dbContext, paymentGateway);
+        var service = CreateService(dbContext);
 
         // Act
         var result = await service.HandleCheckoutSessionCompletedAsync(
@@ -145,5 +150,97 @@ public class StripeWebhookServiceShould
         // Assert
         result.IsSuccess.ShouldBeTrue();
         await paymentGateway.DidNotReceiveWithAnyArgs().GetPaymentDetailsAsync(default!, default);
+    }
+
+    // ── Email confirmation ─────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task SendConfirmationEmailWhenPaymentSucceeds()
+    {
+        // Arrange
+        var (dbContext, payment) = await CreateSeededDbContextAsync(nameof(SendConfirmationEmailWhenPaymentSucceeds));
+        await using var _ = dbContext;
+        var service = CreateService(dbContext);
+
+        // Act
+        var result = await service.HandleCheckoutSessionCompletedAsync(
+            new StripeCheckoutSessionCompleted(SessionId, payment.Id, SessionCreated));
+
+        // Assert — payment succeeded and one confirmation email was sent
+        result.IsSuccess.ShouldBeTrue();
+        await emailService.Received(1).SendBookingConfirmationAsync(
+            Arg.Is<BookingConfirmationEmail>(e => e.BookingNumber == "20261001-0001"),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SendConfirmationEmailWithCorrectGuestAndRoomData()
+    {
+        // Arrange
+        var (dbContext, payment) = await CreateSeededDbContextAsync(nameof(SendConfirmationEmailWithCorrectGuestAndRoomData));
+        await using var _ = dbContext;
+        var service = CreateService(dbContext);
+
+        // Act
+        await service.HandleCheckoutSessionCompletedAsync(
+            new StripeCheckoutSessionCompleted(SessionId, payment.Id, SessionCreated));
+
+        // Assert the DTO fields passed to the email service
+        await emailService.Received(1).SendBookingConfirmationAsync(
+            Arg.Is<BookingConfirmationEmail>(e =>
+                e.GuestName == "Jan Janssens" &&
+                e.GuestEmail == "jan.janssens@example.com" &&
+                e.CheckIn == new DateOnly(2026, 10, 10) &&
+                e.CheckOut == new DateOnly(2026, 10, 12) &&
+                e.Nights == 2 &&
+                e.Adults == 2 &&
+                e.TotalAmount == 100m &&
+                e.Rooms.Count == 2 &&
+                e.Rooms.Any(r =>
+                    r.RoomNumber == "101" &&
+                    r.RoomName == "Single Room" &&
+                    r.RateName == "Flexible" &&
+                    r.PricePerNight == 20m &&
+                    r.Total == 40m)),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task NotSendEmailWhenPaymentWasAlreadyPaid()
+    {
+        // Arrange — the payment is already paid (idempotency path returns early)
+        var (dbContext, payment) = await CreateSeededDbContextAsync(nameof(NotSendEmailWhenPaymentWasAlreadyPaid));
+        await using var _ = dbContext;
+        payment.MarkAsPaid(SessionCreated);
+        await dbContext.SaveChangesAsync();
+        var service = CreateService(dbContext);
+
+        // Act
+        var result = await service.HandleCheckoutSessionCompletedAsync(
+            new StripeCheckoutSessionCompleted(SessionId, payment.Id, SessionCreated));
+
+        // Assert — early return means no email
+        result.IsSuccess.ShouldBeTrue();
+        await emailService.DidNotReceiveWithAnyArgs().SendBookingConfirmationAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task NotFailWebhookWhenEmailServiceThrows()
+    {
+        // Arrange — the email service throws a transient error
+        var (dbContext, payment) = await CreateSeededDbContextAsync(nameof(NotFailWebhookWhenEmailServiceThrows));
+        await using var _ = dbContext;
+        emailService
+            .SendBookingConfirmationAsync(Arg.Any<BookingConfirmationEmail>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException("SMTP server unreachable."));
+        var service = CreateService(dbContext);
+
+        // Act — must not throw
+        var result = await service.HandleCheckoutSessionCompletedAsync(
+            new StripeCheckoutSessionCompleted(SessionId, payment.Id, SessionCreated));
+
+        // Assert — the payment is still marked as paid, the webhook returns success
+        result.IsSuccess.ShouldBeTrue();
+        payment.IsPaid.ShouldBeTrue();
     }
 }
