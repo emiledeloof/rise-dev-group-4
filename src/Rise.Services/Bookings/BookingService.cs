@@ -441,7 +441,8 @@ public sealed class BookingService(
 
         // ! only the rules of the guest, the ones shared with the admin are in SaveCancellationAsync
         var rooms = new List<BookingRoom>();
-        foreach (var id in request.BookingRoomIds)
+        // ! by id: the rooms share what can be refunded, the order the guest ticked them must not change the split
+        foreach (var id in request.BookingRoomIds.Order())
         {
             var bookingRoom = FindRoom(booking, id);
             if (bookingRoom is null)

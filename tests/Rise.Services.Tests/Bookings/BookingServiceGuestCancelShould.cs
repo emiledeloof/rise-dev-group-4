@@ -187,6 +187,35 @@ public class BookingServiceGuestCancelShould
         (await SavedBookingAsync(nameof(NotRefundMoreThanWasPaid))).Rooms.Single(x => x.Id == seed.FlexibleId).RefundAmount.ShouldBe(120m);
     }
 
+    /// <summary>
+    /// 120 paid for 2 refundable rooms, the policy gives back more than that, so the rooms share the 120
+    /// </summary>
+    [Fact]
+    public async Task ShareAPartialPaymentTheSameWayInAnyRoomOrder()
+    {
+        // act
+        var inOrder = await RefundsAsync(nameof(ShareAPartialPaymentTheSameWayInAnyRoomOrder), reversed: false);
+        var reversed = await RefundsAsync($"{nameof(ShareAPartialPaymentTheSameWayInAnyRoomOrder)}Reversed", reversed: true);
+
+        // assert
+        inOrder.Sum().ShouldBe(120m);
+        reversed.ShouldBe(inOrder);
+
+        static async Task<List<decimal?>> RefundsAsync(string name, bool reversed)
+        {
+            var seed = await SeedAsync(name, daysUntilCheckIn: 40, paid: 120m);
+            var saver = await seed.DbContext.BookingRooms.SingleAsync(x => x.Id == seed.SaverId);
+            seed.DbContext.Entry(saver).Property(x => x.CancellationPolicy).CurrentValue = CancellationPolicy.Refundable;
+            await seed.DbContext.SaveChangesAsync();
+            int[] ids = [.. new[] { seed.FlexibleId, seed.SaverId }.Order()];
+
+            var result = await seed.Service.GuestCancelAsync(Request(seed, null, reversed ? [ids[1], ids[0]] : ids));
+
+            result.Status.ShouldBe(ResultStatus.Ok);
+            return (await SavedBookingAsync(name)).Rooms.OrderBy(x => x.Id).Select(x => x.RefundAmount).ToList();
+        }
+    }
+
     [Fact]
     public async Task NotCancelOnTheCheckInDay()
     {
