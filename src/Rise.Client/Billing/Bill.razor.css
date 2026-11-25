@@ -300,6 +300,11 @@
     font-size: 0.875rem;
 }
 
+.bill-discount-row {
+    color: var(--color-success, #2e7d32);
+    font-weight: 500;
+}
+
 .bill-total {
     display: flex;
     justify-content: space-between;
@@ -822,4 +827,13 @@
     background: rgba(0, 0, 0, 0.05);
     padding: 0.35rem 0.5rem;
     border-radius: var(--radius);
+}
+
+/* * on touch screens the invisible checkbox spreads around the switch, easier to hit with a finger */
+@media (pointer: coarse) {
+    .bill-switch input {
+        inset: -0.75rem -0.5rem;
+        width: auto;
+        height: auto;
+    }
 }

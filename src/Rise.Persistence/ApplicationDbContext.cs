@@ -37,6 +37,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> opts) :
     public DbSet<GeneralSettings> GeneralSettings => Set<GeneralSettings>();
     public DbSet<ExtraService> ExtraServices => Set<ExtraService>();
     public DbSet<PromotionCode> PromotionCodes => Set<PromotionCode>();
+    public DbSet<Rise.Domain.Email.EmailTemplate> EmailTemplates => Set<Rise.Domain.Email.EmailTemplate>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

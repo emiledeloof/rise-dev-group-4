@@ -47,6 +47,10 @@ try
     // register the cookie handler
     builder.Services.AddTransient<CookieHandler>();
 
+    // pwa, every api client answers "offline" instead of throwing when the network is gone
+    builder.Services.AddTransient<OfflineHandler>();
+    builder.Services.ConfigureHttpClientDefaults(client => client.AddHttpMessageHandler<OfflineHandler>());
+
     // register i18n localization
     builder.Services.AddI18nText(options =>
     {
@@ -144,6 +148,11 @@ try
 
     // room closure endpoints need the admin role, so send the auth cookie along
     builder.Services.AddHttpClient<IRoomClosureService, RoomClosureService>(client =>
+    {
+        client.BaseAddress = backendUrl;
+    }).AddHttpMessageHandler<CookieHandler>();
+
+    builder.Services.AddHttpClient<Rise.Shared.Email.IEmailTemplateService, Rise.Client.Email.EmailTemplateService>(client =>
     {
         client.BaseAddress = backendUrl;
     }).AddHttpMessageHandler<CookieHandler>();

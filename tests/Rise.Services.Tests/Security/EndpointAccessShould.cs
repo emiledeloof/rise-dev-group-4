@@ -61,6 +61,8 @@ public class EndpointAccessShould
             ["room type create"] = Configured<RoomTypesEndpoints.Create>(Substitute.For<IRoomTypeService>()),
             ["room type edit"] = Configured<RoomTypesEndpoints.Edit>(Substitute.For<IRoomTypeService>()),
             ["room type delete"] = Configured<RoomTypesEndpoints.Delete>(Substitute.For<IRoomTypeService>()),
+            ["room type activate"] = Configured<RoomTypesEndpoints.Activate>(Substitute.For<IRoomTypeService>()),
+            ["room type deactivate"] = Configured<RoomTypesEndpoints.Deactivate>(Substitute.For<IRoomTypeService>()),
         };
 
         foreach (var (name, definition) in adminEndpoints)
