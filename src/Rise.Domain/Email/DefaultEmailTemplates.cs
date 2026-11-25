@@ -36,4 +36,32 @@ public static class DefaultEmailTemplates
   <p>Kind regards,<br/><strong>The Rise Hotel Team</strong></p>
 </body>
 </html>";
+    public const string RefundDecisionKey = "RefundDecision";
+    public const string RefundDecisionName = "Refund Decision";
+    public const string RefundDecisionSubject = "Your cancellation – {BookingNumber}";
+    public const string RefundDecisionDescription = "Sent to guests when the admin cancels rooms, with the refund decision.";
+
+    public const string RefundDecisionBody = @"<!DOCTYPE html>
+<html lang=""en"">
+<head><meta charset=""UTF-8""></head>
+<body style=""font-family: Georgia, 'Times New Roman', serif; color: #333; line-height: 1.6;"">
+  <h2 style=""color: #2c5f8a; font-weight: normal; letter-spacing: 0.5px;"">Your Cancellation – {BookingNumber}</h2>
+  <p>Dear {GuestName},</p>
+  <p>{CancellationScope} We are sorry we will not have the pleasure of welcoming you on these dates, and we would like to tell you the outcome of your cancellation.</p>
+
+  <table style=""border-collapse: collapse; margin-bottom: 1rem;"">
+    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Stay</th><td style=""padding: 6px 0;"">{CheckIn} – {CheckOut}</td></tr>
+    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Cancelled on</th><td style=""padding: 6px 0;"">{CancelledOn}</td></tr>
+    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Reason</th><td style=""padding: 6px 0;"">{CancellationReason}</td></tr>
+    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Total refund</th><td style=""padding: 6px 0;""><strong>{TotalRefund}</strong></td></tr>
+  </table>
+
+  <h3 style=""font-weight: normal;"">Cancelled Rooms</h3>
+  {RoomsTable}
+
+  <p style=""margin-top: 1.5rem;"">{RefundMessage}</p>
+  <p>Should you have any questions, simply reply to this email, our team will be delighted to assist you. We hope to welcome you at Rise another time.</p>
+  <p>With our warmest regards,<br/><strong>The Rise Hotel Team</strong></p>
+</body>
+</html>";
 }
