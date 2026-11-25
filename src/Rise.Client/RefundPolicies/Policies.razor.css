@@ -63,10 +63,14 @@
     padding: 0.25rem 0;
     color: var(--color-text);
     font-size: 0.875rem;
+    /* ! every value sits on the right, also when long text wraps */
+    text-align: right;
 }
 
 .policy-table td[data-label]::before {
     content: attr(data-label);
+    flex-shrink: 0;
+    text-align: left;
     color: var(--color-text-muted);
     font-size: 0.75rem;
     font-weight: 600;
@@ -78,7 +82,7 @@
     font-size: 1rem;
 }
 
-.policy-actions {
+.policy-table td.policy-actions {
     flex-wrap: wrap;
     justify-content: flex-end;
     padding-top: 0.75rem !important;
@@ -131,6 +135,7 @@
         padding: 0.8rem 1rem;
         border-bottom: 1px solid var(--color-border);
         vertical-align: middle;
+        text-align: left;
     }
 
     .policy-table tbody tr:last-child td {
@@ -145,7 +150,7 @@
         font-size: 0.875rem;
     }
 
-    .policy-actions {
+    .policy-table td.policy-actions {
         white-space: nowrap;
         text-align: right;
         padding-top: 0.8rem !important;
