@@ -1,3 +1,6 @@
+using Microsoft.EntityFrameworkCore;
+using Rise.Domain.Email;
+using Rise.Persistence;
 using Rise.Services.Email;
 using Rise.Shared.Email;
 using Shouldly;
@@ -67,5 +70,24 @@ public class RefundDecisionEmailContentShould
             .ShouldStartWith("1 of the 3 rooms");
         RefundDecisionEmailContent.BodyValues(Email(0m))[RefundDecisionPlaceholders.CancellationScope]
             .ShouldBe("Your booking has been cancelled.");
+    }
+
+    /// <summary>
+    /// every placeholder the edit page offers gets a value, so none stays visible in the sent email
+    /// </summary>
+    [Fact]
+    public async Task FillEveryPlaceholderOfTheDefaultTemplate()
+    {
+        await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseInMemoryDatabase(nameof(FillEveryPlaceholderOfTheDefaultTemplate)).Options);
+
+        var rendered = await new EmailTemplateRenderer(db).RenderAsync(
+            DefaultEmailTemplates.RefundDecisionKey,
+            RefundDecisionEmailContent.SubjectValues(Email(100m)),
+            RefundDecisionEmailContent.BodyValues(Email(100m)));
+
+        rendered.Subject.ShouldBe("Your cancellation – BK-1");
+        foreach (var placeholder in RefundDecisionPlaceholders.All)
+            rendered.HtmlBody.ShouldNotContain(placeholder.Tag);
     }
 }
