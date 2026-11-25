@@ -19,10 +19,12 @@ namespace Rise.Services.Email;
 public sealed class SmtpEmailService : IEmailService
 {
     private readonly EmailOptions _options;
+    private readonly EmailTemplateRenderer _renderer;
 
-    public SmtpEmailService(IOptions<EmailOptions> options)
+    public SmtpEmailService(IOptions<EmailOptions> options, EmailTemplateRenderer renderer)
     {
         _options = options.Value;
+        _renderer = renderer;
         if (string.IsNullOrWhiteSpace(_options.SmtpHost))
             throw new InvalidOperationException("Cannot initialize SmtpEmailService without a configured SmtpHost.");
     }
@@ -39,6 +41,27 @@ public sealed class SmtpEmailService : IEmailService
 
         Log.Information(
             "Confirmation email sent for booking {BookingNumber} to {GuestEmail}.",
+            email.BookingNumber, email.GuestEmail);
+    }
+
+    public async Task SendRefundDecisionAsync(RefundDecisionEmail email, CancellationToken ct = default)
+    {
+        var rendered = await _renderer.RenderAsync(
+            EmailTemplateKeys.RefundDecision,
+            RefundDecisionEmailContent.SubjectValues(email),
+            RefundDecisionEmailContent.BodyValues(email),
+            ct);
+
+        var message = new MimeMessage();
+        message.From.Add(new MailboxAddress(_options.FromName, _options.FromAddress));
+        message.To.Add(new MailboxAddress(email.GuestName, email.GuestEmail));
+        message.Subject = rendered.Subject;
+        message.Body = new TextPart(TextFormat.Html) { Text = rendered.HtmlBody };
+
+        await SendAsync(message, ct);
+
+        Log.Information(
+            "Refund decision email sent for booking {BookingNumber} to {GuestEmail}.",
             email.BookingNumber, email.GuestEmail);
     }
 

@@ -43,6 +43,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRateService, RateService>();
         services.AddScoped<IRoomService, RoomService>();
         services.AddScoped<IRatePricingService, RatePricingService>();
+        services.AddScoped<EmailTemplateRenderer>();
         services
             .AddOptions<EmailOptions>()
             .BindConfiguration(EmailOptions.SectionName)
