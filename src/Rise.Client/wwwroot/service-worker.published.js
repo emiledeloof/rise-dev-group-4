@@ -5,7 +5,12 @@
 self.importScripts('./service-worker-assets.js');
 self.addEventListener('install', event => event.waitUntil(onInstall(event)));
 self.addEventListener('activate', event => event.waitUntil(onActivate(event)));
-self.addEventListener('fetch', event => event.respondWith(onFetch(event)));
+self.addEventListener('fetch', event => {
+    // ! requests to other origins (Bulma, Font Awesome, Google Fonts) are left to the browser,
+    // a fetch from the worker is checked against the worker's CSP (connect-src 'self') and blocked
+    if (new URL(event.request.url).origin !== self.origin) return;
+    event.respondWith(onFetch(event));
+});
 
 // one cache per published version, the version comes from service-worker-assets.js
 const cacheNamePrefix = 'offline-cache-';
@@ -47,7 +52,7 @@ async function onActivate(event) {
 
 async function onFetch(event) {
     const url = new URL(event.request.url);
-    if (event.request.method !== 'GET' || url.origin !== self.origin || serverOnlyPaths.some(path => url.pathname.startsWith(path))) {
+    if (event.request.method !== 'GET' || serverOnlyPaths.some(path => url.pathname.startsWith(path))) {
         return fetch(event.request);
     }
 
