@@ -113,6 +113,12 @@ public static class BookingDto
         /// Sum of the settled payments.
         /// </summary>
         public required decimal PaidAmount { get; set; }
+
+        /// <summary>
+        /// Ids of the rooms the guest may cancel today, empty when nothing can be cancelled anymore.
+        /// The server decides with Booking.CanGuestCancel in estate time, so the page never guesses the rule.
+        /// </summary>
+        public List<int> CancellableRoomIds { get; set; } = [];
     }
 
     /// <summary>
@@ -180,6 +186,11 @@ public static class BookingDto
         /// True when <see cref="Total"/> includes VAT.
         /// </summary>
         public bool IncludesVat { get; set; }
+
+        /// <summary>
+        /// Most guests the room type sleeps, so the guest page knows when the guests no longer fit after a cancellation.
+        /// </summary>
+        public int MaxGuests { get; set; }
     }
 
     /// <summary>
@@ -255,6 +266,10 @@ public static class BookingDto
         public required List<AdminRoomDto> Rooms { get; set; } = [];
         public required List<AdminPaymentDto> Payments { get; set; } = [];
 
+        /// <summary>
+        /// Optional remarks or special requests the guest entered at booking time, null when none.
+        /// </summary>
+        public string? Remarks { get; set; }
         public string? PromotionCode { get; set; }
         public decimal PromotionDiscount { get; set; }
     }

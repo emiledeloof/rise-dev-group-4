@@ -30,6 +30,16 @@ public class Booking : Entity
     public DateOnly CheckOut { get; private set; }
 
     /// <summary>
+    /// Max length of <see cref="Remarks"/>.
+    /// </summary>
+    public const int RemarksMaxLength = 500;
+
+    /// <summary>
+    /// Optional free-text remarks or special requests the guest added at booking time.
+    /// </summary>
+    public string? Remarks { get; private set; }
+
+    /// <summary>
     /// Channel through which a manual booking was received (e.g. Phone, E-mail), null for regular website bookings.
     /// </summary>
     public string? Source { get; private set; }
@@ -182,6 +192,14 @@ public class Booking : Entity
         CheckOut = checkOut;
     }
 
+    public void SetRemarks(string? remarks)
+    {
+        var trimmed = string.IsNullOrWhiteSpace(remarks) ? null : remarks.Trim();
+        if (trimmed?.Length > RemarksMaxLength)
+            throw new ArgumentException($"Remarks can't be longer than {RemarksMaxLength} characters.", nameof(remarks));
+        Remarks = trimmed;
+    }
+
     /// <summary>
     /// Adds a room to the booking, the price per night is copied from the rate at booking time.
     /// </summary>
@@ -262,6 +280,22 @@ public class Booking : Entity
         var trimmedReason = reason.Trim();
         foreach (var (room, refund) in rooms)
             room.Cancel(cancelledAt, trimmedReason, refund);
+    }
+
+    /// <summary>
+    /// The guest can cancel a room until the day before check-in (estate time), never on the check-in day itself,
+    /// as long as the room isn't cancelled yet and the bill isn't settled. Non-refundable rooms can be cancelled too,
+    /// how much money comes back is RefundCalculator's job, not this rule's.
+    /// </summary>
+    public bool CanGuestCancel(BookingRoom room, DateOnly today)
+    {
+        Guard.Against.Null(room);
+
+        // ! a room of another booking is a bug in the caller, not a guest situation
+        if (!_rooms.Contains(room) || room.IsDeleted)
+            throw new ArgumentException("The room is not part of this booking.", nameof(room));
+
+        return !room.IsCancelled && !IsSettled && today < CheckIn;
     }
 
     /// <summary>closes the bill, it can be settled before everything is paid and payments stay recorded by the admin</summary>

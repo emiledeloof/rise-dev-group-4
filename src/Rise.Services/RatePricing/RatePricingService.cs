@@ -4,6 +4,7 @@ using Rise.Domain.Settings;
 using Rise.Persistence;
 using Rise.Shared.RatePricing;
 using Rise.Shared.Settings;
+using Rise.Services.VatRates;
 
 namespace Rise.Services.RatePricing;
 
@@ -26,6 +27,9 @@ public class RatePricingService(ApplicationDbContext dbContext) : IRatePricingSe
         GeneralSettingsRequest.Update request,
         CancellationToken ctx = default)
     {
+        if (await VatRateGuard.EnsureManagedAsync(dbContext, request.VatPercentage, nameof(request.VatPercentage), ctx) is { } invalidVat)
+            return invalidVat;
+
         var settings = await dbContext.GeneralSettings
             .SingleAsync(item => item.Id == GeneralSettings.SingletonId, ctx);
         settings.Update(request.IsVatEnabled, request.VatPercentage);
@@ -40,8 +44,10 @@ public class RatePricingService(ApplicationDbContext dbContext) : IRatePricingSe
     public async Task<Result> EditAsync(RatePricingRequest.Edit request, CancellationToken ctx = default)
     {
         // ! tracked on purpose, EF must follow the rate to save the changes
+        // ! the policy is loaded too, EF only clears the link of a non refundable rate when it knows the old one
         var rate = await dbContext.Rates
             .Include(r => r.IncludedServices)
+            .Include(r => r.RefundPolicy)
             .FirstOrDefaultAsync(r => r.Id == request.RateId && !r.IsDeleted, ctx);
 
         if (rate is null)
@@ -62,15 +68,24 @@ public class RatePricingService(ApplicationDbContext dbContext) : IRatePricingSe
 
         // ! before the policy is set, the old one is needed to know if it changed
         RenameAfterPolicy(rate, newPolicy);
-        rate.CancellationPolicy = newPolicy;
 
-        // ! only for a refundable rate, the validator skips these values otherwise
-        // so a bad value here would hit the Guard and give a 500, a non refundable rate keeps its old values
         if (request.IsRefundable)
         {
-            rate.FullRefundDays = request.FullRefundDays;
-            rate.PartialRefundDays = request.PartialRefundDays;
-            rate.PartialRefundPercent = request.PartialRefundPercent;
+            // a refundable rate follows the policy picked in the form, managed on the policies page
+            var refundPolicy = await dbContext.RefundPolicies
+                .FirstOrDefaultAsync(p => p.Id == request.RefundPolicyId && !p.IsDeleted, ctx);
+
+            if (refundPolicy is null)
+            {
+                Log.Warning("Refund policy {RefundPolicyId} not found", request.RefundPolicyId);
+                return Result.NotFound($"Refund policy with Id '{request.RefundPolicyId}' was not found.");
+            }
+
+            rate.MakeRefundable(refundPolicy);
+        }
+        else
+        {
+            rate.MakeNonRefundable();
         }
 
         if (request.IncludedServiceIds is not null)
@@ -88,13 +103,14 @@ public class RatePricingService(ApplicationDbContext dbContext) : IRatePricingSe
 
         // what is saved now, useful to debug
         Log.Information(
-            "Rate {RateId} updated, price {Price}, min nights {MinNights}, dates {StartDate} - {EndDate}, refundable {IsRefundable}",
+            "Rate {RateId} updated, price {Price}, min nights {MinNights}, dates {StartDate} - {EndDate}, refundable {IsRefundable}, policy {RefundPolicyId}",
             request.RateId,
             request.PricePerNight,
             request.MinNights,
             request.StartDate,
             request.EndDate,
-            request.IsRefundable);
+            request.IsRefundable,
+            request.RefundPolicyId);
 
         return Result.Success();
     }

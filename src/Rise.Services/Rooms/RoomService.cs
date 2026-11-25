@@ -90,9 +90,9 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
                         TotalPrice = PriceCalculator.Total(x.PricePerNight, nights),
                         // shared cant see the enum so a bool
                         IsRefundable = x.CancellationPolicy == CancellationPolicy.Refundable,
-                        FullRefundDays = x.FullRefundDays,
-                        PartialRefundDays = x.PartialRefundDays,
-                        PartialRefundPercent = x.PartialRefundPercent,
+                        FullRefundDays = (object?)x.RefundPolicy == null ? 0 : x.RefundPolicy.FullRefundDays,
+                        PartialRefundDays = (object?)x.RefundPolicy == null ? 0 : x.RefundPolicy.PartialRefundDays,
+                        PartialRefundPercent = (object?)x.RefundPolicy == null ? 0 : x.RefundPolicy.PartialRefundPercent,
                         MinNights = x.MinNights,
                         StartDate = x.StartDate,
                         EndDate = x.EndDate,

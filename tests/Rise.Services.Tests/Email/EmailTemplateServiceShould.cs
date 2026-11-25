@@ -92,4 +92,19 @@ public class EmailTemplateServiceShould
         updated.Subject.ShouldBe("Updated Subject – {BookingNumber}");
         updated.Body.ShouldBe("Updated body for {GuestName}.");
     }
+
+    [Fact]
+    public async Task ReturnRefundDecisionPlaceholders()
+    {
+        await using var db = await CreateDbContextAsync(nameof(ReturnRefundDecisionPlaceholders));
+        db.EmailTemplates.Add(new EmailTemplate(
+            EmailTemplateKeys.RefundDecision, "Refund Decision", "Subject", "Body", "Sent when rooms are cancelled."));
+        await db.SaveChangesAsync();
+        var service = new EmailTemplateService(db);
+
+        var result = await service.GetByKeyAsync(EmailTemplateKeys.RefundDecision);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Placeholders.Select(p => p.Tag).ShouldBe(RefundDecisionPlaceholders.All.Select(p => p.Tag));
+    }
 }

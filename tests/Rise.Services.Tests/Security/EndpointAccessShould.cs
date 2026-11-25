@@ -10,8 +10,10 @@ using Rise.Shared.Identity;
 using Rise.Shared.Invoice;
 using Rise.Shared.RatePricing;
 using Rise.Shared.Rates;
+using Rise.Shared.RefundPolicies;
 using Rise.Shared.Rooms;
 using Rise.Shared.RoomTypes;
+using Rise.Shared.VatRates;
 using BillingEndpoints = Rise.Server.Endpoints.Billing;
 using BookingsEndpoints = Rise.Server.Endpoints.Bookings;
 using GuestsEndpoints = Rise.Server.Endpoints.Guests;
@@ -19,8 +21,10 @@ using InvoicesEndpoints = Rise.Server.Endpoints.Invoice;
 using PaymentsEndpoints = Rise.Server.Endpoints.Payments;
 using RatePricingEndpoints = Rise.Server.Endpoints.RatePricing;
 using RatesEndpoints = Rise.Server.Endpoints.Rates;
+using RefundPoliciesEndpoints = Rise.Server.Endpoints.RefundPolicies;
 using RoomsEndpoints = Rise.Server.Endpoints.Rooms;
 using RoomTypesEndpoints = Rise.Server.Endpoints.RoomTypes;
+using VatRatesEndpoints = Rise.Server.Endpoints.VatRates;
 
 namespace Rise.Services.Tests.Security;
 
@@ -56,6 +60,10 @@ public class EndpointAccessShould
             ["vat settings update"] = Configured<RatePricingEndpoints.UpdateSettings>(Substitute.For<IRatePricingService>()),
             ["rate list"] = Configured<RatesEndpoints.Index>(Substitute.For<IRateService>()),
             ["rate create"] = Configured<RatesEndpoints.Create>(Substitute.For<IRateService>()),
+            ["refund policy list"] = Configured<RefundPoliciesEndpoints.Index>(Substitute.For<IRefundPolicyService>()),
+            ["refund policy create"] = Configured<RefundPoliciesEndpoints.Create>(Substitute.For<IRefundPolicyService>()),
+            ["refund policy edit"] = Configured<RefundPoliciesEndpoints.Edit>(Substitute.For<IRefundPolicyService>()),
+            ["refund policy delete"] = Configured<RefundPoliciesEndpoints.Delete>(Substitute.For<IRefundPolicyService>()),
             ["physical room list"] = Configured<RoomsEndpoints.AdminIndex>(Substitute.For<IRoomAdminService>()),
             ["physical room create"] = Configured<RoomsEndpoints.AdminCreate>(Substitute.For<IRoomAdminService>()),
             ["room type list"] = Configured<RoomTypesEndpoints.Index>(Substitute.For<IRoomTypeService>()),
@@ -64,6 +72,10 @@ public class EndpointAccessShould
             ["room type delete"] = Configured<RoomTypesEndpoints.Delete>(Substitute.For<IRoomTypeService>()),
             ["room type activate"] = Configured<RoomTypesEndpoints.Activate>(Substitute.For<IRoomTypeService>()),
             ["room type deactivate"] = Configured<RoomTypesEndpoints.Deactivate>(Substitute.For<IRoomTypeService>()),
+            ["vat rate list"] = Configured<VatRatesEndpoints.Index>(Substitute.For<IVatRateService>()),
+            ["vat rate create"] = Configured<VatRatesEndpoints.Create>(Substitute.For<IVatRateService>()),
+            ["vat rate edit"] = Configured<VatRatesEndpoints.Edit>(Substitute.For<IVatRateService>()),
+            ["vat rate delete"] = Configured<VatRatesEndpoints.Delete>(Substitute.For<IVatRateService>()),
         };
 
         foreach (var (name, definition) in adminEndpoints)
@@ -91,6 +103,7 @@ public class EndpointAccessShould
             ["checkout session create"] = Configured<BookingsEndpoints.CreateCheckoutSession>(Substitute.For<IBookingService>()),
             ["booking after payment"] = Configured<BookingsEndpoints.DetailByCheckoutSession>(Substitute.For<IBookingService>()),
             ["booking of a guest"] = Configured<BookingsEndpoints.GuestDetail>(Substitute.For<IBookingService>()),
+            ["cancel by a guest"] = Configured<BookingsEndpoints.GuestCancel>(Substitute.For<IBookingService>()),
         };
 
         foreach (var (name, definition) in publicEndpoints)

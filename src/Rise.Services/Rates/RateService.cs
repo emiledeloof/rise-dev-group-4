@@ -32,16 +32,18 @@ public sealed class RateService(ApplicationDbContext dbContext) : IRateService
 
         rate.IsActive = request.IsActive;
 
-        // * policy chosen in the form, a new rate is refundable in the domain so it is always set here
         rate.MinNights = request.MinNights;
-        rate.CancellationPolicy = request.IsRefundable ? CancellationPolicy.Refundable : CancellationPolicy.NonRefundable;
 
-        // ! refund values only for a refundable rate, the validator skips them otherwise
+        // * a new rate is non refundable in the domain, a refundable one follows the policy picked in the form
         if (request.IsRefundable)
         {
-            rate.FullRefundDays = request.FullRefundDays;
-            rate.PartialRefundDays = request.PartialRefundDays;
-            rate.PartialRefundPercent = request.PartialRefundPercent;
+            var refundPolicy = await dbContext.RefundPolicies
+                .FirstOrDefaultAsync(p => p.Id == request.RefundPolicyId && !p.IsDeleted, cancellationToken);
+
+            if (refundPolicy is null)
+                return Result.NotFound("Refund policy not found.");
+
+            rate.MakeRefundable(refundPolicy);
         }
 
         if (request.IncludedServiceIds?.Any() == true)
@@ -170,9 +172,11 @@ public sealed class RateService(ApplicationDbContext dbContext) : IRateService
                 // what the edit form needs, same mapping as RoomService
                 MinNights = rate.MinNights,
                 IsRefundable = rate.CancellationPolicy == CancellationPolicy.Refundable,
-                FullRefundDays = rate.FullRefundDays,
-                PartialRefundDays = rate.PartialRefundDays,
-                PartialRefundPercent = rate.PartialRefundPercent,
+                RefundPolicyId = (object?)rate.RefundPolicy == null ? null : rate.RefundPolicy.Id,
+                RefundPolicyName = (object?)rate.RefundPolicy == null ? null : rate.RefundPolicy.Name,
+                FullRefundDays = (object?)rate.RefundPolicy == null ? 0 : rate.RefundPolicy.FullRefundDays,
+                PartialRefundDays = (object?)rate.RefundPolicy == null ? 0 : rate.RefundPolicy.PartialRefundDays,
+                PartialRefundPercent = (object?)rate.RefundPolicy == null ? 0 : rate.RefundPolicy.PartialRefundPercent,
                 StartDate = rate.StartDate,
                 EndDate = rate.EndDate,
                 IncludedServices = rate.IncludedServices

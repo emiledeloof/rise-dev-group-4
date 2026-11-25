@@ -46,6 +46,16 @@ public class BookingService(HttpClient httpClient, Toolbelt.Blazor.I18nText.I18n
         return await ReadCommandResultAsync<BookingDto.GuestDetail>(response, ctx);
     }
 
+    public async Task<Result<BookingDto.GuestDetail>> GuestCancelAsync(
+        BookingRequest.GuestCancel request,
+        CancellationToken ctx = default)
+    {
+        // POST like the detail, the token and the email address stay out of the url
+        var response = await httpClient.PostAsJsonAsync("/api/bookings/guest-cancel", request, ctx);
+
+        return await ReadCommandResultAsync<BookingDto.GuestDetail>(response, ctx);
+    }
+
     public async Task<Result<BookingDto.Detail>> GetDetailByCheckoutSessionAsync(
         string checkoutSessionId,
         CancellationToken cancellationToken = default)

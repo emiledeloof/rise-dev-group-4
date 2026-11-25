@@ -31,30 +31,46 @@ public class AdminLayoutShould : BunitContext
     {
         var cut = RenderLayout();
 
-        cut.FindAll(".admin-nav-title").Select(x => x.TextContent.Trim()).ShouldBe(["Reservations", "Accommodation", "Pricing", "Emails"]);
-        cut.FindAll(".admin-sidebar nav a").Count.ShouldBe(12);
+        cut.FindAll(".admin-nav-title").Select(x => x.TextContent.Trim()).ShouldBe(["Reservations", "Accommodation", "Pricing", "Emails", "Settings"]);
     }
 
     [Fact]
-    public void FoldAGroupWhenClickingItsTitle()
+    public void StartWithAllGroupsFolded()
+    {
+        var cut = RenderLayout();
+
+        cut.FindAll(".admin-sidebar nav a").ShouldBeEmpty();
+        cut.FindAll(".admin-nav-title").Select(x => x.GetAttribute("aria-expanded")).ShouldAllBe(x => x == "false");
+    }
+
+    [Fact]
+    public void OpenAGroupWhenClickingItsTitle()
     {
         var cut = RenderLayout();
 
         cut.FindAll(".admin-nav-title")[0].Click();
 
-        cut.FindAll(".admin-sidebar nav a").Count.ShouldBe(8);
-        cut.FindAll(".admin-nav-title")[0].GetAttribute("aria-expanded").ShouldBe("false");
+        cut.FindAll(".admin-sidebar nav a").Count.ShouldBe(4);
+        cut.FindAll(".admin-nav-title")[0].GetAttribute("aria-expanded").ShouldBe("true");
     }
 
     [Fact]
-    public void OpenAFoldedGroupAgain()
+    public void FoldAnOpenedGroupAgain()
     {
         var cut = RenderLayout();
         cut.FindAll(".admin-nav-title")[0].Click();
 
         cut.FindAll(".admin-nav-title")[0].Click();
 
-        cut.FindAll(".admin-sidebar nav a").Count.ShouldBe(12);
+        cut.FindAll(".admin-sidebar nav a").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void KeepTheBottomLinksTogetherOutsideTheMenu()
+    {
+        var cut = RenderLayout();
+
+        cut.FindAll(".admin-sidebar-footer .admin-back").Count.ShouldBe(3);
     }
 
     [Fact]

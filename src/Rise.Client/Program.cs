@@ -26,9 +26,13 @@ using Rise.Client.RoomTypes;
 using Rise.Shared.RoomTypes;
 using Rise.Client.ExtraServices;
 using Rise.Shared.ExtraServices;
+using Rise.Client.RefundPolicies;
+using Rise.Shared.RefundPolicies;
 using Rise.Client.PromotionCodes;
 using Rise.Shared.PromotionCodes;
 using Rise.Shared.Amenities;
+using Rise.Client.VatRates;
+using Rise.Shared.VatRates;
 
 try
 {
@@ -118,6 +122,12 @@ try
         client.BaseAddress = backendUrl;
     }).AddHttpMessageHandler<CookieHandler>();
 
+    // the refund policy endpoints need the admin role, so send the auth cookie along
+    builder.Services.AddHttpClient<IRefundPolicyService, RefundPolicyService>(client =>
+    {
+        client.BaseAddress = backendUrl;
+    }).AddHttpMessageHandler<CookieHandler>();
+
     // the extra service endpoints need the admin role, so send the auth cookie along
     builder.Services.AddHttpClient<IExtraServiceService, ExtraServiceService>(client =>
     {
@@ -137,6 +147,12 @@ try
 
     // the amenity endpoints need the admin role, so send the auth cookie along
     builder.Services.AddHttpClient<IAmenityService, AmenityService>(client =>
+    {
+        client.BaseAddress = backendUrl;
+    }).AddHttpMessageHandler<CookieHandler>();
+
+    // the VAT rate endpoints need the admin role, so send the auth cookie along
+    builder.Services.AddHttpClient<IVatRateService, VatRateService>(client =>
     {
         client.BaseAddress = backendUrl;
     }).AddHttpMessageHandler<CookieHandler>();

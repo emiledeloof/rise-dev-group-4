@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Rise.Domain.Bookings;
@@ -45,8 +46,10 @@ public class StripeWebhookServiceShould
         return (dbContext, payment);
     }
 
-    private StripeWebhookService CreateService(ApplicationDbContext dbContext)
-        => new(dbContext, paymentGateway, emailService);
+    private StripeWebhookService CreateService(ApplicationDbContext dbContext, string? successUrl = null)
+        => new(dbContext, paymentGateway, emailService, new ConfigurationBuilder()
+            .AddInMemoryCollection([new KeyValuePair<string, string?>("Stripe:SuccessUrl", successUrl)])
+            .Build());
 
     [Fact]
     public async Task StoreStripePaymentDetails()
@@ -202,6 +205,33 @@ public class StripeWebhookServiceShould
                     r.RateName == "Flexible" &&
                     r.PricePerNight == 20m &&
                     r.Total == 40m)),
+            Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>
+    /// the link uses the site of the Stripe success url, without a valid one the email still goes out, only without the link
+    /// </summary>
+    [Theory]
+    [InlineData("https://rise.example.com/booking/confirmation?session_id={CHECKOUT_SESSION_ID}", "https://rise.example.com/booking/details/")]
+    [InlineData("http://localhost:8080/booking/confirmation", "http://localhost:8080/booking/details/")]
+    [InlineData("/booking/confirmation", null)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public async Task LinkToTheGuestBookingPageInTheEmail(string? successUrl, string? expectedPage)
+    {
+        // Arrange
+        var (dbContext, payment) = await CreateSeededDbContextAsync($"{nameof(LinkToTheGuestBookingPageInTheEmail)}-{successUrl ?? "null"}");
+        await using var _ = dbContext;
+        var service = CreateService(dbContext, successUrl);
+        var expectedUrl = expectedPage is null ? null : expectedPage + payment.Booking.AccessToken;
+
+        // Act
+        await service.HandleCheckoutSessionCompletedAsync(
+            new StripeCheckoutSessionCompleted(SessionId, payment.Id, SessionCreated));
+
+        // Assert
+        await emailService.Received(1).SendBookingConfirmationAsync(
+            Arg.Is<BookingConfirmationEmail>(e => e.BookingUrl == expectedUrl),
             Arg.Any<CancellationToken>());
     }
 

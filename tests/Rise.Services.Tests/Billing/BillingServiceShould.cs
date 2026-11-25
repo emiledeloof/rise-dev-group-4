@@ -12,6 +12,7 @@ using Rise.Services.Billing;
 using Rise.Services.Payments;
 using Rise.Shared.Billing;
 using Rise.Shared.Bookings;
+using Rise.Services.Tests.Fakers;
 
 namespace Rise.Services.Tests.Billing;
 
@@ -50,6 +51,7 @@ public class BillingServiceShould
 
         dbContext.Rooms.AddRange(single, twin);
         dbContext.Bookings.Add(booking);
+        dbContext.AddItalianVatRates();
         await dbContext.SaveChangesAsync();
 
         return (dbContext, booking);
@@ -489,6 +491,56 @@ public class BillingServiceShould
         line.Description.ShouldBe("Wine tasting");
         line.Total.ShouldBe(30m);
         line.VatPercentage.ShouldBe(10m);
+    }
+
+    [Fact]
+    public async Task RefuseALineWithAVatRateThatIsNotManaged()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(RefuseALineWithAVatRateThatIsNotManaged));
+        await using var _db = dbContext;
+        var request = Minibar(booking.Id);
+        request.VatPercentage = 13m;
+
+        var result = await new BillingService(dbContext).AddLineAsync(request);
+
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        result.ValidationErrors.ShouldHaveSingleItem().Identifier.ShouldBe(nameof(BillingRequest.AddLine.VatPercentage));
+        (await dbContext.BillLines.CountAsync()).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task RefuseALineWithADeletedVatRate()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(RefuseALineWithADeletedVatRate));
+        await using var _db = dbContext;
+        dbContext.VatRates.Remove(await dbContext.VatRates.SingleAsync(x => x.Percentage == 22m));
+        await dbContext.SaveChangesAsync();
+
+        var result = await new BillingService(dbContext).AddLineAsync(Minibar(booking.Id));
+
+        result.Status.ShouldBe(ResultStatus.Invalid);
+    }
+
+    [Fact]
+    public async Task KeepTheVatOfALineWhenItsRateWasRemovedSince()
+    {
+        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(KeepTheVatOfALineWhenItsRateWasRemovedSince),
+            x => x.AddBillLine("Minibar", 2, 8m, 21m));
+        await using var _db = dbContext;
+        var lineId = booking.BillLines.Single().Id;
+
+        var result = await new BillingService(dbContext).EditLineAsync(new BillingRequest.EditLine
+        {
+            BookingId = booking.Id,
+            LineId = lineId,
+            Description = "Minibar drinks",
+            Quantity = 3,
+            UnitPrice = 8m,
+            VatPercentage = 21m,
+        });
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.OtherServices.ShouldHaveSingleItem().VatPercentage.ShouldBe(21m);
     }
 
     [Fact]
