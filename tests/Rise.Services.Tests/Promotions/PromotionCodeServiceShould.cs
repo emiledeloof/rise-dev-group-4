@@ -306,7 +306,8 @@ public class PromotionCodeServiceShould
         var roomType = new RoomType("Standard");
         var room = new Room(roomNumber, roomType);
         var rate = roomType.AddRate("Standard Rate", pricePerNight);
-        rate.CancellationPolicy = policy;
+        if (policy is CancellationPolicy.Refundable)
+            rate.MakeRefundable(new RefundPolicy("Flexible", 30, 7, 50));
         dbContext.Rooms.Add(room);
         await dbContext.SaveChangesAsync();
         return (room, rate);

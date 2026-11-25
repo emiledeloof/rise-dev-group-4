@@ -101,6 +101,8 @@ public class FakeRateService : IRateService
                 Description = null,
                 MinNights = 1,
                 IsRefundable = true,
+                RefundPolicyId = 1,
+                RefundPolicyName = "Flexible",
                 FullRefundDays = 30,
                 PartialRefundDays = 7,
                 PartialRefundPercent = 50,

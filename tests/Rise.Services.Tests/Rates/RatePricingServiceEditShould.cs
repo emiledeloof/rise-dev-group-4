@@ -110,4 +110,64 @@ public class RatePricingServiceEditShould
         updated.IncludedServices.Count.ShouldBe(1);
         updated.IncludedServices.First().Id.ShouldBe(service2.Id);
     }
+
+    [Fact]
+    public async Task MakeARateRefundableWithThePickedPolicy()
+    {
+        var (dbContext, rate, _, _) = await SetupTestDbAsync(nameof(MakeARateRefundableWithThePickedPolicy));
+        var policy = new RefundPolicy("Flexible", 30, 7, 50);
+        dbContext.RefundPolicies.Add(policy);
+        await dbContext.SaveChangesAsync();
+
+        var result = await new RatePricingService(dbContext).EditAsync(new RatePricingRequest.Edit
+        {
+            RateId = rate.Id,
+            PricePerNight = 100m,
+            MinNights = 1,
+            IsRefundable = true,
+            RefundPolicyId = policy.Id,
+        });
+
+        result.IsSuccess.ShouldBeTrue();
+        rate.CancellationPolicy.ShouldBe(CancellationPolicy.Refundable);
+        rate.RefundPolicy.ShouldBe(policy);
+    }
+
+    [Fact]
+    public async Task DropThePolicyWhenARateBecomesNonRefundable()
+    {
+        var (dbContext, rate, _, _) = await SetupTestDbAsync(nameof(DropThePolicyWhenARateBecomesNonRefundable));
+        rate.MakeRefundable(new RefundPolicy("Flexible", 30, 7, 50));
+        await dbContext.SaveChangesAsync();
+
+        var result = await new RatePricingService(dbContext).EditAsync(new RatePricingRequest.Edit
+        {
+            RateId = rate.Id,
+            PricePerNight = 100m,
+            MinNights = 1,
+            IsRefundable = false,
+        });
+
+        result.IsSuccess.ShouldBeTrue();
+        rate.CancellationPolicy.ShouldBe(CancellationPolicy.NonRefundable);
+        rate.RefundPolicy.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task NotMakeARateRefundableWithAnUnknownPolicy()
+    {
+        var (dbContext, rate, _, _) = await SetupTestDbAsync(nameof(NotMakeARateRefundableWithAnUnknownPolicy));
+
+        var result = await new RatePricingService(dbContext).EditAsync(new RatePricingRequest.Edit
+        {
+            RateId = rate.Id,
+            PricePerNight = 150m,
+            MinNights = 1,
+            IsRefundable = true,
+            RefundPolicyId = 42,
+        });
+
+        result.Status.ShouldBe(Ardalis.Result.ResultStatus.NotFound);
+        (await dbContext.Rates.AsNoTracking().SingleAsync()).PricePerNight.ShouldBe(100m);
+    }
 }
