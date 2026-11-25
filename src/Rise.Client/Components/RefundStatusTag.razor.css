@@ -4,13 +4,15 @@
     letter-spacing: 0.02em;
 }
 
-/* gold outline, money still has to go back to the guest, stands out without looking like an error */
+/* gold outline, the admin still has to decide or pay a refund, stands out without looking like an error */
+.refund-tag-decide,
 .refund-tag-pending {
     border: 1px solid var(--color-gold);
     background-color: var(--color-warning-bg);
     color: var(--color-text);
 }
 
+.refund-tag-decide i,
 .refund-tag-pending i {
     color: var(--color-gold);
 }
