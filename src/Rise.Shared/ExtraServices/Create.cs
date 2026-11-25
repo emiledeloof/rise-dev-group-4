@@ -1,4 +1,5 @@
 using FluentValidation;
+using Rise.Shared.VatRates;
 
 namespace Rise.Shared.ExtraServices;
 
@@ -17,6 +18,11 @@ public static partial class ExtraServiceRequest
         public decimal Price { get; set; }
         public ChargeCadence Cadence { get; set; } = ChargeCadence.PerNight;
         public bool IsPerPerson { get; set; }
+
+        /// <summary>
+        /// VAT pct of this extra, one of the managed VAT rates, the server checks it against them.
+        /// </summary>
+        public decimal VatPercentage { get; set; }
     }
 
     /// <summary>
@@ -41,6 +47,8 @@ public static partial class ExtraServiceRequest
                 .WithMessage("Price must be 0 or greater.");
 
             RuleFor(x => x.Cadence).IsInEnum();
+
+            RuleFor(x => x.VatPercentage).VatPercentage();
         }
     }
 

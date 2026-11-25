@@ -22,10 +22,8 @@ public class RefundCalculatorShould
     {
         var room = new Room("101", new RoomType("Single Room", maxGuests: 1));
         var rate = room.RoomType.AddRate("Flexible", 79m);
-        rate.CancellationPolicy = policy;
-        rate.FullRefundDays = fullRefundDays;
-        rate.PartialRefundDays = partialRefundDays;
-        rate.PartialRefundPercent = partialRefundPercent;
+        if (policy is CancellationPolicy.Refundable)
+            rate.MakeRefundable(new RefundPolicy("Flexible", fullRefundDays, partialRefundDays, partialRefundPercent));
 
         var guest = new Guest("Jan Janssens", "jan@example.com", "+32 470 12 34 56", new GuestAddress("Koningstraat 12", null, "Belgium"));
         var booking = new Booking("20261006-0042", guest, CheckIn, CheckIn.AddDays(2), 2);
@@ -139,8 +137,8 @@ public class RefundCalculatorShould
     {
         var bookingRoom = CreateBookingRoom(fullRefundDays: 30, partialRefundDays: 7, partialRefundPercent: 50);
 
-        bookingRoom.Rate.CancellationPolicy = CancellationPolicy.NonRefundable;
-        bookingRoom.Rate.FullRefundDays = 60;
+        bookingRoom.Rate.RefundPolicy!.Update("Flexible", 60, 7, 50);
+        bookingRoom.Rate.MakeNonRefundable();
 
         RefundCalculator.RefundPercent(bookingRoom, CheckIn, CheckIn.AddDays(-30)).ShouldBe(100);
     }
@@ -165,7 +163,9 @@ public class RefundCalculatorShould
         var room = new Room("101", new RoomType("Single Room", maxGuests: 1));
         var guest = new Guest("Jan Janssens", "jan@example.com", "+32 470 12 34 56", new GuestAddress("Koningstraat 12", null, "Belgium"));
         var booking = new Booking("20261006-0042", guest, CheckIn, CheckIn.AddDays(1), 1);
-        var bookingRoom = booking.AddRoom(room, room.RoomType.AddRate("Flexible", 33.33m));
+        var rate = room.RoomType.AddRate("Flexible", 33.33m);
+        rate.MakeRefundable(new RefundPolicy("Flexible", 30, 7, 50));
+        var bookingRoom = booking.AddRoom(room, rate);
 
         RefundCalculator.RefundAmount(bookingRoom, CheckIn, 1, CheckIn.AddDays(-7)).ShouldBe(16.67m);
     }

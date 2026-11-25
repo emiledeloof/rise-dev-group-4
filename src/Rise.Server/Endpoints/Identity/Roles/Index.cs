@@ -14,7 +14,7 @@ public class Index(RoleManager<IdentityRole> roleManager) : EndpointWithoutReque
     public override void Configure()
     {
         Get("/api/identity/roles");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override async Task<Result<List<KeyValuePair<string, string>>>> ExecuteAsync(CancellationToken ctx)

@@ -14,7 +14,7 @@ public class Deactivate(IAmenityService amenityService) : EndpointWithoutRequest
     public override void Configure()
     {
         Post("/api/amenities/{amenityId:int}/deactivate");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     /// <summary>

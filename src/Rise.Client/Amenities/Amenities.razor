@@ -1,6 +1,6 @@
 @page "/admin/amenities"
 @layout AdminLayout
-@attribute [Authorize(Roles = AppRoles.Administrator)]
+@attribute [Authorize(Policy = AppPolicies.AdministratorsOnly)]
 @using Rise.Shared.Amenities
 @using Rise.Shared.Common
 @using Rise.Shared.Identity

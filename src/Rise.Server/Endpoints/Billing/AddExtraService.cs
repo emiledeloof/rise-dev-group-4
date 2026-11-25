@@ -12,7 +12,7 @@ public sealed class AddExtraService(IBillingService billingService)
     public override void Configure()
     {
         Post("/api/bookings/{BookingId}/bill/extra-services");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result<BillingDto.Bill>> ExecuteAsync(BillingRequest.AddExtraService req, CancellationToken ct)

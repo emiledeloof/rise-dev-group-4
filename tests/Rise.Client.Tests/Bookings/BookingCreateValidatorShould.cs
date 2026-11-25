@@ -117,6 +117,27 @@ public class BookingCreateValidatorShould
     }
 
     [Fact]
+    public void RequireSourceWhenStartingAManualBooking()
+    {
+        var validator = new BookingRequest.StartManual.Validator();
+
+        validator.Validate(new BookingRequest.StartManual { Source = "" })
+            .Errors.ShouldHaveSingleItem().ErrorMessage.ShouldBe("Please enter the booking source.");
+        validator.Validate(new BookingRequest.StartManual { Source = "   " })
+            .Errors.ShouldHaveSingleItem().ErrorMessage.ShouldBe("Please enter the booking source.");
+        validator.Validate(new BookingRequest.StartManual { Source = "Phone" }).IsValid.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void RejectAnUnknownPaymentOption()
+    {
+        var request = ValidRequest();
+        request.PaymentOption = "Bitcoin";
+
+        _validator.Validate(request).IsValid.ShouldBeFalse();
+    }
+
+    [Fact]
     public void AcceptAValidPromotionCode()
     {
         var request = ValidRequest();
@@ -132,5 +153,35 @@ public class BookingCreateValidatorShould
         request.PromotionCode = new string('A', 51);
 
         _validator.Validate(request).IsValid.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void AcceptNullRemarks()
+    {
+        var request = ValidRequest();
+        request.Remarks = null;
+
+        _validator.Validate(request).IsValid.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void AcceptMaxLengthRemarks()
+    {
+        var request = ValidRequest();
+        request.Remarks = new string('a', 500);
+
+        _validator.Validate(request).IsValid.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void RejectRemarksTooLong()
+    {
+        var request = ValidRequest();
+        request.Remarks = new string('a', 501);
+
+        var result = _validator.Validate(request);
+
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == nameof(BookingRequest.Create.Remarks));
     }
 }

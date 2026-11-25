@@ -10,6 +10,11 @@ namespace Rise.Domain.Bookings;
 public class Booking : Entity
 {
     /// <summary>
+    /// Max length of <see cref="Source"/>.
+    /// </summary>
+    public const int SourceMaxLength = 100;
+
+    /// <summary>
     /// Readable booking number with booking date and hotel initials, e.g. 20261007-SVM-000042.
     /// </summary>
     public string BookingNumber { get; private set; } = default!;
@@ -23,6 +28,26 @@ public class Booking : Entity
     public Guest Guest { get; private set; } = default!;
     public DateOnly CheckIn { get; private set; }
     public DateOnly CheckOut { get; private set; }
+
+    /// <summary>
+    /// Max length of <see cref="Remarks"/>.
+    /// </summary>
+    public const int RemarksMaxLength = 500;
+
+    /// <summary>
+    /// Optional free-text remarks or special requests the guest added at booking time.
+    /// </summary>
+    public string? Remarks { get; private set; }
+
+    /// <summary>
+    /// Channel through which a manual booking was received (e.g. Phone, E-mail), null for regular website bookings.
+    /// </summary>
+    public string? Source { get; private set; }
+
+    /// <summary>
+    /// Payment arrangement agreed when creating the booking, defaults to <see cref="BookingPaymentOption.Stripe"/>.
+    /// </summary>
+    public BookingPaymentOption PaymentOption { get; private set; } = BookingPaymentOption.Stripe;
 
     /// <summary>
     /// Nb of guests of the stay, chosen in the search, at least 1.
@@ -134,14 +159,28 @@ public class Booking : Entity
     }
 
     /// <param name="language">site language of the guest, must be supported, english when not given</param>
+    /// <param name="source">channel through which a manual booking was received, null for regular website bookings</param>
+    /// <param name="paymentOption">payment arrangement agreed when creating the booking, defaults to Stripe</param>
     public Booking(string bookingNumber, Guest guest, DateOnly checkIn, DateOnly checkOut, int adults,
-        string language = Common.Language.Default)
+        string language = Common.Language.Default, string? source = null,
+        BookingPaymentOption paymentOption = BookingPaymentOption.Stripe)
     {
         BookingNumber = Guard.Against.NullOrWhiteSpace(bookingNumber).Trim();
         Guest = Guard.Against.Null(guest);
         Adults = Guard.Against.NegativeOrZero(adults);
         Language = Common.Language.EnsureSupported(language);
+        Guard.Against.EnumOutOfRange(paymentOption);
+        PaymentOption = paymentOption;
         ChangeDates(checkIn, checkOut);
+
+        if (!string.IsNullOrWhiteSpace(source))
+        {
+            var trimmedSource = source.Trim();
+            if (trimmedSource.Length > SourceMaxLength)
+                throw new ArgumentException($"The source can't be longer than {SourceMaxLength} characters.", nameof(source));
+
+            Source = trimmedSource;
+        }
     }
 
     public void ChangeDates(DateOnly checkIn, DateOnly checkOut)
@@ -151,6 +190,14 @@ public class Booking : Entity
 
         CheckIn = checkIn;
         CheckOut = checkOut;
+    }
+
+    public void SetRemarks(string? remarks)
+    {
+        var trimmed = string.IsNullOrWhiteSpace(remarks) ? null : remarks.Trim();
+        if (trimmed?.Length > RemarksMaxLength)
+            throw new ArgumentException($"Remarks can't be longer than {RemarksMaxLength} characters.", nameof(remarks));
+        Remarks = trimmed;
     }
 
     /// <summary>
@@ -233,6 +280,22 @@ public class Booking : Entity
         var trimmedReason = reason.Trim();
         foreach (var (room, refund) in rooms)
             room.Cancel(cancelledAt, trimmedReason, refund);
+    }
+
+    /// <summary>
+    /// The guest can cancel a room until the day before check-in (estate time), never on the check-in day itself,
+    /// as long as the room isn't cancelled yet and the bill isn't settled. Non-refundable rooms can be cancelled too,
+    /// how much money comes back is RefundCalculator's job, not this rule's.
+    /// </summary>
+    public bool CanGuestCancel(BookingRoom room, DateOnly today)
+    {
+        Guard.Against.Null(room);
+
+        // ! a room of another booking is a bug in the caller, not a guest situation
+        if (!_rooms.Contains(room) || room.IsDeleted)
+            throw new ArgumentException("The room is not part of this booking.", nameof(room));
+
+        return !room.IsCancelled && !IsSettled && today < CheckIn;
     }
 
     /// <summary>closes the bill, it can be settled before everything is paid and payments stay recorded by the admin</summary>
@@ -327,9 +390,9 @@ public class Booking : Entity
         room.UndoRefundPaid();
     }
 
-    public Payment AddPayment(decimal amount, string? stripeCheckoutSession = null)
+    public Payment AddPayment(decimal amount, string? stripeCheckoutSession = null, string? stripeCheckoutUrl = null)
     {
-        var payment = new Payment(this, amount, stripeCheckoutSession);
+        var payment = new Payment(this, amount, stripeCheckoutSession, stripeCheckoutUrl);
         _payments.Add(payment);
         return payment;
     }

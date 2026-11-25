@@ -67,13 +67,40 @@ public class ExtraServiceShould
     {
         var service = new ExtraService("Breakfast", 15m, ChargeCadence.PerNight, true);
 
-        service.Update("Luxury Breakfast", 20m, ChargeCadence.Once, false, "Champagne breakfast");
+        service.Update("Luxury Breakfast", 20m, ChargeCadence.Once, false, "Champagne breakfast", 10m);
 
         service.Name.ShouldBe("Luxury Breakfast");
         service.Price.ShouldBe(20m);
         service.Cadence.ShouldBe(ChargeCadence.Once);
         service.IsPerPerson.ShouldBeFalse();
         service.Description.ShouldBe("Champagne breakfast");
+        service.VatPercentage.ShouldBe(10m);
+    }
+
+    [Fact]
+    public void UseTheStandardItalianVatByDefault()
+    {
+        var service = new ExtraService("Parking", 10m);
+
+        service.VatPercentage.ShouldBe(22m);
+    }
+
+    [Fact]
+    public void KeepItsOwnVatPercentage()
+    {
+        var service = new ExtraService("Breakfast", 15m, vatPercentage: 10m);
+
+        service.VatPercentage.ShouldBe(10m);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(100.01)]
+    public void RejectAVatPercentageOutside0To100(decimal vatPercentage)
+    {
+        Action act = () => new ExtraService("Breakfast", 15m, vatPercentage: vatPercentage);
+
+        act.ShouldThrow<ArgumentException>();
     }
 
     [Fact]

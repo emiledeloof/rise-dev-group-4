@@ -1,14 +1,17 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Rise.Domain.Bookings;
 using Rise.Domain.ExtraServices;
 using Rise.Domain.Settings;
 using Rise.Persistence;
 using Rise.Services.Bookings;
+using Rise.Services.Payments;
 using Rise.Services.Pricing;
 using Rise.Shared.Billing;
 using ExtraServicePricing = Rise.Shared.ExtraServices.ExtraServicePricing;
 using SharedCadence = Rise.Shared.ExtraServices.ChargeCadence;
+using Rise.Services.VatRates;
 
 namespace Rise.Services.Billing;
 
@@ -17,7 +20,10 @@ namespace Rise.Services.Billing;
 /// Nothing is stored on the bill itself, it is worked out from the booking every time,
 /// the VAT comes from the pct saved on each line.
 /// </summary>
-public class BillingService(ApplicationDbContext dbContext) : IBillingService
+public class BillingService(
+    ApplicationDbContext dbContext,
+    IStripePaymentGateway? stripePaymentGateway = null,
+    IConfiguration? configuration = null) : IBillingService
 {
     /// <summary>
     /// A deleted booking is treated as not found, a cancelled one still has its bill.
@@ -58,12 +64,17 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
 
         if (booking.IsCancelled)
         {
-            return CancelledConflict(booking);
+            return Result.Conflict($"Booking {booking.BookingNumber} is cancelled, its bill can't be changed.");
         }
 
         if (booking.IsSettled)
         {
-            return SettledConflict(booking);
+            return Result.Conflict($"Booking {booking.BookingNumber} is settled, its bill can't be changed.");
+        }
+
+        if (await VatRateGuard.EnsureManagedAsync(dbContext, request.VatPercentage, nameof(request.VatPercentage), ctx) is { } invalidVat)
+        {
+            return invalidVat;
         }
 
         booking.AddBillLine(request.Description, request.Quantity, request.UnitPrice, request.VatPercentage);
@@ -89,12 +100,12 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
 
         if (booking.IsCancelled)
         {
-            return CancelledConflict(booking);
+            return Result.Conflict($"Booking {booking.BookingNumber} is cancelled, its bill can't be changed.");
         }
 
         if (booking.IsSettled)
         {
-            return SettledConflict(booking);
+            return Result.Conflict($"Booking {booking.BookingNumber} is settled, its bill can't be changed.");
         }
 
         var extra = await dbContext.ExtraServices
@@ -127,7 +138,8 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
         var settings = await dbContext.GeneralSettings
             .AsNoTracking()
             .SingleAsync(x => x.Id == GeneralSettings.SingletonId, ctx);
-        var unitPrice = PriceCalculator.InclusiveOfVat(extra.Price, settings.IsVatEnabled, settings.VatPercentage);
+        // each extra has its own VAT pct, the global setting only says if VAT is charged at all
+        var unitPrice = PriceCalculator.InclusiveOfVat(extra.Price, settings.IsVatEnabled, extra.VatPercentage);
         if (unitPrice <= 0m)
         {
             return Result.Invalid(new ValidationError(nameof(request.ExtraServiceId),
@@ -138,7 +150,7 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
             DescribeExtra(extra, request.Quantity, booking.Adults),
             ExtraServicePricing.Units(cadence, extra.IsPerPerson, request.Quantity, booking.Adults),
             unitPrice,
-            settings.IsVatEnabled ? settings.VatPercentage : 0m,
+            settings.IsVatEnabled ? extra.VatPercentage : 0m,
             extra.Id);
         await dbContext.SaveChangesAsync(ctx);
 
@@ -179,6 +191,13 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
         if (line.Booking.IsSettled)
         {
             return SettledConflict(line.Booking);
+        }
+
+        // a line keeps its old pct when it isn't changed, even if that rate was removed since
+        if (line.VatPercentage != request.VatPercentage
+            && await VatRateGuard.EnsureManagedAsync(dbContext, request.VatPercentage, nameof(request.VatPercentage), ctx) is { } invalidVat)
+        {
+            return invalidVat;
         }
 
         line.Update(request.Description, request.Quantity, request.UnitPrice, request.VatPercentage);
@@ -283,12 +302,12 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
 
         if (booking.IsCancelled)
         {
-            return CancelledConflict(booking);
+            return Result.Conflict($"Booking {booking.BookingNumber} is cancelled, its bill can't be changed.");
         }
 
         if (booking.IsSettled)
         {
-            return SettledConflict(booking);
+            return Result.Conflict($"Booking {booking.BookingNumber} is settled, its bill can't be changed.");
         }
 
         var outstanding = ToBill(booking).OutstandingBalance;
@@ -347,6 +366,97 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
         await dbContext.SaveChangesAsync(ctx);
 
         return await GetBillAsync(request.BookingId, ctx);
+    }
+
+    public async Task<Result<BillingDto.PaymentLinkResult>> CreatePaymentLinkAsync(
+        BillingRequest.CreatePaymentLink request,
+        CancellationToken ctx = default)
+    {
+        var booking = await BookingsWithBill()
+            .SingleOrDefaultAsync(x => x.Id == request.BookingId && !x.IsDeleted, ctx);
+
+        if (booking is null)
+        {
+            return Result.NotFound($"Booking with ID '{request.BookingId}' was not found.");
+        }
+
+        if (booking.IsCancelled)
+        {
+            return Result.Conflict($"Booking {booking.BookingNumber} is cancelled, its bill can't be changed.");
+        }
+
+        if (booking.IsSettled)
+        {
+            return Result.Conflict($"Booking {booking.BookingNumber} is settled, its bill can't be changed.");
+        }
+
+        var outstanding = ToBill(booking).OutstandingBalance;
+        if (outstanding <= 0)
+        {
+            return Result.Invalid(new ValidationError(nameof(request.Amount), "Nothing is outstanding on this bill."));
+        }
+
+        if (request.Amount > outstanding)
+        {
+            return Result.Invalid(new ValidationError(nameof(request.Amount),
+                $"The guest only owes {outstanding.ToString("0.00", CultureInfo.InvariantCulture)} EUR."));
+        }
+
+        if (stripePaymentGateway is null || configuration is null)
+        {
+            throw new InvalidOperationException("Stripe is not configured for payment links.");
+        }
+
+        var payment = booking.AddPayment(request.Amount);
+        await dbContext.SaveChangesAsync(ctx);
+
+        var cancelUrl = configuration["Stripe:CancelUrl"]
+            ?? throw new InvalidOperationException("Stripe:CancelUrl is not configured.");
+        if (!cancelUrl.Contains("{CHECKOUT_SESSION_ID}"))
+        {
+            var separator = cancelUrl.Contains('?') ? "&" : "?";
+            cancelUrl = $"{cancelUrl}{separator}session_id={{CHECKOUT_SESSION_ID}}";
+        }
+
+        StripeCheckoutSession stripeSession;
+        try
+        {
+            stripeSession = await stripePaymentGateway.CreateCheckoutSessionAsync(
+                new StripeCheckoutSessionRequest(
+                    booking.Id.ToString(),
+                    payment.Id.ToString(),
+                    booking.BookingNumber,
+                    request.Amount,
+                    configuration["Stripe:Currency"] ?? "eur",
+                    configuration["Stripe:SuccessUrl"]
+                        ?? throw new InvalidOperationException("Stripe:SuccessUrl is not configured."),
+                    cancelUrl,
+                    booking.Guest.Email,
+                    booking.Language),
+                ctx);
+
+            payment.SetStripeCheckoutSession(stripeSession.SessionId, stripeSession.CheckoutUrl);
+            await dbContext.SaveChangesAsync(ctx);
+        }
+        catch
+        {
+            dbContext.Payments.Remove(payment);
+            await dbContext.SaveChangesAsync(CancellationToken.None);
+            throw;
+        }
+
+        var bill = ToBill(booking);
+        bill.IsVatEnabled = await dbContext.GeneralSettings
+            .AsNoTracking()
+            .Where(x => x.Id == GeneralSettings.SingletonId)
+            .Select(x => x.IsVatEnabled)
+            .SingleOrDefaultAsync(ctx);
+
+        return Result.Success(new BillingDto.PaymentLinkResult
+        {
+            PaymentLinkUrl = stripeSession.CheckoutUrl,
+            Bill = bill
+        });
     }
 
     /// <summary>
@@ -470,6 +580,7 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
                 {
                     Id = x.Id,
                     Amount = x.Amount,
+                    CreatedAt = x.CreatedAt,
                     PaidAt = x.PaidAt,
                     InvoiceNumber = x.InvoiceNumber,
                     CardBrand = x.CardBrand,
@@ -477,6 +588,7 @@ public class BillingService(ApplicationDbContext dbContext) : IBillingService
                     StripeReceiptUrl = x.StripeReceiptUrl,
                     Method = x.Method.ToString(),
                     Reference = x.Reference,
+                    CheckoutUrl = x.StripeCheckoutUrl,
                 })
                 .ToList(),
             PaidAmount = paidAmount,

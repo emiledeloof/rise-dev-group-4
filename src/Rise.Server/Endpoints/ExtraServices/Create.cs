@@ -11,7 +11,7 @@ public class Create(IExtraServiceService extraServiceService) : Endpoint<ExtraSe
     public override void Configure()
     {
         Post("/api/extra-services");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result<ExtraServiceResponse.Create>> ExecuteAsync(ExtraServiceRequest.Create req, CancellationToken ct)

@@ -7,6 +7,7 @@ using Shouldly;
 using Xunit;
 using DomainCadence = Rise.Domain.ExtraServices.ChargeCadence;
 using DomainExtraService = Rise.Domain.ExtraServices.ExtraService;
+using Rise.Services.Tests.Fakers;
 
 namespace Rise.Services.Tests.ExtraServices;
 
@@ -24,6 +25,8 @@ public class ExtraServiceServiceShould
     public async Task CreateExtraServiceSuccessfully()
     {
         await using var dbContext = NewDbContext(nameof(CreateExtraServiceSuccessfully));
+        dbContext.AddItalianVatRates();
+        await dbContext.SaveChangesAsync();
         var service = new ExtraServiceService(dbContext);
 
         var result = await service.CreateAsync(new ExtraServiceRequest.Create
@@ -32,7 +35,8 @@ public class ExtraServiceServiceShould
             Price = 18m,
             Cadence = ChargeCadence.PerNight,
             IsPerPerson = true,
-            Description = "Full English and continental buffet"
+            Description = "Full English and continental buffet",
+            VatPercentage = 10m,
         });
 
         result.IsSuccess.ShouldBeTrue();
@@ -44,7 +48,27 @@ public class ExtraServiceServiceShould
         saved.Cadence.ShouldBe(DomainCadence.PerNight);
         saved.IsPerPerson.ShouldBeTrue();
         saved.Description.ShouldBe("Full English and continental buffet");
+        saved.VatPercentage.ShouldBe(10m);
         saved.IsActive.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task RefuseAVatRateThatIsNotManaged()
+    {
+        await using var dbContext = NewDbContext(nameof(RefuseAVatRateThatIsNotManaged));
+        dbContext.AddItalianVatRates();
+        await dbContext.SaveChangesAsync();
+
+        var result = await new ExtraServiceService(dbContext).CreateAsync(new ExtraServiceRequest.Create
+        {
+            Name = "Massage",
+            Price = 60m,
+            VatPercentage = 13m,
+        });
+
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        result.ValidationErrors.ShouldHaveSingleItem().Identifier.ShouldBe(nameof(ExtraServiceRequest.Create.VatPercentage));
+        (await dbContext.ExtraServices.CountAsync()).ShouldBe(0);
     }
 
     [Fact]
@@ -109,6 +133,7 @@ public class ExtraServiceServiceShould
         await using var dbContext = NewDbContext(nameof(EditExtraServiceSuccessfully));
         var entity = new DomainExtraService("Bicycle", 10m, DomainCadence.PerNight, true);
         dbContext.ExtraServices.Add(entity);
+        dbContext.AddItalianVatRates();
         await dbContext.SaveChangesAsync();
 
         var service = new ExtraServiceService(dbContext);
@@ -121,6 +146,7 @@ public class ExtraServiceServiceShould
             Cadence = ChargeCadence.Once,
             IsPerPerson = false,
             Description = "High-end electric bike",
+            VatPercentage = 4m,
             IsActive = true
         });
 
@@ -132,6 +158,7 @@ public class ExtraServiceServiceShould
         updated.Cadence.ShouldBe(DomainCadence.Once);
         updated.IsPerPerson.ShouldBeFalse();
         updated.Description.ShouldBe("High-end electric bike");
+        updated.VatPercentage.ShouldBe(4m);
     }
 
     [Fact]
@@ -166,7 +193,7 @@ public class ExtraServiceServiceShould
         dbContext.GeneralSettings.Add(new Rise.Domain.Settings.GeneralSettings(true, 10m));
         var spa = new DomainExtraService("Spa", 30m);
         spa.Deactivate();
-        dbContext.ExtraServices.AddRange(new DomainExtraService("Breakfast", 15m, DomainCadence.PerNight, isPerPerson: true), spa);
+        dbContext.ExtraServices.AddRange(new DomainExtraService("Breakfast", 15m, DomainCadence.PerNight, isPerPerson: true, vatPercentage: 10m), spa);
         await dbContext.SaveChangesAsync();
 
         var result = await new ExtraServiceService(dbContext).GetAvailableAsync();
@@ -175,6 +202,22 @@ public class ExtraServiceServiceShould
         var extra = result.Value.Services.ShouldHaveSingleItem();
         extra.Name.ShouldBe("Breakfast");
         extra.Price.ShouldBe(16.50m);
+    }
+
+    [Fact]
+    public async Task ShowEachExtraToGuestsWithItsOwnVat()
+    {
+        await using var dbContext = NewDbContext(nameof(ShowEachExtraToGuestsWithItsOwnVat));
+        dbContext.GeneralSettings.Add(new Rise.Domain.Settings.GeneralSettings(true, 10m));
+        dbContext.ExtraServices.AddRange(
+            new DomainExtraService("Breakfast", 10m, vatPercentage: 10m),
+            new DomainExtraService("Excursion", 100m, vatPercentage: 22m));
+        await dbContext.SaveChangesAsync();
+
+        var result = await new ExtraServiceService(dbContext).GetAvailableAsync();
+
+        result.Value.Services.Single(x => x.Name == "Breakfast").Price.ShouldBe(11m);
+        result.Value.Services.Single(x => x.Name == "Excursion").Price.ShouldBe(122m);
     }
 
     [Fact]

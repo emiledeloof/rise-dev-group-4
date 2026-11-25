@@ -10,7 +10,7 @@ public class Activate(IRoomClosureService roomClosureService) : EndpointWithoutR
     public override void Configure()
     {
         Put("/api/room-closures/{id:int}/activate");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result> ExecuteAsync(CancellationToken ct)

@@ -60,6 +60,23 @@ public static class TestAdminDetails
                 StripeReceiptUrl = "https://pay.stripe.com/receipts/test_11",
             },
         ],
+        Remarks = "Late check-in please",
+    };
+
+    /// <summary>
+    /// the same booking as <see cref="Full"/>, as the matrix popup gets it
+    /// </summary>
+    public static BookingDto.Summary Summary() => new()
+    {
+        BookingNumber = "20261004-SVM-000007",
+        Status = "Paid",
+        CheckIn = new DateOnly(2026, 10, 17),
+        CheckOut = new DateOnly(2026, 10, 20),
+        Nights = 3,
+        GuestName = "Lukas Müller",
+        GuestEmail = "lukas.mueller@example.com",
+        GuestPhone = "+49 151 23456789",
+        RoomNumbers = ["101", "103"],
     };
 
     /// <summary>

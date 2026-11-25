@@ -20,5 +20,6 @@ internal class ExtraServiceConfiguration : EntityConfiguration<ExtraService>
         builder.Property(x => x.Cadence).IsRequired();
         builder.Property(x => x.IsPerPerson).IsRequired().HasDefaultValue(false);
         builder.Property(x => x.IsActive).IsRequired().HasDefaultValue(true);
+        builder.Property(x => x.VatPercentage).IsRequired().HasPrecision(5, 2).HasDefaultValue(22m);
     }
 }

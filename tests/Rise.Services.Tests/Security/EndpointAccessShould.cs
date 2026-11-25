@@ -10,8 +10,10 @@ using Rise.Shared.Identity;
 using Rise.Shared.Invoice;
 using Rise.Shared.RatePricing;
 using Rise.Shared.Rates;
+using Rise.Shared.RefundPolicies;
 using Rise.Shared.Rooms;
 using Rise.Shared.RoomTypes;
+using Rise.Shared.VatRates;
 using BillingEndpoints = Rise.Server.Endpoints.Billing;
 using BookingsEndpoints = Rise.Server.Endpoints.Bookings;
 using GuestsEndpoints = Rise.Server.Endpoints.Guests;
@@ -19,14 +21,16 @@ using InvoicesEndpoints = Rise.Server.Endpoints.Invoice;
 using PaymentsEndpoints = Rise.Server.Endpoints.Payments;
 using RatePricingEndpoints = Rise.Server.Endpoints.RatePricing;
 using RatesEndpoints = Rise.Server.Endpoints.Rates;
+using RefundPoliciesEndpoints = Rise.Server.Endpoints.RefundPolicies;
 using RoomsEndpoints = Rise.Server.Endpoints.Rooms;
 using RoomTypesEndpoints = Rise.Server.Endpoints.RoomTypes;
+using VatRatesEndpoints = Rise.Server.Endpoints.VatRates;
 
 namespace Rise.Services.Tests.Security;
 
 /// <summary>
 /// checks the access rights written in the Configure method of every endpoint,
-/// so removing Roles or adding AllowAnonymous by mistake makes a test fail
+/// so removing the policy or adding AllowAnonymous by mistake makes a test fail
 /// </summary>
 public class EndpointAccessShould
 {
@@ -42,10 +46,12 @@ public class EndpointAccessShould
             ["bill add line"] = Configured<BillingEndpoints.AddLine>(Substitute.For<IBillingService>()),
             ["bill edit line"] = Configured<BillingEndpoints.EditLine>(Substitute.For<IBillingService>()),
             ["bill delete line"] = Configured<BillingEndpoints.DeleteLine>(Substitute.For<IBillingService>()),
+            ["bill payment link"] = Configured<BillingEndpoints.CreatePaymentLink>(Substitute.For<IBillingService>()),
             ["booking list"] = Configured<BookingsEndpoints.Index>(Substitute.For<IBookingService>()),
             // ! same url as the public guest create, only the get is for the admin
             ["guest list"] = Configured<GuestsEndpoints.Index>(Substitute.For<IGuestService>()),
             ["booking detail"] = Configured<BookingsEndpoints.Detail>(Substitute.For<IBookingService>()),
+            ["booking summary"] = Configured<BookingsEndpoints.Summary>(Substitute.For<IBookingService>()),
             ["booking cancel"] = Configured<BookingsEndpoints.Cancel>(Substitute.For<IBookingService>()),
             ["booking matrix"] = Configured<BookingsEndpoints.Matrix>(Substitute.For<IBookingService>()),
             ["invoice list"] = Configured<InvoicesEndpoints.Index>(Substitute.For<IInvoiceService>()),
@@ -54,6 +60,10 @@ public class EndpointAccessShould
             ["vat settings update"] = Configured<RatePricingEndpoints.UpdateSettings>(Substitute.For<IRatePricingService>()),
             ["rate list"] = Configured<RatesEndpoints.Index>(Substitute.For<IRateService>()),
             ["rate create"] = Configured<RatesEndpoints.Create>(Substitute.For<IRateService>()),
+            ["refund policy list"] = Configured<RefundPoliciesEndpoints.Index>(Substitute.For<IRefundPolicyService>()),
+            ["refund policy create"] = Configured<RefundPoliciesEndpoints.Create>(Substitute.For<IRefundPolicyService>()),
+            ["refund policy edit"] = Configured<RefundPoliciesEndpoints.Edit>(Substitute.For<IRefundPolicyService>()),
+            ["refund policy delete"] = Configured<RefundPoliciesEndpoints.Delete>(Substitute.For<IRefundPolicyService>()),
             ["physical room list"] = Configured<RoomsEndpoints.AdminIndex>(Substitute.For<IRoomAdminService>()),
             ["physical room create"] = Configured<RoomsEndpoints.AdminCreate>(Substitute.For<IRoomAdminService>()),
             ["room type list"] = Configured<RoomTypesEndpoints.Index>(Substitute.For<IRoomTypeService>()),
@@ -62,13 +72,17 @@ public class EndpointAccessShould
             ["room type delete"] = Configured<RoomTypesEndpoints.Delete>(Substitute.For<IRoomTypeService>()),
             ["room type activate"] = Configured<RoomTypesEndpoints.Activate>(Substitute.For<IRoomTypeService>()),
             ["room type deactivate"] = Configured<RoomTypesEndpoints.Deactivate>(Substitute.For<IRoomTypeService>()),
+            ["vat rate list"] = Configured<VatRatesEndpoints.Index>(Substitute.For<IVatRateService>()),
+            ["vat rate create"] = Configured<VatRatesEndpoints.Create>(Substitute.For<IVatRateService>()),
+            ["vat rate edit"] = Configured<VatRatesEndpoints.Edit>(Substitute.For<IVatRateService>()),
+            ["vat rate delete"] = Configured<VatRatesEndpoints.Delete>(Substitute.For<IVatRateService>()),
         };
 
         foreach (var (name, definition) in adminEndpoints)
         {
             // * the endpoint name in the message tells which file to open when it fails
-            definition.AllowedRoles.ShouldNotBeNull($"{name} should be admin only");
-            definition.AllowedRoles.Distinct().ShouldBe(new[] { AppRoles.Administrator }, customMessage: $"{name} should be admin only");
+            definition.PreBuiltUserPolicies.ShouldNotBeNull($"{name} should be admin only");
+            definition.PreBuiltUserPolicies.Distinct().ShouldBe(new[] { AppPolicies.AdministratorsOnly }, customMessage: $"{name} should be admin only");
             definition.AnonymousVerbs.ShouldBeNull($"{name} should not allow anonymous calls");
         }
     }
@@ -89,6 +103,7 @@ public class EndpointAccessShould
             ["checkout session create"] = Configured<BookingsEndpoints.CreateCheckoutSession>(Substitute.For<IBookingService>()),
             ["booking after payment"] = Configured<BookingsEndpoints.DetailByCheckoutSession>(Substitute.For<IBookingService>()),
             ["booking of a guest"] = Configured<BookingsEndpoints.GuestDetail>(Substitute.For<IBookingService>()),
+            ["cancel by a guest"] = Configured<BookingsEndpoints.GuestCancel>(Substitute.For<IBookingService>()),
         };
 
         foreach (var (name, definition) in publicEndpoints)

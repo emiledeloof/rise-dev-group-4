@@ -17,11 +17,17 @@ public class RatePricingServiceShould(PostgresFixture database) : IAsyncLifetime
 
     public Task DisposeAsync() => Task.CompletedTask;
 
+    // id of the Flexible policy of the seed, 30 days 100%, 7 days 50%
+    private int _flexiblePolicyId;
+
     // 2 rooms, the deluxe one is added first on purpose, returns the id of the standard rate
-    private async Task<int> SeedAsync(Action<Rate>? tweak = null)
+    private async Task<int> SeedAsync(Action<Rate, RefundPolicy>? tweak = null)
     {
         await using var dbContext = database.CreateDbContext();
         dbContext.GeneralSettings.Add(new GeneralSettings(false, 0m));
+        dbContext.AddItalianVatRates();
+        var flexible = new RefundPolicy("Flexible", 30, 7, 50);
+        dbContext.RefundPolicies.Add(flexible);
 
         var deluxe = new Room("102", new RoomType("Deluxe Room"));
         deluxe.RoomType.AddRate("Non-refundable", 175m);
@@ -30,10 +36,11 @@ public class RatePricingServiceShould(PostgresFixture database) : IAsyncLifetime
         var standardRate = standard.RoomType.AddRate("Non-refundable", 133m);
 
         // lets a test change the rate before saving, for example mark it as deleted
-        tweak?.Invoke(standardRate);
+        tweak?.Invoke(standardRate, flexible);
 
         dbContext.Rooms.AddRange(deluxe, standard);
         await dbContext.SaveChangesAsync();
+        _flexiblePolicyId = flexible.Id;
         return standardRate.Id;
     }
 
@@ -54,19 +61,17 @@ public class RatePricingServiceShould(PostgresFixture database) : IAsyncLifetime
     private async Task<Rate> ReadRateAsync(int rateId)
     {
         await using var dbContext = database.CreateDbContext();
-        return await dbContext.Rates.SingleAsync(r => r.Id == rateId);
+        return await dbContext.Rates.Include(r => r.RefundPolicy).SingleAsync(r => r.Id == rateId);
     }
 
     // request that only changes the policy, the other values stay the same as the seed
-    private static RatePricingRequest.Edit PolicyRequest(int rateId, bool isRefundable) => new()
+    private RatePricingRequest.Edit PolicyRequest(int rateId, bool isRefundable) => new()
     {
         RateId = rateId,
         PricePerNight = 133m,
         MinNights = 1,
         IsRefundable = isRefundable,
-        FullRefundDays = 30,
-        PartialRefundDays = 7,
-        PartialRefundPercent = 50
+        RefundPolicyId = isRefundable ? _flexiblePolicyId : null,
     };
 
     [Fact]
@@ -94,7 +99,7 @@ public class RatePricingServiceShould(PostgresFixture database) : IAsyncLifetime
     [Fact]
     public async Task ReturnNotFoundForADeletedRate()
     {
-        var rateId = await SeedAsync(rate => rate.IsDeleted = true);
+        var rateId = await SeedAsync((rate, _) => rate.IsDeleted = true);
 
         var result = await EditAsync(new RatePricingRequest.Edit { RateId = rateId, PricePerNight = 140m, MinNights = 1 });
 
@@ -141,13 +146,28 @@ public class RatePricingServiceShould(PostgresFixture database) : IAsyncLifetime
         var updated = await ActAsync(s => s.UpdateGeneralSettingsAsync(new GeneralSettingsRequest.Update
         {
             IsVatEnabled = true,
-            VatPercentage = 12m,
+            VatPercentage = 10m,
         }));
 
         updated.IsSuccess.ShouldBeTrue();
         updated.Value.IsVatEnabled.ShouldBeTrue();
-        updated.Value.VatPercentage.ShouldBe(12m);
-        (await ActAsync(s => s.GetGeneralSettingsAsync())).Value.VatPercentage.ShouldBe(12m);
+        updated.Value.VatPercentage.ShouldBe(10m);
+        (await ActAsync(s => s.GetGeneralSettingsAsync())).Value.VatPercentage.ShouldBe(10m);
+    }
+
+    [Fact]
+    public async Task RefuseAGlobalVatThatIsNotAManagedRate()
+    {
+        await SeedAsync();
+
+        var updated = await ActAsync(s => s.UpdateGeneralSettingsAsync(new GeneralSettingsRequest.Update
+        {
+            IsVatEnabled = true,
+            VatPercentage = 12m,
+        }));
+
+        updated.Status.ShouldBe(ResultStatus.Invalid);
+        (await ActAsync(s => s.GetGeneralSettingsAsync())).Value.VatPercentage.ShouldBe(0m);
     }
 
     [Fact]
@@ -173,63 +193,47 @@ public class RatePricingServiceShould(PostgresFixture database) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task SaveARefundablePolicyWithItsValues()
+    public async Task LinkARefundableRateToThePickedPolicy()
     {
-        var rateId = await SeedAsync(rate => rate.CancellationPolicy = CancellationPolicy.NonRefundable);
+        var rateId = await SeedAsync();
 
-        var result = await EditAsync(new RatePricingRequest.Edit
-        {
-            RateId = rateId,
-            PricePerNight = 133m,
-            MinNights = 1,
-            IsRefundable = true,
-            FullRefundDays = 45,
-            PartialRefundDays = 10,
-            PartialRefundPercent = 30
-        });
+        var result = await EditAsync(PolicyRequest(rateId, isRefundable: true));
 
         result.IsSuccess.ShouldBeTrue();
         var saved = await ReadRateAsync(rateId);
         saved.CancellationPolicy.ShouldBe(CancellationPolicy.Refundable);
-        saved.FullRefundDays.ShouldBe(45);
-        saved.PartialRefundDays.ShouldBe(10);
-        saved.PartialRefundPercent.ShouldBe(30);
+        saved.RefundPolicy.ShouldNotBeNull().Id.ShouldBe(_flexiblePolicyId);
+        saved.RefundPolicy.FullRefundDays.ShouldBe(30);
     }
 
-    // ! a non refundable rate keeps its old refund values even if the request sends invalid ones
     [Fact]
-    public async Task KeepTheOldRefundValuesForANonRefundableRate()
+    public async Task UnlinkThePolicyWhenARateBecomesNonRefundable()
     {
-        // the rate starts refundable 30, 7, 50
-        var rateId = await SeedAsync();
+        var rateId = await SeedAsync((rate, policy) => rate.MakeRefundable(policy));
 
-        var result = await EditAsync(new RatePricingRequest.Edit
-        {
-            RateId = rateId,
-            PricePerNight = 133m,
-            MinNights = 1,
-            IsRefundable = false,
-            FullRefundDays = -5,
-            PartialRefundDays = -1,
-            PartialRefundPercent = 150
-        });
+        var result = await EditAsync(PolicyRequest(rateId, isRefundable: false));
 
         result.IsSuccess.ShouldBeTrue();
         var saved = await ReadRateAsync(rateId);
         saved.CancellationPolicy.ShouldBe(CancellationPolicy.NonRefundable);
-        saved.FullRefundDays.ShouldBe(30);
-        saved.PartialRefundDays.ShouldBe(7);
-        saved.PartialRefundPercent.ShouldBe(50);
+        saved.RefundPolicy.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task NotLinkADeletedPolicy()
+    {
+        var rateId = await SeedAsync((_, policy) => policy.IsDeleted = true);
+
+        var result = await EditAsync(PolicyRequest(rateId, isRefundable: true));
+
+        result.Status.ShouldBe(ResultStatus.NotFound);
+        (await ReadRateAsync(rateId)).CancellationPolicy.ShouldBe(CancellationPolicy.NonRefundable);
     }
 
     [Fact]
     public async Task RenameANonRefundableRateWhenItBecomesRefundable()
     {
-        var rateId = await SeedAsync(rate =>
-        {
-            rate.CancellationPolicy = CancellationPolicy.NonRefundable;
-            rate.Description = "No refund after booking";
-        });
+        var rateId = await SeedAsync((rate, _) => rate.Description = "No refund after booking");
 
         await EditAsync(PolicyRequest(rateId, isRefundable: true));
 
@@ -241,7 +245,11 @@ public class RatePricingServiceShould(PostgresFixture database) : IAsyncLifetime
     [Fact]
     public async Task RenameARefundableRateWhenItBecomesNonRefundable()
     {
-        var rateId = await SeedAsync(rate => rate.Name = "Refundable");
+        var rateId = await SeedAsync((rate, policy) =>
+        {
+            rate.Name = "Refundable";
+            rate.MakeRefundable(policy);
+        });
 
         await EditAsync(PolicyRequest(rateId, isRefundable: false));
 
@@ -254,11 +262,7 @@ public class RatePricingServiceShould(PostgresFixture database) : IAsyncLifetime
     [Fact]
     public async Task KeepACustomNameWhenThePolicyChanges()
     {
-        var rateId = await SeedAsync(rate =>
-        {
-            rate.Name = "Breakfast included";
-            rate.CancellationPolicy = CancellationPolicy.NonRefundable;
-        });
+        var rateId = await SeedAsync((rate, _) => rate.Name = "Breakfast included");
 
         await EditAsync(PolicyRequest(rateId, isRefundable: true));
 

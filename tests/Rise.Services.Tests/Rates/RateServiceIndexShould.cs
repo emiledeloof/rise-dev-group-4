@@ -20,16 +20,16 @@ public class RateServiceIndexShould
         var dbContext = new ApplicationDbContext(options);
 
         var doubleRoom = new Room("101", new RoomType(DoubleRoom));
-        doubleRoom.RoomType.AddRate("Flexible", 120m, "Flexible cancellation");
-        // * new rates are refundable by default, this one is not
+        var flexiblePolicy = new RefundPolicy("Flexible", 30, 7, 50);
+        doubleRoom.RoomType.AddRate("Flexible", 120m, "Flexible cancellation").MakeRefundable(flexiblePolicy);
+        // * new rates are non refundable by default
         var nonRefundable = doubleRoom.RoomType.AddRate("Non-refundable", 90m, "No refund");
-        nonRefundable.CancellationPolicy = CancellationPolicy.NonRefundable;
         nonRefundable.MinNights = 2;
         nonRefundable.IsActive = false;
         doubleRoom.RoomType.AddRate("Deleted rate", 70m, "Archived policy").IsDeleted = true;
 
         var singleRoom = new Room("102", new RoomType(SingleRoom, maxGuests: 1));
-        singleRoom.RoomType.AddRate("Standard", 75m);
+        singleRoom.RoomType.AddRate("Standard", 75m).MakeRefundable(flexiblePolicy);
 
         // the rates belong to the type, so the type is the one that is deleted
         var deletedRoom = new Room("103", new RoomType("Deleted Room") { IsDeleted = true }) { IsDeleted = true };
