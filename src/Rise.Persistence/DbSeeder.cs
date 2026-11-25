@@ -121,19 +121,24 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         for (var i = 1; i <= 4; i++)
             deluxeBathtubType.AddPhoto($"images/rooms/deluxe-room-bathtub-{i}.jpg");
 
+        // the standard policy of the client, 100% up to 30 days, 50% up to 7 days, shared by the refundable rates
+        var flexible = new RefundPolicy("Flexible", 30, 7, 50);
+        // stricter example so the admin sees more than one policy to pick from
+        var semiFlexible = new RefundPolicy("Semi-flexible", 14, 3, 25);
+        dbContext.RefundPolicies.AddRange(flexible, semiFlexible);
+
         var standard = new Room("101", standardType);
-        // non-refundable policy to match the name, the default is refundable
-        standardType.AddRate("Non-refundable", 133m, "No refund after booking").CancellationPolicy = CancellationPolicy.NonRefundable;
-        // refundable by default, 100% up to 30 days, 50% up to 7 days
-        standardType.AddRate("Refundable", 150m);
+        // a new rate is non refundable, the name matches
+        standardType.AddRate("Non-refundable", 133m, "No refund after booking");
+        standardType.AddRate("Refundable", 150m).MakeRefundable(flexible);
 
         var deluxe = new Room("102", deluxeType);
-        deluxeType.AddRate("Non-refundable", 175m, "No refund after booking").CancellationPolicy = CancellationPolicy.NonRefundable;
-        deluxeType.AddRate("Refundable", 195m);
+        deluxeType.AddRate("Non-refundable", 175m, "No refund after booking");
+        deluxeType.AddRate("Refundable", 195m).MakeRefundable(flexible);
 
         var deluxeBathtub = new Room("103", deluxeBathtubType);
-        deluxeBathtubType.AddRate("Non-refundable", 175m, "No refund after booking").CancellationPolicy = CancellationPolicy.NonRefundable;
-        deluxeBathtubType.AddRate("Refundable", 195m);
+        deluxeBathtubType.AddRate("Non-refundable", 175m, "No refund after booking");
+        deluxeBathtubType.AddRate("Refundable", 195m).MakeRefundable(flexible);
 
         // characteristics and amenities taken from the texts above, the beds belong to the room type
         // TODO: size and view from the client, left empty so the page shows no made up values

@@ -10,6 +10,7 @@ using Rise.Services.Guests;
 using Rise.Services.Invoice;
 using Rise.Services.Payments;
 using Rise.Services.Rates;
+using Rise.Services.RefundPolicies;
 using Rise.Shared.Billing;
 using Rise.Shared.Bookings;
 using Rise.Shared.Email;
@@ -18,6 +19,7 @@ using Rise.Shared.Guests;
 using Rise.Shared.Invoice;
 using Rise.Services.Rooms;
 using Rise.Shared.Rates;
+using Rise.Shared.RefundPolicies;
 using Rise.Shared.Rooms;
 using Rise.Services.RatePricing;
 using Rise.Shared.RatePricing;
@@ -43,6 +45,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRateService, RateService>();
         services.AddScoped<IRoomService, RoomService>();
         services.AddScoped<IRatePricingService, RatePricingService>();
+        services.AddScoped<IRefundPolicyService, RefundPolicyService>();
         services
             .AddOptions<EmailOptions>()
             .BindConfiguration(EmailOptions.SectionName)

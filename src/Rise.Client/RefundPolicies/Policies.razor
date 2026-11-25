@@ -1,0 +1,136 @@
+@page "/admin/policies"
+@layout AdminLayout
+@attribute [Authorize(Policy = AppPolicies.AdministratorsOnly)]
+@using Rise.Shared.Identity
+@using Rise.Shared.RefundPolicies
+
+<PageTitle>Policies</PageTitle>
+<div class="page">
+    <div class="policy-page-heading">
+        <div>
+            <h1 class="title">Policies</h1>
+            <p class="policy-intro">Refund rules a refundable rate can follow. Change a policy and every rate using it follows, existing bookings keep the rules they were booked with.</p>
+        </div>
+        <Button OnClick="OpenCreateForm">New policy</Button>
+    </div>
+
+    @if (_policies is null)
+    {
+        <p><em>Loading...</em></p>
+    }
+    else
+    {
+        <div class="box policy-list">
+            @if (_policies.Count == 0 && !_loadFailed)
+            {
+                <p class="policy-muted">No policies yet. Create one to make a rate refundable.</p>
+            }
+            else
+            {
+                <table class="policy-table">
+                    <thead>
+                    <tr>
+                        <th scope="col">Name</th>
+                        <th scope="col">Full refund</th>
+                        <th scope="col">Partial refund</th>
+                        <th scope="col">Used by</th>
+                        <th scope="col"><span class="is-sr-only">Actions</span></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var policy in _policies)
+                    {
+                        <tr @key="policy.Id">
+                            <td class="policy-name" data-label="Name"><strong>@policy.Name</strong></td>
+                            <td data-label="Full refund">100% up to @policy.FullRefundDays days before arrival</td>
+                            <td data-label="Partial refund">@policy.PartialRefundPercent% up to @policy.PartialRefundDays days before arrival</td>
+                            <td data-label="Used by">@FormatUsage(policy.RateCount)</td>
+                            <td class="policy-actions">
+                                @if (_pendingDeleteId == policy.Id)
+                                {
+                                    @* ! second click needed to delete, no browser dialog *@
+                                    <Button Variant="ButtonVariant.Danger" OnClick="() => DeleteAsync(policy)" IsDisabled="_isDeleting">Confirm delete</Button>
+                                    <Button Variant="ButtonVariant.Secondary" OnClick="CancelDelete">Cancel</Button>
+                                }
+                                else
+                                {
+                                    <Button Variant="ButtonVariant.Secondary" OnClick="() => OpenEditForm(policy)">Edit</Button>
+                                    @* a policy in use can't be deleted, the server refuses it too *@
+                                    <Button Variant="ButtonVariant.Danger"
+                                            OnClick="() => AskDelete(policy)"
+                                            IsDisabled="policy.RateCount > 0"
+                                            title="@(policy.RateCount > 0 ? "Used by a rate, pick another policy on those rates first" : null)">
+                                        Delete
+                                    </Button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            }
+        </div>
+
+        @if (_message is not null)
+        {
+            <div class="notification @(_messageIsError ? "is-danger" : "is-success") is-light policy-message" role="status">
+                <button class="delete" aria-label="close" @onclick="() => _message = null"></button>
+                @_message
+            </div>
+        }
+
+        @if (_formModel is not null)
+        {
+            <AdminDialog LabelledBy="policy-form-heading" OnClose="CloseForm">
+                <section class="policy-panel" aria-labelledby="policy-form-heading">
+                    <h3 id="policy-form-heading">@(_formModel is RefundPolicyRequest.Edit ? "Edit policy" : "New policy")</h3>
+
+                    <EditForm Model="_formModel" OnValidSubmit="SaveAsync">
+                        <FluentValidationValidator />
+
+                        <div class="policy-fields">
+                            <label class="policy-field policy-field-full">
+                                <span>Name</span>
+                                <InputText @bind-Value="_formModel.Name" id="policy-name" placeholder="e.g. Flexible" />
+                                <ValidationMessage For="() => _formModel.Name" class="help is-danger" />
+                            </label>
+
+                            <label class="policy-field">
+                                <span>Full refund up to (days before arrival)</span>
+                                <InputNumber @bind-Value="_formModel.FullRefundDays" id="policy-full-refund-days" min="0" />
+                                <ValidationMessage For="() => _formModel.FullRefundDays" class="help is-danger" />
+                            </label>
+
+                            <label class="policy-field">
+                                <span>Partial refund up to (days before arrival)</span>
+                                <InputNumber @bind-Value="_formModel.PartialRefundDays" id="policy-partial-refund-days" min="0" />
+                                <ValidationMessage For="() => _formModel.PartialRefundDays" class="help is-danger" />
+                            </label>
+
+                            <label class="policy-field">
+                                <span>Partial refund (%)</span>
+                                <InputNumber @bind-Value="_formModel.PartialRefundPercent" id="policy-partial-refund-percent" min="0" max="100" />
+                                <ValidationMessage For="() => _formModel.PartialRefundPercent" class="help is-danger" />
+                            </label>
+                        </div>
+
+                        @* what the guest will read, so the admin sees the effect before saving *@
+                        <p class="policy-preview">
+                            Free cancellation up to @_formModel.FullRefundDays days before arrival, @_formModel.PartialRefundPercent% refund up to @_formModel.PartialRefundDays days before.
+                        </p>
+
+                        @if (_formError is not null)
+                        {
+                            <p class="notification is-danger is-light">@_formError</p>
+                        }
+
+                        <div class="policy-form-actions">
+                            <Button Type="submit" IsDisabled="_isSaving">Save policy</Button>
+                            <Button Variant="ButtonVariant.Secondary" OnClick="CloseForm">Cancel</Button>
+                        </div>
+                    </EditForm>
+                </section>
+            </AdminDialog>
+        }
+    }
+</div>

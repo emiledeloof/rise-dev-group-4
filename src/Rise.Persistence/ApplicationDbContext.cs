@@ -29,6 +29,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> opts) :
     public DbSet<RoomTypePhoto> RoomTypePhotos => Set<RoomTypePhoto>();
     public DbSet<Amenity> Amenities => Set<Amenity>();
     public DbSet<Rate> Rates => Set<Rate>();
+    public DbSet<RefundPolicy> RefundPolicies => Set<RefundPolicy>();
     public DbSet<RoomClosure> RoomClosures => Set<RoomClosure>();
     public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<BookingRoom> BookingRooms => Set<BookingRoom>();

@@ -28,14 +28,8 @@ public static partial class RatePricingRequest
         // true for a refundable rate, false for non-refundable, shared cant see the domain enum
         public bool IsRefundable { get; set; }
 
-        // 100 pct refund up to this nb of days before arrival
-        public int FullRefundDays { get; set; }
-
-        // partial refund up to this nb of days before arrival
-        public int PartialRefundDays { get; set; }
-
-        // pct refunded in the partial period, eg 50
-        public int PartialRefundPercent { get; set; }
+        // policy picked in the list of the admin policies page, only used for a refundable rate
+        public int? RefundPolicyId { get; set; }
 
         /// <summary>
         /// IDs of extra services included in this rate package.
@@ -71,21 +65,12 @@ public static partial class RatePricingRequest
                         request.StartDate.Value < endDate.Value)
                     .WithMessage("Start date must be before end date.");
 
-                // ! refund rules only for a refundable rate, the values are ignored otherwise
-                RuleFor(x => x.PartialRefundPercent)
-                    .InclusiveBetween(0, 100)
-                    .WithMessage("The partial refund must be between 0 and 100%.")
-                    .When(x => x.IsRefundable);
-
-                // * eg 30 days at 100 pct then 7 days at 50 pct, never the other way round
-                RuleFor(x => x.FullRefundDays)
-                    .GreaterThan(x => x.PartialRefundDays)
-                    .WithMessage("The full refund period must be longer than the partial one.")
-                    .When(x => x.IsRefundable);
-
-                RuleFor(x => x.PartialRefundDays)
-                    .GreaterThanOrEqualTo(0)
-                    .WithMessage("The number of days can't be negative.")
+                // ! a refundable rate needs the policy that holds its refund rules
+                RuleFor(x => x.RefundPolicyId)
+                    .NotNull()
+                    .WithMessage("Select a refund policy.")
+                    .GreaterThan(0)
+                    .WithMessage("Select a refund policy.")
                     .When(x => x.IsRefundable);
             }
         }
