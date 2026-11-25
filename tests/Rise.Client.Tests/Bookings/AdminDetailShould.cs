@@ -575,6 +575,65 @@ public class AdminDetailShould : BunitContext
     }
 
     [Fact]
+    public void EmailTheGuestByDefault()
+    {
+        var cut = RenderOpenDialog();
+        SelectAllRooms(cut);
+        cut.Find("#booking-cancel-reason").Change("Guest is ill");
+        cut.Find(".booking-cancel-notify-email").TextContent.ShouldBe("lukas.mueller@example.com");
+        _bookingService.CancelAnswer = CancelAnswer(guestNotified: true);
+
+        cut.Find(".booking-cancel-dialog form").Submit();
+
+        _bookingService.CancelRequests.ShouldHaveSingleItem().NotifyGuest.ShouldBeTrue();
+        cut.Find(".booking-detail-cancel-success").TextContent.ShouldContain("The guest was informed by e-mail.");
+        cut.FindAll(".booking-detail-email-warning").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void NotEmailTheGuestWhenUnticked()
+    {
+        var cut = RenderOpenDialog();
+        SelectAllRooms(cut);
+        cut.Find("#booking-cancel-reason").Change("Guest is ill");
+        cut.Find(".booking-cancel-notify-input").Change(false);
+
+        cut.Find(".booking-cancel-dialog form").Submit();
+
+        _bookingService.CancelRequests.ShouldHaveSingleItem().NotifyGuest.ShouldBeFalse();
+        cut.Find(".booking-detail-cancel-success").TextContent.ShouldNotContain("e-mail");
+        cut.FindAll(".booking-detail-email-warning").ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// the cancellation is saved even when the email fails, the admin must know the guest was not told
+    /// </summary>
+    [Fact]
+    public void WarnWhenTheEmailCouldNotBeSent()
+    {
+        var cut = RenderOpenDialog();
+        SelectAllRooms(cut);
+        cut.Find("#booking-cancel-reason").Change("Guest is ill");
+        _bookingService.CancelAnswer = CancelAnswer(guestNotified: false);
+
+        cut.Find(".booking-cancel-dialog form").Submit();
+
+        cut.Find(".booking-detail-cancel-success").TextContent.ShouldContain("is cancelled");
+        cut.Find(".booking-detail-email-warning").TextContent.ShouldContain("could not be sent");
+    }
+
+    private static Result<BookingResponse.Cancel> CancelAnswer(bool guestNotified) => Result.Success(new BookingResponse.Cancel
+    {
+        BookingId = 7,
+        BookingNumber = "20261004-SVM-000007",
+        CancelledAt = new DateTime(2026, 10, 10, 8, 0, 0, DateTimeKind.Utc),
+        RefundAmount = 360m,
+        CancelledRoomCount = 2,
+        RemainingRoomCount = 0,
+        GuestNotified = guestNotified,
+    });
+
+    [Fact]
     public void ShowWhyTheServerRefusedTheCancellation()
     {
         _bookingService.CancelAnswer = Result.Conflict("Booking 20261004-SVM-000007 is already cancelled.");

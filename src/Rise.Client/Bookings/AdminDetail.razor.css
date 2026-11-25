@@ -495,6 +495,16 @@
     color: var(--color-primary);
 }
 
+.booking-detail-notice.is-warning {
+    margin-top: var(--space-sm);
+    border-color: var(--color-border);
+    background-color: var(--color-warning-bg);
+}
+
+.booking-detail-notice.is-warning i {
+    color: inherit;
+}
+
 /* ---------- cancel dialog ---------- */
 
 /* bottom sheet on phones, the thumb reaches the btns */
@@ -630,6 +640,18 @@
     cursor: pointer;
 }
 
+/* tap target of at least 44px on phones, a long email address wraps */
+.booking-cancel-notify {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    min-height: 2.75rem;
+    margin-top: var(--space-sm);
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.booking-cancel-notify ::deep .booking-cancel-notify-input,
 .booking-cancel-room-toggle input,
 .booking-cancel-select-all input {
     flex-shrink: 0;

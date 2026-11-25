@@ -57,6 +57,14 @@
             </div>
         }
 
+        @if (_emailWarning is not null)
+        {
+            <div class="booking-detail-notice is-warning booking-detail-email-warning" role="alert">
+                <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+                <p>@_emailWarning</p>
+            </div>
+        }
+
         <div class="booking-detail-layout">
             <div class="booking-detail-main">
                 @* ---------- cancellations per room, the booking and its original terms stay visible below ---------- *@
@@ -578,6 +586,11 @@
                             <i class="fas fa-circle-info" aria-hidden="true"></i>
                             The refund is only recorded, the website does not pay it back. Handle it yourself, e.g. in the Stripe dashboard.
                         </p>
+
+                        <label class="booking-cancel-notify">
+                            <InputCheckbox @bind-Value="_cancelForm.NotifyGuest" class="booking-cancel-notify-input" />
+                            <span>E-mail the refund decision to <strong class="booking-cancel-notify-email">@_booking.Guest.Email</strong></span>
+                        </label>
 
                         @if (_cancelError is not null)
                         {

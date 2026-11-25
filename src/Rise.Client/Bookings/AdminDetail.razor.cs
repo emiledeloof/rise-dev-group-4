@@ -36,6 +36,9 @@ public partial class AdminDetail
     // shown above the booking once rooms are cancelled or a refund payment changed
     private string? _successMessage;
 
+    // shown under the success msg when the admin asked to email the guest but it could not be sent
+    private string? _emailWarning;
+
     // form to record the refund payment of 1 cancelled room, open under that room while it is set
     private BookingRequest.RecordRefund? _refundForm;
 
@@ -92,6 +95,7 @@ public partial class AdminDetail
         _booking = null;
         _errorMessage = null;
         _successMessage = null;
+        _emailWarning = null;
         _cancelForm = null;
         _refundForm = null;
         _undoRoomId = null;
@@ -208,6 +212,10 @@ public partial class AdminDetail
         }
 
         _successMessage = SuccessMessage(result.Value);
+        // the cancellation is saved anyway, the admin can still tell the guest another way
+        _emailWarning = _cancelForm!.NotifyGuest && !result.Value.GuestNotified
+            ? $"The e-mail to the guest could not be sent, please let {_booking!.Guest.Email} know yourself."
+            : null;
         _cancelForm = null;
 
         // reload to show the cancellation and the new status
@@ -220,9 +228,11 @@ public partial class AdminDetail
             ? $"Booking {cancelled.BookingNumber} is cancelled"
             : $"{cancelled.CancelledRoomCount} {(cancelled.CancelledRoomCount == 1 ? "room" : "rooms")} of booking {cancelled.BookingNumber} cancelled, {cancelled.RemainingRoomCount} still booked";
 
-        return cancelled.RefundAmount > 0
+        var message = cancelled.RefundAmount > 0
             ? $"{what}. A refund of {Format.Amount(cancelled.RefundAmount)} is recorded, remember to pay it back yourself."
             : $"{what}, no refund is due.";
+
+        return cancelled.GuestNotified ? $"{message} The guest was informed by e-mail." : message;
     }
 
     /// <summary>
@@ -265,6 +275,7 @@ public partial class AdminDetail
         }
 
         _refundForm = null;
+        _emailWarning = null;
         _successMessage = $"The refund of {Format.Amount(form.Amount)} for room {roomNumber} is recorded as paid.";
         await LoadAsync();
     }
@@ -297,6 +308,7 @@ public partial class AdminDetail
         }
 
         _undoRoomId = null;
+        _emailWarning = null;
         _successMessage = $"The refund of room {room.RoomNumber} is open again.";
         await LoadAsync();
     }
