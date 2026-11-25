@@ -15,5 +15,5 @@ patches:
 images:
 - name: emiledeloofhg/devops
   newTag: "1.1.1"
-
+ 
 replicas: [{name: rise-server, count: 0}]
