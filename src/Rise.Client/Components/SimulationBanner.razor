@@ -1,3 +1,5 @@
+@inherits LocalizedComponentBase
+@implements IDisposable
 @using Rise.Client.Bookings
 @inject IServiceProvider ServiceProvider
 @inject NavigationManager Navigation
@@ -8,14 +10,14 @@
         <div class="simulation-banner-info">
             <span class="simulation-banner-badge">
                 <i class="fas fa-calculator" aria-hidden="true"></i>
-                Simulation mode
+                @Text["SimulationMode"]
             </span>
             <span class="simulation-banner-text">
-                Price calculation only — no booking will be created or saved.
+                @Text["SimulationBannerText"]
             </span>
         </div>
         <Button Variant="ButtonVariant.Secondary" OnClick="ExitSimulation" Class="simulation-banner-exit">
-            Exit simulation
+            @Text["ExitSimulation"]
         </Button>
     </div>
 }
@@ -23,10 +25,27 @@
 @code {
     // Resolved optionally so pages that render this banner in tests without BookingDraft registered keep working.
     private BookingDraft? Draft => ServiceProvider.GetService<BookingDraft>();
+    private BookingDraft? _subscribedDraft;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadTextAsync();
+        _subscribedDraft = Draft;
+        if (_subscribedDraft is not null)
+            _subscribedDraft.Changed += OnDraftChanged;
+    }
+
+    private void OnDraftChanged() => InvokeAsync(StateHasChanged);
 
     private void ExitSimulation()
     {
         Draft?.EndSimulation();
         Navigation.NavigateTo("/admin/booking-list");
+    }
+
+    public void Dispose()
+    {
+        if (_subscribedDraft is not null)
+            _subscribedDraft.Changed -= OnDraftChanged;
     }
 }

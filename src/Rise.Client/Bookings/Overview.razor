@@ -11,9 +11,9 @@
 {
     <div class="page">
         <SimulationBanner />
-        <span class="eyebrow">@(Draft.IsSimulation ? "Price simulation" : Text["BookARoom"])</span>
-        <h1>@(Draft.IsSimulation ? "Simulated booking price" : Text["ReviewYourBooking"])</h1>
-        <p class="subtitle">@(Draft.IsSimulation ? "Calculated price breakdown for a potential guest. No booking has been created." : Text["ReviewYourBookingSubtitle"])</p>
+        <span class="eyebrow">@(Draft.IsSimulation ? Text["PriceSimulation"] : Text["BookARoom"])</span>
+        <h1>@(Draft.IsSimulation ? Text["SimulatedBookingPrice"] : Text["ReviewYourBooking"])</h1>
+        <p class="subtitle">@(Draft.IsSimulation ? Text["SimulatedBookingPriceSubtitle"] : Text["ReviewYourBookingSubtitle"])</p>
 
         @if (Draft.IsManualBooking)
         {
@@ -200,11 +200,11 @@
                         @if (Draft.IncludesVat && Draft.RoomsTotalExclVat is { } exclVat && Draft.RoomsVatAmount is { } vatAmount)
                         {
                             <div class="overview-quote-sub">
-                                <dt>Rooms (excl. VAT)</dt>
+                                <dt>@Text["RoomsExclVat"]</dt>
                                 <dd>@Format.Amount(exclVat)</dd>
                             </div>
                             <div class="overview-quote-sub">
-                                <dt>Room VAT</dt>
+                                <dt>@Text["RoomVat"]</dt>
                                 <dd>@Format.Amount(vatAmount)</dd>
                             </div>
                         }
@@ -228,9 +228,9 @@
                 </p>
                 @if (Draft.IsSimulation)
                 {
-                    <p class="overview-muted overview-simulation-note">No booking is created or saved.</p>
-                    <Button IsFullWidth="true" OnClick="StartNewSimulation" Class="simulation-new-btn">Start new simulation</Button>
-                    <Button Variant="ButtonVariant.Secondary" IsFullWidth="true" OnClick="EndSimulation" Class="simulation-end-btn">End simulation</Button>
+                    <p class="overview-muted overview-simulation-note">@Text["SimulationNoBookingSaved"]</p>
+                    <Button IsFullWidth="true" OnClick="StartNewSimulation" Class="simulation-new-btn">@Text["StartNewSimulation"]</Button>
+                    <Button Variant="ButtonVariant.Secondary" IsFullWidth="true" OnClick="EndSimulation" Class="simulation-end-btn">@Text["EndSimulation"]</Button>
                 }
                 else
                 {

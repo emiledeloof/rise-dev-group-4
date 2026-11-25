@@ -12,6 +12,11 @@ namespace Rise.Client.Bookings;
 public class BookingDraft
 {
     /// <summary>
+    /// raised when simulation mode starts or the draft is cleared so banners can update in place
+    /// </summary>
+    public event Action? Changed;
+
+    /// <summary>
     /// arrival date of the stay
     /// </summary>
     public DateOnly? CheckIn { get; private set; }
@@ -185,12 +190,27 @@ public class BookingDraft
     }
 
     /// <summary>
+    /// routes belonging to the active simulation flow; navigating anywhere else ends the simulation
+    /// </summary>
+    public static bool IsSimulationRoute(string? relativePath)
+    {
+        var path = (relativePath ?? string.Empty).Split('?', '#')[0].Trim('/');
+
+        return path.Equals("search", StringComparison.OrdinalIgnoreCase)
+            || path.Equals("search/results", StringComparison.OrdinalIgnoreCase)
+            || path.Equals("booking/extras", StringComparison.OrdinalIgnoreCase)
+            || path.Equals("booking/overview", StringComparison.OrdinalIgnoreCase)
+            || (path.StartsWith("rooms/", StringComparison.OrdinalIgnoreCase) && path.Length > "rooms/".Length);
+    }
+
+    /// <summary>
     /// starts a fresh price simulation without creating a booking
     /// </summary>
     public void StartSimulation()
     {
         Clear();
         IsSimulation = true;
+        Changed?.Invoke();
     }
 
     /// <summary>
@@ -198,6 +218,9 @@ public class BookingDraft
     /// </summary>
     public void EndSimulation()
     {
+        if (!IsSimulation)
+            return;
+
         Clear();
     }
 
@@ -240,6 +263,7 @@ public class BookingDraft
         Source = null;
         PaymentOption = BookingPaymentOptions.Stripe;
         RemovePromotion();
+        Changed?.Invoke();
     }
 
     /// <summary>

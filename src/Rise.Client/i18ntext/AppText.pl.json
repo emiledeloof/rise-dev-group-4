@@ -284,5 +284,17 @@
   "PromotionCodeValidationError": "Nie udało się zweryfikować kodu promocyjnego. Spróbuj ponownie.",
   "OpenMenu": "Otwórz menu",
   "CloseMenu": "Zamknij menu",
-  "ResetDates": "Resetuj daty"
+  "ResetDates": "Resetuj daty",
+  "SimulationMode": "Tryb symulacji",
+  "SimulationBannerText": "Tylko kalkulacja ceny — żadna rezerwacja nie zostanie utworzona ani zapisana.",
+  "ExitSimulation": "Opuść symulację",
+  "StepPriceSummary": "Podsumowanie ceny",
+  "PriceSimulation": "Symulacja ceny",
+  "SimulatedBookingPrice": "Symulowana cena rezerwacji",
+  "SimulatedBookingPriceSubtitle": "Obliczone zestawienie ceny dla potencjalnego gościa. Żadna rezerwacja nie została utworzona.",
+  "RoomsExclVat": "Pokoje (bez VAT)",
+  "RoomVat": "VAT za pokoje",
+  "SimulationNoBookingSaved": "Żadna rezerwacja nie jest tworzona ani zapisywana.",
+  "StartNewSimulation": "Rozpocznij nową symulację",
+  "EndSimulation": "Zakończ symulację"
 }

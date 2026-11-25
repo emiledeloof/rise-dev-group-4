@@ -284,5 +284,17 @@
   "PromotionCodeValidationError": "Impossibile convalidare il codice promozionale. Riprova.",
   "OpenMenu": "Apri il menu",
   "CloseMenu": "Chiudi il menu",
-  "ResetDates": "Reimposta date"
+  "ResetDates": "Reimposta date",
+  "SimulationMode": "Modalità simulazione",
+  "SimulationBannerText": "Solo calcolo del prezzo — nessuna prenotazione verrà creata o salvata.",
+  "ExitSimulation": "Esci dalla simulazione",
+  "StepPriceSummary": "Riepilogo prezzi",
+  "PriceSimulation": "Simulazione prezzo",
+  "SimulatedBookingPrice": "Prezzo prenotazione simulato",
+  "SimulatedBookingPriceSubtitle": "Dettaglio del prezzo calcolato per un potenziale ospite. Nessuna prenotazione è stata creata.",
+  "RoomsExclVat": "Camere (IVA esclusa)",
+  "RoomVat": "IVA camere",
+  "SimulationNoBookingSaved": "Nessuna prenotazione viene creata o salvata.",
+  "StartNewSimulation": "Avvia nuova simulazione",
+  "EndSimulation": "Termina simulazione"
 }

@@ -10,7 +10,7 @@
     <ol class="booking-steps" aria-label="@Text["BookingSteps"]">
         <li class="booking-step is-done"><a href="@RoomsUrl">1 @Text["StepRoomAndRate"]</a></li>
         <li class="booking-step is-current" aria-current="step">2 @Text["Extras"]</li>
-        <li class="booking-step">3 @(Draft.IsSimulation ? "Price summary" : Text["StepDetailsAndPayment"])</li>
+        <li class="booking-step">3 @(Draft.IsSimulation ? Text["StepPriceSummary"] : Text["StepDetailsAndPayment"])</li>
     </ol>
 
     <h1>@Text["MakeItYours"]</h1>

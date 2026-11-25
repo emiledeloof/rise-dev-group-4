@@ -293,5 +293,17 @@
   "PromotionCodeValidationError": "Could not validate promotion code. Please try again.",
   "OpenMenu": "Open the menu",
   "CloseMenu": "Close the menu",
-  "ResetDates": "Reset dates"
+  "ResetDates": "Reset dates",
+  "SimulationMode": "Simulation mode",
+  "SimulationBannerText": "Price calculation only — no booking will be created or saved.",
+  "ExitSimulation": "Exit simulation",
+  "StepPriceSummary": "Price summary",
+  "PriceSimulation": "Price simulation",
+  "SimulatedBookingPrice": "Simulated booking price",
+  "SimulatedBookingPriceSubtitle": "Calculated price breakdown for a potential guest. No booking has been created.",
+  "RoomsExclVat": "Rooms (excl. VAT)",
+  "RoomVat": "Room VAT",
+  "SimulationNoBookingSaved": "No booking is created or saved.",
+  "StartNewSimulation": "Start new simulation",
+  "EndSimulation": "End simulation"
 }
