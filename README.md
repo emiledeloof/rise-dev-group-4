@@ -123,6 +123,15 @@ dotnet --version
 
    Without this setting the app starts, but every booking feature fails. With the placeholder, only **Pay now** fails. To test payments, replace it with your own test key, see [Testing Stripe Payments Locally](#testing-stripe-payments-locally).
 
+   Optional: to send booking confirmation emails through [Resend](https://resend.com), set the SMTP host and your Resend API key (the other email settings are in `appsettings.json`). Without them, emails are skipped and only logged.
+
+   ```bash
+   dotnet user-secrets set "Email:SmtpHost" "smtp.resend.com" --project src/Rise.Server
+   dotnet user-secrets set "Email:Password" "re_..." --project src/Rise.Server
+   ```
+
+   `onboarding@resend.dev` only delivers to the address of your own Resend account. For Docker, set `SMTP_HOST` and `SMTP_PASSWORD` in `.env` instead.
+
 7. Trust the local HTTPS development certificate:
 
    ```bash
