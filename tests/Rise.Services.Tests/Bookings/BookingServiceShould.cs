@@ -1,3 +1,4 @@
+using Rise.Shared.Common;
 using System.Security.Claims;
 using Rise.Services.Tests.Fakers;
 using Ardalis.Result;
@@ -1484,7 +1485,7 @@ public class BookingServiceShould
     public async Task CreateBookingWithValidPromotionCodeAndDeductFromTotal()
     {
         await using var dbContext = await CreateSeededDbContextAsync(nameof(CreateBookingWithValidPromotionCodeAndDeductFromTotal));
-        var today = PromotionCodeRequest.GetCurrentDate();
+        var today = EstateClock.Today();
         var promo = new PromotionCode(
             "OCTOBER10",
             PromotionDiscountType.Percentage,
@@ -1569,7 +1570,7 @@ public class BookingServiceShould
     public async Task ReturnInvalidWhenBookingWithInactivePromotionCode()
     {
         await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnInvalidWhenBookingWithInactivePromotionCode));
-        var today = PromotionCodeRequest.GetCurrentDate();
+        var today = EstateClock.Today();
         var promo = new PromotionCode(
             "INACTIVE",
             PromotionDiscountType.Fixed,

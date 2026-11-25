@@ -52,13 +52,19 @@ public static class ServiceCollectionExtensions
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
-        // Register SmtpEmailService only when a host is configured; fall back to a no-op
+        // Register SmtpEmailService only when a host is configured; fall back to the no-ops
         // so the app starts cleanly in CI or local dev without an SMTP server.
         var emailOptions = configuration.GetSection(EmailOptions.SectionName).Get<EmailOptions>();
         if (!string.IsNullOrWhiteSpace(emailOptions?.SmtpHost))
+        {
             services.AddScoped<IEmailService, SmtpEmailService>();
+            services.AddScoped<IEmailSender, SmtpEmailService>();
+        }
         else
+        {
             services.AddScoped<IEmailService, NullEmailService>();
+            services.AddScoped<IEmailSender, NullEmailSender>();
+        }
         services.AddScoped<IRoomTypeService, RoomTypeService>();
         services.AddScoped<IExtraServiceService, ExtraServiceService>();
         services.AddScoped<IPromotionCodeService, PromotionCodeService>();
@@ -66,6 +72,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRoomClosureService, RoomClosureService>();
         services.AddScoped<IAmenityService, AmenityService>();
         services.AddScoped<Rise.Shared.Email.IEmailTemplateService, Rise.Services.Email.EmailTemplateService>();
+        services.AddScoped<BookingCancellationMailer>();
         services.AddTransient<DbSeeder>();
 
         // Add other application services here.

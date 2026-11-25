@@ -1,3 +1,4 @@
+using Rise.Shared.Common;
 using Ardalis.Result;
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Promotions;
@@ -319,7 +320,7 @@ public class PromotionCodeServiceShould
         dbContext.GeneralSettings.Add(new GeneralSettings(isVatEnabled: true, vatPercentage: 10m));
 
         var (room, rate) = await SeedRoomAndRateAsync(dbContext, "101", 100m);
-        var today = PromotionCodeRequest.GetCurrentDate();
+        var today = EstateClock.Today();
         var promo = new PromotionCode(
             "SAVE10",
             PromotionDiscountType.Percentage,
@@ -367,7 +368,7 @@ public class PromotionCodeServiceShould
     public async Task ReturnInvalidWhenValidatingInactiveCode()
     {
         await using var dbContext = NewDbContext(nameof(ReturnInvalidWhenValidatingInactiveCode));
-        var today = PromotionCodeRequest.GetCurrentDate();
+        var today = EstateClock.Today();
         var promo = new PromotionCode(
             "INACTIVE",
             PromotionDiscountType.Percentage,
@@ -397,7 +398,7 @@ public class PromotionCodeServiceShould
     public async Task ReturnInvalidWhenValidatingExpiredCode()
     {
         await using var dbContext = NewDbContext(nameof(ReturnInvalidWhenValidatingExpiredCode));
-        var today = PromotionCodeRequest.GetCurrentDate();
+        var today = EstateClock.Today();
         var promo = new PromotionCode(
             "EXPIRED",
             PromotionDiscountType.Percentage,
@@ -426,7 +427,7 @@ public class PromotionCodeServiceShould
     public async Task ReturnInvalidWhenEmailRestrictionDoesNotMatch()
     {
         await using var dbContext = NewDbContext(nameof(ReturnInvalidWhenEmailRestrictionDoesNotMatch));
-        var today = PromotionCodeRequest.GetCurrentDate();
+        var today = EstateClock.Today();
         var promo = new PromotionCode(
             "VIPONLY",
             PromotionDiscountType.Fixed,
@@ -459,7 +460,7 @@ public class PromotionCodeServiceShould
         dbContext.GeneralSettings.Add(new GeneralSettings(isVatEnabled: false, vatPercentage: 0m));
 
         var (room, rate) = await SeedRoomAndRateAsync(dbContext, "101", 100m, CancellationPolicy.Refundable);
-        var today = PromotionCodeRequest.GetCurrentDate();
+        var today = EstateClock.Today();
         var promo = new PromotionCode(
             "NONREFONLY",
             PromotionDiscountType.Percentage,
@@ -492,7 +493,7 @@ public class PromotionCodeServiceShould
 
         var (room1, rate1) = await SeedRoomAndRateAsync(dbContext, "101", 100m, CancellationPolicy.NonRefundable);
         var (room2, rate2) = await SeedRoomAndRateAsync(dbContext, "102", 150m, CancellationPolicy.Refundable);
-        var today = PromotionCodeRequest.GetCurrentDate();
+        var today = EstateClock.Today();
         var promo = new PromotionCode(
             "NONREF20",
             PromotionDiscountType.Percentage,
