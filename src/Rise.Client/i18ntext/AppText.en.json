@@ -274,6 +274,15 @@
   "SpecialRequestsSubtitle": "Not guaranteed, but the accommodation will do its best.",
   "SpecialRequestsPlaceholder": "E.g. late check-in, ground floor room, cot needed…",
   "Cancelled": "Cancelled",
+  "PromotionCode": "Promotion code",
+  "EnterPromotionCode": "Enter code",
+  "Apply": "Apply",
+  "RemovePromotionCode": "Remove promotion code",
+  "Subtotal": "Subtotal",
+  "Discount": "Discount",
+  "PromotionCodeInvalid": "Promotion code is not valid.",
+  "PromotionCodeValidationError": "Could not validate promotion code. Please try again.",
   "OpenMenu": "Open the menu",
-  "CloseMenu": "Close the menu"
+  "CloseMenu": "Close the menu",
+  "ResetDates": "Reset dates"
 }

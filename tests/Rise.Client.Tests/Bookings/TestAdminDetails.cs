@@ -64,6 +64,22 @@ public static class TestAdminDetails
     };
 
     /// <summary>
+    /// the same booking as <see cref="Full"/>, as the matrix popup gets it
+    /// </summary>
+    public static BookingDto.Summary Summary() => new()
+    {
+        BookingNumber = "20261004-SVM-000007",
+        Status = "Paid",
+        CheckIn = new DateOnly(2026, 10, 17),
+        CheckOut = new DateOnly(2026, 10, 20),
+        Nights = 3,
+        GuestName = "Lukas Müller",
+        GuestEmail = "lukas.mueller@example.com",
+        GuestPhone = "+49 151 23456789",
+        RoomNumbers = ["101", "103"],
+    };
+
+    /// <summary>
     /// the same booking with all rooms cancelled on 10 oct, the refund goes on the 1st room
     /// </summary>
     public static BookingDto.AdminDetail Cancelled(decimal refund)

@@ -26,7 +26,7 @@ namespace Rise.Services.Tests.Security;
 
 /// <summary>
 /// checks the access rights written in the Configure method of every endpoint,
-/// so removing Roles or adding AllowAnonymous by mistake makes a test fail
+/// so removing the policy or adding AllowAnonymous by mistake makes a test fail
 /// </summary>
 public class EndpointAccessShould
 {
@@ -46,6 +46,7 @@ public class EndpointAccessShould
             // ! same url as the public guest create, only the get is for the admin
             ["guest list"] = Configured<GuestsEndpoints.Index>(Substitute.For<IGuestService>()),
             ["booking detail"] = Configured<BookingsEndpoints.Detail>(Substitute.For<IBookingService>()),
+            ["booking summary"] = Configured<BookingsEndpoints.Summary>(Substitute.For<IBookingService>()),
             ["booking cancel"] = Configured<BookingsEndpoints.Cancel>(Substitute.For<IBookingService>()),
             ["booking matrix"] = Configured<BookingsEndpoints.Matrix>(Substitute.For<IBookingService>()),
             ["invoice list"] = Configured<InvoicesEndpoints.Index>(Substitute.For<IInvoiceService>()),
@@ -67,8 +68,8 @@ public class EndpointAccessShould
         foreach (var (name, definition) in adminEndpoints)
         {
             // * the endpoint name in the message tells which file to open when it fails
-            definition.AllowedRoles.ShouldNotBeNull($"{name} should be admin only");
-            definition.AllowedRoles.Distinct().ShouldBe(new[] { AppRoles.Administrator }, customMessage: $"{name} should be admin only");
+            definition.PreBuiltUserPolicies.ShouldNotBeNull($"{name} should be admin only");
+            definition.PreBuiltUserPolicies.Distinct().ShouldBe(new[] { AppPolicies.AdministratorsOnly }, customMessage: $"{name} should be admin only");
             definition.AnonymousVerbs.ShouldBeNull($"{name} should not allow anonymous calls");
         }
     }

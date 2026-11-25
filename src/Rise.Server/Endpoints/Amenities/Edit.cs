@@ -15,7 +15,7 @@ public class Edit(IAmenityService amenityService) : Endpoint<AmenityRequest.Edit
     {
         // same style as the room type edit, the id is in the body
         Put("/api/amenities");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     /// <summary>

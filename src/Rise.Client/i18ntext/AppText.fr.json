@@ -268,10 +268,19 @@
   "BookingNotFound": "Nous n'avons pas trouvé votre réservation avec ces informations. Vérifiez-les et réessayez.",
   "BookingLoadError": "Désolé, nous n'avons pas pu charger votre réservation. Veuillez réessayer plus tard.",
   "Cancelled": "Annulée",
+  "PromotionCode": "Code promotionnel",
+  "EnterPromotionCode": "Entrer le code",
+  "Apply": "Appliquer",
+  "RemovePromotionCode": "Supprimer le code promotionnel",
+  "Subtotal": "Sous-total",
+  "Discount": "Remise",
+  "PromotionCodeInvalid": "Le code promotionnel n'est pas valide.",
+  "PromotionCodeValidationError": "Impossible de valider le code promotionnel. Veuillez réessayer.",
   "OpenMenu": "Ouvrir le menu",
   "CloseMenu": "Fermer le menu",
   "NotEnoughRoomsForGroup": "Il n'y a pas assez de chambres libres pour votre groupe à ces dates.",
   "SpecialRequests": "Demandes particulières",
   "SpecialRequestsSubtitle": "Non garanties, mais l’établissement fera de son mieux.",
-  "SpecialRequestsPlaceholder": "Ex. arrivée tardive, chambre au rez-de-chaussée, lit bébé nécessaire…"
+  "SpecialRequestsPlaceholder": "Ex. arrivée tardive, chambre au rez-de-chaussée, lit bébé nécessaire…",
+  "ResetDates": "Réinitialiser les dates"
 }

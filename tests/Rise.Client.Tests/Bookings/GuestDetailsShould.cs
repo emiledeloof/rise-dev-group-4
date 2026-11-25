@@ -27,11 +27,7 @@ public class GuestDetailsShould : BunitContext
         Adults = 2,
         Rooms =
         [
-            new BookingDto.BookingRoomDto
-            {
-                Id = 1, RoomId = 1, RoomNumber = "101", RoomName = "Vigna Suite",
-                PricePerNight = 140m, Total = 420m,
-            },
+            new BookingDto.GuestRoomDto { Id = 1, RoomName = "Vigna Suite", Total = 420m },
         ],
         Extras = [new BookingDto.ExtraDto { Description = "Breakfast · 3 nights × 2 guests", Total = 72m }],
         PaidAmount = 492m,

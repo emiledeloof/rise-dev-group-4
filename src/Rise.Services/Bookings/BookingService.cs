@@ -5,15 +5,19 @@ using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Bookings;
 using Rise.Domain.ExtraServices;
 using Rise.Domain.Guests;
+using Rise.Domain.Promotions;
 using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
 using Rise.Persistence;
 using Rise.Services.Common;
+using Rise.Services.Identity;
 using Rise.Services.Payments;
 using Rise.Services.Pricing;
 using Rise.Shared.Bookings;
 using Rise.Shared.Common;
 using Rise.Shared.Guests;
+using Rise.Shared.Identity;
+using Rise.Shared.PromotionCodes;
 using ExtraServicePricing = Rise.Shared.ExtraServices.ExtraServicePricing;
 using SharedCadence = Rise.Shared.ExtraServices.ChargeCadence;
 using System.Security.Cryptography.X509Certificates;
@@ -27,7 +31,8 @@ public sealed class BookingService(
     ApplicationDbContext dbContext,
     IStripePaymentGateway stripePaymentGateway,
     IConfiguration configuration,
-    ILanguageProvider languageProvider) : IBookingService
+    ILanguageProvider languageProvider,
+    ISessionContextProvider? sessionContextProvider = null) : IBookingService
 {
     public async Task<Result<BookingResponse.CheckoutSession>> CreateCheckoutSessionAsync(
         BookingRequest.CreateCheckoutSession request,
@@ -111,6 +116,19 @@ public sealed class BookingService(
     /// </summary>
     public async Task<Result<BookingResponse.Create>> CreateAsync(BookingRequest.Create request, CancellationToken ctx = default)
     {
+        var isManualBookingRequest = !string.IsNullOrWhiteSpace(request.Source)
+            || !string.Equals(request.PaymentOption, BookingPaymentOptions.Stripe, StringComparison.Ordinal);
+        if (isManualBookingRequest && sessionContextProvider?.User?.IsInRole(AppRoles.Administrator) != true)
+        {
+            return Result.Forbidden("Only administrators can create manual bookings.");
+        }
+
+        if (!Enum.TryParse<BookingPaymentOption>(request.PaymentOption, ignoreCase: false, out var paymentOption)
+            || !Enum.IsDefined(paymentOption))
+        {
+            return Result.Invalid(new ValidationError("Please choose a valid payment option."));
+        }
+
         var roomIds = request.Rooms.Select(x => x.RoomId).ToList();
 
         var rooms = await dbContext.Rooms
@@ -215,7 +233,7 @@ public sealed class BookingService(
 
         var bookingNumber = await GenerateBookingNumberAsync(ctx);
         // the site language of the guest, from the Accept-Language header the client sends
-        var booking = new Booking(bookingNumber, guest, request.CheckIn, request.CheckOut, request.Adults, languageProvider.Language);
+        var booking = new Booking(bookingNumber, guest, request.CheckIn, request.CheckOut, request.Adults, languageProvider.Language, request.Source, paymentOption);
         booking.SetRemarks(request.Remarks);
 
         foreach (var (room, rate) in selections)
@@ -244,6 +262,62 @@ public sealed class BookingService(
                 unitPrice,
                 vatPercentage,
                 extra.Id);
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.PromotionCode))
+        {
+            var promoCode = request.PromotionCode.Trim().ToUpperInvariant();
+            var promo = await dbContext.PromotionCodes
+                .FirstOrDefaultAsync(x => !x.IsDeleted && x.Code == promoCode, ctx);
+
+            if (promo is null)
+                return Result.NotFound($"Promotion code '{request.PromotionCode}' was not found.");
+
+            if (!promo.IsActive)
+                return Result.Invalid(new ValidationError(nameof(request.PromotionCode), $"Promotion code '{promo.Code}' is not active."));
+
+            var today = PromotionCodeRequest.GetCurrentDate();
+            if (today < promo.ValidFrom)
+                return Result.Invalid(new ValidationError(nameof(request.PromotionCode), $"Promotion code '{promo.Code}' is not yet valid."));
+
+            if (today > promo.ValidTo)
+                return Result.Invalid(new ValidationError(nameof(request.PromotionCode), $"Promotion code '{promo.Code}' has expired."));
+
+            if (!string.IsNullOrWhiteSpace(promo.EmailRestriction))
+            {
+                if (string.IsNullOrWhiteSpace(guest.Email) ||
+                    !promo.EmailRestriction.Equals(guest.Email.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    return Result.Invalid(new ValidationError(nameof(request.PromotionCode), $"Promotion code '{promo.Code}' is not valid for this email address."));
+                }
+            }
+
+            var eligibleBookingRooms = booking.Rooms.Where(br =>
+                promo.AppliesTo == PromotionAppliesTo.AllRates
+                || (promo.AppliesTo == PromotionAppliesTo.NonRefundable && br.CancellationPolicy == CancellationPolicy.NonRefundable))
+                .ToList();
+
+            if (eligibleBookingRooms.Count == 0)
+            {
+                return Result.Invalid(new ValidationError(nameof(request.PromotionCode),
+                    promo.AppliesTo == PromotionAppliesTo.NonRefundable
+                        ? $"Promotion code '{promo.Code}' only applies to non-refundable rates."
+                        : $"Promotion code '{promo.Code}' is not applicable to the selected rooms."));
+            }
+
+            var eligibleAmountsExclVat = eligibleBookingRooms
+                .Select(br => br.Rate.PricePerNight * nights)
+                .ToList();
+
+            var roomDiscounts = PriceCalculator.DistributePromotionDiscount(
+                eligibleAmountsExclVat,
+                promo.DiscountType,
+                promo.Value,
+                settings.IsVatEnabled,
+                settings.VatPercentage);
+
+            var pairs = eligibleBookingRooms.Zip(roomDiscounts, (room, discount) => (room, discount)).ToList();
+            booking.ApplyPromotionCode(promo, pairs);
         }
 
         // guest and booking are saved together, one SaveChanges is atomic
@@ -360,7 +434,7 @@ public sealed class BookingService(
         }
 
         // same rooms and extras as the confirmation page
-        var detail = ToDetailDto(booking);
+        var nights = booking.CheckOut.DayNumber - booking.CheckIn.DayNumber;
         return Result.Success(new BookingDto.GuestDetail
         {
             BookingNumber = booking.BookingNumber,
@@ -368,8 +442,14 @@ public sealed class BookingService(
             CheckIn = booking.CheckIn,
             CheckOut = booking.CheckOut,
             Adults = booking.Adults,
-            Rooms = detail.Rooms,
-            Extras = detail.Extras,
+            Rooms = ShownRooms(booking).Select(x => new BookingDto.GuestRoomDto
+            {
+                Id = x.Id,
+                RoomName = x.Room.RoomType.Name,
+                Total = PriceCalculator.Total(x.PricePerNight, nights),
+                IncludesVat = x.VatPercentage > 0m,
+            }).ToList(),
+            Extras = ToExtraDtos(booking),
             PaidAmount = booking.PaidAmount,
         });
     }
@@ -400,6 +480,54 @@ public sealed class BookingService(
         return Result.Success(ToAdminDetailDto(booking));
     }
 
+    /// <summary>
+    /// Loads only what the booking popup of the matrix shows, a projection so the refund rules, payments and address stay in the db.
+    /// A deleted booking is treated as not found.
+    /// </summary>
+    public async Task<Result<BookingDto.Summary>> GetSummaryAsync(int bookingId, CancellationToken ctx = default)
+    {
+        var row = await dbContext.Bookings
+            .AsNoTracking()
+            .Where(x => x.Id == bookingId && !x.IsDeleted)
+            .Select(b => new
+            {
+                b.BookingNumber,
+                b.CheckIn,
+                b.CheckOut,
+                GuestName = b.Guest.Name,
+                GuestEmail = b.Guest.Email,
+                GuestPhone = b.Guest.Phone,
+                Rooms = b.Rooms
+                    .Where(r => !r.IsDeleted)
+                    .OrderBy(r => r.Room.RoomNumber)
+                    .Select(r => new { r.Room.RoomNumber, IsCancelled = r.CancelledAt != null })
+                    .ToList(),
+                IsBillSettled = b.SettledAt != null,
+                HasSettledPayment = b.Payments.AsQueryable().Any(BookingStatusRule.IsSettled),
+            })
+            .SingleOrDefaultAsync(ctx);
+
+        if (row is null)
+        {
+            return Result.NotFound($"Booking with ID '{bookingId}' was not found.");
+        }
+
+        // same rule as Booking.IsCancelled, all rooms that are not deleted are cancelled
+        var isCancelled = row.Rooms.Count > 0 && row.Rooms.All(r => r.IsCancelled);
+        return Result.Success(new BookingDto.Summary
+        {
+            BookingNumber = row.BookingNumber,
+            Status = BookingStatusRule.For(isCancelled, row.IsBillSettled, row.HasSettledPayment),
+            CheckIn = row.CheckIn,
+            CheckOut = row.CheckOut,
+            Nights = row.CheckOut.DayNumber - row.CheckIn.DayNumber,
+            GuestName = row.GuestName,
+            GuestEmail = row.GuestEmail,
+            GuestPhone = row.GuestPhone,
+            RoomNumbers = row.Rooms.Select(r => r.RoomNumber).ToList(),
+        });
+    }
+
     private static BookingDto.AdminDetail ToAdminDetailDto(Booking booking)
     {
         var nights = booking.CheckOut.DayNumber - booking.CheckIn.DayNumber;
@@ -421,6 +549,7 @@ public sealed class BookingService(
                     RateName = x.RateName,
                     PricePerNight = x.PricePerNight,
                     Total = PriceCalculator.Total(x.PricePerNight, nights),
+                    DiscountAmount = x.DiscountAmount,
                     IsRefundable = isRefundable,
                     FullRefundDays = x.FullRefundDays,
                     PartialRefundDays = x.PartialRefundDays,
@@ -454,6 +583,8 @@ public sealed class BookingService(
             Id = booking.Id,
             BookingNumber = booking.BookingNumber,
             CreatedAt = booking.CreatedAt,
+            Source = booking.Source,
+            PaymentOption = booking.PaymentOption.ToString(),
             Status = BookingStatusRule.For(booking),
             RefundStatus = BookingStatusRule.RefundStatusFor(booking),
             CheckIn = booking.CheckIn,
@@ -496,6 +627,8 @@ public sealed class BookingService(
                 })
                 .ToList(),
             Remarks = booking.Remarks,
+            PromotionCode = booking.AppliedPromotionCode,
+            PromotionDiscount = booking.PromotionDiscount,
         };
     }
 
@@ -547,10 +680,10 @@ public sealed class BookingService(
                 return Result.Conflict($"Room {bookingRoom.Room.RoomNumber} is already cancelled.");
             }
 
-            if (selection.RefundAmount > bookingRoom.TotalPrice)
+            if (selection.RefundAmount > bookingRoom.DiscountedTotal)
             {
                 return Result.Invalid(new ValidationError(
-                    $"The refund of room {bookingRoom.Room.RoomNumber} can't be more than its price ({Euro(bookingRoom.TotalPrice)})."));
+                    $"The refund of room {bookingRoom.Room.RoomNumber} can't be more than its price ({Euro(bookingRoom.DiscountedTotal)})."));
             }
 
             cancellations.Add(new RoomCancellation(bookingRoom, selection.RefundAmount));
@@ -645,10 +778,10 @@ public sealed class BookingService(
             return Result.Invalid(new ValidationError("Please enter the amount that was paid back."));
         }
 
-        if (request.Amount > bookingRoom.TotalPrice)
+        if (request.Amount > bookingRoom.DiscountedTotal)
         {
             return Result.Invalid(new ValidationError(
-                $"The refund of room {bookingRoom.Room.RoomNumber} can't be more than its price ({Euro(bookingRoom.TotalPrice)})."));
+                $"The refund of room {bookingRoom.Room.RoomNumber} can't be more than its price ({Euro(bookingRoom.DiscountedTotal)})."));
         }
 
         var refundable = booking.PaidAmount - (booking.RefundedAmount - bookingRoom.EffectiveRefund);
@@ -772,42 +905,41 @@ public sealed class BookingService(
             CheckOut = booking.CheckOut,
             Guest = new BookingDto.GuestDto
             {
-                Id = booking.Guest.Id,
-                Name = booking.Guest.Name,
                 Email = booking.Guest.Email,
-                Phone = booking.Guest.Phone,
             },
-            // the guest sees the rooms still booked, or all of them when the whole booking is cancelled
-            Rooms = (booking.IsCancelled ? booking.Rooms : booking.ActiveRooms).Select(x =>
+            Rooms = ShownRooms(booking).Select(x =>
             {
                 var total = PriceCalculator.Total(x.PricePerNight, nights);
-                return new BookingDto.BookingRoomDto
+                return new BookingDto.ConfirmationRoomDto
                 {
-                    Id = x.Id,
-                    RoomId = x.Room.Id,
                     RoomNumber = x.Room.RoomNumber,
                     // same name as on the search and room pages
                     RoomName = x.Room.RoomType.Name,
-                    PricePerNight = x.PricePerNight,
                     Total = total,
                     // from the VAT pct stored at booking time, so a later VAT change doesn't alter the breakdown
                     TotalExclVat = x.VatPercentage > 0m ? PriceCalculator.ExclusiveOfVat(total, x.VatPercentage) : null,
                 };
             }).ToList(),
-            Payments = booking.Payments.Select(x => new BookingDto.PaymentDto
-            {
-                Id = x.Id,
-                Amount = x.Amount,
-                PaidAt = x.PaidAt,
-            }).ToList(),
-            Extras = booking.BillLines.Where(x => !x.IsDeleted).OrderBy(x => x.Id).Select(x => new BookingDto.ExtraDto
-            {
-                Description = x.Description,
-                Total = x.Total,
-                IncludesVat = x.VatPercentage > 0m,
-            }).ToList(),
+            IsPaid = booking.Payments.Any(x => x.PaidAt is not null),
+            Extras = ToExtraDtos(booking),
+            PromotionCode = booking.AppliedPromotionCode,
+            PromotionDiscount = booking.PromotionDiscount,
         };
     }
+
+    /// <summary>
+    /// the guest sees the rooms still booked, or all of them when the whole booking is cancelled
+    /// </summary>
+    private static IEnumerable<BookingRoom> ShownRooms(Booking booking)
+        => booking.IsCancelled ? booking.Rooms : booking.ActiveRooms;
+
+    private static List<BookingDto.ExtraDto> ToExtraDtos(Booking booking)
+        => booking.BillLines.Where(x => !x.IsDeleted).OrderBy(x => x.Id).Select(x => new BookingDto.ExtraDto
+        {
+            Description = x.Description,
+            Total = x.Total,
+            IncludesVat = x.VatPercentage > 0m,
+        }).ToList();
 
     private async Task<string> GenerateBookingNumberAsync(CancellationToken ctx)
     {
@@ -884,7 +1016,6 @@ public sealed class BookingService(
                 b.CheckIn,
                 b.CheckOut,
                 GuestName = b.Guest.Name,
-                GuestEmail = b.Guest.Email,
                 Rooms = b.Rooms
                     .Where(r => !r.IsDeleted)
                     .Select(r => new
@@ -916,7 +1047,6 @@ public sealed class BookingService(
                 CheckIn = x.CheckIn,
                 CheckOut = x.CheckOut,
                 GuestName = x.GuestName,
-                GuestEmail = x.GuestEmail,
                 TotalAmount = shownRooms.Sum(r => PriceCalculator.Total(r.PricePerNight, nights)),
                 RoomNumbers = shownRooms.Select(r => r.RoomNumber).ToList(),
                 Status = BookingStatusRule.For(isCancelled, x.IsBillSettled, x.HasSettledPayment),

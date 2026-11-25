@@ -14,7 +14,7 @@ public class Activate(IAmenityService amenityService) : EndpointWithoutRequest<R
     public override void Configure()
     {
         Post("/api/amenities/{amenityId:int}/activate");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     /// <summary>

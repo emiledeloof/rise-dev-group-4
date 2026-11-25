@@ -17,7 +17,7 @@ public class Edit(IRatePricingService ratePricingService) : Endpoint<RatePricing
         Put("/api/rate-pricing");
 
         // ! real security, the [Authorize] on the page can be bypassed
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     /// <summary>

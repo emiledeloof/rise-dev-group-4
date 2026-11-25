@@ -14,7 +14,7 @@ public class Activate(IRoomTypeService roomTypeService) : EndpointWithoutRequest
     public override void Configure()
     {
         Post("/api/room-types/{roomTypeId:int}/activate");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     /// <summary>

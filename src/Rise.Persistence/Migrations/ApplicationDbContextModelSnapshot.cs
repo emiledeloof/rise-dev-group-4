@@ -362,6 +362,10 @@ namespace Rise.Persistence.Migrations
                     b.Property<int>("Adults")
                         .HasColumnType("integer");
 
+                    b.Property<string>("AppliedPromotionCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
                     b.Property<string>("BookingNumber")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -395,8 +399,20 @@ namespace Rise.Persistence.Migrations
                         .HasMaxLength(2)
                         .HasColumnType("character varying(2)");
 
+                    b.Property<string>("PaymentOption")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int?>("PromotionCodeId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime?>("SettledAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAdd()
@@ -414,6 +430,8 @@ namespace Rise.Persistence.Migrations
                     b.HasIndex("CheckOut");
 
                     b.HasIndex("GuestId");
+
+                    b.HasIndex("PromotionCodeId");
 
                     b.HasIndex("CheckIn", "CheckOut");
 
@@ -446,6 +464,12 @@ namespace Rise.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
                         .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<decimal>("DiscountAmount")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasDefaultValue(0m);
 
                     b.Property<int>("FullRefundDays")
                         .HasColumnType("integer");
@@ -1265,7 +1289,14 @@ namespace Rise.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Rise.Domain.Promotions.PromotionCode", "PromotionCode")
+                        .WithMany()
+                        .HasForeignKey("PromotionCodeId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("Guest");
+
+                    b.Navigation("PromotionCode");
                 });
 
             modelBuilder.Entity("Rise.Domain.Bookings.BookingRoom", b =>

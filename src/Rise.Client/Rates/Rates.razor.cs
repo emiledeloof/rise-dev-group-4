@@ -336,6 +336,7 @@ public partial class Rates : ComponentBase
 
         try
         {
+            // the rates belong to a room type, so only the names of the types, not the public room cards with photos and prices
             var result = await RoomTypeService.GetIndexAsync();
             if (!result.IsSuccess)
             {
@@ -670,4 +671,4 @@ public partial class Rates : ComponentBase
                 ? null
                 : DateOnly.ParseExact(dates[1], "yyyy-MM-dd", CultureInfo.InvariantCulture));
     }
-}
+}

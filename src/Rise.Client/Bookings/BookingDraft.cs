@@ -47,14 +47,67 @@ public class BookingDraft
     public string? Remarks { get; private set; }
 
     /// <summary>
+    /// channel entered by the admin when starting a manual booking (e.g. Phone, E-mail), null for regular website bookings
+    /// </summary>
+    public string? Source { get; private set; }
+
+    /// <summary>
+    /// true when the admin started a manual booking from the admin booking list
+    /// </summary>
+    public bool IsManualBooking => !string.IsNullOrWhiteSpace(Source);
+
+    /// <summary>
+    /// payment option chosen by the admin for a manual booking, defaults to Stripe
+    /// </summary>
+    public string PaymentOption { get; private set; } = BookingPaymentOptions.Stripe;
+
+    /// <summary>
     /// nb of nights of the stay, 0 when the dates are missing
     /// </summary>
     public int Nights => CheckIn is { } checkIn && CheckOut is { } checkOut ? checkOut.DayNumber - checkIn.DayNumber : 0;
 
     /// <summary>
-    /// total of all the picked rooms and extras for the whole stay
+    /// subtotal of all the picked rooms and extras for the whole stay before promotion discount
     /// </summary>
-    public decimal Total => Rooms.Sum(r => r.TotalPrice) + Extras.Sum(e => e.TotalPrice);
+    public decimal Subtotal => Rooms.Sum(r => r.TotalPrice) + Extras.Sum(e => e.TotalPrice);
+
+    /// <summary>
+    /// total of all the picked rooms and extras for the whole stay after promotion discount
+    /// </summary>
+    public decimal Total => Math.Max(0m, Subtotal - PromotionDiscount);
+
+    /// <summary>
+    /// applied promotion code if any
+    /// </summary>
+    public string? AppliedPromotionCode { get; private set; }
+
+    /// <summary>
+    /// promotion discount amount if any
+    /// </summary>
+    public decimal PromotionDiscount { get; private set; }
+
+    /// <summary>
+    /// true when a promotion code has been applied
+    /// </summary>
+    public bool HasPromotion => !string.IsNullOrWhiteSpace(AppliedPromotionCode) && PromotionDiscount > 0;
+
+    /// <summary>
+    /// applies a promotion code and its discount amount
+    /// </summary>
+    public void ApplyPromotion(string code, decimal discount)
+    {
+        AppliedPromotionCode = code;
+        PromotionDiscount = discount;
+    }
+
+    /// <summary>
+    /// removes any applied promotion code
+    /// </summary>
+    public void RemovePromotion()
+    {
+        AppliedPromotionCode = null;
+        PromotionDiscount = 0m;
+    }
 
     /// <summary>
     /// true when the prices include VAT, the server only sends a VAT-exclusive amount when VAT is enabled and above 0
@@ -80,6 +133,7 @@ public class BookingDraft
         CheckOut = checkOut;
         Adults = adults;
         Rooms = rooms.ToList();
+        RemovePromotion();
     }
 
     /// <summary>true when the extra is already in the rate of every picked room, the guest would pay it twice</summary>
@@ -114,6 +168,30 @@ public class BookingDraft
     }
 
     /// <summary>
+    /// starts a fresh manual booking with the required booking source
+    /// </summary>
+    public void StartManualBooking(string source)
+    {
+        if (string.IsNullOrWhiteSpace(source))
+            throw new ArgumentException("A booking source is required for a manual booking.", nameof(source));
+
+        Clear();
+        Source = source.Trim();
+        PaymentOption = BookingPaymentOptions.Stripe;
+    }
+
+    /// <summary>
+    /// sets the payment choice of the manual booking on the overview page
+    /// </summary>
+    public void SetPaymentOption(string paymentOption)
+    {
+        if (!BookingPaymentOptions.All.Contains(paymentOption))
+            throw new ArgumentException("Please choose a valid payment option.", nameof(paymentOption));
+
+        PaymentOption = paymentOption;
+    }
+
+    /// <summary>
     /// forgets everything, called once the booking is saved
     /// </summary>
     public void Clear()
@@ -125,6 +203,9 @@ public class BookingDraft
         Extras = [];
         Guest = null;
         Remarks = null;
+        Source = null;
+        PaymentOption = BookingPaymentOptions.Stripe;
+        RemovePromotion();
     }
 
     /// <summary>
@@ -141,9 +222,12 @@ public class BookingDraft
             CheckOut = CheckOut!.Value,
             Adults = Adults,
             Guest = Guest!,
+            Source = Source,
+            PaymentOption = PaymentOption,
             Rooms = Rooms.Select(r => new BookingRequest.Create.RoomSelection { RoomId = r.RoomId, RateId = r.RateId }).ToList(),
             Extras = Extras.Select(e => new BookingRequest.Create.ExtraSelection { ExtraServiceId = e.ExtraServiceId, Quantity = e.Quantity }).ToList(),
             Remarks = Remarks,
+            PromotionCode = AppliedPromotionCode,
         };
     }
 }

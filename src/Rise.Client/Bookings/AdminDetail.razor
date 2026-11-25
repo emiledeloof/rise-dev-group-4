@@ -1,6 +1,6 @@
 @page "/admin/bookings/{BookingId:int}"
 @layout AdminLayout
-@attribute [Authorize(Roles = AppRoles.Administrator)]
+@attribute [Authorize(Policy = AppPolicies.AdministratorsOnly)]
 @using Rise.Client.Common
 @using Rise.Shared.Billing
 @using Rise.Shared.Bookings
@@ -35,6 +35,8 @@
                 <span class="eyebrow">Booking</span>
                 <h1 class="booking-detail-number">@_booking.BookingNumber</h1>
                 <p class="booking-detail-muted booking-detail-created">Booked on @Format.Date(_booking.CreatedAt)</p>
+                <p class="booking-detail-muted booking-detail-source">Source: <span class="booking-detail-source-value">@(_booking.Source ?? "Website")</span></p>
+                <p class="booking-detail-muted booking-detail-source booking-detail-payment-option">Payment option: <span class="booking-detail-source-value booking-detail-payment-option-value">@BookingPaymentOptions.Label(_booking.PaymentOption)</span></p>
             </div>
             <span class="booking-detail-status">
                 <BookingStatusTag Status="@_booking.Status" />
@@ -368,7 +370,14 @@
                     }
                     else
                     {
-                        <p class="booking-detail-muted booking-detail-no-payments">No payments recorded yet.</p>
+                        <p class="booking-detail-muted booking-detail-no-payments">
+                            @(_booking.PaymentOption switch
+                            {
+                                BookingPaymentOptions.PayOnSite => "No payments recorded yet — guest will pay on site.",
+                                BookingPaymentOptions.NoPaymentYet => "No payments recorded yet — booked without payment.",
+                                _ => "No payments recorded yet.",
+                            })
+                        </p>
                     }
                 </section>
             </div>
@@ -516,7 +525,7 @@
                                         <div class="booking-cancel-room-refund">
                                             <label class="label" for="booking-cancel-refund-@room.BookingRoomId">Refund (€)</label>
                                             <div class="control">
-                                                <InputNumber @bind-Value="selection.RefundAmount" id="@($"booking-cancel-refund-{room.BookingRoomId}")" class="input" min="0" max="@room.Total" step="0.01"
+                                                <InputNumber @bind-Value="selection.RefundAmount" id="@($"booking-cancel-refund-{room.BookingRoomId}")" class="input" min="0" max="@(room.Total - room.DiscountAmount)" step="0.01"
                                                              inputmode="decimal" disabled="@(_booking.RefundableAmount == 0)" />
                                             </div>
                                             <ValidationMessage For="() => selection.RefundAmount" class="help is-danger" />

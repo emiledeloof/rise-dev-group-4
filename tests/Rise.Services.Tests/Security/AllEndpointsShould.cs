@@ -8,6 +8,7 @@ using ExtraServicesEndpoints = Rise.Server.Endpoints.ExtraServices;
 using GuestsEndpoints = Rise.Server.Endpoints.Guests;
 using IdentityEndpoints = Rise.Server.Endpoints.Identity.Accounts;
 using PaymentsEndpoints = Rise.Server.Endpoints.Payments;
+using PromotionCodesEndpoints = Rise.Server.Endpoints.PromotionCodes;
 using RoomsEndpoints = Rise.Server.Endpoints.Rooms;
 
 namespace Rise.Services.Tests.Security;
@@ -29,6 +30,7 @@ public class AllEndpointsShould
         typeof(BookingsEndpoints.CreateCheckoutSession),
         typeof(BookingsEndpoints.DetailByCheckoutSession),
         typeof(BookingsEndpoints.GuestDetail),
+        typeof(PromotionCodesEndpoints.Validate),
         typeof(PaymentsEndpoints.StripeWebhook),
         typeof(IdentityEndpoints.Login),
     ];
@@ -58,8 +60,8 @@ public class AllEndpointsShould
             var definition = Configured(type);
 
             // * the full name in the message tells which file to open when it fails
-            definition.AllowedRoles.ShouldNotBeNull($"{type.FullName} should be admin only");
-            definition.AllowedRoles.Distinct().ShouldBe([AppRoles.Administrator], customMessage: $"{type.FullName} should be admin only");
+            definition.PreBuiltUserPolicies.ShouldNotBeNull($"{type.FullName} should be admin only");
+            definition.PreBuiltUserPolicies.Distinct().ShouldBe([AppPolicies.AdministratorsOnly], customMessage: $"{type.FullName} should be admin only");
             definition.AnonymousVerbs.ShouldBeNull($"{type.FullName} should not allow anonymous calls");
         }
     }
@@ -91,6 +93,7 @@ public class AllEndpointsShould
 
             definition.AnonymousVerbs.ShouldBeNull($"{type.FullName} should need a logged in user");
             definition.AllowedRoles.ShouldBeNull($"{type.FullName} should not need a role");
+            definition.PreBuiltUserPolicies.ShouldBeNull($"{type.FullName} should not need a policy");
         }
     }
 

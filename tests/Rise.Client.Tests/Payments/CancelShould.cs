@@ -51,9 +51,9 @@ public class CancelShould : BunitContext
             AccessToken = "0123456789abcdef0123456789abcdef",
             CheckIn = new DateOnly(2026, 12, 1),
             CheckOut = new DateOnly(2026, 12, 5),
-            Guest = new BookingDto.GuestDto { Id = 1, Name = "Alice Smith", Email = "alice@example.com", Phone = "+123456789" },
+            Guest = new BookingDto.GuestDto { Email = "alice@example.com" },
             Rooms = [],
-            Payments = [new BookingDto.PaymentDto { Id = 10, Amount = 200m, PaidAt = null }]
+            IsPaid = false,
         };
         _bookingService.DetailAnswers.Enqueue(Result.Success(bookingDetail));
 
@@ -79,9 +79,9 @@ public class CancelShould : BunitContext
             AccessToken = "0123456789abcdef0123456789abcdef",
             CheckIn = new DateOnly(2026, 12, 1),
             CheckOut = new DateOnly(2026, 12, 5),
-            Guest = new BookingDto.GuestDto { Id = 1, Name = "Alice Smith", Email = "alice@example.com", Phone = "+123456789" },
+            Guest = new BookingDto.GuestDto { Email = "alice@example.com" },
             Rooms = [],
-            Payments = [new BookingDto.PaymentDto { Id = 10, Amount = 200m, PaidAt = null }]
+            IsPaid = false,
         };
         _bookingService.DetailAnswers.Enqueue(Result.Success(bookingDetail));
         _bookingService.CheckoutAnswer = Result.Success(new BookingResponse.CheckoutSession

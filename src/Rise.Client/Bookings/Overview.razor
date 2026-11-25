@@ -1,6 +1,7 @@
 @inherits LocalizedComponentBase
 @page "/booking/overview"
 @using Rise.Client.Common
+@using Rise.Shared.Bookings
 @* last step of the booking, everything the guest picked before paying, styles in Overview.razor.css *@
 @* TODO: translate the texts with the languages task *@
 
@@ -14,6 +15,17 @@
         <span class="eyebrow">@Text["BookARoom"]</span>
         <h1>@Text["ReviewYourBooking"]</h1>
         <p class="subtitle">@Text["ReviewYourBookingSubtitle"]</p>
+
+        @if (Draft.IsManualBooking)
+        {
+            <div class="overview-manual-banner" role="status">
+                <div class="overview-manual-info">
+                    <span class="overview-manual-badge">Manual booking</span>
+                    <span class="overview-manual-source">Source: <strong>@Draft.Source</strong></span>
+                </div>
+                <a class="overview-edit" href="/admin/booking-list">Back to bookings</a>
+            </div>
+        }
 
         @if (_conflictMessage is not null)
         {
@@ -148,12 +160,101 @@
             </div>
 
             @* total and pay btn, on the right on big screens, under the details on phones *@
-            <aside class="overview-summary" aria-label="Total">
+            <aside class="overview-summary" aria-label="@Text["Total"]">
+                <div class="overview-promo-section">
+                    <label for="promo-code-input" class="overview-promo-label">@Text["PromotionCode"]</label>
+                    @if (Draft.AppliedPromotionCode is null)
+                    {
+                        <div class="overview-promo-input-group">
+                            <input id="promo-code-input"
+                                   type="text"
+                                   class="input is-small overview-promo-input"
+                                   placeholder="@Text["EnterPromotionCode"]"
+                                   @bind="_promoCodeInput"
+                                   @bind:event="oninput"
+                                   @onkeydown="HandlePromoKeyDown" />
+                            <Button Variant="ButtonVariant.Secondary"
+                                    Class="is-small overview-promo-apply-btn"
+                                    IsLoading="_isValidatingPromo"
+                                    IsDisabled="@(string.IsNullOrWhiteSpace(_promoCodeInput) || _isValidatingPromo)"
+                                    OnClick="ApplyPromotionCodeAsync">
+                                @Text["Apply"]
+                            </Button>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(_promoError))
+                        {
+                            <p class="help is-danger overview-promo-error">@_promoError</p>
+                        }
+                    }
+                    else
+                    {
+                        <div class="overview-promo-applied">
+                            <span class="tag is-success is-light overview-promo-tag">
+                                <i class="fas fa-tag mr-1" aria-hidden="true"></i> @Draft.AppliedPromotionCode
+                            </span>
+                            <button type="button" class="delete is-small overview-promo-remove" @onclick="RemovePromotionCode" aria-label="@Text["RemovePromotionCode"]"></button>
+                        </div>
+                    }
+                </div>
+
+                @if (Draft.PromotionDiscount > 0)
+                {
+                    <div class="overview-summary-row">
+                        <span>@Text["Subtotal"]</span>
+                        <span>@Format.Amount(Draft.Subtotal)</span>
+                    </div>
+                    <div class="overview-summary-row overview-discount-row">
+                        <span>@Text["Discount"] (@Draft.AppliedPromotionCode)</span>
+                        <span class="overview-discount-amount">− @Format.Amount(Draft.PromotionDiscount)</span>
+                    </div>
+                }
+
                 <p class="overview-total">
                     <span class="overview-total-label">@(Draft.IncludesVat ? Text["TotalInclVat"] : Text["Total"])</span>
                     <span class="overview-total-amount">@Format.Amount(Draft.Total)</span>
                 </p>
-                <Button IsFullWidth="true" IsLoading="_isPaying" OnClick="PayAsync" Class="pay-btn">@Text["PayNow"]</Button>
+
+                @if (Draft.IsManualBooking)
+                {
+                    <fieldset class="overview-payment-options" aria-label="Payment method">
+                        <legend class="overview-payment-legend">Payment</legend>
+                        <label class="overview-payment-option @(Draft.PaymentOption == BookingPaymentOptions.Stripe ? "is-selected" : null)">
+                            <input type="radio"
+                                   name="manual-payment-option"
+                                   value="@BookingPaymentOptions.Stripe"
+                                   checked="@(Draft.PaymentOption == BookingPaymentOptions.Stripe)"
+                                   @onchange="() => SelectPaymentOption(BookingPaymentOptions.Stripe)" />
+                            <span class="overview-payment-option-text">
+                                <span class="overview-payment-option-title">Pay with Stripe</span>
+                                <span class="overview-muted">Pay directly with Stripe</span>
+                            </span>
+                        </label>
+                        <label class="overview-payment-option @(Draft.PaymentOption == BookingPaymentOptions.PayOnSite ? "is-selected" : null)">
+                            <input type="radio"
+                                   name="manual-payment-option"
+                                   value="@BookingPaymentOptions.PayOnSite"
+                                   checked="@(Draft.PaymentOption == BookingPaymentOptions.PayOnSite)"
+                                   @onchange="() => SelectPaymentOption(BookingPaymentOptions.PayOnSite)" />
+                            <span class="overview-payment-option-text">
+                                <span class="overview-payment-option-title">Pay on site</span>
+                                <span class="overview-muted">Allowed even if email is not eligible</span>
+                            </span>
+                        </label>
+                        <label class="overview-payment-option @(Draft.PaymentOption == BookingPaymentOptions.NoPaymentYet ? "is-selected" : null)">
+                            <input type="radio"
+                                   name="manual-payment-option"
+                                   value="@BookingPaymentOptions.NoPaymentYet"
+                                   checked="@(Draft.PaymentOption == BookingPaymentOptions.NoPaymentYet)"
+                                   @onchange="() => SelectPaymentOption(BookingPaymentOptions.NoPaymentYet)" />
+                            <span class="overview-payment-option-text">
+                                <span class="overview-payment-option-title">No payment yet</span>
+                                <span class="overview-muted">Register booking without payment</span>
+                            </span>
+                        </label>
+                    </fieldset>
+                }
+
+                <Button IsFullWidth="true" IsLoading="_isPaying" OnClick="PayAsync" Class="pay-btn">@SubmitButtonLabel</Button>
             </aside>
         </div>
     </div>
