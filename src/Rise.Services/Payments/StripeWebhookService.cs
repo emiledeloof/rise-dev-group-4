@@ -16,6 +16,8 @@ public sealed class StripeWebhookService(
     IStripePaymentGateway paymentGateway,
     IEmailService emailService) : IStripeWebhookService
 {
+    private static readonly TimeSpan EmailTimeout = TimeSpan.FromSeconds(10);
+
     public async Task<Result> HandleCheckoutSessionCompletedAsync(
         StripeCheckoutSessionCompleted payment,
         CancellationToken cancellationToken = default)
@@ -57,7 +59,8 @@ public sealed class StripeWebhookService(
             Log.Warning("Payment {PaymentId} of booking {BookingNumber} is {Overpaid} more than the remaining rooms and extras cost, refund the difference by hand.",
                 localPayment.Id, booking.BookingNumber, overpaid);
 
-        await SendConfirmationEmailAsync(localPayment.Booking, cancellationToken);
+        // not the request token: if Stripe disconnects the email is cancelled and the retry skips it (already paid)
+        await SendConfirmationEmailAsync(localPayment.Booking);
 
         return Result.Success();
     }
@@ -67,7 +70,7 @@ public sealed class StripeWebhookService(
     /// Email failures are caught and logged so a transient SMTP error never causes the
     /// webhook to report failure to Stripe (which would trigger a retry).
     /// </summary>
-    private async Task SendConfirmationEmailAsync(Booking booking, CancellationToken ct)
+    private async Task SendConfirmationEmailAsync(Booking booking)
     {
         // all rooms were cancelled before the payment, the overpaid warning above covers the refund
         if (booking.IsCancelled)
@@ -114,7 +117,8 @@ public sealed class StripeWebhookService(
                     .ToList(),
             };
 
-            await emailService.SendBookingConfirmationAsync(email, ct);
+            using var timeout = new CancellationTokenSource(EmailTimeout);
+            await emailService.SendBookingConfirmationAsync(email, timeout.Token);
         }
         catch (Exception ex)
         {
