@@ -1,0 +1,70 @@
+---
+name: Back-merge release into main
+
+# Runs after every push to release (merged PRs, hotfixes, production deploy commits).
+on:
+  push:
+    branches:
+      - release
+  workflow_dispatch:
+
+concurrency:
+  group: backmerge-release
+  cancel-in-progress: false
+
+jobs:
+  backmerge:
+    name: Merge release into main
+    runs-on: rise-build
+    environment: staging
+    permissions:
+      contents: write
+
+    steps:
+      # Deploy key, like staging.yaml: it may push to the protected main branch.
+      - name: Check out main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          ssh-key: ${{ secrets.STAGING_DEPLOY }}
+
+      - name: Merge release into main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # Retry: staging.yaml can push to main at the same time.
+          for attempt in 1 2 3; do
+            git fetch origin main release
+            git reset --hard origin/main
+
+            if git merge-base --is-ancestor origin/release HEAD; then
+              echo "main already contains release, nothing to do."
+              exit 0
+            fi
+
+            if ! git merge --no-edit -m "chore: merge release into main" origin/release; then
+              git merge --abort
+              echo "::error::release conflicts with main. Open a PR release -> main and resolve it by hand."
+              exit 1
+            fi
+
+            if git push origin HEAD:main; then
+              echo "Merged release into main."
+              exit 0
+            fi
+            echo "Push rejected (attempt $attempt), retrying..."
+          done
+          echo "::error::Could not push the back-merge to main"
+          exit 1
+
+  notify:
+    name: Notify team
+    needs: [backmerge]
+    if: failure()
+    uses: ./.github/workflows/notify.yaml
+    with:
+      results: ${{ toJSON(needs) }}
+    secrets:
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}

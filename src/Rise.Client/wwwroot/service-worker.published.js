@@ -38,6 +38,10 @@ async function onInstall(event) {
         .filter(asset => !offlineAssetsExclude.some(pattern => pattern.test(asset.url)))
         .map(asset => new Request(asset.url, { integrity: asset.hash, cache: 'no-cache' }));
     await caches.open(cacheName).then(cache => cache.addAll(assetsRequests));
+
+    // ! a new version takes over right away, otherwise it waits until every tab of the site is closed
+    // and an old, broken worker keeps answering the requests (a reload is not enough)
+    await self.skipWaiting();
 }
 
 async function onActivate(event) {
@@ -48,6 +52,9 @@ async function onActivate(event) {
     await Promise.all(cacheKeys
         .filter(key => key.startsWith(cacheNamePrefix) && key !== cacheName)
         .map(key => caches.delete(key)));
+
+    // the open tabs are taken over too, not only the ones opened after the activation
+    await self.clients.claim();
 }
 
 async function onFetch(event) {
