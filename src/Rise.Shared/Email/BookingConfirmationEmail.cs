@@ -37,6 +37,11 @@ public class BookingConfirmationEmail
     /// Amount due for the active rooms after the discount plus the extras, inclusive of VAT (the price the guest paid).
     /// </summary>
     public required decimal TotalAmount { get; init; }
+
+    /// <summary>
+    /// Full link to the guest booking page, /booking/details/{AccessToken}. Null leaves the link out of the email.
+    /// </summary>
+    public string? BookingUrl { get; init; }
 }
 
 /// <summary>
