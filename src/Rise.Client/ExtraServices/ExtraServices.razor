@@ -4,6 +4,7 @@
 @using Rise.Client.Components
 @using Rise.Shared.Identity
 @using Rise.Shared.ExtraServices
+@using Rise.Client.VatRates
 
 <PageTitle>Extra Services</PageTitle>
 <div class="page">
@@ -34,6 +35,7 @@
                             <th scope="col">Name</th>
                             <th scope="col">Description</th>
                             <th scope="col">Price</th>
+                            <th scope="col">VAT</th>
                             <th scope="col">Cadence</th>
                             <th scope="col">Charging basis</th>
                             <th scope="col">Active</th>
@@ -49,6 +51,7 @@
                                 </td>
                                 <td class="service-description">@(service.Description ?? "—")</td>
                                 <td class="rate-price">@Format.Amount(service.Price)</td>
+                                <td>@Format.Percent(service.VatPercentage)</td>
                                 <td>@(service.Cadence == ChargeCadence.PerNight ? "Per night" : "Once")</td>
                                 <td>@(service.IsPerPerson ? "Per person" : "Per booking")</td>
                                 <td>
@@ -107,6 +110,25 @@
                                 <InputNumber @bind-Value="_formModel.Price" id="service-price" step="0.50" min="0" />
                                 <ValidationMessage For="() => _formModel.Price" class="help is-danger" />
                             </label>
+
+                            <SelectField Label="VAT rate">
+                                <ChildContent>
+                                    <InputSelect @bind-Value="_formModel.VatPercentage" id="service-vat">
+                                        @* ! the select renders once more after the save closed the form, so the form can be null here *@
+                                        @if (_formModel is { } form && VatRateOptions.IsRemoved(_vatRates, form.VatPercentage))
+                                        {
+                                            <option value="@form.VatPercentage">@Format.Percent(form.VatPercentage) (no longer available)</option>
+                                        }
+                                        @foreach (var rate in _vatRates)
+                                        {
+                                            <option value="@rate.Percentage">@VatRateOptions.Label(rate)</option>
+                                        }
+                                    </InputSelect>
+                                </ChildContent>
+                                <Validation>
+                                    <ValidationMessage For="() => _formModel.VatPercentage" class="help is-danger" />
+                                </Validation>
+                            </SelectField>
 
                             <SelectField Label="Billing cadence">
                                 <ChildContent>

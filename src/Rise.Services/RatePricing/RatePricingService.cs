@@ -4,6 +4,7 @@ using Rise.Domain.Settings;
 using Rise.Persistence;
 using Rise.Shared.RatePricing;
 using Rise.Shared.Settings;
+using Rise.Services.VatRates;
 
 namespace Rise.Services.RatePricing;
 
@@ -26,6 +27,9 @@ public class RatePricingService(ApplicationDbContext dbContext) : IRatePricingSe
         GeneralSettingsRequest.Update request,
         CancellationToken ctx = default)
     {
+        if (await VatRateGuard.EnsureManagedAsync(dbContext, request.VatPercentage, nameof(request.VatPercentage), ctx) is { } invalidVat)
+            return invalidVat;
+
         var settings = await dbContext.GeneralSettings
             .SingleAsync(item => item.Id == GeneralSettings.SingletonId, ctx);
         settings.Update(request.IsVatEnabled, request.VatPercentage);

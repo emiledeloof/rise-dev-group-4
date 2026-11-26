@@ -30,6 +30,11 @@ public static partial class BookingRequest
         public int? Adults { get; set; }
 
         /// <summary>
+        /// Emails the refund decision to the guest once the cancellation is saved.
+        /// </summary>
+        public bool NotifyGuest { get; set; } = true;
+
+        /// <summary>
         /// A room to cancel and its refund.
         /// </summary>
         public sealed class RoomSelection
@@ -92,5 +97,10 @@ public static partial class BookingResponse
         /// Nb of rooms still booked, 0 means the whole booking is cancelled.
         /// </summary>
         public required int RemainingRoomCount { get; init; }
+
+        /// <summary>
+        /// True when the refund decision email was sent to the guest.
+        /// </summary>
+        public bool GuestNotified { get; init; }
     }
 }

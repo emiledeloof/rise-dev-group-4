@@ -205,6 +205,22 @@
                         </div>
                     </dl>
                 </section>
+
+                <section class="overview-section overview-remarks" aria-labelledby="overview-remarks-title">
+                    <header class="overview-section-header">
+                        <h2 id="overview-remarks-title" class="overview-section-title">@Text["SpecialRequests"]</h2>
+                    </header>
+                    <p class="overview-muted">@Text["SpecialRequestsSubtitle"]</p>
+                    <textarea class="textarea overview-remarks-input"
+                              maxlength="500"
+                              placeholder="@Text["SpecialRequestsPlaceholder"]"
+                              value="@Draft.Remarks"
+                              @oninput="OnRemarksInput">
+                    </textarea>
+                    <p class="overview-remarks-count @(RemarksNearLimit ? "is-warning" : "")">
+                        @(Draft.Remarks?.Length ?? 0) / 500
+                    </p>
+                </section>
             </div>
 
             @* total and pay btn, on the right on big screens, under the details on phones *@

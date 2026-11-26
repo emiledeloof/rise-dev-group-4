@@ -52,6 +52,11 @@ public class BookingDraft
     private decimal? _vatPercentage;
 
     /// <summary>
+    /// remarks the guest typed, null until set
+    /// </summary>
+    public string? Remarks { get; private set; }
+
+    /// <summary>
     /// channel entered by the admin when starting a manual booking (e.g. Phone, E-mail), null for regular website bookings
     /// </summary>
     public string? Source { get; private set; }
@@ -286,6 +291,14 @@ public class BookingDraft
     }
 
     /// <summary>
+    /// stores the special requests/remarks entered by the guest
+    /// </summary>
+    public void SetRemarks(string? remarks)
+    {
+        Remarks = remarks;
+    }
+
+    /// <summary>
     /// starts a fresh manual booking with the required booking source
     /// </summary>
     public void StartManualBooking(string source)
@@ -322,6 +335,7 @@ public class BookingDraft
         Guest = null;
         _netPriceOverrides.Clear();
         _vatPercentage = null;
+        Remarks = null;
         Source = null;
         PaymentOption = BookingPaymentOptions.Stripe;
         RemovePromotion();
@@ -350,6 +364,7 @@ public class BookingDraft
                 CustomNetPricePerNight = GetNetPriceOverride(r.RoomId),
             }).ToList(),
             Extras = Extras.Select(e => new BookingRequest.Create.ExtraSelection { ExtraServiceId = e.ExtraServiceId, Quantity = e.Quantity }).ToList(),
+            Remarks = Remarks,
             PromotionCode = AppliedPromotionCode,
         };
     }

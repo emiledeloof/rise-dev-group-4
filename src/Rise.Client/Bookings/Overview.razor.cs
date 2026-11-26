@@ -199,6 +199,13 @@ public partial class Overview : LocalizedComponentBase
         }
     }
 
+    private bool RemarksNearLimit => (Draft.Remarks?.Length ?? 0) > 450;
+
+    private void OnRemarksInput(ChangeEventArgs e)
+    {
+        Draft.SetRemarks(e.Value?.ToString());
+    }
+
     // validation errors and other errors of the api, the fallback when it sent none
     private static List<string> ToErrors(IResult result, string fallback)
     {

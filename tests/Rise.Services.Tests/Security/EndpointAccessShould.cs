@@ -13,6 +13,7 @@ using Rise.Shared.Rates;
 using Rise.Shared.RefundPolicies;
 using Rise.Shared.Rooms;
 using Rise.Shared.RoomTypes;
+using Rise.Shared.VatRates;
 using BillingEndpoints = Rise.Server.Endpoints.Billing;
 using BookingsEndpoints = Rise.Server.Endpoints.Bookings;
 using GuestsEndpoints = Rise.Server.Endpoints.Guests;
@@ -23,6 +24,7 @@ using RatesEndpoints = Rise.Server.Endpoints.Rates;
 using RefundPoliciesEndpoints = Rise.Server.Endpoints.RefundPolicies;
 using RoomsEndpoints = Rise.Server.Endpoints.Rooms;
 using RoomTypesEndpoints = Rise.Server.Endpoints.RoomTypes;
+using VatRatesEndpoints = Rise.Server.Endpoints.VatRates;
 
 namespace Rise.Services.Tests.Security;
 
@@ -70,6 +72,10 @@ public class EndpointAccessShould
             ["room type delete"] = Configured<RoomTypesEndpoints.Delete>(Substitute.For<IRoomTypeService>()),
             ["room type activate"] = Configured<RoomTypesEndpoints.Activate>(Substitute.For<IRoomTypeService>()),
             ["room type deactivate"] = Configured<RoomTypesEndpoints.Deactivate>(Substitute.For<IRoomTypeService>()),
+            ["vat rate list"] = Configured<VatRatesEndpoints.Index>(Substitute.For<IVatRateService>()),
+            ["vat rate create"] = Configured<VatRatesEndpoints.Create>(Substitute.For<IVatRateService>()),
+            ["vat rate edit"] = Configured<VatRatesEndpoints.Edit>(Substitute.For<IVatRateService>()),
+            ["vat rate delete"] = Configured<VatRatesEndpoints.Delete>(Substitute.For<IVatRateService>()),
         };
 
         foreach (var (name, definition) in adminEndpoints)

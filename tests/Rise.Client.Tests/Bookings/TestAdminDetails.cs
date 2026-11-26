@@ -60,6 +60,7 @@ public static class TestAdminDetails
                 StripeReceiptUrl = "https://pay.stripe.com/receipts/test_11",
             },
         ],
+        Remarks = "Late check-in please",
     };
 
     /// <summary>
