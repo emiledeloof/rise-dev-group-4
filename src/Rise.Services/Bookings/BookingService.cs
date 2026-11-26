@@ -122,11 +122,24 @@ public sealed class BookingService(
     /// </summary>
     public async Task<Result<BookingResponse.Create>> CreateAsync(BookingRequest.Create request, CancellationToken ctx = default)
     {
+        var isAdmin = sessionContextProvider?.User?.IsInRole(AppRoles.Administrator) == true;
+
         var isManualBookingRequest = !string.IsNullOrWhiteSpace(request.Source)
             || !string.Equals(request.PaymentOption, BookingPaymentOptions.Stripe, StringComparison.Ordinal);
-        if (isManualBookingRequest && sessionContextProvider?.User?.IsInRole(AppRoles.Administrator) != true)
+        if (isManualBookingRequest && !isAdmin)
         {
             return Result.Forbidden("Only administrators can create manual bookings.");
+        }
+
+        var hasPriceOverride = request.Rooms.Any(x => x.CustomNetPricePerNight.HasValue);
+        if (hasPriceOverride && !isAdmin)
+        {
+            return Result.Forbidden("Only administrators can override the calculated price.");
+        }
+
+        if (request.Rooms.Any(x => x.CustomNetPricePerNight is <= 0m))
+        {
+            return Result.Invalid(new ValidationError("The custom net price must be greater than zero."));
         }
 
         if (!Enum.TryParse<BookingPaymentOption>(request.PaymentOption, ignoreCase: false, out var paymentOption)
@@ -161,7 +174,7 @@ public sealed class BookingService(
         }
 
         // pair every room with the rate the guest chose, the rate must belong to the type of that room
-        var selections = new List<(Room Room, Rate Rate)>();
+        var selections = new List<(Room Room, Rate Rate, decimal? CustomNetPricePerNight)>();
         foreach (var selection in request.Rooms)
         {
             var room = rooms.Single(x => x.Id == selection.RoomId);
@@ -187,7 +200,7 @@ public sealed class BookingService(
                     $"The selected rate is not available for room '{room.RoomType.Name}' on these dates."));
             }
 
-            selections.Add((room, rate));
+            selections.Add((room, rate, selection.CustomNetPricePerNight));
         }
 
         // server side check of the nb of guests, the search already hides rooms that are too small but it can be bypassed
@@ -246,10 +259,15 @@ public sealed class BookingService(
         var booking = new Booking(bookingNumber, guest, request.CheckIn, request.CheckOut, request.Adults, languageProvider.Language, request.Source, paymentOption);
         booking.SetRemarks(request.Remarks);
 
-        foreach (var (room, rate) in selections)
+        var netPricePerNightByRoomId = new Dictionary<int, decimal>(selections.Count);
+        foreach (var (room, rate, customNetPricePerNight) in selections)
         {
+            var netPricePerNight = customNetPricePerNight.HasValue
+                ? PriceCalculator.RoundToCents(customNetPricePerNight.Value)
+                : rate.PricePerNight;
+            netPricePerNightByRoomId[room.Id] = netPricePerNight;
             var pricePerNight = PriceCalculator.InclusiveOfVat(
-                rate.PricePerNight,
+                netPricePerNight,
                 settings.IsVatEnabled,
                 settings.VatPercentage);
             // the VAT pct is kept on the room, so the bill still shows the right VAT after the setting changes
@@ -317,7 +335,7 @@ public sealed class BookingService(
             }
 
             var eligibleAmountsExclVat = eligibleBookingRooms
-                .Select(br => br.Rate.PricePerNight * nights)
+                .Select(br => netPricePerNightByRoomId[br.Room.Id] * nights)
                 .ToList();
 
             var roomDiscounts = PriceCalculator.DistributePromotionDiscount(
