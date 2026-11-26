@@ -1,3 +1,4 @@
+using Rise.Shared.Email;
 using Rise.Services.Tests.Fakers;
 using Ardalis.Result;
 using Microsoft.EntityFrameworkCore;
@@ -16,12 +17,13 @@ namespace Rise.Services.Tests.Bookings;
 
 /// <summary>
 /// tests for the extras a guest books with the rooms, see <see cref="BookingService.CreateAsync"/>
-/// a double room of 100 a night, 10% VAT, breakfast 15 per person per night, wine tasting 45 per person once and an inactive spa
+/// a double room of 100 a night, 10% VAT in the settings, breakfast 15 per person per night and wine tasting 45 per person once
+/// at 10% VAT, an inactive spa and a guided tour of 50 once at 22% VAT
 /// </summary>
 public class BookingServiceExtrasShould
 {
     private sealed record Seed(ApplicationDbContext DbContext, BookingService Service, IStripePaymentGateway Stripe,
-        int RoomId, int RateId, int BreakfastId, int WineId, int SpaId);
+        int RoomId, int RateId, int BreakfastId, int WineId, int SpaId, int TourId);
 
     private static async Task<Seed> SeedAsync(string databaseName)
     {
@@ -32,13 +34,14 @@ public class BookingServiceExtrasShould
 
         var room = new Room("102", new RoomType("Double Room"));
         var rate = room.RoomType.AddRate("Non-refundable", 100m);
-        var breakfast = new ExtraService("Breakfast", 15m, ChargeCadence.PerNight, isPerPerson: true);
-        var wine = new ExtraService("Wine tasting", 45m, ChargeCadence.Once, isPerPerson: true);
-        var spa = new ExtraService("Spa", 30m, ChargeCadence.Once);
+        var breakfast = new ExtraService("Breakfast", 15m, ChargeCadence.PerNight, isPerPerson: true, vatPercentage: 10m);
+        var wine = new ExtraService("Wine tasting", 45m, ChargeCadence.Once, isPerPerson: true, vatPercentage: 10m);
+        var spa = new ExtraService("Spa", 30m, ChargeCadence.Once, vatPercentage: 10m);
         spa.Deactivate();
+        var tour = new ExtraService("Guided tour", 50m, ChargeCadence.Once, vatPercentage: 22m);
 
         dbContext.Rooms.Add(room);
-        dbContext.ExtraServices.AddRange(breakfast, wine, spa);
+        dbContext.ExtraServices.AddRange(breakfast, wine, spa, tour);
         await dbContext.SaveChangesAsync();
 
         var stripe = Substitute.For<IStripePaymentGateway>();
@@ -48,8 +51,8 @@ public class BookingServiceExtrasShould
         configuration["Stripe:SuccessUrl"].Returns("https://localhost/success");
         configuration["Stripe:CancelUrl"].Returns("https://localhost/cancel");
 
-        return new Seed(dbContext, new BookingService(dbContext, stripe, configuration, new FakeLanguageProvider()), stripe,
-            room.Id, rate.Id, breakfast.Id, wine.Id, spa.Id);
+        return new Seed(dbContext, new BookingService(dbContext, stripe, configuration, new FakeLanguageProvider(), Substitute.For<IEmailService>()), stripe,
+            room.Id, rate.Id, breakfast.Id, wine.Id, spa.Id, tour.Id);
     }
 
     // 3 nights for 2 guests in the double room with the given extras
@@ -70,6 +73,22 @@ public class BookingServiceExtrasShould
         Rooms = [new() { RoomId = seed.RoomId, RateId = seed.RateId }],
         Extras = extras.Select(e => new BookingRequest.Create.ExtraSelection { ExtraServiceId = e.ExtraServiceId, Quantity = e.Quantity }).ToList(),
     };
+
+    [Fact]
+    public async Task ChargeEachExtraWithItsOwnVatAndTheRoomsWithTheGlobalVat()
+    {
+        var seed = await SeedAsync(nameof(ChargeEachExtraWithItsOwnVatAndTheRoomsWithTheGlobalVat));
+        await using var _db = seed.DbContext;
+
+        var result = await seed.Service.CreateAsync(Request(seed, (seed.TourId, 1)));
+
+        result.IsSuccess.ShouldBeTrue();
+        var room = await seed.DbContext.Set<Rise.Domain.Bookings.BookingRoom>().SingleAsync();
+        room.VatPercentage.ShouldBe(10m);
+        var line = await seed.DbContext.BillLines.SingleAsync();
+        line.VatPercentage.ShouldBe(22m);
+        line.UnitPrice.ShouldBe(61m);
+    }
 
     [Fact]
     public async Task PutTheExtrasOnTheBillWithVat()

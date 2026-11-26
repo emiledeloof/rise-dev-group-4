@@ -5,7 +5,12 @@
 self.importScripts('./service-worker-assets.js');
 self.addEventListener('install', event => event.waitUntil(onInstall(event)));
 self.addEventListener('activate', event => event.waitUntil(onActivate(event)));
-self.addEventListener('fetch', event => event.respondWith(onFetch(event)));
+self.addEventListener('fetch', event => {
+    // ! requests to other origins (Bulma, Font Awesome, Google Fonts) are left to the browser,
+    // a fetch from the worker is checked against the worker's CSP (connect-src 'self') and blocked
+    if (new URL(event.request.url).origin !== self.origin) return;
+    event.respondWith(onFetch(event));
+});
 
 // one cache per published version, the version comes from service-worker-assets.js
 const cacheNamePrefix = 'offline-cache-';
@@ -33,6 +38,10 @@ async function onInstall(event) {
         .filter(asset => !offlineAssetsExclude.some(pattern => pattern.test(asset.url)))
         .map(asset => new Request(asset.url, { integrity: asset.hash, cache: 'no-cache' }));
     await caches.open(cacheName).then(cache => cache.addAll(assetsRequests));
+
+    // ! a new version takes over right away, otherwise it waits until every tab of the site is closed
+    // and an old, broken worker keeps answering the requests (a reload is not enough)
+    await self.skipWaiting();
 }
 
 async function onActivate(event) {
@@ -43,11 +52,14 @@ async function onActivate(event) {
     await Promise.all(cacheKeys
         .filter(key => key.startsWith(cacheNamePrefix) && key !== cacheName)
         .map(key => caches.delete(key)));
+
+    // the open tabs are taken over too, not only the ones opened after the activation
+    await self.clients.claim();
 }
 
 async function onFetch(event) {
     const url = new URL(event.request.url);
-    if (event.request.method !== 'GET' || url.origin !== self.origin || serverOnlyPaths.some(path => url.pathname.startsWith(path))) {
+    if (event.request.method !== 'GET' || serverOnlyPaths.some(path => url.pathname.startsWith(path))) {
         return fetch(event.request);
     }
 

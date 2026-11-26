@@ -1097,4 +1097,45 @@ public class BookingShould
         act.ShouldThrow<ArgumentException>()
             .Message.ShouldContain("The refund can't be more than the price of the room");
     }
+
+    [Fact]
+    public void StoreRemarks()
+    {
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2);
+
+        booking.SetRemarks("  Ground floor room preferred please  ");
+
+        booking.Remarks.ShouldBe("Ground floor room preferred please");
+    }
+
+    [Fact]
+    public void AllowNullRemarks()
+    {
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2);
+
+        booking.SetRemarks(null);
+
+        booking.Remarks.ShouldBeNull();
+    }
+
+    [Fact]
+    public void TreatWhitespaceRemarksAsNull()
+    {
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2);
+
+        booking.SetRemarks("    ");
+
+        booking.Remarks.ShouldBeNull();
+    }
+
+    [Fact]
+    public void NotAllowRemarksThatExceed500Characters()
+    {
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2);
+        var tooLong = new string('x', 501);
+
+        Action act = () => booking.SetRemarks(tooLong);
+
+        act.ShouldThrow<ArgumentException>();
+    }
 }

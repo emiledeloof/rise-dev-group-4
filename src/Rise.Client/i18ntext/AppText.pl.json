@@ -291,5 +291,9 @@
   "PromotionCodeValidationError": "Nie udało się zweryfikować kodu promocyjnego. Spróbuj ponownie.",
   "OpenMenu": "Otwórz menu",
   "CloseMenu": "Zamknij menu",
+  "NotEnoughRoomsForGroup": "W tych terminach nie ma wystarczającej liczby wolnych pokoi dla Państwa grupy.",
+  "SpecialRequests": "Życzenia specjalne",
+  "SpecialRequestsSubtitle": "Niegwarantowane, ale obiekt dołoży wszelkich starań, aby je spełnić.",
+  "SpecialRequestsPlaceholder": "Np. późne zameldowanie, pokój na parterze, łóżeczko dziecięce…",
   "ResetDates": "Resetuj daty"
 }
