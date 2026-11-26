@@ -179,4 +179,24 @@ public class ExtrasShould : BunitContext
         // assert
         cut.FindAll(".extra-card").ShouldBeEmpty();
     }
+
+    [Fact]
+    public void SkipGuestDetailsAndGoDirectlyToOverviewInSimulationMode()
+    {
+        // arrange
+        var draft = new BookingDraft();
+        draft.StartSimulation();
+        draft.SetRooms(TestDrafts.CheckIn, TestDrafts.CheckOut, TestDrafts.Adults, [TestDrafts.DoubleRoom]);
+        var cut = RenderWith(draft);
+        ClickPlus(cut, 2);
+
+        // act
+        cut.Find(".extras-summary button").Click();
+
+        // assert
+        cut.Find(".simulation-banner").TextContent.ShouldContain("Simulation mode");
+        draft.Extras.ShouldHaveSingleItem().TotalPrice.ShouldBe(60m);
+        draft.Total.ShouldBe(387m);
+        Navigation.Uri.ShouldEndWith("/booking/overview");
+    }
 }

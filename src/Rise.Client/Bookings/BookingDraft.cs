@@ -12,6 +12,11 @@ namespace Rise.Client.Bookings;
 public class BookingDraft
 {
     /// <summary>
+    /// raised when simulation mode starts or the draft is cleared so banners can update in place
+    /// </summary>
+    public event Action? Changed;
+
+    /// <summary>
     /// arrival date of the stay
     /// </summary>
     public DateOnly? CheckIn { get; private set; }
@@ -40,6 +45,11 @@ public class BookingDraft
     /// details entered on the guest form, null until the form is submitted
     /// </summary>
     public GuestRequest.Create? Guest { get; private set; }
+
+    /// <summary>
+    /// true when an admin is simulating a booking to calculate a price quote without creating a booking
+    /// </summary>
+    public bool IsSimulation { get; private set; }
 
     /// <summary>
     /// custom net prices per night (excl. VAT) entered by an admin, keyed by room id
@@ -80,6 +90,16 @@ public class BookingDraft
     /// true when an admin overrode the net price of at least one room
     /// </summary>
     public bool HasPriceOverrides => _netPriceOverrides.Count > 0;
+
+    /// <summary>
+    /// effective total of all picked rooms for the whole stay
+    /// </summary>
+    public decimal RoomsTotal => Rooms.Sum(EffectiveTotalPriceOf);
+
+    /// <summary>
+    /// total of all picked extras for the whole stay
+    /// </summary>
+    public decimal ExtrasTotal => Extras.Sum(e => e.TotalPrice);
 
     /// <summary>
     /// VAT percentage applied to room prices, 0 when VAT is off
@@ -158,6 +178,16 @@ public class BookingDraft
     public bool IncludesVat => Rooms.Any(r => r.TotalPriceExclVat is not null) || _vatPercentage is > 0m;
 
     /// <summary>
+    /// VAT-exclusive total of all picked rooms when VAT applies, null otherwise
+    /// </summary>
+    public decimal? RoomsTotalExclVat => IncludesVat ? RoomsNetTotal : null;
+
+    /// <summary>
+    /// VAT portion included in the picked rooms when VAT applies, null otherwise
+    /// </summary>
+    public decimal? RoomsVatAmount => RoomsTotalExclVat is { } excl ? RoomsTotal - excl : null;
+
+    /// <summary>
     /// true when the dates and at least one room are picked
     /// </summary>
     public bool HasRooms => CheckIn.HasValue && CheckOut.HasValue && Rooms.Count > 0;
@@ -166,6 +196,11 @@ public class BookingDraft
     /// true when everything needed for the booking is there
     /// </summary>
     public bool IsComplete => HasRooms && Guest is not null;
+
+    /// <summary>
+    /// true when the overview page can be shown (guest details are skipped in simulation mode)
+    /// </summary>
+    public bool IsReadyForOverview => HasRooms && (IsSimulation || Guest is not null);
 
     /// <summary>
     /// stores the stay and the picked rooms, called by the continue btn of the results page
@@ -291,6 +326,41 @@ public class BookingDraft
     }
 
     /// <summary>
+    /// routes belonging to the active simulation flow; navigating anywhere else ends the simulation
+    /// </summary>
+    public static bool IsSimulationRoute(string? relativePath)
+    {
+        var path = (relativePath ?? string.Empty).Split('?', '#')[0].Trim('/');
+
+        return path.Equals("search", StringComparison.OrdinalIgnoreCase)
+            || path.Equals("search/results", StringComparison.OrdinalIgnoreCase)
+            || path.Equals("booking/extras", StringComparison.OrdinalIgnoreCase)
+            || path.Equals("booking/overview", StringComparison.OrdinalIgnoreCase)
+            || (path.StartsWith("rooms/", StringComparison.OrdinalIgnoreCase) && path.Length > "rooms/".Length);
+    }
+
+    /// <summary>
+    /// starts a fresh price simulation without creating a booking
+    /// </summary>
+    public void StartSimulation()
+    {
+        Clear();
+        IsSimulation = true;
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// ends the simulation and clears any selected stay, rooms or extras
+    /// </summary>
+    public void EndSimulation()
+    {
+        if (!IsSimulation)
+            return;
+
+        Clear();
+    }
+
+    /// <summary>
     /// stores the special requests/remarks entered by the guest
     /// </summary>
     public void SetRemarks(string? remarks)
@@ -333,12 +403,14 @@ public class BookingDraft
         Rooms = [];
         Extras = [];
         Guest = null;
+        IsSimulation = false;
         _netPriceOverrides.Clear();
         _vatPercentage = null;
         Remarks = null;
         Source = null;
         PaymentOption = BookingPaymentOptions.Stripe;
         RemovePromotion();
+        Changed?.Invoke();
     }
 
     /// <summary>
@@ -346,6 +418,9 @@ public class BookingDraft
     /// </summary>
     public BookingRequest.Create ToCreateRequest()
     {
+        if (IsSimulation)
+            throw new InvalidOperationException("A simulated booking cannot be created.");
+
         if (!IsComplete)
             throw new InvalidOperationException("The booking draft is not complete.");
 

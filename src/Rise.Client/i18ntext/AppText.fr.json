@@ -298,9 +298,20 @@
   "PromotionCodeValidationError": "Impossible de valider le code promotionnel. Veuillez réessayer.",
   "OpenMenu": "Ouvrir le menu",
   "CloseMenu": "Fermer le menu",
-  "NotEnoughRoomsForGroup": "Il n'y a pas assez de chambres libres pour votre groupe à ces dates.",
   "SpecialRequests": "Demandes particulières",
   "SpecialRequestsSubtitle": "Non garanties, mais l’établissement fera de son mieux.",
   "SpecialRequestsPlaceholder": "Ex. arrivée tardive, chambre au rez-de-chaussée, lit bébé nécessaire…",
-  "ResetDates": "Réinitialiser les dates"
+  "ResetDates": "Réinitialiser les dates",
+  "SimulationMode": "Mode simulation",
+  "SimulationBannerText": "Calcul du prix uniquement — aucune réservation ne sera créée ni enregistrée.",
+  "ExitSimulation": "Quitter la simulation",
+  "StepPriceSummary": "Récapitulatif des prix",
+  "PriceSimulation": "Simulation de prix",
+  "SimulatedBookingPrice": "Prix de réservation simulé",
+  "SimulatedBookingPriceSubtitle": "Détail du prix calculé pour un client potentiel. Aucune réservation n'a été créée.",
+  "RoomsExclVat": "Chambres (hors TVA)",
+  "RoomVat": "TVA chambres",
+  "SimulationNoBookingSaved": "Aucune réservation n'est créée ni enregistrée.",
+  "StartNewSimulation": "Démarrer une nouvelle simulation",
+  "EndSimulation": "Terminer la simulation"
 }

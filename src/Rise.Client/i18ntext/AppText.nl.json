@@ -291,9 +291,20 @@
   "PromotionCodeValidationError": "Kon promotiecode niet valideren. Probeer het opnieuw.",
   "OpenMenu": "Menu openen",
   "CloseMenu": "Menu sluiten",
-  "NotEnoughRoomsForGroup": "Er zijn niet genoeg kamers vrij voor uw groep op deze data.",
   "SpecialRequests": "Speciale verzoeken",
   "SpecialRequestsSubtitle": "Niet gegarandeerd, maar de accommodatie doet haar uiterste best.",
   "SpecialRequestsPlaceholder": "Bv. laat inchecken, kamer op de begane grond, kinderbedje gewenst…",
-  "ResetDates": "Datums wissen"
+  "ResetDates": "Datums wissen",
+  "SimulationMode": "Simulatiemodus",
+  "SimulationBannerText": "Alleen prijsberekening — er wordt geen boeking aangemaakt of opgeslagen.",
+  "ExitSimulation": "Simulatie verlaten",
+  "StepPriceSummary": "Prijsoverzicht",
+  "PriceSimulation": "Prijssimulatie",
+  "SimulatedBookingPrice": "Gesimuleerde boekingsprijs",
+  "SimulatedBookingPriceSubtitle": "Berekende prijsopbouw voor een potentiële gast. Er is geen boeking aangemaakt.",
+  "RoomsExclVat": "Kamers (excl. btw)",
+  "RoomVat": "Btw kamers",
+  "SimulationNoBookingSaved": "Er wordt geen boeking aangemaakt of opgeslagen.",
+  "StartNewSimulation": "Nieuwe simulatie starten",
+  "EndSimulation": "Simulatie beëindigen"
 }
