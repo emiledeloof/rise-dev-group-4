@@ -111,8 +111,10 @@ public static partial class BookingRequest
                     room.RuleFor(r => r.RateId).GreaterThan(0);
                     room.RuleFor(r => r.CustomNetPricePerNight)
                         .GreaterThan(0m)
-                        .When(r => r.CustomNetPricePerNight.HasValue)
-                        .WithMessage("The custom net price must be greater than zero.");
+                        .WithMessage("The custom net price must be greater than zero.")
+                        .PrecisionScale(18, 2, true)
+                        .WithMessage("The custom net price can have at most 2 decimal places.")
+                        .When(r => r.CustomNetPricePerNight.HasValue);
                 });
 
                 // client decision 1/10: an extra can't be booked on its own

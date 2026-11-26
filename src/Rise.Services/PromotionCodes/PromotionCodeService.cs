@@ -4,13 +4,17 @@ using Rise.Domain.Promotions;
 using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
 using Rise.Persistence;
+using Rise.Services.Identity;
 using Rise.Services.Pricing;
 using Rise.Shared.Common;
+using Rise.Shared.Identity;
 using Rise.Shared.PromotionCodes;
 
 namespace Rise.Services.PromotionCodes;
 
-public class PromotionCodeService(ApplicationDbContext dbContext) : IPromotionCodeService
+public class PromotionCodeService(
+    ApplicationDbContext dbContext,
+    ISessionContextProvider? sessionContextProvider = null) : IPromotionCodeService
 {
     public async Task<Result<PromotionCodeResponse.Index>> GetIndexAsync(CancellationToken ctx = default)
     {
@@ -207,6 +211,13 @@ public class PromotionCodeService(ApplicationDbContext dbContext) : IPromotionCo
         if (request.Rooms.Count == 0)
             return Result.Invalid(new ValidationError(nameof(request.Rooms), "Please select at least one room."));
 
+        var hasPriceOverride = request.Rooms.Any(r => r.CustomNetPricePerNight.HasValue);
+        if (hasPriceOverride && sessionContextProvider?.User?.IsInRole(AppRoles.Administrator) != true)
+            return Result.Forbidden("Only administrators can override the calculated price.");
+
+        if (request.Rooms.Any(r => r.CustomNetPricePerNight is <= 0m))
+            return Result.Invalid(new ValidationError(nameof(request.Rooms), "The custom net price must be greater than zero."));
+
         var roomIds = request.Rooms.Select(r => r.RoomId).Distinct().ToList();
         var rooms = await dbContext.Rooms
             .Include(r => r.RoomType)
@@ -214,7 +225,7 @@ public class PromotionCodeService(ApplicationDbContext dbContext) : IPromotionCo
             .Where(r => !r.IsDeleted && roomIds.Contains(r.Id))
             .ToListAsync(ctx);
 
-        var selections = new List<(Room Room, Rate Rate)>();
+        var selections = new List<(Room Room, Rate Rate, decimal? CustomNetPricePerNight)>();
         foreach (var selection in request.Rooms)
         {
             var room = rooms.SingleOrDefault(r => r.Id == selection.RoomId);
@@ -225,7 +236,7 @@ public class PromotionCodeService(ApplicationDbContext dbContext) : IPromotionCo
             if (rate is null)
                 return Result.Invalid(new ValidationError(nameof(request.Rooms), $"The selected rate is not available for room '{room.RoomType.Name}'."));
 
-            selections.Add((room, rate));
+            selections.Add((room, rate, selection.CustomNetPricePerNight));
         }
 
         var nights = request.CheckOut.DayNumber - request.CheckIn.DayNumber;
@@ -249,7 +260,10 @@ public class PromotionCodeService(ApplicationDbContext dbContext) : IPromotionCo
             .AsNoTracking()
             .SingleAsync(item => item.Id == GeneralSettings.SingletonId, ctx);
 
-        var eligibleAmountExclVat = eligibleSelections.Sum(s => s.Rate.PricePerNight * nights);
+        var eligibleAmountExclVat = eligibleSelections.Sum(s =>
+            (s.CustomNetPricePerNight.HasValue
+                ? PriceCalculator.RoundToCents(s.CustomNetPricePerNight.Value)
+                : s.Rate.PricePerNight) * nights);
         var grossDiscount = PriceCalculator.CalculatePromotionDiscount(
             eligibleAmountExclVat,
             promo.DiscountType,

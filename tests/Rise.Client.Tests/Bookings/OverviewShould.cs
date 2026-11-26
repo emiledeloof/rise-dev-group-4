@@ -426,4 +426,105 @@ public class OverviewShould : BunitContext
         cut.FindAll(".overview-discount-row").ShouldBeEmpty();
         cut.Find(".overview-total-amount").TextContent.ShouldBe("€327.00");
     }
+
+    [Fact]
+    public void AllowDecimalNetPriceOverrideWithMinAndStepOfOneCent()
+    {
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        var draft = TestDrafts.WithRooms(withGuest: true);
+        var cut = RenderWith(draft);
+
+        cut.Find(".overview-override-open").Click();
+        var input = cut.Find("#override-net-price-1");
+        input.GetAttribute("min").ShouldBe("0.01");
+        input.GetAttribute("step").ShouldBe("0.01");
+
+        input.Change("99.50");
+        cut.Find(".overview-override-apply").Click();
+
+        draft.GetNetPriceOverride(1).ShouldBe(99.50m);
+        cut.Find(".overview-override-badge").TextContent.ShouldContain("€99.50");
+        cut.Find(".overview-total-amount").TextContent.ShouldBe("€298.50");
+    }
+
+    [Fact]
+    public void RejectNetPriceOverrideWithMoreThanTwoDecimalPlacesInOverview()
+    {
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        var draft = TestDrafts.WithRooms(withGuest: true);
+        var cut = RenderWith(draft);
+
+        cut.Find(".overview-override-open").Click();
+        cut.Find("#override-net-price-1").Change("99.555");
+        cut.Find(".overview-override-apply").Click();
+
+        cut.Find(".overview-override-error").TextContent.ShouldBe("The custom net price can have at most 2 decimal places.");
+        draft.HasPriceOverrides.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task RecalculatePromotionDiscountWhenAdminAppliesAndResetsPriceOverride()
+    {
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        _promotionCodeService.ValidateAsync(Arg.Any<PromotionCodeRequest.Validate>())
+            .Returns(call =>
+            {
+                var req = call.Arg<PromotionCodeRequest.Validate>();
+                var perNight = req.Rooms.Single().CustomNetPricePerNight ?? 109m;
+                return Result.Success(new PromotionCodeResponse.Validate
+                {
+                    Code = req.Code,
+                    DiscountAmount = decimal.Round(perNight * 3m * 0.10m, 2, MidpointRounding.AwayFromZero),
+                });
+            });
+
+        var draft = TestDrafts.WithRooms(withGuest: true);
+        var cut = RenderWith(draft);
+
+        cut.Find("#promo-code-input").Input("SAVE10");
+        await cut.Find(".overview-promo-apply-btn").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        draft.PromotionDiscount.ShouldBe(32.70m);
+
+        // Apply price override -> promo validation receives CustomNetPricePerNight and recalculates discount
+        cut.Find(".overview-override-open").Click();
+        cut.Find("#override-net-price-1").Change("100");
+        await cut.Find(".overview-override-apply").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+
+        draft.PromotionDiscount.ShouldBe(30.00m);
+        cut.Find(".overview-total-amount").TextContent.ShouldBe("€270.00");
+
+        // Reset price override -> promo validation recalculates back to calculated price discount
+        await cut.Find(".overview-override-reset").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+
+        draft.HasPriceOverrides.ShouldBeFalse();
+        draft.PromotionDiscount.ShouldBe(32.70m);
+        cut.Find(".overview-total-amount").TextContent.ShouldBe("€294.30");
+    }
+
+    [Fact]
+    public async Task RemovePromotionDiscountWhenRevalidationFailsAfterPriceOverride()
+    {
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        var callCount = 0;
+        _promotionCodeService.ValidateAsync(Arg.Any<PromotionCodeRequest.Validate>())
+            .Returns(_ => ++callCount == 1
+                ? Result.Success(new PromotionCodeResponse.Validate { Code = "SAVE10", DiscountAmount = 32.70m })
+                : Result.Invalid(new ValidationError("Promotion code is no longer valid.")));
+
+        var draft = TestDrafts.WithRooms(withGuest: true);
+        var cut = RenderWith(draft);
+
+        cut.Find("#promo-code-input").Input("SAVE10");
+        await cut.Find(".overview-promo-apply-btn").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        draft.PromotionDiscount.ShouldBe(32.70m);
+
+        cut.Find(".overview-override-open").Click();
+        cut.Find("#override-net-price-1").Change("90");
+        await cut.Find(".overview-override-apply").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+
+        draft.HasPromotion.ShouldBeFalse();
+        draft.PromotionDiscount.ShouldBe(0m);
+        cut.Find(".overview-promo-error").TextContent.ShouldContain("no longer valid");
+        cut.Find(".overview-total-amount").TextContent.ShouldBe("€270.00");
+    }
 }

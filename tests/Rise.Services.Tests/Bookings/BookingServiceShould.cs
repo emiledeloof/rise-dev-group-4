@@ -1613,7 +1613,6 @@ public class BookingServiceShould
     }
 
     [Fact]
-<<<<<<< HEAD
     public async Task OverrideCalculatedNetPriceForAdminWithoutVat()
     {
         // arrange

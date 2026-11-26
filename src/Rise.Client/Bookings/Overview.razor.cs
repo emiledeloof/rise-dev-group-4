@@ -118,7 +118,7 @@ public partial class Overview : LocalizedComponentBase
         _overrideError = null;
     }
 
-    private void ApplyPriceOverride(int roomId)
+    private async Task ApplyPriceOverrideAsync(int roomId)
     {
         if (_overrideNetPriceInput is null || _overrideNetPriceInput.Value <= 0m)
         {
@@ -126,17 +126,29 @@ public partial class Overview : LocalizedComponentBase
             return;
         }
 
+        if (decimal.Round(_overrideNetPriceInput.Value, 2) != _overrideNetPriceInput.Value)
+        {
+            _overrideError = "The custom net price can have at most 2 decimal places.";
+            return;
+        }
+
         Draft.SetNetPriceOverride(roomId, _overrideNetPriceInput.Value);
         _editingRoomId = null;
         _overrideError = null;
+
+        if (Draft.AppliedPromotionCode is { } activeCode)
+            await ValidatePromotionCodeAsync(activeCode, clearInputOnSuccess: false);
     }
 
-    private void ResetPriceOverride(int roomId)
+    private async Task ResetPriceOverrideAsync(int roomId)
     {
         Draft.SetNetPriceOverride(roomId, null);
         if (_editingRoomId == roomId)
             _editingRoomId = null;
         _overrideError = null;
+
+        if (Draft.AppliedPromotionCode is { } activeCode)
+            await ValidatePromotionCodeAsync(activeCode, clearInputOnSuccess: false);
     }
 
     // saves the booking, then opens the Stripe checkout page
@@ -219,9 +231,14 @@ public partial class Overview : LocalizedComponentBase
         return errors;
     }
 
-    private async Task ApplyPromotionCodeAsync()
+    private Task ApplyPromotionCodeAsync()
+        => string.IsNullOrWhiteSpace(_promoCodeInput) || _isValidatingPromo
+            ? Task.CompletedTask
+            : ValidatePromotionCodeAsync(_promoCodeInput.Trim(), clearInputOnSuccess: true);
+
+    private async Task ValidatePromotionCodeAsync(string code, bool clearInputOnSuccess)
     {
-        if (string.IsNullOrWhiteSpace(_promoCodeInput) || _isValidatingPromo)
+        if (string.IsNullOrWhiteSpace(code) || _isValidatingPromo)
             return;
 
         _isValidatingPromo = true;
@@ -231,7 +248,7 @@ public partial class Overview : LocalizedComponentBase
         {
             var request = new PromotionCodeRequest.Validate
             {
-                Code = _promoCodeInput.Trim(),
+                Code = code,
                 GuestEmail = Draft.Guest?.Email,
                 CheckIn = Draft.CheckIn ?? DateOnly.FromDateTime(DateTime.Today),
                 CheckOut = Draft.CheckOut ?? DateOnly.FromDateTime(DateTime.Today.AddDays(1)),
@@ -239,6 +256,7 @@ public partial class Overview : LocalizedComponentBase
                 {
                     RoomId = r.RoomId,
                     RateId = r.RateId,
+                    CustomNetPricePerNight = Draft.GetNetPriceOverride(r.RoomId),
                 }).ToList(),
             };
 
@@ -246,11 +264,15 @@ public partial class Overview : LocalizedComponentBase
             if (result.IsSuccess)
             {
                 Draft.ApplyPromotion(result.Value.Code, result.Value.DiscountAmount);
-                _promoCodeInput = string.Empty;
+                if (clearInputOnSuccess)
+                    _promoCodeInput = string.Empty;
                 _promoError = null;
             }
             else
             {
+                if (!clearInputOnSuccess)
+                    Draft.RemovePromotion();
+
                 _promoError = result.Errors.FirstOrDefault()
                     ?? result.ValidationErrors.FirstOrDefault()?.ErrorMessage
                     ?? Text["PromotionCodeInvalid"];
@@ -258,7 +280,9 @@ public partial class Overview : LocalizedComponentBase
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to validate promotion code {Code}", _promoCodeInput);
+            Log.Error(ex, "Failed to validate promotion code {Code}", code);
+            if (!clearInputOnSuccess)
+                Draft.RemovePromotion();
             _promoError = Text["PromotionCodeValidationError"];
         }
         finally
