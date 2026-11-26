@@ -61,12 +61,17 @@ public static partial class BookingRequest
         public string? PromotionCode { get; set; }
 
         /// <summary>
-        /// A room of the booking with its chosen rate.
+        /// A room of the booking with its chosen rate and optional admin net price override.
         /// </summary>
         public class RoomSelection
         {
             public int RoomId { get; set; }
             public int RateId { get; set; }
+
+            /// <summary>
+            /// Optional custom net price per night (excl. VAT) set by an administrator, null uses the rate's price.
+            /// </summary>
+            public decimal? CustomNetPricePerNight { get; set; }
         }
 
         /// <summary>
@@ -104,6 +109,12 @@ public static partial class BookingRequest
                 {
                     room.RuleFor(r => r.RoomId).GreaterThan(0);
                     room.RuleFor(r => r.RateId).GreaterThan(0);
+                    room.RuleFor(r => r.CustomNetPricePerNight)
+                        .GreaterThan(0m)
+                        .WithMessage("The custom net price must be greater than zero.")
+                        .PrecisionScale(18, 2, true)
+                        .WithMessage("The custom net price can have at most 2 decimal places.")
+                        .When(r => r.CustomNetPricePerNight.HasValue);
                 });
 
                 // client decision 1/10: an extra can't be booked on its own
