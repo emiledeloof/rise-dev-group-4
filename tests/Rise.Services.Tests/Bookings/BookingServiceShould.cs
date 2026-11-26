@@ -1,4 +1,5 @@
 using Rise.Shared.Common;
+using Rise.Shared.Email;
 using System.Security.Claims;
 using Rise.Services.Tests.Fakers;
 using Ardalis.Result;
@@ -71,7 +72,7 @@ public class BookingServiceShould
         ApplicationDbContext dbContext,
         string language = "en",
         ISessionContextProvider? session = null) =>
-        new(dbContext, Substitute.For<IStripePaymentGateway>(), Substitute.For<IConfiguration>(), new FakeLanguageProvider(language), session);
+        new(dbContext, Substitute.For<IStripePaymentGateway>(), Substitute.For<IConfiguration>(), new FakeLanguageProvider(language), Substitute.For<IEmailService>(), session);
 
     private static ISessionContextProvider AdminSession()
         => new FakeSessionContextProvider(new ClaimsPrincipal(
@@ -158,7 +159,7 @@ public class BookingServiceShould
         var configuration = Substitute.For<IConfiguration>();
         configuration["Stripe:SuccessUrl"].Returns("https://localhost/success");
         configuration["Stripe:CancelUrl"].Returns("https://localhost/cancel");
-        var service = new BookingService(dbContext, stripe, configuration, new FakeLanguageProvider("nl"));
+        var service = new BookingService(dbContext, stripe, configuration, new FakeLanguageProvider("nl"), Substitute.For<IEmailService>());
         var created = await service.CreateAsync(Request(20, 23, "marie@example.com", single));
 
         // act
@@ -965,7 +966,7 @@ public class BookingServiceShould
         var stripe = Substitute.For<IStripePaymentGateway>();
 
         // act
-        await new BookingService(dbContext, stripe, Substitute.For<IConfiguration>(), new FakeLanguageProvider()).CancelAsync(await CancelRequestAsync(dbContext, bookingId, 218m));
+        await new BookingService(dbContext, stripe, Substitute.For<IConfiguration>(), new FakeLanguageProvider(), Substitute.For<IEmailService>()).CancelAsync(await CancelRequestAsync(dbContext, bookingId, 218m));
 
         // assert, the refund is only recorded, the admin pays it back by hand
         stripe.ReceivedCalls().ShouldBeEmpty();
@@ -1609,5 +1610,170 @@ public class BookingServiceShould
 
         // assert
         result.Status.ShouldBe(ResultStatus.NotFound);
+    }
+
+    [Fact]
+    public async Task OverrideCalculatedNetPriceForAdminWithoutVat()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(OverrideCalculatedNetPriceForAdminWithoutVat));
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = Request(20, 23, "marie@example.com", single);
+        request.Rooms[0].CustomNetPricePerNight = 65m;
+
+        // act
+        var result = await CreateService(dbContext, session: AdminSession()).CreateAsync(request);
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Created);
+        result.Value.TotalAmount.ShouldBe(195m);
+        var bookingRoom = await dbContext.BookingRooms.Include(x => x.Rate)
+            .SingleAsync(x => x.Booking.Id == result.Value.BookingId);
+        bookingRoom.PricePerNight.ShouldBe(65m);
+        bookingRoom.Rate.PricePerNight.ShouldBe(79m);
+        bookingRoom.VatPercentage.ShouldBe(0m);
+    }
+
+    [Fact]
+    public async Task OverrideCalculatedNetPriceForAdminAndRecalculateVat()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(OverrideCalculatedNetPriceForAdminAndRecalculateVat));
+        var settings = await dbContext.GeneralSettings.SingleAsync();
+        settings.Update(true, 20m);
+        await dbContext.SaveChangesAsync();
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = Request(20, 23, "marie@example.com", single);
+        request.Rooms[0].CustomNetPricePerNight = 100m;
+
+        // act
+        var result = await CreateService(dbContext, session: AdminSession()).CreateAsync(request);
+
+        // assert, 100 net + 20% VAT = 120 / night * 3 nights = 360
+        result.Status.ShouldBe(ResultStatus.Created);
+        result.Value.TotalAmount.ShouldBe(360m);
+        var bookingRoom = await dbContext.BookingRooms.Include(x => x.Rate)
+            .SingleAsync(x => x.Booking.Id == result.Value.BookingId);
+        bookingRoom.PricePerNight.ShouldBe(120m);
+        bookingRoom.Rate.PricePerNight.ShouldBe(79m);
+        bookingRoom.VatPercentage.ShouldBe(20m);
+    }
+
+    [Fact]
+    public async Task ForbidPriceOverrideForNonAdminUsers()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(ForbidPriceOverrideForNonAdminUsers));
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = Request(20, 23, "marie@example.com", single);
+        request.Rooms[0].CustomNetPricePerNight = 50m;
+
+        // act
+        var result = await CreateService(dbContext, session: AnonymousSession()).CreateAsync(request);
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Forbidden);
+        (await dbContext.Bookings.CountAsync()).ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-10)]
+    public async Task RejectNonPositiveCustomNetPrice(decimal customPrice)
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync($"{nameof(RejectNonPositiveCustomNetPrice)}_{customPrice}");
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = Request(20, 23, "marie@example.com", single);
+        request.Rooms[0].CustomNetPricePerNight = customPrice;
+
+        // act
+        var result = await CreateService(dbContext, session: AdminSession()).CreateAsync(request);
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        (await dbContext.Bookings.CountAsync()).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task OverrideCalculatedNetPriceOnManualBookingWithPayOnSiteAndPromotionCode()
+    {
+        // arrange: 3 nights, custom net price 100 EUR/night + 10% promo = 300 - 30 = 270 EUR
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(OverrideCalculatedNetPriceOnManualBookingWithPayOnSiteAndPromotionCode));
+        var today = EstateClock.Today();
+        dbContext.PromotionCodes.Add(new PromotionCode(
+            "MANUAL10",
+            PromotionDiscountType.Percentage,
+            10m,
+            today.AddDays(-5),
+            today.AddDays(30),
+            null,
+            PromotionAppliesTo.AllRates));
+        await dbContext.SaveChangesAsync();
+
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = Request(20, 23, "marie@example.com", single);
+        request.Source = "Phone";
+        request.PaymentOption = BookingPaymentOptions.PayOnSite;
+        request.PromotionCode = "MANUAL10";
+        request.Rooms[0].CustomNetPricePerNight = 100m;
+
+        // act
+        var result = await CreateService(dbContext, session: AdminSession()).CreateAsync(request);
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Created);
+        result.Value.TotalAmount.ShouldBe(270m);
+        var booking = await dbContext.Bookings.Include(x => x.Rooms).SingleAsync(x => x.Id == result.Value.BookingId);
+        booking.Source.ShouldBe("Phone");
+        booking.PaymentOption.ShouldBe(BookingPaymentOption.PayOnSite);
+        booking.PromotionDiscount.ShouldBe(30m);
+        booking.AmountDue.ShouldBe(270m);
+        booking.Rooms.Single().PricePerNight.ShouldBe(100m);
+    }
+
+    [Fact]
+    public async Task SaveRemarks()
+    {
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(SaveRemarks));
+        var (roomId, rateId) = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = Request(15, 18, "guest@example.com", (roomId, rateId));
+        request.Remarks = "Early check-in requested if possible.";
+
+        var result = await CreateService(dbContext).CreateAsync(request);
+
+        result.IsSuccess.ShouldBeTrue();
+        var booking = await dbContext.Bookings.SingleAsync(b => b.Id == result.Value.BookingId);
+        booking.Remarks.ShouldBe("Early check-in requested if possible.");
+    }
+
+    [Fact]
+    public async Task SaveNullWhenNoRemarks()
+    {
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(SaveNullWhenNoRemarks));
+        var (roomId, rateId) = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = Request(15, 18, "guest@example.com", (roomId, rateId));
+        request.Remarks = null;
+
+        var result = await CreateService(dbContext).CreateAsync(request);
+
+        result.IsSuccess.ShouldBeTrue();
+        var booking = await dbContext.Bookings.SingleAsync(b => b.Id == result.Value.BookingId);
+        booking.Remarks.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task MapRemarksToAdminDetail()
+    {
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(MapRemarksToAdminDetail), b =>
+        {
+            b.SetRemarks("Baby cot needed");
+        });
+        var existingBooking = await dbContext.Bookings.FirstAsync();
+
+        var result = await CreateService(dbContext).GetDetailAsync(existingBooking.Id);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Remarks.ShouldBe("Baby cot needed");
     }
 }

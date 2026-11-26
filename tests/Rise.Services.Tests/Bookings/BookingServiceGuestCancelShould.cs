@@ -14,6 +14,7 @@ using Rise.Services.Email;
 using Rise.Services.Payments;
 using Rise.Shared.Bookings;
 using Rise.Shared.Common;
+using Rise.Shared.Email;
 
 namespace Rise.Services.Tests.Bookings;
 
@@ -59,7 +60,7 @@ public class BookingServiceGuestCancelShould
         var dbContext = CreateContext(databaseName);
         var rooms = await dbContext.BookingRooms.AsNoTracking().Include(x => x.Room).ThenInclude(x => x.RoomType).ToListAsync();
         var emailSender = Substitute.For<IEmailSender>();
-        var service = new BookingService(dbContext, Substitute.For<IStripePaymentGateway>(), Substitute.For<IConfiguration>(), new FakeLanguageProvider(),
+        var service = new BookingService(dbContext, Substitute.For<IStripePaymentGateway>(), Substitute.For<IConfiguration>(), new FakeLanguageProvider(), Substitute.For<IEmailService>(),
             cancellationMailer: new BookingCancellationMailer(dbContext, emailSender));
 
         return new Seed(

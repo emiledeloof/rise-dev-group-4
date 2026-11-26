@@ -1,4 +1,6 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Rise.Persistence;
 using Rise.Services.Email;
 using Rise.Shared.Email;
 
@@ -22,7 +24,10 @@ public class SmtpEmailServiceIntegrationShould
             FromName = "Rise Hotel",
         });
 
-        var service = new SmtpEmailService(options);
+        await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseInMemoryDatabase(nameof(SendRealEmailToMailpitIfRunning))
+            .Options);
+        var service = new SmtpEmailService(options, new StoredEmailTemplateRenderer(db));
 
         var email = new BookingConfirmationEmail
         {

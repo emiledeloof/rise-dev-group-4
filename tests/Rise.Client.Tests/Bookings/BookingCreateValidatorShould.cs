@@ -117,6 +117,41 @@ public class BookingCreateValidatorShould
     }
 
     [Fact]
+    public void AcceptAPositiveCustomNetPriceOverride()
+    {
+        var request = ValidRequest();
+        request.Rooms[0].CustomNetPricePerNight = 99.50m;
+
+        _validator.Validate(request).IsValid.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void RejectCustomNetPriceWithMoreThanTwoDecimalPlaces()
+    {
+        var request = ValidRequest();
+        request.Rooms[0].CustomNetPricePerNight = 99.555m;
+
+        var result = _validator.Validate(request);
+
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.ErrorMessage == "The custom net price can have at most 2 decimal places.");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
+    public void RejectANonPositiveCustomNetPriceOverride(decimal customPrice)
+    {
+        var request = ValidRequest();
+        request.Rooms[0].CustomNetPricePerNight = customPrice;
+
+        var result = _validator.Validate(request);
+
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.ErrorMessage == "The custom net price must be greater than zero.");
+    }
+
+    [Fact]
     public void RequireSourceWhenStartingAManualBooking()
     {
         var validator = new BookingRequest.StartManual.Validator();
@@ -153,5 +188,35 @@ public class BookingCreateValidatorShould
         request.PromotionCode = new string('A', 51);
 
         _validator.Validate(request).IsValid.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void AcceptNullRemarks()
+    {
+        var request = ValidRequest();
+        request.Remarks = null;
+
+        _validator.Validate(request).IsValid.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void AcceptMaxLengthRemarks()
+    {
+        var request = ValidRequest();
+        request.Remarks = new string('a', 500);
+
+        _validator.Validate(request).IsValid.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void RejectRemarksTooLong()
+    {
+        var request = ValidRequest();
+        request.Remarks = new string('a', 501);
+
+        var result = _validator.Validate(request);
+
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == nameof(BookingRequest.Create.Remarks));
     }
 }
