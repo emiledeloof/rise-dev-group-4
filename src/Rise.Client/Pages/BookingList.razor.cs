@@ -56,6 +56,12 @@ public partial class BookingList
 
     private BookingDraft Draft => ServiceProvider.GetService<BookingDraft>() ?? _fallbackDraft;
 
+    private void StartSimulation()
+    {
+        ServiceProvider.GetService<BookingDraft>()?.StartSimulation();
+        Navigation.NavigateTo("/search");
+    }
+
     private void OpenManualBookingDialog()
     {
         _manualBookingForm = new BookingRequest.StartManual();

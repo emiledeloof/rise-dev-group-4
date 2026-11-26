@@ -287,5 +287,17 @@
   "PromotionCodeValidationError": "Aktionscode konnte nicht validiert werden. Bitte versuchen Sie es erneut.",
   "OpenMenu": "Menü öffnen",
   "CloseMenu": "Menü schließen",
-  "ResetDates": "Daten zurücksetzen"
+  "ResetDates": "Daten zurücksetzen",
+  "SimulationMode": "Simulationsmodus",
+  "SimulationBannerText": "Nur Preisberechnung — es wird keine Buchung erstellt oder gespeichert.",
+  "ExitSimulation": "Simulation verlassen",
+  "StepPriceSummary": "Preisübersicht",
+  "PriceSimulation": "Preissimulation",
+  "SimulatedBookingPrice": "Simulierter Buchungspreis",
+  "SimulatedBookingPriceSubtitle": "Berechnete Preisaufschlüsselung für einen potenziellen Gast. Es wurde keine Buchung erstellt.",
+  "RoomsExclVat": "Zimmer (exkl. MwSt.)",
+  "RoomVat": "Zimmer-MwSt.",
+  "SimulationNoBookingSaved": "Es wird keine Buchung erstellt oder gespeichert.",
+  "StartNewSimulation": "Neue Simulation starten",
+  "EndSimulation": "Simulation beenden"
 }

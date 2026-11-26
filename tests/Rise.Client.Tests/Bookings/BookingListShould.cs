@@ -1,4 +1,5 @@
 using Ardalis.Result;
+using Microsoft.AspNetCore.Components;
 using Rise.Client.Pages;
 using Rise.Shared.Bookings;
 using Rise.Shared.Identity;
@@ -343,6 +344,21 @@ public class BookingListShould : BunitContext
     }
 
     [Fact]
+    public void StartSimulationAndNavigateToSearchWhenSimulateButtonIsClicked()
+    {
+        var draft = new BookingDraft();
+        Services.AddSingleton(draft);
+        var navigation = Services.GetRequiredService<NavigationManager>();
+        var cut = Render<BookingList>();
+
+        cut.Find(".booking-simulate-btn").Click();
+
+        draft.IsSimulation.ShouldBeTrue();
+        draft.HasRooms.ShouldBeFalse();
+        navigation.Uri.ShouldEndWith("/search");
+    }
+
+    [Fact]
     public void RequireSourceBeforeStartingAManualBooking()
     {
         var draft = new BookingDraft();
@@ -361,7 +377,7 @@ public class BookingListShould : BunitContext
     {
         var draft = new BookingDraft();
         Services.AddSingleton(draft);
-        var navigation = Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>();
+        var navigation = Services.GetRequiredService<NavigationManager>();
         var cut = Render<BookingList>();
 
         cut.Find(".booking-manual-open").Click();

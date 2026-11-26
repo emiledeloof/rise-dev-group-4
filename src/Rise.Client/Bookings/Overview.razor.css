@@ -125,6 +125,41 @@
     text-align: right;
 }
 
+/* price quote breakdown shown in simulation mode */
+.overview-quote-breakdown {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    padding-bottom: var(--space-sm);
+    margin-bottom: var(--space-xs);
+    border-bottom: 1px solid var(--color-border);
+    font-size: 0.875rem;
+}
+
+.overview-quote-breakdown div {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-sm);
+}
+
+.overview-quote-breakdown dt {
+    color: var(--color-text-muted);
+}
+
+.overview-quote-breakdown dd {
+    margin: 0;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.overview-quote-sub {
+    font-size: 0.8rem;
+}
+
+.overview-simulation-note {
+    margin-top: var(--space-xs);
+}
+
 .overview-promo-section {
     padding-bottom: var(--space-sm);
     border-bottom: 1px solid var(--color-border);
@@ -202,7 +237,9 @@
 }
 
 /* ::deep because the btn comes from the Button child component */
-.overview-summary ::deep .pay-btn {
+.overview-summary ::deep .pay-btn,
+.overview-summary ::deep .simulation-new-btn,
+.overview-summary ::deep .simulation-end-btn {
     margin-top: var(--space-sm);
 }
 
