@@ -1,6 +1,8 @@
 @inherits LocalizedComponentBase
 @implements IDisposable
+@using Rise.Client.Bookings
 @inject NavigationManager Navigation
+@inject IServiceProvider ServiceProvider
 
 <nav class="navbar site-navbar" role="navigation" aria-label="main navigation" @onkeydown="CloseOnEscape">
     <!-- LEFT: Brand Name and the burger btn shown on small screens -->
@@ -42,7 +44,7 @@
             </div>
 
             <!-- Green Book a Room Button (ButtonVariant.Primary uses --color-primary: olive green) -->
-            <div class="navbar-item">
+            <div class="navbar-item" @onclick="EndSimulationIfActive">
                 <Button Variant="ButtonVariant.Primary" Href="search">@Text["BookARoom"]</Button>
             </div>
         </div>
@@ -78,6 +80,11 @@
 
         _isMenuOpen = false;
         InvokeAsync(StateHasChanged);
+    }
+
+    private void EndSimulationIfActive()
+    {
+        ServiceProvider.GetService<BookingDraft>()?.EndSimulation();
     }
 
     public void Dispose()

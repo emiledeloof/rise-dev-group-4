@@ -10,7 +10,12 @@
 <div class="page">
     <div class="booking-list-heading">
         <h1 class="title">Bookings</h1>
-        <Button OnClick="OpenManualBookingDialog" Class="booking-manual-open">New booking</Button>
+        <div class="booking-list-actions">
+            <Button Variant="ButtonVariant.Secondary" OnClick="StartSimulation" Class="booking-simulate-btn">
+                Simulate booking
+            </Button>
+            <Button OnClick="OpenManualBookingDialog" Class="booking-manual-open">New booking</Button>
+        </div>
     </div>
 
     @* outside the loading branch, so it stays available when a filter finds nothing *@
