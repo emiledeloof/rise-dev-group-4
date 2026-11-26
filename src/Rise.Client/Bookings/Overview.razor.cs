@@ -1,9 +1,13 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
 using Rise.Client.Common;
 using Rise.Client.I18nText;
 using Rise.Shared.Bookings;
+using Rise.Shared.Identity;
 using Rise.Shared.PromotionCodes;
+using Rise.Shared.RatePricing;
 
 namespace Rise.Client.Bookings;
 
@@ -13,6 +17,8 @@ namespace Rise.Client.Bookings;
 /// </summary>
 public partial class Overview : LocalizedComponentBase
 {
+    [CascadingParameter] private Task<AuthenticationState>? AuthStateTask { get; set; }
+
     // booking the guest put together on the previous pages
     [Inject] public required BookingDraft Draft { get; set; }
 
@@ -22,6 +28,20 @@ public partial class Overview : LocalizedComponentBase
     [Inject] public required IPromotionCodeService PromotionCodeService { get; set; }
 
     [Inject] public required NavigationManager Navigation { get; set; }
+
+    [Inject] private IServiceProvider ServiceProvider { get; set; } = default!;
+
+    // true when the current user is an authenticated administrator (can override calculated net prices)
+    private bool _isAdmin;
+
+    // room currently being edited for a custom net price, null when closed
+    private int? _editingRoomId;
+
+    // input value of the custom net price per night
+    private decimal? _overrideNetPriceInput;
+
+    // validation error for the price override form
+    private string? _overrideError;
 
     // true while the booking is being saved, shows the spinner and blocks a 2nd click
     private bool _isPaying;
@@ -60,9 +80,75 @@ public partial class Overview : LocalizedComponentBase
         await LoadTextAsync();
 
         if (!Draft.HasRooms)
+        {
             Navigation.NavigateTo("/search");
-        else if (Draft.Guest is null)
+            return;
+        }
+
+        if (Draft.Guest is null)
+        {
             Navigation.NavigateTo("/guests/create");
+            return;
+        }
+
+        if (AuthStateTask is not null)
+        {
+            var authState = await AuthStateTask;
+            _isAdmin = authState.User.IsInRole(AppRoles.Administrator);
+        }
+
+        if (_isAdmin && ServiceProvider.GetService<IRatePricingService>() is { } ratePricingService)
+        {
+            var settingsResult = await ratePricingService.GetGeneralSettingsAsync();
+            if (settingsResult.IsSuccess && settingsResult.Value is { } settings)
+                Draft.SetVatSettings(settings.IsVatEnabled, settings.VatPercentage);
+        }
+    }
+
+    private void OpenPriceOverride(DraftRoom room)
+    {
+        _overrideError = null;
+        _editingRoomId = room.RoomId;
+        _overrideNetPriceInput = Draft.GetNetPriceOverride(room.RoomId) ?? Draft.OriginalNetPricePerNightOf(room);
+    }
+
+    private void CancelPriceOverride()
+    {
+        _editingRoomId = null;
+        _overrideError = null;
+    }
+
+    private async Task ApplyPriceOverrideAsync(int roomId)
+    {
+        if (_overrideNetPriceInput is null || _overrideNetPriceInput.Value <= 0m)
+        {
+            _overrideError = "The custom net price must be greater than zero.";
+            return;
+        }
+
+        if (decimal.Round(_overrideNetPriceInput.Value, 2) != _overrideNetPriceInput.Value)
+        {
+            _overrideError = "The custom net price can have at most 2 decimal places.";
+            return;
+        }
+
+        Draft.SetNetPriceOverride(roomId, _overrideNetPriceInput.Value);
+        _editingRoomId = null;
+        _overrideError = null;
+
+        if (Draft.AppliedPromotionCode is { } activeCode)
+            await ValidatePromotionCodeAsync(activeCode, clearInputOnSuccess: false);
+    }
+
+    private async Task ResetPriceOverrideAsync(int roomId)
+    {
+        Draft.SetNetPriceOverride(roomId, null);
+        if (_editingRoomId == roomId)
+            _editingRoomId = null;
+        _overrideError = null;
+
+        if (Draft.AppliedPromotionCode is { } activeCode)
+            await ValidatePromotionCodeAsync(activeCode, clearInputOnSuccess: false);
     }
 
     // saves the booking, then opens the Stripe checkout page
@@ -145,9 +231,14 @@ public partial class Overview : LocalizedComponentBase
         return errors;
     }
 
-    private async Task ApplyPromotionCodeAsync()
+    private Task ApplyPromotionCodeAsync()
+        => string.IsNullOrWhiteSpace(_promoCodeInput) || _isValidatingPromo
+            ? Task.CompletedTask
+            : ValidatePromotionCodeAsync(_promoCodeInput.Trim(), clearInputOnSuccess: true);
+
+    private async Task ValidatePromotionCodeAsync(string code, bool clearInputOnSuccess)
     {
-        if (string.IsNullOrWhiteSpace(_promoCodeInput) || _isValidatingPromo)
+        if (string.IsNullOrWhiteSpace(code) || _isValidatingPromo)
             return;
 
         _isValidatingPromo = true;
@@ -157,7 +248,7 @@ public partial class Overview : LocalizedComponentBase
         {
             var request = new PromotionCodeRequest.Validate
             {
-                Code = _promoCodeInput.Trim(),
+                Code = code,
                 GuestEmail = Draft.Guest?.Email,
                 CheckIn = Draft.CheckIn ?? DateOnly.FromDateTime(DateTime.Today),
                 CheckOut = Draft.CheckOut ?? DateOnly.FromDateTime(DateTime.Today.AddDays(1)),
@@ -165,6 +256,7 @@ public partial class Overview : LocalizedComponentBase
                 {
                     RoomId = r.RoomId,
                     RateId = r.RateId,
+                    CustomNetPricePerNight = Draft.GetNetPriceOverride(r.RoomId),
                 }).ToList(),
             };
 
@@ -172,11 +264,15 @@ public partial class Overview : LocalizedComponentBase
             if (result.IsSuccess)
             {
                 Draft.ApplyPromotion(result.Value.Code, result.Value.DiscountAmount);
-                _promoCodeInput = string.Empty;
+                if (clearInputOnSuccess)
+                    _promoCodeInput = string.Empty;
                 _promoError = null;
             }
             else
             {
+                if (!clearInputOnSuccess)
+                    Draft.RemovePromotion();
+
                 _promoError = result.Errors.FirstOrDefault()
                     ?? result.ValidationErrors.FirstOrDefault()?.ErrorMessage
                     ?? Text["PromotionCodeInvalid"];
@@ -184,7 +280,9 @@ public partial class Overview : LocalizedComponentBase
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to validate promotion code {Code}", _promoCodeInput);
+            Log.Error(ex, "Failed to validate promotion code {Code}", code);
+            if (!clearInputOnSuccess)
+                Draft.RemovePromotion();
             _promoError = Text["PromotionCodeValidationError"];
         }
         finally
