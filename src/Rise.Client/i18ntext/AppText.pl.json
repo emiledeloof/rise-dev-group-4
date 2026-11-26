@@ -270,7 +270,7 @@
   "GuestsStaying": "Liczba gości, którzy zostają",
   "RemainingRoomsFit": "Pokoje, które zostają, mieszczą maksymalnie {0} gości.",
   "CancelRefundNote": "Zwroty są zgodne z warunkami Twojej taryfy. Posiadłość skontaktuje się z Tobą w tej sprawie.",
-  "RefundIfCancelToday": "Zwrot, jeśli anulujesz dzisiaj ({0})",
+  "RefundIfCancelToday": "Przewidywany zwrot, jeśli anulujesz dzisiaj ({0})",
   "RefundUntil": "Do {0} włącznie: zwrot {1} ceny pokoju",
   "RefundDeadlinePassed": "minęło",
   "NoRefundAfter": "Po {0}: brak zwrotu",

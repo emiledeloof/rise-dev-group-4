@@ -225,6 +225,8 @@ public class GuestDetailsShould : BunitContext
 
         cut.FindAll(".guest-booking-cancel-room input")[0].Change(true);
 
+        // an estimate, the admin decides the real refund
+        cut.Find(".guest-booking-refund").TextContent.ShouldContain("Expected refund");
         cut.Find(".guest-booking-refund").TextContent.ShouldContain("01 Oct 2026");
         cut.Find(".guest-booking-refund").TextContent.ShouldContain("€210.00");
         cut.FindAll(".guest-booking-refund-capped").ShouldBeEmpty();

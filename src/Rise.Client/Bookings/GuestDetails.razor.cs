@@ -82,7 +82,7 @@ public partial class GuestDetails : LocalizedComponentBase
     // what the policies of the selected rooms give back today
     private decimal PolicyRefund => CancellableRooms.Where(x => _selected.Contains(x.Id)).Sum(x => x.RefundAmount);
 
-    // ! same cap as the server in GuestCancelAsync, the server decides the real refund again when the guest cancels
+    // ! an estimate: the policy of today, capped by what was paid, the real refund is only decided after the cancellation
     private decimal Refund => Math.Min(PolicyRefund, _booking?.RefundableAmount ?? 0m);
 
     private bool IsRefundCapped => Refund < PolicyRefund;

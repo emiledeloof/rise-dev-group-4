@@ -270,7 +270,7 @@
   "GuestsStaying": "Aantal gasten dat blijft",
   "RemainingRoomsFit": "De kamers die u behoudt bieden plaats aan maximaal {0} gasten.",
   "CancelRefundNote": "Terugbetalingen volgen de voorwaarden van uw tarief. Het domein neemt hierover contact met u op.",
-  "RefundIfCancelToday": "Terugbetaling als u vandaag annuleert ({0})",
+  "RefundIfCancelToday": "Verwachte terugbetaling als u vandaag annuleert ({0})",
   "RefundUntil": "Tot en met {0}: {1} van de kamerprijs terug",
   "RefundDeadlinePassed": "verstreken",
   "NoRefundAfter": "Na {0}: geen terugbetaling",

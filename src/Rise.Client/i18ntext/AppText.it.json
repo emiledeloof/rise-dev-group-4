@@ -270,7 +270,7 @@
   "GuestsStaying": "Ospiti che restano",
   "RemainingRoomsFit": "Le camere che mantieni ospitano al massimo {0} persone.",
   "CancelRefundNote": "I rimborsi seguono le condizioni della tua tariffa. La tenuta ti contatterà in merito.",
-  "RefundIfCancelToday": "Rimborso se annulli oggi ({0})",
+  "RefundIfCancelToday": "Rimborso previsto se annulli oggi ({0})",
   "RefundUntil": "Fino al {0} incluso: rimborso del {1} del prezzo della camera",
   "RefundDeadlinePassed": "scaduto",
   "NoRefundAfter": "Dopo il {0}: nessun rimborso",

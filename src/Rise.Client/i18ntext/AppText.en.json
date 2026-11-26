@@ -283,7 +283,7 @@
   "GuestsStaying": "Guests staying",
   "RemainingRoomsFit": "The rooms you keep sleep at most {0} guests.",
   "CancelRefundNote": "Refunds follow the conditions of your rate. The estate will contact you about it.",
-  "RefundIfCancelToday": "Refund if you cancel today ({0})",
+  "RefundIfCancelToday": "Expected refund if you cancel today ({0})",
   "RefundUntil": "Until {0}: {1} of the room price back",
   "RefundDeadlinePassed": "passed",
   "NoRefundAfter": "After {0}: no refund",
