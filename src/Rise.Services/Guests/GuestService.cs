@@ -76,7 +76,8 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
     public async Task<Result<GuestResponse.Index>> GetIndexAsync(GuestRequest.Index request, CancellationToken ctx = default)
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var query = dbContext.Guests.AsNoTracking().Where(g => !g.IsDeleted);
+        // an erased guest has nothing left to show
+        var query = dbContext.Guests.AsNoTracking().Where(g => !g.IsDeleted && g.AnonymizedAt == null);
 
         if (!string.IsNullOrWhiteSpace(request.SearchTerm))
         {
@@ -125,5 +126,41 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
             Guests = guests,
             TotalCount = totalCount,
         });
+    }
+
+    /// <inheritdoc />
+    public async Task<Result> DeletePersonalDataAsync(int guestId, CancellationToken ctx = default)
+    {
+        var guest = await dbContext.Guests
+            .Include(g => g.Bookings)
+                .ThenInclude(b => b.Rooms)
+            .SingleOrDefaultAsync(g => g.Id == guestId && !g.IsDeleted && g.AnonymizedAt == null, ctx);
+
+        if (guest is null)
+            return Result.NotFound("This guest was not found or is already erased.");
+
+        // ! erasing a guest who is here or still coming leaves a booking nobody can contact
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var hasStayToCome = guest.Bookings.Any(b => !b.IsDeleted
+            && b.CheckOut > today
+            && b.Rooms.Any(r => !r.IsDeleted && r.CancelledAt == null));
+        if (hasStayToCome)
+            return Result.Conflict("This guest has a stay now or later, cancel it before erasing the guest.");
+
+        // a code kept for this guest gets the erased email, so it can't be used by anyone, instead of becoming public
+        // ? postgres compares with case, both sides go to lower case
+        var email = guest.Email.ToLower();
+        var promotionCodes = await dbContext.PromotionCodes
+            .Where(p => p.EmailRestriction != null && p.EmailRestriction.ToLower() == email)
+            .ToListAsync(ctx);
+        foreach (var code in promotionCodes)
+            code.EmailRestriction = Guest.AnonymizedEmail(guest.Id);
+
+        guest.Anonymize(DateTime.UtcNow);
+        await dbContext.SaveChangesAsync(ctx);
+
+        // the id only, the log must not keep what was just erased
+        Log.Information("Personal data of guest {GuestId} erased, {PromotionCodeCount} promotion code(s) closed.", guest.Id, promotionCodes.Count);
+        return Result.Success();
     }
 }

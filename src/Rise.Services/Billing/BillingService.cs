@@ -556,7 +556,8 @@ public class BillingService(
             BookingId = booking.Id,
             BookingNumber = booking.BookingNumber,
             Status = BookingStatusRule.For(booking),
-            GuestName = booking.Guest.Name,
+            // the copy taken when the bill was settled, it outlives the erasure of the guest
+            GuestName = booking.BilledName ?? booking.Guest.Name,
             CheckIn = booking.CheckIn,
             CheckOut = booking.CheckOut,
             Nights = nights,

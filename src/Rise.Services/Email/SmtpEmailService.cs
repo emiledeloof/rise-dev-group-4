@@ -1,3 +1,4 @@
+using Rise.Domain.Guests;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.Extensions.Options;
@@ -73,6 +74,13 @@ public sealed class SmtpEmailService : IEmailService, IEmailSender
 
     public async Task SendAsync(string toEmail, string toName, string subject, string htmlBody, CancellationToken ct = default)
     {
+        // ! an erased guest can still have an old booking, its address goes nowhere and would only fail the send
+        if (Guest.IsAnonymizedEmail(toEmail))
+        {
+            Log.Information("No email sent, the guest of this email was erased.");
+            return;
+        }
+
         var message = new MimeMessage();
         message.From.Add(new MailboxAddress(_options.FromName, _options.FromAddress));
         message.To.Add(new MailboxAddress(toName, toEmail));
