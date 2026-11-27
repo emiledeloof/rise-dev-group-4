@@ -1,0 +1,79 @@
+# GDPR checklist
+
+What to keep in mind when you add or change a feature that touches personal data. Written for developers and for the AI tools they use: read it before you change guests, bookings, payments, e-mails, logs, the client's third-party assets or anything public.
+
+The site is a hotel in the EU, so the GDPR applies to every guest. Guests do not have accounts: the public booking flow is anonymous, only administrators log in (see `AUTHENTICATION.md`).
+
+## 1. What personal data we hold
+
+| Data | Where | Why |
+|------|-------|-----|
+| Guest name, email, phone, address (street, line 2, country) | `Domain/Guests/Guest.cs`, `GuestAddress` | to book, to contact, to invoice |
+| Copy of name and address on a settled bill | `Booking.BilledName`, `BilledAddressLine1/2`, `BilledCountry` | a bill must stay as it was issued |
+| Booking access token + language | `Booking.AccessToken`, `Booking.Language` | the guest opens their booking from the e-mail link |
+| Payments | `Payment`, Stripe Checkout (`Services/Payments/`) | Stripe receives the guest email (`CustomerEmail`) and only ids in `Metadata` |
+| Admin users | ASP.NET Identity tables, `Domain/Admins/Admin` | login to the admin area |
+| Logs | Serilog: console, `Logs/` files (14 files kept, 10 in Kubernetes), Loki in the cluster | debugging |
+| E-mails | SMTP (`Services/Email/`) | booking confirmation, cancellation, refund decision |
+
+Anything new on this list needs a reason (a purpose), a retention period and a line in the privacy statement.
+
+## 2. Rules for code
+
+### Collect and expose only what is needed (art. 5(1)(c), art. 25)
+- An **anonymous endpoint** returns a lean DTO made for that page, never an admin DTO. No phone, no address, no internal ids, no other guest's data. See `API-DATA-FETCHING.md` (rule 6).
+- An endpoint is `Policies(AppPolicies.AdministratorsOnly)` unless the public booking flow really needs it. The tests in `tests/Rise.Services.Tests/Security/` list every public endpoint; adding one there must be a deliberate choice.
+- Error messages must not reveal whether a person exists: no email in a 409, the same `NotFound` for "unknown" and "wrong email/token" (see `BookingService.GetGuestDetailAsync`).
+- `[Authorize]` in the Blazor client only hides UI. The server is the only security boundary.
+
+### Anonymous input never changes existing data (art. 5(1)(d) accuracy, art. 32 integrity)
+- The booking form proves nobody owns the email. Booking with an email that already belongs to a guest attaches the booking to that guest **without** changing their name, phone or address (`BookingService.GetOrCreateGuestAsync`, branch `fix/guest-upsert-overwrite`; until it is merged, `UpsertGuestAsync` still overwrites them).
+- Anything anonymous that reads or changes a booking needs the access token **and** the email, compared on the server.
+
+### One email = one guest
+- The unique index on `Guest.Email` is what lets us find every piece of data of a person for an access or erasure request. Do not create a guest per booking.
+- **Known gap**: PostgreSQL compares text with case, so `Jan@Example.com` and `jan@example.com` are two guests today (skipped test `ReuseTheGuestWhenTheEmailIsWrittenWithOtherCapitals`). The access-token lookup already ignores case. Fixing it means lower-casing the email in the domain and a migration that lower-cases existing rows. **Check for existing duplicates first**: merging two guests is irreversible, and an open bill would then show the name that was kept.
+- Do **not** merge `jan+hotel@gmail.com` with `jan@gmail.com`, and do not drop dots in Gmail addresses: at other providers those are different mailboxes, so this would mix the data of two people.
+
+### Erasure, not deletion (art. 17)
+- A guest's personal data is erased with `Guest.Anonymize()` (admin endpoint `DELETE /api/guests/{guestId}/personal-data`): name and email replaced, phone and street cleared, country kept. The row and its bookings stay, so the statistics and the bills still add up.
+- Never `Remove` a guest: `EntityBeforeSaveTrigger` turns it into a soft delete and every personal field stays in the database.
+- Settled bills keep their `Billed*` copy: accounting law requires bills to be kept for 10 years (art. 17(3)(b) GDPR, a legal obligation). Code that shows a bill reads the copy first, then the guest.
+- Every new field holding personal data must be cleared by `Anonymize()` too, or have a documented reason to stay. Add it to the anonymization tests.
+- Code that sends e-mails must send nothing to an erased guest (see `Guest.IsAnonymizedEmail` in `SmtpEmailService`).
+
+### Logs (art. 5(1)(c), art. 32)
+- Log ids and booking numbers, never a name, email, phone, address, token or payment detail.
+- Mark personal fields of request/DTO classes with `[LogMasked]` (Destructurama) so structured logging masks them. New request classes with personal data need it too.
+- Logs are kept for 14 files locally, 10 in Kubernetes, plus Loki: keep that in mind before logging anything new.
+
+### Third parties (art. 28, art. 44)
+- Every external host that the browser or the server talks to receives personal data (at least the visitor's IP). Serve fonts, CSS and scripts from our own origin (`wwwroot/lib/`), never from a CDN or Google Fonts, and keep the CSP in `Server/Program.cs` at `'self'` for scripts, styles and fonts. Branch `chore/self-host-fonts-and-css` does this; until it is merged, Google Fonts, jsDelivr (Bulma) and cdnjs (Font Awesome) are still loaded.
+- Stripe and the SMTP provider are processors: send them only what they need (Stripe gets the email and ids, nothing else in `Metadata`). A new processor must be added to the privacy statement.
+- No analytics, trackers, maps or video embeds without a consent banner and a line in the privacy statement.
+
+### Cookies and browser storage
+- The only cookie is the admin auth cookie (`HttpOnly`, `Secure`, `SameSite=Strict`), strictly necessary, so no consent banner is needed. A new cookie or tracking storage changes that.
+- The booking draft (`Client/Bookings/BookingDraft.cs`) only lives in memory until "Pay now"; nothing is written to `localStorage` or `sessionStorage`. Keep it that way, or the guest details stay on a shared computer.
+
+### Secrets and test data
+- No real passwords, keys or connection strings in git: user-secrets in Development, environment variables elsewhere (see `CLAUDE.md`). The dev admin password in `appsettings.Development.json` is for local use only.
+- Demo guests are seeded in Development only. Never copy production data into dev or test databases; use fake people (`example.com` emails).
+
+## 3. Before you open a PR that touches personal data
+
+- [ ] New personal field? Purpose, retention, cleared by `Anonymize()`, `[LogMasked]`, privacy statement.
+- [ ] New endpoint? Admin-only unless public is needed; lean DTO; no existence oracle in errors; security tests updated.
+- [ ] Anonymous input? It cannot change or read someone else's data without token + email.
+- [ ] Logs? No personal data in messages or properties.
+- [ ] New external host or processor? Self-host it or document it; CSP unchanged or justified.
+- [ ] Tests cover the privacy rule, not only the happy path (wrong email, wrong token, erased guest).
+
+## 4. Open items
+
+- **Checkout session without token**: `BookingRequest.CreateCheckoutSession` only takes a `BookingId`, so it must require the booking `AccessToken` too, and answer `NotFound` when it does not match. The confirmation response should only hold what the page shows.
+- **Email case**: see "One email = one guest" above.
+- **Third-party assets**: see "Third parties" above (branch `chore/self-host-fonts-and-css`).
+- **Privacy statement**: `Pages/Privacy.razor` is a placeholder. It needs: data collected, purposes, legal bases, retention, recipients (Stripe, SMTP, hosting), guest rights and a contact. Link it, with the terms, under the booking button.
+- **Retention**: no automatic purge yet of guests whose last booking is older than the legal period.
+- **Right of access / portability (art. 15, 20)**: no export of a guest's data yet.
