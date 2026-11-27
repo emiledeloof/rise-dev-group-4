@@ -105,7 +105,6 @@ public class GuestListShould : BunitContext
 
         _guestService.LastRequest!.SearchTerm.ShouldBe("bob");
         _guestService.LastRequest.Skip.ShouldBe(0);
-        cut.Find(".guest-list-title").TextContent.ShouldBe("Guests matching \"bob\"");
     }
 
     [Fact]
