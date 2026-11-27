@@ -139,4 +139,65 @@ public class BookingSettlementShould
         booking.BillLines.Count.ShouldBe(1);
         booking.Payments.Count.ShouldBe(1);
     }
+
+    // ──────────────────────────────────────────────
+    // copy of the guest on the closed bill (GDPR, the bill is kept 10 years)
+    // ──────────────────────────────────────────────
+
+    [Fact]
+    public void CopyTheGuestOnTheBillWhenSettled()
+    {
+        var booking = CreateBooking();
+
+        booking.Settle(SettledAt);
+
+        booking.BilledName.ShouldBe("Jan Janssens");
+        booking.BilledAddressLine1.ShouldBe("Koningstraat 12");
+        booking.BilledAddressLine2.ShouldBeNull();
+        booking.BilledCountry.ShouldBe("Belgium");
+    }
+
+    [Fact]
+    public void LeaveTheCopyEmptyWhileTheBillIsOpen()
+    {
+        CreateBooking().BilledName.ShouldBeNull();
+    }
+
+    [Fact]
+    public void KeepTheCopyAfterTheGuestIsErased()
+    {
+        var booking = CreateBooking();
+        booking.Settle(SettledAt);
+
+        booking.Guest.Anonymize(SettledAt.AddDays(1));
+
+        booking.BilledName.ShouldBe("Jan Janssens");
+    }
+
+    [Fact]
+    public void KeepTheCopyWhenAnErasedGuestsBillIsSettledAgain()
+    {
+        var booking = CreateBooking();
+        booking.Settle(SettledAt);
+        booking.Guest.Anonymize(SettledAt.AddDays(1));
+
+        booking.UndoSettlement();
+        booking.Settle(SettledAt.AddDays(2));
+
+        // the erased guest has nothing left, the 1st copy is the only one
+        booking.BilledName.ShouldBe("Jan Janssens");
+    }
+
+    [Fact]
+    public void TakeTheNewNameWhenSettledAgain()
+    {
+        var booking = CreateBooking();
+        booking.Settle(SettledAt);
+        booking.UndoSettlement();
+
+        booking.Guest.Name = "Jan Peeters";
+        booking.Settle(SettledAt.AddDays(1));
+
+        booking.BilledName.ShouldBe("Jan Peeters");
+    }
 }
