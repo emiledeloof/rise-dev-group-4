@@ -238,8 +238,10 @@ public class BillingService(
     public async Task<Result<BillingDto.Bill>> SettleAsync(BillingRequest.Settle request, CancellationToken ctx = default)
     {
         // tracked, the rooms are needed because a booking is cancelled when all its rooms are
+        // ! the guest too, settling copies his name and address on the bill
         var booking = await dbContext.Bookings
             .Include(x => x.Rooms)
+            .Include(x => x.Guest)
             .SingleOrDefaultAsync(x => x.Id == request.BookingId && !x.IsDeleted, ctx);
 
         if (booking is null)
