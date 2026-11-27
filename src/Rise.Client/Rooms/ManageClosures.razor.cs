@@ -135,16 +135,13 @@ public partial class ManageClosures : ComponentBase
         await LoadClosuresAsync();
     }
 
-    private async Task ToggleActiveAsync(RoomClosureDto.Index closure)
+    private async Task SetActiveAsync(RoomClosureDto.Index closure, bool isActive)
     {
-        _pendingActionId = closure.Id;
         _successMessage = null;
 
-        var result = closure.IsActive
-            ? await RoomClosureService.DeactivateAsync(closure.Id)
-            : await RoomClosureService.ActivateAsync(closure.Id);
-
-        _pendingActionId = null;
+        var result = isActive
+            ? await RoomClosureService.ActivateAsync(closure.Id)
+            : await RoomClosureService.DeactivateAsync(closure.Id);
 
         if (!result.IsSuccess)
         {

@@ -62,23 +62,15 @@
                                     <td>@closure.To.ToString("yyyy-MM-dd")</td>
                                     <td>@(closure.Reason ?? "—")</td>
                                     <td>
-                                        <span class="badge @(closure.IsActive ? "badge-active" : "badge-inactive")">
-                                            @(closure.IsActive ? "Active" : "Inactive")
-                                        </span>
+                                        <div class="closure-status">
+                                            <ToggleSwitch Checked="@closure.IsActive"
+                                                          CheckedChanged="isActive => SetActiveAsync(closure, isActive)"
+                                                          IsDisabled="@(_pendingActionId == closure.Id)"
+                                                          Label="@(closure.IsActive ? $"Deactivate closure of {closure.RoomName}" : $"Activate closure of {closure.RoomName}")" />
+                                            <span>@(closure.IsActive ? "Active" : "Inactive")</span>
+                                        </div>
                                     </td>
                                     <td class="closure-actions">
-                                        @if (closure.IsActive)
-                                        {
-                                            <Button Variant="ButtonVariant.Secondary"
-                                                    IsDisabled="_pendingActionId == closure.Id"
-                                                    OnClick="() => ToggleActiveAsync(closure)">Deactivate</Button>
-                                        }
-                                        else
-                                        {
-                                            <Button Variant="ButtonVariant.Secondary"
-                                                    IsDisabled="_pendingActionId == closure.Id"
-                                                    OnClick="() => ToggleActiveAsync(closure)">Activate</Button>
-                                        }
 
                                         @if (_pendingDeleteId == closure.Id)
                                         {
