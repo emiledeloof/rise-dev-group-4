@@ -55,15 +55,9 @@
                                 <td>@(service.Cadence == ChargeCadence.PerNight ? "Per night" : "Once")</td>
                                 <td>@(service.IsPerPerson ? "Per person" : "Per booking")</td>
                                 <td>
-                                    <label class="toggle-switch">
-                                        <input type="checkbox"
-                                               role="switch"
-                                               aria-label="@(service.IsActive ? $"Deactivate {service.Name}" : $"Activate {service.Name}")"
-                                               checked="@service.IsActive"
-                                               disabled="@_pendingActivations.Contains(service.Id)"
-                                               @onchange="args => SetServiceActiveAsync(service, args)" />
-                                        <span aria-hidden="true"></span>
-                                    </label>
+                                    <ToggleSwitch Checked="@service.IsActive"
+                                                  CheckedChanged="isActive => SetServiceActiveAsync(service, isActive)"
+                                                  Label="@(service.IsActive ? $"Deactivate {service.Name}" : $"Activate {service.Name}")" />
                                     <span class="is-sr-only">@(service.IsActive ? "Active" : "Inactive")</span>
                                 </td>
                                 <td>

@@ -63,17 +63,9 @@
                                 @(amenity.RoomTypeNames.Count == 0 ? "—" : string.Join(", ", amenity.RoomTypeNames))
                             </td>
                             <td class="amenity-status" data-label="Active">
-                                @* same switch as on the rates page, the @key renders it again when the server refuses the change *@
-                                <label class="amenity-switch">
-                                    <input @key="(amenity.Id, _switchVersion)"
-                                           type="checkbox"
-                                           role="switch"
-                                           aria-label="@(amenity.IsActive ? $"Deactivate {EnglishName(amenity)}" : $"Activate {EnglishName(amenity)}")"
-                                           checked="@amenity.IsActive"
-                                           disabled="@_pendingStatusChanges.Contains(amenity.Id)"
-                                           @onchange="args => SetActiveAsync(amenity, args)" />
-                                    <span aria-hidden="true"></span>
-                                </label>
+                                <ToggleSwitch Checked="@amenity.IsActive"
+                                              CheckedChanged="isActive => SetActiveAsync(amenity, isActive)"
+                                              Label="@(amenity.IsActive ? $"Deactivate {EnglishName(amenity)}" : $"Activate {EnglishName(amenity)}")" />
                             </td>
                             <td class="amenity-actions">
                                 <Button Variant="ButtonVariant.Secondary" OnClick="() => OpenEditFormAsync(amenity)">Edit</Button>

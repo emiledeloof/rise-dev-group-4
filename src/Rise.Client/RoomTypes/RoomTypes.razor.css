@@ -74,8 +74,8 @@
     font-size: 0.8rem;
 }
 
-/* the switch itself is the global .toggle-switch of theme.css, only lined up with the label here */
-.room-type-status .toggle-switch {
+/* the switch is the shared ToggleSwitch component, only lined up with the label here */
+.room-type-status ::deep .toggle-switch {
     vertical-align: middle;
 }
 

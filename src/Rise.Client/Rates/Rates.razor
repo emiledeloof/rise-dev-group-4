@@ -139,15 +139,9 @@
                                     }
                                 </td>
                                 <td>
-                                    <label class="toggle-switch">
-                                        <input type="checkbox"
-                                               role="switch"
-                                               aria-label="@(rate.IsActive ? $"Deactivate {rate.Name}" : $"Activate {rate.Name}")"
-                                               checked="@rate.IsActive"
-                                               disabled="@_pendingRateActivations.Contains(rate.Id)"
-                                               @onchange="args => SetRateActiveAsync(rate, args)" />
-                                        <span aria-hidden="true"></span>
-                                    </label>
+                                    <ToggleSwitch Checked="@rate.IsActive"
+                                                  CheckedChanged="isActive => SetRateActiveAsync(rate, isActive)"
+                                                  Label="@(rate.IsActive ? $"Deactivate {rate.Name}" : $"Activate {rate.Name}")" />
                                 </td>
                                 <td>
                                     <Button Variant="ButtonVariant.Secondary" OnClick="() => StartEdit(rate)" Class="rate-edit-btn">Edit</Button>

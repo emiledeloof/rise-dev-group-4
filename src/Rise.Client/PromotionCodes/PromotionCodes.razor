@@ -75,16 +75,10 @@
                                     </td>
                                     <td class="promotion-code-status" data-label="Status">
                                         <div class="promotion-code-status-cell">
-                                            <label class="promotion-code-switch">
-                                                <input @key="(promo.Id, _switchVersion)"
-                                                       type="checkbox"
-                                                       role="switch"
-                                                       aria-label="@(promo.IsActive ? $"Deactivate {promo.Code}" : $"Activate {promo.Code}")"
-                                                       checked="@promo.IsActive"
-                                                       disabled="@IsSwitchDisabled(promo.Id)"
-                                                       @onchange="args => SetPromotionCodeActiveAsync(promo, args)" />
-                                                <span aria-hidden="true"></span>
-                                            </label>
+                                            <ToggleSwitch Checked="@promo.IsActive"
+                                                          CheckedChanged="isActive => SetPromotionCodeActiveAsync(promo, isActive)"
+                                                          IsDisabled="@IsBeingEdited(promo.Id)"
+                                                          Label="@(promo.IsActive ? $"Deactivate {promo.Code}" : $"Activate {promo.Code}")" />
                                             @if (promo.IsActive)
                                             {
                                                 <span class="tag is-success is-light">Active</span>

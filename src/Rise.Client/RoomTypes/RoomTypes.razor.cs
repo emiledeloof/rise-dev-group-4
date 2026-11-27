@@ -32,12 +32,6 @@ public partial class RoomTypes : ComponentBase
     // row waiting for the second click on delete
     private int? _pendingDeleteId;
 
-    // ids of the types whose switch waits for the server, so a double click sends only one call
-    private readonly HashSet<int> _pendingStatusChanges = [];
-
-    // bumped when the server refuses a change, the switches render again with the real state
-    private int _switchVersion;
-
     private UnsavedChangesGuard _guard = default!;
 
     /// <summary>
@@ -222,33 +216,22 @@ public partial class RoomTypes : ComponentBase
         await LoadAsync();
     }
 
-    private async Task SetActiveAsync(RoomTypeDto.Index roomType, ChangeEventArgs args)
+    private async Task SetActiveAsync(RoomTypeDto.Index roomType, bool isActive)
     {
-        if (args.Value is not bool isActive || isActive == roomType.IsActive || !_pendingStatusChanges.Add(roomType.Id))
+        var result = isActive
+            ? await RoomTypeService.ActivateAsync(roomType.Id)
+            : await RoomTypeService.DeactivateAsync(roomType.Id);
+
+        if (!result.IsSuccess)
+        {
+            ShowMessage(FirstError(result, "The room type could not be changed."), isError: true);
             return;
-
-        try
-        {
-            var result = isActive
-                ? await RoomTypeService.ActivateAsync(roomType.Id)
-                : await RoomTypeService.DeactivateAsync(roomType.Id);
-
-            if (!result.IsSuccess)
-            {
-                _switchVersion++;
-                ShowMessage(FirstError(result, "The room type could not be changed."), isError: true);
-                return;
-            }
-
-            ShowMessage(isActive
-                ? $"'{roomType.Name}' is open for sale again."
-                : $"'{roomType.Name}' is closed for sale. Its rooms are hidden from guests, existing bookings are kept.", isError: false);
-            await LoadAsync();
         }
-        finally
-        {
-            _pendingStatusChanges.Remove(roomType.Id);
-        }
+
+        ShowMessage(isActive
+            ? $"'{roomType.Name}' is open for sale again."
+            : $"'{roomType.Name}' is closed for sale. Its rooms are hidden from guests, existing bookings are kept.", isError: false);
+        await LoadAsync();
     }
 
     private void ShowMessage(string message, bool isError)

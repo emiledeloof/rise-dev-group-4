@@ -338,7 +338,7 @@ public class PromotionCodesPageShould : BunitContext
 
         var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
 
-        cut.Find(".promotion-code-switch input").Change(true);
+        cut.Find(".toggle-switch input").Change(true);
 
         _promotionCodeService.Received(1).ActivateAsync(1, Arg.Any<CancellationToken>());
         cut.Find(".notification.is-success").TextContent.ShouldContain("Promotion code 'WINTER26' activated.");
@@ -370,7 +370,7 @@ public class PromotionCodesPageShould : BunitContext
 
         var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
 
-        cut.Find(".promotion-code-switch input").Change(false);
+        cut.Find(".toggle-switch input").Change(false);
 
         _promotionCodeService.Received(1).DeactivateAsync(1, Arg.Any<CancellationToken>());
         cut.Find(".notification.is-success").TextContent.ShouldContain("Promotion code 'SUMMER26' deactivated.");
@@ -402,10 +402,10 @@ public class PromotionCodesPageShould : BunitContext
 
         var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
 
-        cut.Find(".promotion-code-switch input").Change(true);
+        cut.Find(".toggle-switch input").Change(true);
 
         cut.Find(".notification.is-danger").TextContent.ShouldContain("Promotion code with ID '1' was not found.");
-        cut.Find(".promotion-code-switch input").HasAttribute("checked").ShouldBeFalse();
+        cut.Find(".toggle-switch input").HasAttribute("checked").ShouldBeFalse();
     }
 
     [Fact]
@@ -432,7 +432,7 @@ public class PromotionCodesPageShould : BunitContext
         var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
 
         // 1. Table list has a toggle switch (role="switch")
-        var listSwitch = cut.Find(".promotion-code-switch input[role='switch']");
+        var listSwitch = cut.Find(".toggle-switch input[role='switch']");
         listSwitch.ShouldNotBeNull();
         listSwitch.HasAttribute("checked").ShouldBeTrue();
 
@@ -482,7 +482,7 @@ public class PromotionCodesPageShould : BunitContext
         cut.Find(".promotion-code-edit-btn").Click();
 
         // Switch is disabled while row is being edited
-        var switchInput = cut.Find(".promotion-code-switch input");
+        var switchInput = cut.Find(".toggle-switch input");
         switchInput.HasAttribute("disabled").ShouldBeTrue();
 
         // Checkbox in form starts checked

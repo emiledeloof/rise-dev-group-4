@@ -93,7 +93,6 @@ public partial class Rates : ComponentBase
     // shown in the form when the api refused or failed the save
     private string? _saveErrorMessage;
     private string? _activationErrorMessage;
-    private readonly HashSet<int> _pendingRateActivations = [];
     private bool _isSettingsOpen;
     private bool _isSavingSettings;
     private bool _settingsLoaded;
@@ -592,14 +591,8 @@ public partial class Rates : ComponentBase
             _editSelectedServiceIds.Remove(serviceId);
     }
 
-    private async Task SetRateActiveAsync(RateDto.Index rate, ChangeEventArgs args)
+    private async Task SetRateActiveAsync(RateDto.Index rate, bool isActive)
     {
-        if (args.Value is not bool isActive || isActive == rate.IsActive
-            || !_pendingRateActivations.Add(rate.Id))
-        {
-            return;
-        }
-
         _activationErrorMessage = null;
 
         try
@@ -634,10 +627,6 @@ public partial class Rates : ComponentBase
         {
             Logger.LogError(ex, "The active-status response could not be read for rate {RateId}.", rate.Id);
             _activationErrorMessage = "The server returned an unreadable response. Please try again.";
-        }
-        finally
-        {
-            _pendingRateActivations.Remove(rate.Id);
         }
     }
 
