@@ -198,22 +198,44 @@ public class BookingServiceShould
     }
 
     [Fact]
-    public async Task ReuseExistingGuestAndUpdateDetails()
+    public async Task ReuseExistingGuestWithoutChangingTheirDetails()
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReuseExistingGuestAndUpdateDetails));
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReuseExistingGuestWithoutChangingTheirDetails));
         var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
 
-        // act, same email as the seeded guest with spaces around it
+        // act, the email of the seeded Jan with spaces around it, but Marie's name, phone and address
         var result = await CreateService(dbContext).CreateAsync(Request(20, 23, $" {ExistingEmail} ", single));
 
-        // assert, no 2nd guest and the details are the latest ones
+        // assert, no 2nd guest and the anonymous form did not overwrite Jan
         result.Status.ShouldBe(ResultStatus.Created);
         var guest = await dbContext.Guests.Include(x => x.Bookings).SingleAsync();
+        guest.Name.ShouldBe("Jan Janssens");
+        guest.Phone.ShouldBe("+32 470 12 34 56");
+        guest.Address.AddressLine1.ShouldBe("Koningstraat 12");
+        guest.Address.AddressLine2.ShouldBeNull();
+        guest.Address.Country.ShouldBe("Belgium");
+        guest.Bookings.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task CreateNewGuestWithTheDetailsOfTheForm()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(CreateNewGuestWithTheDetailsOfTheForm));
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+
+        // act
+        var result = await CreateService(dbContext).CreateAsync(Request(20, 23, " marie@example.com ", single));
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Created);
+        var guest = await dbContext.Guests.SingleAsync(x => x.Email == "marie@example.com");
         guest.Name.ShouldBe("Marie Peeters");
         guest.Phone.ShouldBe("+32 499 99 99 99");
         guest.Address.AddressLine1.ShouldBe("Stationsstraat 5");
-        guest.Bookings.Count.ShouldBe(2);
+        guest.Address.AddressLine2.ShouldBe("Bus 1");
+        (await dbContext.Guests.CountAsync()).ShouldBe(2);
     }
 
     [Fact]
