@@ -1,0 +1,78 @@
+using FluentValidation;
+using Rise.Shared.Common;
+
+namespace Rise.Shared.Content;
+
+public static class ContentRequest
+{
+    public class UpdateEntry
+    {
+        public string FieldKey { get; set; } = string.Empty;
+        public string Value { get; set; } = string.Empty;
+    }
+
+    public class UpdatePage
+    {
+        public string PageKey { get; set; } = string.Empty;
+        public string Language { get; set; } = Languages.Default;
+        public List<UpdateEntry> Entries { get; set; } = [];
+
+        public class Validator : AbstractValidator<UpdatePage>
+        {
+            public Validator()
+            {
+                RuleFor(x => x.PageKey)
+                    .NotEmpty()
+                    .WithMessage("Page key is required.")
+                    .MaximumLength(50);
+
+                RuleFor(x => x.Language)
+                    .NotEmpty()
+                    .Must(l => Languages.IsSupported(l?.Trim().ToLowerInvariant()))
+                    .WithMessage("Unsupported language.");
+
+                RuleFor(x => x.Entries)
+                    .NotNull();
+
+                RuleForEach(x => x.Entries).ChildRules(entry =>
+                {
+                    entry.RuleFor(e => e.FieldKey)
+                        .NotEmpty()
+                        .MaximumLength(100);
+                    entry.RuleFor(e => e.Value)
+                        .NotNull();
+                });
+            }
+        }
+    }
+
+    public class ResetPage
+    {
+        public string PageKey { get; set; } = string.Empty;
+        public string Language { get; set; } = Languages.Default;
+
+        public class Validator : AbstractValidator<ResetPage>
+        {
+            public Validator()
+            {
+                RuleFor(x => x.PageKey)
+                    .NotEmpty()
+                    .WithMessage("Page key is required.")
+                    .MaximumLength(50);
+
+                RuleFor(x => x.Language)
+                    .NotEmpty()
+                    .Must(l => Languages.IsSupported(l?.Trim().ToLowerInvariant()))
+                    .WithMessage("Unsupported language.");
+            }
+        }
+    }
+}
+
+public static class ContentResponse
+{
+    public class Pages
+    {
+        public required IReadOnlyList<ContentDto.PageSummary> Items { get; init; }
+    }
+}
