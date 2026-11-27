@@ -105,6 +105,11 @@
     gap: 0.4rem;
 }
 
+/* the other admin popups get their padding from their form panel, this one has its own */
+.matrix-export-panel {
+    padding: 1.5rem;
+}
+
 .matrix-export-group {
     margin: 0 0 1.25rem;
     padding: 0;
@@ -188,7 +193,18 @@
     gap: 0.5rem;
 }
 
+/* ! the shared Button drops the href of a disabled link but has no style for it, so it still looked clickable */
+.matrix-export-actions ::deep a.button[aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
 @media (max-width: 640px) {
+    .matrix-export-panel {
+        padding: 1rem;
+    }
+
     /* both dates on their own line, a date field is too wide for 2 side by side */
     .matrix-export-date {
         flex: 1 1 100%;
