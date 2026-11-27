@@ -434,7 +434,8 @@ public sealed class BookingService(
     /// </summary>
     private async Task<Guest> GetOrCreateGuestAsync(GuestRequest.Create request, CancellationToken ctx)
     {
-        var email = request.Email.Trim();
+        // same form as the stored email, so Jan@Example.com finds the guest saved as jan@example.com
+        var email = Guest.NormalizeEmail(request.Email);
 
         // ! the booking form is anonymous and proves nobody owns the email, so it never changes an existing guest,
         // else anyone could change the name, phone and address of someone else on all their bookings (gdpr accuracy)
@@ -535,7 +536,9 @@ public sealed class BookingService(
     private IQueryable<Booking> GuestBooking(BookingRequest.GuestDetail request)
     {
         var token = request.Token.Trim().ToLowerInvariant();
-        var email = request.Email.Trim().ToLowerInvariant();
+        // the stored email is already lower case (Guest.NormalizeEmail + a check constraint), so a plain == is enough
+        // and can use the unique index, a ToLower() on the column could not
+        var email = Guest.NormalizeEmail(request.Email);
 
         return dbContext.Bookings
             .AsSplitQuery()
@@ -545,7 +548,7 @@ public sealed class BookingService(
                     .ThenInclude(x => x.RoomType)
             .Include(x => x.Payments)
             .Include(x => x.BillLines)
-            .Where(x => !x.IsDeleted && x.AccessToken == token && x.Guest.Email.ToLower() == email);
+            .Where(x => !x.IsDeleted && x.AccessToken == token && x.Guest.Email == email);
     }
 
     /// <summary>

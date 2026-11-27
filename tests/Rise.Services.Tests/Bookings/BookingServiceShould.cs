@@ -219,6 +219,23 @@ public class BookingServiceShould
     }
 
     [Fact]
+    public async Task ReuseExistingGuestWhenTheEmailIsWrittenWithOtherCapitals()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReuseExistingGuestWhenTheEmailIsWrittenWithOtherCapitals));
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+
+        // act, the seeded jan.janssens@example.com typed with capitals
+        var result = await CreateService(dbContext).CreateAsync(Request(20, 23, "Jan.Janssens@Example.COM", single));
+
+        // assert, the booking is linked to the same guest, so all their bookings are found from one email
+        result.Status.ShouldBe(ResultStatus.Created);
+        var guest = await dbContext.Guests.Include(x => x.Bookings).SingleAsync();
+        guest.Email.ShouldBe(ExistingEmail);
+        guest.Bookings.Count.ShouldBe(2);
+    }
+
+    [Fact]
     public async Task CreateNewGuestWithTheDetailsOfTheForm()
     {
         // arrange

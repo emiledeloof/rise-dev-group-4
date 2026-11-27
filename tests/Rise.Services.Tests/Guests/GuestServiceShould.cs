@@ -156,6 +156,32 @@ public class GuestServiceShould
     }
 
     [Fact]
+    public async Task ReturnConflictWhenTheSameEmailIsWrittenWithOtherCapitals()
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseInMemoryDatabase(databaseName: nameof(ReturnConflictWhenTheSameEmailIsWrittenWithOtherCapitals))
+            .Options;
+        await using var dbContext = new ApplicationDbContext(options);
+        dbContext.Guests.Add(new Guest("Existing Person", "existing.guest@example.com", "+32 987 654 321",
+            new GuestAddress("Main Street 10", null, "Belgium")));
+        await dbContext.SaveChangesAsync();
+
+        // * same mailbox in other capitals, it must not become a second guest
+        var result = await new GuestService(dbContext).CreateAsync(new GuestRequest.Create
+        {
+            FirstName = "Jane",
+            LastName = "Doe",
+            Email = "Existing.Guest@Example.COM",
+            PhoneNumber = "+32 111 222 333",
+            AddressLine1 = "Other Street 5",
+            Country = "Belgium",
+        });
+
+        result.Status.ShouldBe(ResultStatus.Conflict);
+        (await dbContext.Guests.CountAsync()).ShouldBe(1);
+    }
+
+    [Fact]
     public async Task KeepTheOptionalSecondAddressLineEmpty()
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()

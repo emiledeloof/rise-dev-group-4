@@ -28,7 +28,8 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
     {
         // 1. Business constraint check: Check for existing guest with the same email.
         // A unique index is defined in GuestConfiguration; checking beforehand prevents raw database exceptions.
-        var emailNormalized = request.Email.Trim();
+        // same form as the stored email, else JAN@example.com would pass the check and break the unique index
+        var emailNormalized = Guest.NormalizeEmail(request.Email);
         if (await dbContext.Guests.AnyAsync(g => g.Email == emailNormalized, ctx))
         {
             // ! no email in the message nor the log, it would tell who is a guest and keep personal data in the logs
