@@ -291,4 +291,57 @@ public class BookingMatrixShould : BunitContext
 
         cut.Find(".matrix-window-box").TextContent.ShouldBe($"{WindowStart:d MMM} – {WindowStart.AddDays(15):d MMM yyyy}");
     }
+
+    // ──────────────────────────────────────────────
+    // Excel export
+    // ──────────────────────────────────────────────
+
+    private static string ExcelUrl(DateOnly from, DateOnly to)
+        => $"/api/bookings/matrix/excel?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}";
+
+    [Fact]
+    public void ExportTheVisibleWindowByDefault()
+    {
+        var cut = Render<BookingMatrix>();
+
+        var link = cut.Find("a.matrix-export-btn");
+        link.GetAttribute("href").ShouldBe(ExcelUrl(WindowStart, WindowStart.AddDays(15)));
+        link.HasAttribute("download").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void ExportThePickedPeriod()
+    {
+        var cut = Render<BookingMatrix>();
+
+        cut.Find("#matrix-export-from").Change("2027-01-01");
+        cut.Find("#matrix-export-to").Change("2027-01-31");
+
+        cut.Find("a.matrix-export-btn").GetAttribute("href")
+            .ShouldBe(ExcelUrl(new DateOnly(2027, 1, 1), new DateOnly(2027, 1, 31)));
+    }
+
+    [Fact]
+    public void MoveTheExportPeriodWithTheWindow()
+    {
+        var cut = Render<BookingMatrix>();
+
+        cut.Find(".matrix-jump-date").Change("2027-03-10");
+
+        cut.Find("a.matrix-export-btn").GetAttribute("href")
+            .ShouldBe(ExcelUrl(new DateOnly(2027, 3, 9), new DateOnly(2027, 3, 24)));
+    }
+
+    [Fact]
+    public void BlockTheExportWhenTheEndIsBeforeTheStart()
+    {
+        var cut = Render<BookingMatrix>();
+
+        cut.Find("#matrix-export-from").Change("2027-01-31");
+        cut.Find("#matrix-export-to").Change("2027-01-01");
+
+        cut.FindAll("a.matrix-export-btn").ShouldBeEmpty();
+        cut.Find(".matrix-export-btn.is-disabled").GetAttribute("aria-disabled").ShouldBe("true");
+        cut.Find(".matrix-export-error").TextContent.ShouldBe("The end date can't be before the start date.");
+    }
 }
