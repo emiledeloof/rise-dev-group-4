@@ -56,4 +56,62 @@ public class MatrixExportValidatorShould
     {
         _validator.Validate(new BookingRequest.MatrixExport()).IsValid.ShouldBeFalse();
     }
+
+    [Fact]
+    public void RejectAnExportWithoutAnySheet()
+    {
+        var request = new BookingRequest.MatrixExport
+        {
+            From = From,
+            To = From,
+            IncludeGrid = false,
+            IncludeBookings = false,
+            IncludeClosures = false,
+        };
+
+        _validator.Validate(request).Errors.Single().ErrorMessage.ShouldBe("Pick at least one thing to export.");
+    }
+
+    [Fact]
+    public void RejectBookingsWithoutAnyStatus()
+    {
+        var request = new BookingRequest.MatrixExport
+        {
+            From = From,
+            To = From,
+            IncludeOccupied = false,
+            IncludeTemporary = false,
+            IncludeSettled = false,
+        };
+
+        _validator.Validate(request).Errors.Single().ErrorMessage.ShouldBe("Pick at least one booking status.");
+    }
+
+    [Fact]
+    public void AcceptOnlyTheClosuresWithoutAnyStatus()
+    {
+        // the closures sheet has no booking in it
+        var request = new BookingRequest.MatrixExport
+        {
+            From = From,
+            To = From,
+            IncludeGrid = false,
+            IncludeBookings = false,
+            IncludeOccupied = false,
+            IncludeTemporary = false,
+            IncludeSettled = false,
+        };
+
+        _validator.Validate(request).IsValid.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void BuildTheQueryStringOfTheExportUrl()
+    {
+        var request = new BookingRequest.MatrixExport { From = From, To = From.AddDays(30), IncludeTemporary = false };
+
+        request.ToString().ShouldBe(
+            "?from=2026-12-01&to=2026-12-31&includeGrid=true&includeBookings=true&includeClosures=true"
+            + "&includeOccupied=true&includeTemporary=false&includeSettled=true");
+    }
 }
