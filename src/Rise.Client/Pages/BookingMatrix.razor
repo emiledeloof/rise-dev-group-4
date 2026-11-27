@@ -3,6 +3,7 @@
 @attribute [Authorize(Policy = AppPolicies.AdministratorsOnly)]
 @using Rise.Shared.Identity
 @using Rise.Shared.Bookings
+@using Rise.Client.Bookings
 
 <PageTitle>Booking matrix</PageTitle>
 
@@ -25,33 +26,10 @@
                 <button class="matrix-today-btn" type="button" @onclick="TodayAsync">Today</button>
             </div>
 
-            @* excel file of a period, both days included, the visible window until the admin picks other dates *@
-            <div class="matrix-export">
-                @* each label stays with its date when the block wraps on a phone *@
-                <span class="matrix-export-field">
-                    <label class="matrix-jump-label" for="matrix-export-from">Export from</label>
-                    <input id="matrix-export-from" class="matrix-jump-date" type="date"
-                           value="@_exportFrom.ToString("yyyy-MM-dd")" @onchange="SetExportFrom" />
-                </span>
-                <span class="matrix-export-field">
-                    <label class="matrix-jump-label" for="matrix-export-to">to</label>
-                    <input id="matrix-export-to" class="matrix-jump-date" type="date"
-                           value="@_exportTo.ToString("yyyy-MM-dd")" @onchange="SetExportTo" />
-                </span>
-                @if (ExportError is null)
-                {
-                    @* a plain link, the login cookie goes with it and the server names the file *@
-                    <a class="matrix-today-btn matrix-export-btn" href="@ExcelUrl" download>
-                        <i class="fas fa-file-excel" aria-hidden="true"></i> Excel
-                    </a>
-                }
-                else
-                {
-                    <span class="matrix-today-btn matrix-export-btn is-disabled" aria-disabled="true">
-                        <i class="fas fa-file-excel" aria-hidden="true"></i> Excel
-                    </span>
-                }
-            </div>
+            @* opens the options of the excel file, when, what and which bookings *@
+            <button class="matrix-today-btn matrix-export-open" type="button" @onclick="OpenExport">
+                <i class="fas fa-file-excel" aria-hidden="true"></i> Export Excel
+            </button>
 
             @*<div class="matrix-top-actions">
                 <button class="action-btn outline-btn" type="button">Open or close rooms</button>
@@ -60,9 +38,85 @@
         </div>
     </div>
 
-    @if (ExportError is not null)
+    @if (_export is { } export)
     {
-        <p class="matrix-export-error" role="alert">@ExportError</p>
+        <AdminDialog LabelledBy="matrix-export-heading" OnClose="CloseExport">
+            <section class="matrix-export-panel" aria-labelledby="matrix-export-heading">
+                <h3 id="matrix-export-heading">Export to Excel</h3>
+
+                <fieldset class="matrix-export-group">
+                    <legend>When</legend>
+                    <div class="matrix-export-periods">
+                        @foreach (var period in MatrixExportPeriods.All)
+                        {
+                            var isPicked = period == _exportPeriod;
+                            <button type="button" class="matrix-export-period @(isPicked ? "is-picked" : "")"
+                                    aria-pressed="@(isPicked ? "true" : "false")" @onclick="() => PickPeriod(period)">
+                                @MatrixExportPeriods.Label(period)
+                            </button>
+                        }
+                    </div>
+                    @* the dates of the picked period, typing other dates switches to custom dates *@
+                    <div class="matrix-export-dates">
+                        <label class="matrix-export-date" for="matrix-export-from">
+                            <span>From</span>
+                            <input id="matrix-export-from" type="date"
+                                   value="@export.From.ToString("yyyy-MM-dd")" @onchange="SetExportFrom" />
+                        </label>
+                        <label class="matrix-export-date" for="matrix-export-to">
+                            <span>To</span>
+                            <input id="matrix-export-to" type="date"
+                                   value="@export.To.ToString("yyyy-MM-dd")" @onchange="SetExportTo" />
+                        </label>
+                    </div>
+                </fieldset>
+
+                <fieldset class="matrix-export-group">
+                    <legend>What</legend>
+                    <label class="matrix-export-check">
+                        <input id="matrix-export-grid" type="checkbox" @bind="export.IncludeGrid" />
+                        <span>Room grid, with the occupancy of each day</span>
+                    </label>
+                    <label class="matrix-export-check">
+                        <input id="matrix-export-bookings" type="checkbox" @bind="export.IncludeBookings" />
+                        <span>List of the bookings</span>
+                    </label>
+                    <label class="matrix-export-check">
+                        <input id="matrix-export-closures" type="checkbox" @bind="export.IncludeClosures" />
+                        <span>Closed rooms</span>
+                    </label>
+                </fieldset>
+
+                <fieldset class="matrix-export-group">
+                    <legend>Bookings</legend>
+                    <label class="matrix-export-check">
+                        <input id="matrix-export-occupied" type="checkbox" @bind="export.IncludeOccupied" />
+                        <span class="legend-chip occupied">Occupied</span> <span>paid</span>
+                    </label>
+                    <label class="matrix-export-check">
+                        <input id="matrix-export-temporary" type="checkbox" @bind="export.IncludeTemporary" />
+                        <span class="legend-chip temporary">Temporary</span> <span>not paid yet</span>
+                    </label>
+                    <label class="matrix-export-check">
+                        <input id="matrix-export-settled" type="checkbox" @bind="export.IncludeSettled" />
+                        <span class="legend-chip settled">Settled</span> <span>bill closed</span>
+                    </label>
+                </fieldset>
+
+                @if (ExportError is not null)
+                {
+                    <p class="matrix-export-error" role="alert">@ExportError</p>
+                }
+
+                <div class="matrix-export-actions">
+                    <Button Variant="ButtonVariant.Secondary" OnClick="CloseExport">Close</Button>
+                    @* a link, the login cookie goes with it and the server names the file, the popup stays open for another export *@
+                    <Button Href="@ExcelUrl" IsDisabled="@(ExportError is not null)" Class="matrix-export-download" download>
+                        <i class="fas fa-file-excel" aria-hidden="true"></i> Download
+                    </Button>
+                </div>
+            </section>
+        </AdminDialog>
     }
 
     <div class="matrix-legend">
