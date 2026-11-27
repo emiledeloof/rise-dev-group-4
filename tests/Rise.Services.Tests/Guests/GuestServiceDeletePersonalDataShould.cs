@@ -9,6 +9,7 @@ using Rise.Persistence;
 using Rise.Persistence.Triggers;
 using Rise.Services.Billing;
 using Rise.Services.Guests;
+using Rise.Services.Invoice;
 using Rise.Shared.Guests;
 using Shouldly;
 
@@ -115,15 +116,56 @@ public class GuestServiceDeletePersonalDataShould
         bill.Value.GuestName.ShouldBe("Jan Janssens");
     }
 
+    // review: a guest who left yesterday can be erased before the bill is settled
     [Fact]
-    public async Task ShowTheErasedNameOnABillThatWasNeverSettled()
+    public async Task KeepTheNameOnABillStillOpen()
     {
-        var (db, guest, booking) = await SeedAsync(nameof(ShowTheErasedNameOnABillThatWasNeverSettled), Today.AddDays(-10), Today.AddDays(-8));
+        var (db, guest, booking) = await SeedAsync(nameof(KeepTheNameOnABillStillOpen), Today.AddDays(-3), Today.AddDays(-1));
 
         await new GuestService(db).DeletePersonalDataAsync(guest.Id);
 
         var bill = await new BillingService(db).GetBillAsync(booking.Id);
-        bill.Value.GuestName.ShouldBe(Guest.AnonymizedName);
+        bill.Value.GuestName.ShouldBe("Jan Janssens");
+        (await db.Bookings.SingleAsync(x => x.Id == booking.Id)).BilledAddressLine1.ShouldBe("Koningstraat 12");
+    }
+
+    [Fact]
+    public async Task KeepTheNameWhenTheOpenBillIsSettledAfterTheErasure()
+    {
+        var (db, guest, booking) = await SeedAsync(nameof(KeepTheNameWhenTheOpenBillIsSettledAfterTheErasure), Today.AddDays(-3), Today.AddDays(-1));
+        await new GuestService(db).DeletePersonalDataAsync(guest.Id);
+
+        var settled = await new BillingService(db).SettleAsync(new Rise.Shared.Billing.BillingRequest.Settle { BookingId = booking.Id });
+
+        settled.Value.GuestName.ShouldBe("Jan Janssens");
+    }
+
+    // review: a cancelled booking can't be settled, its deposit must still show who paid
+    [Fact]
+    public async Task KeepTheNameOnThePaymentOfACancelledBooking()
+    {
+        var (db, guest, booking) = await SeedAsync(nameof(KeepTheNameOnThePaymentOfACancelledBooking), Today.AddDays(30), Today.AddDays(32));
+        booking.AddPayment(50m).MarkAsPaid(DateTime.UtcNow.AddDays(-5));
+        booking.CancelRooms([new RoomCancellation(booking.Rooms.Single(), 0m)], DateTime.UtcNow, "Changed plans");
+        await db.SaveChangesAsync();
+
+        await new GuestService(db).DeletePersonalDataAsync(guest.Id);
+
+        var invoices = await new InvoiceService(db).GetIndexAsync(new Rise.Shared.Common.QueryRequest.SkipTake { Take = 10 });
+        invoices.Value.Invoices.ShouldHaveSingleItem().GuestName.ShouldBe("Jan Janssens");
+    }
+
+    [Fact]
+    public async Task KeepNothingOnACancelledBookingWithoutPayment()
+    {
+        var (db, guest, booking) = await SeedAsync(nameof(KeepNothingOnACancelledBookingWithoutPayment), Today.AddDays(30), Today.AddDays(32));
+        booking.CancelRooms([new RoomCancellation(booking.Rooms.Single(), 0m)], DateTime.UtcNow, "Changed plans");
+        await db.SaveChangesAsync();
+
+        await new GuestService(db).DeletePersonalDataAsync(guest.Id);
+
+        // no bill and no money, the law asks nothing, so nothing is kept
+        (await db.Bookings.SingleAsync(x => x.Id == booking.Id)).BilledName.ShouldBeNull();
     }
 
     [Fact]
