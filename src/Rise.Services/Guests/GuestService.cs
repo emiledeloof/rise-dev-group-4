@@ -108,7 +108,7 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
                 Name = g.Name,
                 Email = g.Email,
                 Phone = g.Phone,
-                BookingCount = g.Bookings.Count(),
+                StayCount = g.Bookings.Count(b => b.CheckOut <= today),
                 LastCheckIn = g.Bookings.Max(b => (DateOnly?)b.CheckIn),
                 LastCheckOut = g.Bookings.OrderByDescending(b => b.CheckIn).Select(b => (DateOnly?)b.CheckOut).FirstOrDefault(),
                 IsStaying = g.Bookings.Any(b => b.CheckIn <= today && b.CheckOut > today),
