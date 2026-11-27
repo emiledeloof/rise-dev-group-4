@@ -14,8 +14,13 @@ public static partial class BookingRequest
         /// </summary>
         public string? Status { get; set; }
 
+        /// <summary>
+        /// The guest whose bookings are shown, null shows the bookings of all guests
+        /// </summary>
+        public int? GuestId { get; set; }
+
         public override string ToString()
-            => $"{base.ToString()}&Status={Uri.EscapeDataString(Status ?? "")}";
+            => $"{base.ToString()}&Status={Uri.EscapeDataString(Status ?? "")}" + (GuestId.HasValue ? $"&GuestId={GuestId}" : "");
 
         public class Validator : AbstractValidator<Index>
         {
@@ -24,6 +29,9 @@ public static partial class BookingRequest
                 RuleFor(x => x.Status)
                     .Must(x => string.IsNullOrEmpty(x) || BookingStatusFilters.Values.Contains(x))
                     .WithMessage("Please choose a valid status filter.");
+                RuleFor(x => x.GuestId)
+                    .GreaterThan(0)
+                    .WithMessage("Please choose a valid guest.");
             }
         }
     }
