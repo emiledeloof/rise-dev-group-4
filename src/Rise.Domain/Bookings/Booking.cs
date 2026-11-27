@@ -222,7 +222,7 @@ public class Booking : Entity
     }
 
     /// <summary>
-    /// Cancels one or more rooms and records the refund of each, cancelling all rooms cancels the booking.
+    /// Cancels one or more rooms and records the refund of each when it is decided, cancelling all rooms cancels the booking.
     /// Everything is checked first, so a refused cancellation changes nothing.
     /// The rooms with their <see cref="Room"/> and the payments must be loaded.
     /// BookingService.CancelAsync checks the same rules first to return a Result, keep both in sync.
@@ -255,13 +255,17 @@ public class Booking : Entity
             if (room.IsCancelled)
                 throw new InvalidOperationException("The room is already cancelled.");
 
-            Guard.Against.Negative(refund);
+            // null, the admin decides later with DecideRefund
+            if (refund is not { } amount)
+                continue;
 
-            if (refund > room.DiscountedTotal)
+            Guard.Against.Negative(amount);
+
+            if (amount > room.DiscountedTotal)
                 throw new ArgumentException("The refund can't be more than the price of the room.", nameof(rooms));
         }
 
-        if (RefundedAmount + rooms.Sum(x => x.RefundAmount) > PaidAmount)
+        if (RefundedAmount + rooms.Sum(x => x.RefundAmount ?? 0m) > PaidAmount)
             throw new ArgumentException("The refunds can't be more than the amount paid.", nameof(rooms));
 
         var remaining = ActiveRooms.Where(x => rooms.All(c => c.Room != x)).ToList();
@@ -298,6 +302,35 @@ public class Booking : Entity
         return !room.IsCancelled && !IsSettled && today < CheckIn;
     }
 
+    /// <summary>
+    /// Decides the refund of a cancelled room that still waits for it, eg one the guest cancelled online.
+    /// The policy only gives a recommendation, the admin can choose any amount the guest paid and that isn't refunded yet.
+    /// The rooms and the payments must be loaded.
+    /// BookingService.DecideRefundAsync checks the same rules first to return a Result, keep both in sync.
+    /// </summary>
+    /// <param name="room">cancelled room of this booking without a decided refund</param>
+    /// <param name="amount">refund the admin decided on, 0 means no refund</param>
+    public void DecideRefund(BookingRoom room, decimal amount)
+    {
+        Guard.Against.Null(room);
+
+        if (!_rooms.Contains(room) || room.IsDeleted)
+            throw new ArgumentException("The room is not part of this booking.", nameof(room));
+
+        if (!room.NeedsRefundDecision)
+            throw new InvalidOperationException("This room has no refund to decide.");
+
+        Guard.Against.Negative(amount);
+
+        if (amount > room.DiscountedTotal)
+            throw new ArgumentException("The refund can't be more than the price of the room.", nameof(amount));
+
+        if (RefundedAmount + amount > PaidAmount)
+            throw new ArgumentException("The refunds can't be more than the amount paid.", nameof(amount));
+
+        room.SetRefund(amount);
+    }
+
     /// <summary>closes the bill, it can be settled before everything is paid and payments stay recorded by the admin</summary>
     public void Settle(DateTime settledAt)
     {
@@ -307,6 +340,10 @@ public class Booking : Entity
         // ! a settled bill is final, settling it again would change its date
         if (IsSettled)
             throw new InvalidOperationException("The booking is already settled.");
+
+        // ! the decision changes what the guest pays for the cancelled room, so it comes before the bill is closed
+        if (_rooms.Any(x => !x.IsDeleted && x.NeedsRefundDecision))
+            throw new InvalidOperationException("The refund of a cancelled room still has to be decided.");
 
         SettledAt = settledAt;
     }

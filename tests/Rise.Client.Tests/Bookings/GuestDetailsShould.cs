@@ -208,7 +208,7 @@ public class GuestDetailsShould : BunitContext
 
         var cut = SubmitEmail("marie@example.com");
 
-        cut.Find(".guest-booking-refund-note").TextContent.ShouldContain("Refunds follow the conditions of your rate");
+        cut.Find(".guest-booking-refund-note").TextContent.ShouldContain("the estate will review your refund");
         cut.Find(".guest-booking-cancel").TextContent.ShouldNotContain("refund of");
     }
 

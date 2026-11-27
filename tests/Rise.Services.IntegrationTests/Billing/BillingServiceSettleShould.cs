@@ -56,6 +56,23 @@ public class BillingServiceSettleShould(PostgresFixture database) : IAsyncLifeti
         return await dbContext.Bookings.Include(x => x.Payments).SingleAsync(x => x.Id == bookingId);
     }
 
+    [Fact]
+    public async Task NotCloseTheBillBeforeTheRefundIsDecided()
+    {
+        // the guest cancelled a 2nd room and the admin didn't decide its refund yet
+        var bookingId = await SeedAsync(booking =>
+        {
+            var room = new Room("102", new RoomType("Deluxe Room"));
+            var cancelled = booking.AddRoom(room, room.RoomType.AddRate("Flexible", 80m));
+            booking.CancelRooms([new RoomCancellation(cancelled, null)], new DateTime(2026, 10, 7, 9, 0, 0, DateTimeKind.Utc), "Cancelled by the guest");
+        });
+
+        var result = await SettleAsync(bookingId);
+
+        result.Status.ShouldBe(ResultStatus.Conflict);
+        (await ReadBookingAsync(bookingId)).IsSettled.ShouldBeFalse();
+    }
+
     // ! settling closes the bill but never adds a payment, the balance stays open
     [Fact]
     public async Task CloseTheBillWithoutAddingAPayment()

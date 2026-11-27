@@ -72,7 +72,7 @@ public static class DefaultEmailTemplates
     public const string BookingCancellationSubject = "Cancellation confirmed – {BookingNumber}";
     public const string BookingCancellationDescription = "Sent automatically to guests after they cancel rooms online.";
 
-    // no refund amount on purpose, the admin pays it by hand
+    // no refund amount on purpose, the admin still has to decide it and pays it by hand
     public const string BookingCancellationBody = @"<!DOCTYPE html>
 <html lang=""en"">
 <head><meta charset=""UTF-8""></head>
@@ -87,7 +87,7 @@ public static class DefaultEmailTemplates
   <h3>Rooms you keep</h3>
   {RemainingRooms}
 
-  <p>Refunds follow the conditions of your rate. The estate will contact you about it.</p>
+  <p>If you already paid, the estate will review your refund and contact you about it.</p>
   <p>Kind regards,<br/><strong>La Vigna di Maria</strong></p>
 </body>
 </html>";

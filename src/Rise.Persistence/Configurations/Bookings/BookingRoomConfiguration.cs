@@ -20,6 +20,9 @@ internal class BookingRoomConfiguration : EntityConfiguration<BookingRoom>
         // a double submit fails instead of silently replacing the first cancellation and its refund
         builder.Property(x => x.CancelledAt).IsConcurrencyToken();
 
+        // same for the refund decision, two admins can't decide the same refund
+        builder.Property(x => x.RefundAmount).IsConcurrencyToken();
+
         builder.Property(x => x.RefundNote).HasMaxLength(Booking.RefundNoteMaxLength);
         // same for the refund payment, a double click doesn't record it twice
         builder.Property(x => x.RefundPaidOn).IsConcurrencyToken();
