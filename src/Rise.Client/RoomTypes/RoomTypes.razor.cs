@@ -29,9 +29,6 @@ public partial class RoomTypes : ComponentBase
     private string? _formError;
     private bool _isSaving;
 
-    // row waiting for the second click on delete
-    private int? _pendingDeleteId;
-
     private UnsavedChangesGuard _guard = default!;
 
     /// <summary>
@@ -122,7 +119,6 @@ public partial class RoomTypes : ComponentBase
         if (!await _guard.ConfirmDiscardAsync())
             return;
 
-        _pendingDeleteId = null;
         _formError = null;
         var form = await createForm();
         _formModel = form;
@@ -190,20 +186,18 @@ public partial class RoomTypes : ComponentBase
         }
     }
 
-    private async Task AskDeleteAsync(RoomTypeDto.Index roomType)
+    // the open form closes first, the guard asks when it has unsaved changes
+    private async Task<bool> AskDeleteAsync()
     {
         if (!await _guard.ConfirmDiscardAsync())
-            return;
+            return false;
 
         CloseForm();
-        _pendingDeleteId = roomType.Id;
+        return true;
     }
-
-    private void CancelDelete() => _pendingDeleteId = null;
 
     private async Task DeleteAsync(RoomTypeDto.Index roomType)
     {
-        _pendingDeleteId = null;
         var result = await RoomTypeService.DeleteAsync(roomType.Id);
 
         if (!result.IsSuccess)

@@ -30,7 +30,7 @@ public class RoomTypesPageShould : BunitContext
     private IRenderedComponent<RoomTypes> RenderAndEditDeluxe()
     {
         var cut = Render<RoomTypes>();
-        cut.Find(".room-type-edit").Click();
+        cut.FindButton("Edit").Click();
         return cut;
     }
 
@@ -162,7 +162,7 @@ public class RoomTypesPageShould : BunitContext
         var cut = Render<RoomTypes>();
 
         cut.Find(".room-type-status .toggle-switch input").HasAttribute("checked").ShouldBeTrue();
-        cut.Find(".room-type-status-label").TextContent.ShouldBe("Open");
+        cut.Find(".room-type-status .admin-status > span").TextContent.ShouldBe("Open");
     }
 
     [Fact]
@@ -185,7 +185,7 @@ public class RoomTypesPageShould : BunitContext
         });
         var cut = Render<RoomTypes>();
         cut.Find("tbody tr").ClassList.ShouldContain("is-inactive");
-        cut.Find(".room-type-status-label").TextContent.ShouldBe("Closed");
+        cut.Find(".room-type-status .admin-status > span").TextContent.ShouldBe("Closed");
 
         cut.Find(".room-type-status .toggle-switch input").Change(true);
 
