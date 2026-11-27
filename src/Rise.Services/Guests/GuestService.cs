@@ -135,6 +135,10 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
         var guest = await dbContext.Guests
             .Include(g => g.Bookings)
                 .ThenInclude(b => b.Rooms)
+            // ! the payments too, a cancelled booking with a deposit must keep the guest on its bill
+            .Include(g => g.Bookings)
+                .ThenInclude(b => b.Payments)
+            .AsSplitQuery()
             .SingleOrDefaultAsync(g => g.Id == guestId && !g.IsDeleted && g.AnonymizedAt == null, ctx);
 
         if (guest is null)
@@ -160,7 +164,14 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
         // the remarks are typed by the guest when booking, often health data like an allergy (GDPR art. 9),
         // a bill does not need them
         foreach (var booking in guest.Bookings)
+        {
             booking.SetRemarks(null);
+
+            // a bill still open or a payment of a cancelled booking must keep the guest 10 years, like a settled bill,
+            // a settled bill already has its copy, the one of the bill that was issued
+            if (!booking.IsDeleted && !booking.IsSettled && booking.NeedsGuestForBilling)
+                booking.KeepGuestForBilling();
+        }
 
         guest.Anonymize(DateTime.UtcNow);
         await dbContext.SaveChangesAsync(ctx);
