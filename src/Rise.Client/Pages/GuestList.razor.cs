@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Rise.Shared.Bookings;
 using Rise.Shared.Guests;
 
 namespace Rise.Client.Pages;
@@ -38,6 +39,47 @@ public partial class GuestList
     private int TotalPages => _totalCount == 0 ? 1 : (int)Math.Ceiling(_totalCount / (double)PageSize);
 
     [Inject] public required IGuestService GuestService { get; set; }
+
+    [Inject] public required IBookingService BookingService { get; set; }
+
+    // the guest of the open history popup, null when it is closed
+    private GuestDto.Index? _selectedGuest;
+
+    // all bookings of that guest, also upcoming and cancelled ones, null while loading
+    private IReadOnlyList<BookingDto.Index>? _history;
+    private string? _historyError;
+
+    private async Task OpenHistoryAsync(GuestDto.Index guest)
+    {
+        _selectedGuest = guest;
+        _history = null;
+        _historyError = null;
+
+        // ponytail: no paging in the popup, 100 bookings is more than one guest makes
+        var result = await BookingService.GetIndexAsync(new BookingRequest.Index
+        {
+            GuestId = guest.Id,
+            Skip = 0,
+            Take = 100,
+            OrderBy = "CheckIn",
+            OrderDescending = true,
+        });
+
+        // the admin closed the popup or opened another guest while this one was loading
+        if (_selectedGuest != guest)
+            return;
+
+        if (!result.IsSuccess)
+        {
+            _historyError = "The bookings could not be loaded.";
+            _history = [];
+            return;
+        }
+
+        _history = [.. result.Value.Bookings];
+    }
+
+    private void CloseHistory() => _selectedGuest = null;
 
     protected override async Task OnInitializedAsync()
         => await LoadPageAsync();

@@ -3,6 +3,7 @@
 @attribute [Authorize(Policy = AppPolicies.AdministratorsOnly)]
 @using Rise.Client.Common
 @using Rise.Shared.Identity
+@using Rise.Shared.Bookings
 
 <PageTitle>Guests</PageTitle>
 
@@ -44,7 +45,8 @@
                         <li @key="guest.Id" class="guest-row">
                             <div class="guest-info">
                                 <p class="guest-name">
-                                    @guest.Name
+                                    @* a click, not a hover, so it works the same on a phone *@
+                                    <button type="button" class="guest-open" aria-haspopup="dialog" @onclick="() => OpenHistoryAsync(guest)">@guest.Name</button>
                                     @if (guest.IsStaying)
                                     {
                                         <span class="tag is-primary is-light guest-staying">Staying now</span>
@@ -103,5 +105,51 @@
                 </p>
             }
         </div>
+    }
+
+    @if (_selectedGuest is not null)
+    {
+        <AdminDialog LabelledBy="guest-history-title" OnClose="CloseHistory">
+            <section class="guest-history">
+                <div class="guest-history-head">
+                    <h2 id="guest-history-title">@_selectedGuest.Name</h2>
+                    <button type="button" class="delete is-medium guest-history-close" aria-label="Close" @onclick="CloseHistory"></button>
+                </div>
+                <p class="guest-muted">@_selectedGuest.StayCount completed stay@(_selectedGuest.StayCount == 1 ? "" : "s")</p>
+
+                @if (_history is null)
+                {
+                    <p class="guest-muted guest-history-state"><em>Loading...</em></p>
+                }
+                else if (_historyError is not null)
+                {
+                    <p class="notification is-danger is-light guest-history-state">@_historyError</p>
+                }
+                else if (_history.Count == 0)
+                {
+                    <p class="guest-muted guest-history-state">No bookings yet.</p>
+                }
+                else
+                {
+                    <ul class="guest-history-list">
+                        @foreach (var booking in _history)
+                        {
+                            <li @key="booking.Id">
+                                <a class="guest-history-booking" href="admin/bookings/@booking.Id">
+                                    <span class="guest-history-main">
+                                        <span class="guest-history-number">@booking.BookingNumber</span>
+                                        <span class="guest-muted">
+                                            @Format.Date(booking.CheckIn) – @Format.Date(booking.CheckOut)
+                                            · Room@(booking.RoomNumbers.Count == 1 ? "" : "s") @string.Join(", ", booking.RoomNumbers)
+                                        </span>
+                                    </span>
+                                    <BookingStatusTag Status="@booking.Status" />
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+        </AdminDialog>
     }
 </div>
