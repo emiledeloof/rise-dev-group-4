@@ -90,6 +90,18 @@ public class GuestServiceDeletePersonalDataShould
     }
 
     [Fact]
+    public async Task EraseTheRemarksTheGuestTypedWhenBooking()
+    {
+        var (db, guest, booking) = await SeedAsync(nameof(EraseTheRemarksTheGuestTypedWhenBooking), Today.AddDays(-10), Today.AddDays(-8));
+        booking.SetRemarks("Allergic to nuts, arriving with a wheelchair");
+        await db.SaveChangesAsync();
+
+        await new GuestService(db).DeletePersonalDataAsync(guest.Id);
+
+        (await db.Bookings.SingleAsync(x => x.Id == booking.Id)).Remarks.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task KeepTheNameOnASettledBill()
     {
         var (db, guest, booking) = await SeedAsync(nameof(KeepTheNameOnASettledBill), Today.AddDays(-10), Today.AddDays(-8));
