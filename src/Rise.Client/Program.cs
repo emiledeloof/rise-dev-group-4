@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Rise.Client;
 using Rise.Client.Billing;
 using Rise.Client.Common;
+using Rise.Client.Content;
 using Rise.Client.Amenities;
 using Rise.Client.Bookings;
 using Rise.Client.Guests;
@@ -14,6 +15,7 @@ using Rise.Shared.Invoice;
 using Rise.Client.Rooms;
 using Rise.Shared.Billing;
 using Rise.Shared.Bookings;
+using Rise.Shared.Content;
 using Rise.Shared.Guests;
 using Rise.Shared.Rooms;
 using Rise.Client.Rates;
@@ -170,6 +172,11 @@ try
     }).AddHttpMessageHandler<CookieHandler>();
 
     builder.Services.AddHttpClient<Rise.Shared.Email.IEmailTemplateService, Rise.Client.Email.EmailTemplateService>(client =>
+    {
+        client.BaseAddress = backendUrl;
+    }).AddHttpMessageHandler<CookieHandler>();
+
+    builder.Services.AddHttpClient<IContentService, ContentService>(client =>
     {
         client.BaseAddress = backendUrl;
     }).AddHttpMessageHandler<CookieHandler>();
