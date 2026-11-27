@@ -75,6 +75,20 @@ public class BillingServiceSettleShould(PostgresFixture database) : IAsyncLifeti
         saved.Payments.Count.ShouldBe(1);
     }
 
+    // GDPR: the bill is kept 10 years, its copy of the guest must reach the database
+    [Fact]
+    public async Task SaveTheCopyOfTheGuestOnTheBill()
+    {
+        var bookingId = await SeedAsync();
+
+        await SettleAsync(bookingId);
+
+        var saved = await ReadBookingAsync(bookingId);
+        saved.BilledName.ShouldBe("Jan Janssens");
+        saved.BilledAddressLine1.ShouldBe("Koningstraat 12");
+        saved.BilledCountry.ShouldBe("Belgium");
+    }
+
     [Fact]
     public async Task RefuseASecondSettlement()
     {
