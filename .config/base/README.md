@@ -16,7 +16,8 @@ kubectl kustomize .config/overlays/staging   # base + staging changes
 | `pdb.yaml` | PodDisruptionBudget | `rise-server` |
 | `ingress.yaml` | Ingress (Traefik) | `rise-server-ingress` |
 | `migrate-job.yaml` | Job (Argo CD PreSync hook) | `rise-migrate` |
-| `networkpolicy.yaml` | NetworkPolicies | `default-deny`, `allow-dns`, `allow-from-traefik`, `rise-egress` |
+| `smoke-test-job.yaml` | Job (Argo CD PostSync hook) | `rise-smoke-test` |
+| `networkpolicy.yaml` | NetworkPolicies | `default-deny`, `allow-dns`, `allow-from-traefik`, `rise-egress`, `allow-from-smoke-test`, `smoke-test-egress` |
 | `maintenance/` | Deployment, Service, Middleware | `rise-maintenance` (see `maintenance/README.md`) |
 
 Every resource is selected by the label `app: rise`. Keep that label consistent: the Service,
@@ -216,6 +217,39 @@ kubectl -n staging get jobs,pods -l app=rise-migrate
 kubectl -n staging logs job/rise-migrate
 ```
 
+## `smoke-test-job.yaml`
+
+A quick check that the new version works, once per sync, **after** the rollout:
+
+```
+Argo CD sync ──▶ PreSync: rise-migrate ──▶ rolling update ──▶ all resources Healthy
+                   ──▶ PostSync: Job rise-smoke-test (curl → rise-server-service)
+                         ├─ succeeds ─▶ sync Succeeded ─▶ Discord "✅ rise-<env> deployed"
+                         └─ fails    ─▶ sync Failed    ─▶ Discord "❌ rise-<env> sync failed"
+```
+
+| Check | Request | Proves |
+| --- | --- | --- |
+| Blazor client | `GET /` | Kestrel serves the client |
+| API + database | `GET /api/rooms?take=0` | the API works and reaches PostgreSQL (anonymous endpoint, reads the rooms table) |
+
+- Argo CD only starts PostSync hooks when every resource is Healthy, so the Discord success message
+  means: migrated, rolled out **and** answering. The messages are defined in the ops repo
+  (`kubernetes/argocd-notifications.yaml`).
+- It calls the Service directly, not through Traefik or the public URL; the public URL is covered
+  by the ops repo's blackbox probes. The NetworkPolicies `allow-from-smoke-test` and
+  `smoke-test-egress` open exactly that path.
+- A failure **doesn't roll back**: the new pods already serve. It marks the sync as failed so the
+  team hears about it. Roll back by reverting the deploy commit (`../overlays/README.md`).
+- curl retries every check 5 times (3 s apart, 10 s timeout), the Job runs once (`backoffLimit: 0`)
+  and at most 2 minutes. `hook-delete-policy: BeforeHookCreation` keeps the last Job for its logs.
+- Like `rise-migrate`, it runs on every sync, also self-heal syncs; the Discord messages are sent
+  once per revision, so those stay quiet.
+
+```bash
+kubectl -n staging logs job/rise-smoke-test
+```
+
 ## `service.yaml`
 
 ```yaml
@@ -306,6 +340,8 @@ Each namespace starts from **default deny**, in and out, and opens only what Ris
 | `allow-dns` | all | out to CoreDNS in `kube-system`, port 53 UDP/TCP |
 | `allow-from-traefik` | `app: rise`, `app: rise-maintenance` | in from Traefik in `kube-system`, port 8080 |
 | `rise-egress` | `app: rise`, `app: rise-migrate` | out to PostgreSQL `10.11.2.113:5432`, Loki in `monitoring` port 3100, and any **public** address on 443 (Stripe) and 587/465 (SMTP) |
+| `allow-from-smoke-test` | `app: rise` | in from the `rise-smoke-test` Job, port 8080 |
+| `smoke-test-egress` | `app: rise-smoke-test` | out to the `app: rise` pods, port 8080 |
 
 - The DB server is outside the cluster, so it's an `ipBlock`. If its IP changes, change it here.
 - NetworkPolicies can't match hostnames, so Stripe is "any address outside the private ranges on
