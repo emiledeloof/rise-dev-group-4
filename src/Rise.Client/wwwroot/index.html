@@ -6,10 +6,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Stazzu La Vigna di Maria</title>
     <base href="/" />
+    <!-- fonts and css libraries are served from our own origin, a CDN would get every visitor's IP address (GDPR) -->
     <!-- site fonts, cormorant garamond for titles and inter for body text -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="lib/fonts/fonts.css" />
+    <link rel="stylesheet" href="lib/bulma/css/bulma.min.css" />
+    <link rel="stylesheet" href="lib/fontawesome/css/all.min.css" />
     <link rel="stylesheet" href="css/app.css" />
     <!-- shared theme, must stay after app.css to override bulma -->
     <link rel="stylesheet" href="css/theme.css" />
