@@ -323,14 +323,32 @@ public class Booking : Entity
 
         SettledAt = settledAt;
 
-        // ! an erased guest has nothing left to copy, a bill settled before keeps its copy after an undo
+        // ! an erased guest has nothing left to copy, the copy made before (settle or erasure) stays
         if (!Guest.IsAnonymized)
-        {
-            BilledName = Guest.Name;
-            BilledAddressLine1 = Guest.Address.AddressLine1;
-            BilledAddressLine2 = Guest.Address.AddressLine2;
-            BilledCountry = Guest.Address.Country;
-        }
+            KeepGuestForBilling();
+    }
+
+    /// <summary>
+    /// true when the booking carries a bill or money, so the law asks to keep who it was for 10 years:
+    /// a paid payment (e.g. the deposit of a cancelled booking), or rooms that are not all cancelled (the bill of the stay)
+    /// a booking cancelled without any payment keeps nothing
+    /// ! the rooms and the payments must be loaded
+    /// </summary>
+    public bool NeedsGuestForBilling => PaidAmount > 0 || !IsCancelled;
+
+    /// <summary>
+    /// copies the name and address of the guest on the booking, settling does it and so does erasing the guest,
+    /// so a bill still open or a payment of a cancelled booking keeps them after the erasure
+    /// </summary>
+    public void KeepGuestForBilling()
+    {
+        if (Guest.IsAnonymized)
+            throw new InvalidOperationException("The guest is erased, there is nothing left to copy.");
+
+        BilledName = Guest.Name;
+        BilledAddressLine1 = Guest.Address.AddressLine1;
+        BilledAddressLine2 = Guest.Address.AddressLine2;
+        BilledCountry = Guest.Address.Country;
     }
 
     /// <summary>
