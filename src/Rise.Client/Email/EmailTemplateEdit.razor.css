@@ -101,6 +101,7 @@
 
 .edit-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--space-sm);
     margin-top: var(--space-md);
 }
@@ -196,4 +197,23 @@
 .placeholder-muted {
     color: var(--color-text-muted);
     font-style: italic;
+}
+
+.test-email-dialog {
+    padding: var(--space-md);
+}
+
+.test-email-title {
+    margin: 0 0 0.5rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--color-gold);
+    color: var(--color-primary-dark);
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.test-email-hint {
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+    margin-bottom: var(--space-sm);
 }
