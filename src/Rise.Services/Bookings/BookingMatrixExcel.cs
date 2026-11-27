@@ -64,17 +64,54 @@ public static class BookingMatrixExcel
     /// creates the excel file of the matrix, returns the bytes of the file
     /// </summary>
     /// <param name="matrix">the matrix of the period, its window is the period of the file</param>
-    public static byte[] Create(BookingResponse.Matrix matrix)
+    /// <param name="options">the sheets and the statuses picked by the admin, everything when null,
+    /// its dates are not used, the window of the matrix is the period</param>
+    public static byte[] Create(BookingResponse.Matrix matrix, BookingRequest.MatrixExport? options = null)
     {
+        options ??= new BookingRequest.MatrixExport();
+        // filtered once here, so the grid, the totals and the list always show the same bookings
+        var shown = Filter(matrix, options);
+
         using var workbook = new XLWorkbook();
 
-        AddMatrixSheet(workbook, matrix);
-        AddBookingsSheet(workbook, matrix);
-        AddClosuresSheet(workbook, matrix);
+        if (options.IncludeGrid)
+            AddMatrixSheet(workbook, shown, StatusNote(options));
+        if (options.IncludeBookings)
+            AddBookingsSheet(workbook, shown);
+        if (options.IncludeClosures)
+            AddClosuresSheet(workbook, shown);
 
         using var stream = new MemoryStream();
         workbook.SaveAs(stream);
         return stream.ToArray();
+    }
+
+    /// <summary>
+    /// the matrix without the bookings of the unticked statuses, the rooms and the closures stay
+    /// </summary>
+    public static BookingResponse.Matrix Filter(BookingResponse.Matrix matrix, BookingRequest.MatrixExport options) => new()
+    {
+        WindowStart = matrix.WindowStart,
+        WindowDays = matrix.WindowDays,
+        Rows = matrix.Rows.Select(row => new BookingDto.MatrixRow
+        {
+            RoomId = row.RoomId,
+            RoomNumber = row.RoomNumber,
+            RoomName = row.RoomName,
+            Bookings = row.Bookings.Where(x => options.Shows(x.Status)).ToList(),
+            Closures = row.Closures,
+        }).ToList(),
+    };
+
+    /// <summary>
+    /// the statuses in the file when some are left out, null when all of them are in,
+    /// so a printed grid never looks emptier than the hotel really is without saying why
+    /// </summary>
+    private static string? StatusNote(BookingRequest.MatrixExport options)
+    {
+        CellStatus[] statuses = [CellStatus.Occupied, CellStatus.Temporary, CellStatus.Settled];
+        var shown = statuses.Where(options.Shows).Select(x => Look(x).Label).ToList();
+        return shown.Count == statuses.Length ? null : $"Statuses: {string.Join(", ", shown)}";
     }
 
     /// <summary>
@@ -129,7 +166,7 @@ public static class BookingMatrixExcel
         => row.Bookings.FirstOrDefault(x => x.Status is CellStatus.Settled or CellStatus.Occupied && x.CheckIn <= date && x.CheckOut > date)
            ?? row.Bookings.FirstOrDefault(x => x.Status == CellStatus.Temporary && x.CheckIn <= date && x.CheckOut > date);
 
-    private static void AddMatrixSheet(XLWorkbook workbook, BookingResponse.Matrix matrix)
+    private static void AddMatrixSheet(XLWorkbook workbook, BookingResponse.Matrix matrix, string? statusNote)
     {
         var sheet = workbook.Worksheets.Add(MatrixSheet);
         var days = matrix.WindowDays;
@@ -138,7 +175,8 @@ public static class BookingMatrixExcel
 
         sheet.Cell(1, 1).Value = $"Booking matrix – {EstateName}";
         sheet.Cell(1, 1).Style.Font.SetBold().Font.SetFontSize(14);
-        sheet.Cell(2, 1).Value = $"{matrix.WindowStart.ToString("d MMMM yyyy", English)} – {lastDay.ToString("d MMMM yyyy", English)}";
+        var period = $"{matrix.WindowStart.ToString("d MMMM yyyy", English)} – {lastDay.ToString("d MMMM yyyy", English)}";
+        sheet.Cell(2, 1).Value = statusNote is null ? period : $"{period} · {statusNote}";
 
         // header: room and type over the 2 header rows, then the day name above the date of each day
         sheet.Range(DayNameRow, RoomNumberColumn, DateRow, RoomNumberColumn).Merge().Value = "Room";
