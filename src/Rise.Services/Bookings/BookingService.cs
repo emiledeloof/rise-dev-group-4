@@ -532,6 +532,11 @@ public sealed class BookingService(
             .Where(x => !x.IsDeleted && x.AccessToken == token && x.Guest.Email.ToLower() == email);
     }
 
+    /// <summary>
+    /// The most a guest can get back, the guest page caps its expected refund with it, the admin page caps its recommendation the same way.
+    /// </summary>
+    private static decimal GuestRefundable(Booking booking) => Math.Max(booking.PaidAmount - booking.RefundedAmount, 0m);
+
     private static BookingDto.GuestDetail ToGuestDetailDto(Booking booking, DateOnly today)
     {
         // same rooms and extras as the confirmation page
@@ -550,9 +555,15 @@ public sealed class BookingService(
                 Total = PriceCalculator.Total(x.PricePerNight, nights),
                 IncludesVat = x.VatPercentage > 0m,
                 MaxGuests = x.Room.RoomType.MaxGuests,
+                RefundAmount = RefundCalculator.RefundAmount(x, booking.CheckIn, nights, today),
+                RefundDeadlines = RefundCalculator.Deadlines(x, booking.CheckIn)
+                    .Select(d => new BookingDto.RefundDeadlineDto { Until = d.Until, Percent = d.Percent })
+                    .ToList(),
             }).ToList(),
             Extras = ToExtraDtos(booking),
             PaidAmount = booking.PaidAmount,
+            Today = today,
+            RefundableAmount = GuestRefundable(booking),
             CancellableRoomIds = booking.ActiveRooms.Where(x => booking.CanGuestCancel(x, today)).Select(x => x.Id).ToList(),
         };
     }

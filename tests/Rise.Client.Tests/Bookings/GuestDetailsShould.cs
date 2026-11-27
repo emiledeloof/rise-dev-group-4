@@ -199,17 +199,73 @@ public class GuestDetailsShould : BunitContext
         cut.FindAll(".guest-booking-cancel-closed").ShouldBeEmpty();
     }
 
-    [Fact]
-    public void ShowNoRefundAmount()
+    /// <summary>
+    /// seen on 1 Oct: the suite gives 50 pct back until 7 Oct, its full refund has passed, the single is non-refundable
+    /// </summary>
+    private static BookingDto.GuestDetail BookingWithRefund()
     {
-        var booking = Booking();
-        booking.CancellableRoomIds = [1];
+        var booking = BookingWithTwoRooms();
+        booking.Today = new DateOnly(2026, 10, 1);
+        booking.RefundableAmount = 492m;
+        booking.Rooms[0].RefundAmount = 210m;
+        booking.Rooms[0].RefundDeadlines =
+        [
+            new BookingDto.RefundDeadlineDto { Until = new DateOnly(2026, 9, 14), Percent = 100 },
+            new BookingDto.RefundDeadlineDto { Until = new DateOnly(2026, 10, 7), Percent = 50 },
+        ];
+        return booking;
+    }
+
+    [Fact]
+    public void ShowTheRefundOfTheSelectedRooms()
+    {
+        _bookingService.GuestDetailAnswer = Result.Success(BookingWithRefund());
+        var cut = SubmitEmail("marie@example.com");
+        cut.FindAll(".guest-booking-refund").ShouldBeEmpty();
+
+        cut.FindAll(".guest-booking-cancel-room input")[0].Change(true);
+
+        // an estimate, the admin decides the real refund
+        cut.Find(".guest-booking-refund").TextContent.ShouldContain("Expected refund");
+        cut.Find(".guest-booking-refund-note").TextContent.ShouldContain("the estate will review your refund");
+        cut.Find(".guest-booking-refund").TextContent.ShouldContain("01 Oct 2026");
+        cut.Find(".guest-booking-refund").TextContent.ShouldContain("€210.00");
+        cut.FindAll(".guest-booking-refund-capped").ShouldBeEmpty();
+        cut.Find(".guest-booking-refund-extras");
+        Click(cut, "Cancel selected rooms");
+        cut.Find(".guest-booking-cancel-confirm .guest-booking-refund").TextContent.ShouldContain("€210.00");
+    }
+
+    [Fact]
+    public void ShowNoMoreRefundThanWasPaid()
+    {
+        var booking = BookingWithRefund();
+        booking.RefundableAmount = 0m;
+        _bookingService.GuestDetailAnswer = Result.Success(booking);
+        var cut = SubmitEmail("marie@example.com");
+
+        cut.FindAll(".guest-booking-cancel-room input")[0].Change(true);
+
+        cut.Find(".guest-booking-refund").TextContent.ShouldContain("€0.00");
+        cut.Find(".guest-booking-refund-capped");
+    }
+
+    [Theory]
+    [InlineData("2026-09-14", "Until 14 Sep 2026: 100 %", 0)]
+    [InlineData("2026-10-07", "Until 07 Oct 2026: 50 %", 1)]
+    [InlineData("2026-10-08", "After 07 Oct 2026: no refund", 2)]
+    public void ShowAllRefundDeadlinesAndTheCurrentOne(string today, string current, int passed)
+    {
+        var booking = BookingWithRefund();
+        booking.Today = DateOnly.Parse(today, System.Globalization.CultureInfo.InvariantCulture);
         _bookingService.GuestDetailAnswer = Result.Success(booking);
 
         var cut = SubmitEmail("marie@example.com");
 
-        cut.Find(".guest-booking-refund-note").TextContent.ShouldContain("the estate will review your refund");
-        cut.Find(".guest-booking-cancel").TextContent.ShouldNotContain("refund of");
+        cut.FindAll(".guest-booking-deadline").Count.ShouldBe(3);
+        cut.FindAll(".guest-booking-deadline.is-current").ShouldHaveSingleItem().TextContent.ShouldContain(current);
+        cut.FindAll(".guest-booking-deadline").Count(x => x.TextContent.Contains("back (passed)")).ShouldBe(passed);
+        cut.Find("p.guest-booking-deadlines").TextContent.ShouldContain("Non-refundable");
     }
 
     [Fact]

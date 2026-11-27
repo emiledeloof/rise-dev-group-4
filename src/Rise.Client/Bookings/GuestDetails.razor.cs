@@ -77,6 +77,23 @@ public partial class GuestDetails : LocalizedComponentBase
 
     private string SelectedRoomNames => string.Join(", ", CancellableRooms.Where(x => _selected.Contains(x.Id)).Select(x => x.RoomName));
 
+    // ── refund ──────────────────────────────────────────────────────────────
+
+    // what the policies of the selected rooms give back today
+    private decimal PolicyRefund => CancellableRooms.Where(x => _selected.Contains(x.Id)).Sum(x => x.RefundAmount);
+
+    // ! an estimate: the policy of today, capped by what was paid, the real refund is only decided after the cancellation
+    private decimal Refund => Math.Min(PolicyRefund, _booking?.RefundableAmount ?? 0m);
+
+    private bool IsRefundCapped => Refund < PolicyRefund;
+
+    // with the date, the refund can be lower after midnight
+    private string RefundLabel => string.Format(Text["RefundIfCancelToday"], Format.Date(_booking?.Today ?? default));
+
+    // the refund step of today: the 1st deadline that hasn't passed, null is the last step, no refund
+    private bool IsCurrent(BookingDto.GuestRoomDto room, BookingDto.RefundDeadlineDto? deadline)
+        => room.RefundDeadlines.FirstOrDefault(x => x.Until >= _booking!.Today) == deadline;
+
     protected override Task OnInitializedAsync() => LoadTextAsync();
 
     protected override void OnParametersSet() => _form.Token = Token ?? string.Empty;

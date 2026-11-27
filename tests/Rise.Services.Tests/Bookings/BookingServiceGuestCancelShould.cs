@@ -255,6 +255,45 @@ public class BookingServiceGuestCancelShould
         detailOnTheDay.Value.CancellableRoomIds.ShouldBeEmpty();
     }
 
+    // ── refund info ─────────────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(40, 300, 200)]
+    [InlineData(10, 300, 100)]
+    [InlineData(1, 300, 0)]
+    [InlineData(40, 120, 120)] // capped by what was paid
+    [InlineData(40, 0, 0)]
+    public async Task ShowTheExpectedRefundButLeaveTheDecisionToTheAdmin(int daysUntilCheckIn, int paid, int refund)
+    {
+        // arrange
+        var name = $"{nameof(ShowTheExpectedRefundButLeaveTheDecisionToTheAdmin)}{daysUntilCheckIn}-{paid}";
+        var seed = await SeedAsync(name, daysUntilCheckIn, paid);
+
+        // act
+        var detail = (await seed.Service.GetGuestDetailAsync(new BookingRequest.GuestDetail { Token = seed.Token, Email = Email })).Value;
+        await seed.Service.GuestCancelAsync(Request(seed, adults: 1, seed.FlexibleId));
+
+        // assert, the page shows min(policy, refundable), the cancellation leaves it to the admin (null), 0 when nothing was paid
+        Math.Min(detail.Rooms.Single(x => x.Id == seed.FlexibleId).RefundAmount, detail.RefundableAmount).ShouldBe(refund);
+        (await SavedBookingAsync(name)).Rooms.Single(x => x.Id == seed.FlexibleId).RefundAmount.ShouldBe(paid > 0 ? null : 0m);
+    }
+
+    [Fact]
+    public async Task ShowAllRefundDeadlines()
+    {
+        // arrange, the full refund deadline has passed
+        var seed = await SeedAsync(nameof(ShowAllRefundDeadlines), daysUntilCheckIn: 10);
+
+        // act
+        var detail = (await seed.Service.GetGuestDetailAsync(new BookingRequest.GuestDetail { Token = seed.Token, Email = Email })).Value;
+
+        // assert
+        detail.Today.ShouldBe(EstateClock.Today());
+        detail.Rooms.Single(x => x.Id == seed.FlexibleId).RefundDeadlines.Select(x => (x.Until, x.Percent))
+            .ShouldBe([(detail.CheckIn.AddDays(-30), 100), (detail.CheckIn.AddDays(-7), 50)]);
+        detail.Rooms.Single(x => x.Id == seed.SaverId).RefundDeadlines.ShouldBeEmpty();
+    }
+
     // ── email ───────────────────────────────────────────────────────────────
 
     [Fact]

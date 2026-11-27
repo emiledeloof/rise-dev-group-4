@@ -137,6 +137,27 @@
     flex: 1;
 }
 
+/* the refund steps of a room, the one of today stands out */
+.guest-booking-deadlines {
+    margin: var(--space-xs) 0 var(--space-sm);
+    padding: 0 var(--space-md);
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    list-style: none;
+}
+
+.guest-booking-deadline.is-current {
+    color: var(--color-text);
+    font-weight: 600;
+}
+
+.guest-booking-refund {
+    margin: var(--space-sm) 0;
+    padding-top: var(--space-sm);
+    border-top: 1px solid var(--color-border);
+    font-weight: 600;
+}
+
 .guest-booking-cancel-adults {
     margin-bottom: var(--space-md);
 }
