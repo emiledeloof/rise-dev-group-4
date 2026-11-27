@@ -58,6 +58,7 @@ This template combines Clean Architecture, DDD and vertical slices. The project 
 - **Timestamps / soft delete**: `Persistence/Triggers/EntityBeforeSaveTrigger` sets `CreatedAt`/`UpdatedAt`. It also converts deletes into `IsDeleted = true` updates, so never set these fields manually. Note that no global query filter on `IsDeleted` exists yet.
 - **Auth**: ASP.NET Identity with cookie auth. The client uses `CookieAuthenticationStateProvider` (which also implements `IAccountManager`) and `CookieHandler` on the `"SecureApi"` HttpClient. Role names live in `Shared/Identity/Roles.cs` (`AppRoles`), and policies live in `Policies.cs` (`AppPolicies`, registered with `AddPolicy` in both `Program.cs` files).
 - **Logging**: Serilog is configured in `appsettings.json` (console + `Logs/` file). Mark sensitive DTO properties with Destructurama attributes so they are masked.
+- **GDPR**: read `docs/GDPR.md` before touching guests, bookings, payments, e-mails, logs, public endpoints or third-party assets, and go through its PR checklist.
 - **PostgreSQL specifics**: the provider is set by `UseNpgsql` in `Server/Program.cs`. `DateTime` maps to `timestamp with time zone`, so only store UTC values (`DateTime.UtcNow`, `DateTimeKind.Utc`); Npgsql rejects Local/Unspecified kinds. String comparisons (`Contains`, `==`) are case-sensitive.
 
 ## Tests
