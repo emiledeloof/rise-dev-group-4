@@ -23,7 +23,7 @@
       <PackageReference Include="Microsoft.Extensions.Options.DataAnnotations" Version="10.0.15" />
       <PackageReference Include="MimeKit" Version="4.18.2" />
       <PackageReference Include="QuestPDF" Version="2026.9.1" />
-      <PackageReference Include="Stripe.net" Version="53.0.0" />
+      <PackageReference Include="Stripe.net" Version="53.2.0" />
     </ItemGroup>
 
 </Project>
