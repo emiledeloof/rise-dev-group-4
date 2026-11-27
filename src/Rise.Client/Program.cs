@@ -176,6 +176,7 @@ try
         client.BaseAddress = backendUrl;
     }).AddHttpMessageHandler<CookieHandler>();
 
+    builder.Services.AddScoped<ContentCache>();
     builder.Services.AddHttpClient<IContentService, ContentService>(client =>
     {
         client.BaseAddress = backendUrl;

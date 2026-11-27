@@ -32,7 +32,12 @@ public static class ContentRequest
                     .WithMessage("Unsupported language.");
 
                 RuleFor(x => x.Entries)
-                    .NotNull();
+                    .NotNull()
+                    .Must(entries => entries is null || entries
+                        .Select(e => e.FieldKey?.Trim() ?? string.Empty)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .Count() == entries.Count)
+                    .WithMessage("Duplicate field keys are not allowed.");
 
                 RuleForEach(x => x.Entries).ChildRules(entry =>
                 {

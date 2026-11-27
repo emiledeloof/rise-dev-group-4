@@ -87,13 +87,22 @@ public class ContentService(ApplicationDbContext dbContext) : IContentService
         if (!Languages.IsSupported(normalizedLang))
             return Result.Invalid(new ValidationError(nameof(request.Language), $"Unsupported language '{request.Language}'."));
 
+        var seenFieldKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in request.Entries)
         {
-            if (DefaultContentEntries.FindField(page.PageKey, item.FieldKey) is null)
+            var def = DefaultContentEntries.FindField(page.PageKey, item.FieldKey);
+            if (def is null)
             {
                 return Result.Invalid(new ValidationError(
                     nameof(request.Entries),
                     $"Unknown field '{item.FieldKey}' on page '{page.PageKey}'."));
+            }
+
+            if (!seenFieldKeys.Add(def.FieldKey))
+            {
+                return Result.Invalid(new ValidationError(
+                    nameof(request.Entries),
+                    $"Duplicate field '{def.FieldKey}' on page '{page.PageKey}'."));
             }
         }
 

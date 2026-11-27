@@ -109,4 +109,25 @@ public class ContentServiceShould
 
         result.Status.ShouldBe(ResultStatus.NotFound);
     }
+
+    [Fact]
+    public async Task ReturnInvalidWhenDuplicateFieldKeysAreSubmitted()
+    {
+        await using var db = CreateDbContext(nameof(ReturnInvalidWhenDuplicateFieldKeysAreSubmitted));
+        var service = new ContentService(db);
+
+        var result = await service.UpdatePageAsync(new ContentRequest.UpdatePage
+        {
+            PageKey = "home",
+            Language = "en",
+            Entries =
+            [
+                new ContentRequest.UpdateEntry { FieldKey = "hero.title", Value = "First" },
+                new ContentRequest.UpdateEntry { FieldKey = "Hero.Title", Value = "Second" },
+            ],
+        });
+
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        db.ContentEntries.ShouldBeEmpty();
+    }
 }
