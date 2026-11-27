@@ -55,4 +55,40 @@ public class Guest : Entity
     {
         Address = Guard.Against.Null(address);
     }
+
+    /// <summary>
+    /// the name that replaces the real one once the personal data is erased
+    /// </summary>
+    public const string AnonymizedName = "Deleted guest";
+
+    /// <summary>
+    /// when the personal data was erased (GDPR art. 17), null while the guest is known
+    /// </summary>
+    public DateTime? AnonymizedAt { get; private set; }
+
+    public bool IsAnonymized => AnonymizedAt is not null;
+
+    /// <summary>
+    /// the email that replaces the real one, unique per guest because the email column has a unique index,
+    /// .invalid is a reserved domain, so no mail can ever go to it
+    /// </summary>
+    public static string AnonymizedEmail(int guestId) => $"deleted-{guestId}@deleted.invalid";
+
+    /// <summary>
+    /// erases the name, email, phone and address for good, the row stays so the bookings and bills keep their guest
+    /// the country stays, it says nothing about who the person is and the stats per country keep working
+    /// ! the bills that must be kept have their own copy of the name and address, see <see cref="Booking.Settle"/>
+    /// </summary>
+    public void Anonymize(DateTime anonymizedAt)
+    {
+        if (IsAnonymized)
+            throw new InvalidOperationException("The personal data of this guest is already erased.");
+
+        // the setters refuse an empty value, the fields are written directly
+        _name = AnonymizedName;
+        _email = AnonymizedEmail(Id);
+        _phone = string.Empty;
+        Address = GuestAddress.Erased(Address.Country);
+        AnonymizedAt = anonymizedAt;
+    }
 }

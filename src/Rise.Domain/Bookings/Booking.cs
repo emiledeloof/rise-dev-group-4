@@ -141,6 +141,19 @@ public class Booking : Entity
 
     public bool IsSettled => SettledAt is not null;
 
+    // copy of the guest on the closed bill, a bill must be kept 10 years even after the guest asked to be erased
+    // null while the bill is open, the bill then shows the guest as he is now
+
+    /// <summary>name of the guest when the bill was settled</summary>
+    public string? BilledName { get; private set; }
+
+    /// <summary>street of the guest when the bill was settled</summary>
+    public string? BilledAddressLine1 { get; private set; }
+
+    public string? BilledAddressLine2 { get; private set; }
+
+    public string? BilledCountry { get; private set; }
+
     /// <summary>
     /// Sum of the settled payments, the most that can be refunded.
     /// </summary>
@@ -309,9 +322,21 @@ public class Booking : Entity
             throw new InvalidOperationException("The booking is already settled.");
 
         SettledAt = settledAt;
+
+        // ! an erased guest has nothing left to copy, a bill settled before keeps its copy after an undo
+        if (!Guest.IsAnonymized)
+        {
+            BilledName = Guest.Name;
+            BilledAddressLine1 = Guest.Address.AddressLine1;
+            BilledAddressLine2 = Guest.Address.AddressLine2;
+            BilledCountry = Guest.Address.Country;
+        }
     }
 
-    /// <summary>reopens a settled bill so a mistake can be corrected, it can be settled again afterwards</summary>
+    /// <summary>
+    /// reopens a settled bill so a mistake can be corrected, it can be settled again afterwards,
+    /// the copy of the guest stays, it is the only one left once the guest is erased
+    /// </summary>
     public void UndoSettlement()
     {
         if (!IsSettled)
