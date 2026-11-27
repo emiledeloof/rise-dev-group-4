@@ -916,7 +916,10 @@ namespace Rise.Persistence.Migrations
 
                     b.HasIndex("Name");
 
-                    b.ToTable("Guest", (string)null);
+                    b.ToTable("Guest", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Guest_Email_LowerCase", "\"Email\" = lower(\"Email\")");
+                        });
                 });
 
             modelBuilder.Entity("Rise.Domain.Promotions.PromotionCode", b =>
