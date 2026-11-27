@@ -37,6 +37,55 @@ public partial class GuestList
 
     private int TotalPages => _totalCount == 0 ? 1 : (int)Math.Ceiling(_totalCount / (double)PageSize);
 
+    // the name an erased guest gets, Rise.Domain is out of reach of the client
+    private const string DeletedGuestName = "Deleted guest";
+
+    // the guest of the confirmation popup, null while it is closed
+    private GuestDto.Index? _guestToErase;
+    private string? _eraseError;
+    private string? _erasedMessage;
+    private bool _isErasing;
+
+    // a stay now or later blocks the erasure, the server refuses it too
+    private static bool HasStayToCome(GuestDto.Index guest) => guest.LastCheckOut > Today;
+
+    private void AskErase(GuestDto.Index guest)
+    {
+        _guestToErase = guest;
+        _eraseError = null;
+        _erasedMessage = null;
+    }
+
+    private void CancelErase()
+    {
+        if (!_isErasing)
+            _guestToErase = null;
+    }
+
+    private async Task EraseAsync()
+    {
+        if (_guestToErase is null || _isErasing)
+            return;
+
+        _isErasing = true;
+        _eraseError = null;
+        var guest = _guestToErase;
+
+        var result = await GuestService.DeletePersonalDataAsync(guest.Id);
+        _isErasing = false;
+
+        if (!result.IsSuccess)
+        {
+            // the server says why, e.g. a stay booked since the list was loaded
+            _eraseError = result.Errors.FirstOrDefault() ?? "The personal data could not be deleted.";
+            return;
+        }
+
+        _guestToErase = null;
+        _erasedMessage = $"The personal data of {guest.Name} is deleted.";
+        await LoadPageAsync();
+    }
+
     [Inject] public required IGuestService GuestService { get; set; }
 
     protected override async Task OnInitializedAsync()

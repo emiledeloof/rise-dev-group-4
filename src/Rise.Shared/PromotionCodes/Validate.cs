@@ -1,3 +1,4 @@
+using Destructurama.Attributed;
 namespace Rise.Shared.PromotionCodes;
 
 public static partial class PromotionCodeRequest
@@ -5,6 +6,7 @@ public static partial class PromotionCodeRequest
     public class Validate
     {
         public string Code { get; set; } = string.Empty;
+        [LogMasked]
         public string? GuestEmail { get; set; }
         public DateOnly CheckIn { get; set; }
         public DateOnly CheckOut { get; set; }

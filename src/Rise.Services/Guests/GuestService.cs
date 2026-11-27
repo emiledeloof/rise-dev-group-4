@@ -30,7 +30,8 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
         var emailNormalized = request.Email.Trim();
         if (await dbContext.Guests.AnyAsync(g => g.Email == emailNormalized, ctx))
         {
-            Log.Warning("Guest with email '{Email}' already exists.", emailNormalized);
+            // ! no email in the logs (GDPR)
+            Log.Warning("A guest with this email already exists.");
             return Result.Conflict($"A guest with email '{emailNormalized}' already exists.");
         }
 
@@ -59,7 +60,7 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
         // EntityBeforeSaveTrigger automatically handles CreatedAt and UpdatedAt UTC timestamps.
         await dbContext.SaveChangesAsync(ctx);
 
-        Log.Information("Guest '{Name}' (ID: {GuestId}) created successfully.", guest.Name, guest.Id);
+        Log.Information("Guest {GuestId} created.", guest.Id);
 
         // 7. Return Result.Created with the generated database ID.
         // Processors/GlobalResponseSender will map this to HTTP 201 Created on the server.
@@ -76,7 +77,8 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
     public async Task<Result<GuestResponse.Index>> GetIndexAsync(GuestRequest.Index request, CancellationToken ctx = default)
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var query = dbContext.Guests.AsNoTracking().Where(g => !g.IsDeleted);
+        // an erased guest has nothing left to show
+        var query = dbContext.Guests.AsNoTracking().Where(g => !g.IsDeleted && g.AnonymizedAt == null);
 
         if (!string.IsNullOrWhiteSpace(request.SearchTerm))
         {
@@ -125,5 +127,57 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
             Guests = guests,
             TotalCount = totalCount,
         });
+    }
+
+    /// <inheritdoc />
+    public async Task<Result> DeletePersonalDataAsync(int guestId, CancellationToken ctx = default)
+    {
+        var guest = await dbContext.Guests
+            .Include(g => g.Bookings)
+                .ThenInclude(b => b.Rooms)
+            // ! the payments too, a cancelled booking with a deposit must keep the guest on its bill
+            .Include(g => g.Bookings)
+                .ThenInclude(b => b.Payments)
+            .AsSplitQuery()
+            .SingleOrDefaultAsync(g => g.Id == guestId && !g.IsDeleted && g.AnonymizedAt == null, ctx);
+
+        if (guest is null)
+            return Result.NotFound("This guest was not found or is already erased.");
+
+        // ! erasing a guest who is here or still coming leaves a booking nobody can contact
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var hasStayToCome = guest.Bookings.Any(b => !b.IsDeleted
+            && b.CheckOut > today
+            && b.Rooms.Any(r => !r.IsDeleted && r.CancelledAt == null));
+        if (hasStayToCome)
+            return Result.Conflict("This guest has a stay now or later, cancel it before erasing the guest.");
+
+        // a code kept for this guest gets the erased email, so it can't be used by anyone, instead of becoming public
+        // ? postgres compares with case, both sides go to lower case
+        var email = guest.Email.ToLower();
+        var promotionCodes = await dbContext.PromotionCodes
+            .Where(p => p.EmailRestriction != null && p.EmailRestriction.ToLower() == email)
+            .ToListAsync(ctx);
+        foreach (var code in promotionCodes)
+            code.EmailRestriction = Guest.AnonymizedEmail(guest.Id);
+
+        // the remarks are typed by the guest when booking, often health data like an allergy (GDPR art. 9),
+        // a bill does not need them
+        foreach (var booking in guest.Bookings)
+        {
+            booking.SetRemarks(null);
+
+            // a bill still open or a payment of a cancelled booking must keep the guest 10 years, like a settled bill,
+            // a settled bill already has its copy, the one of the bill that was issued
+            if (!booking.IsDeleted && !booking.IsSettled && booking.NeedsGuestForBilling)
+                booking.KeepGuestForBilling();
+        }
+
+        guest.Anonymize(DateTime.UtcNow);
+        await dbContext.SaveChangesAsync(ctx);
+
+        // the id only, the log must not keep what was just erased
+        Log.Information("Personal data of guest {GuestId} erased, {PromotionCodeCount} promotion code(s) closed.", guest.Id, promotionCodes.Count);
+        return Result.Success();
     }
 }

@@ -25,4 +25,10 @@ public interface IGuestService
     /// a page of the previous and current guests for the admin, the guests staying now first, then the latest stays
     /// </summary>
     Task<Result<GuestResponse.Index>> GetIndexAsync(GuestRequest.Index request, CancellationToken ctx = default);
+
+    /// <summary>
+    /// erases the personal data of a guest for good (GDPR art. 17), the settled bills keep their copy for the legal 10 years
+    /// NotFound for an unknown or already erased guest, Conflict while the guest has a stay now or later
+    /// </summary>
+    Task<Result> DeletePersonalDataAsync(int guestId, CancellationToken ctx = default);
 }

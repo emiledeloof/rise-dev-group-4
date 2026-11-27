@@ -54,8 +54,34 @@
 
 /* one guest per row, name, contact and stays under each other */
 .guest-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
     padding: var(--space-sm) 0;
     border-bottom: 1px solid var(--color-border);
+}
+
+/* GDPR erasure, the button sits on the right, under the guest on a phone */
+.guest-actions {
+    flex-shrink: 0;
+}
+
+.guest-erase-panel {
+    padding: 1.5rem;
+}
+
+.guest-erase-keeps {
+    margin: 0.75rem 0 1rem 1.25rem;
+    list-style: disc;
+    color: var(--color-text-muted);
+}
+
+.guest-erase-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
 }
 
 .guest-row:last-child {

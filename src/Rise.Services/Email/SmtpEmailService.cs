@@ -1,3 +1,4 @@
+using Rise.Domain.Guests;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.Extensions.Options;
@@ -36,9 +37,8 @@ public sealed class SmtpEmailService : IEmailService, IEmailSender
             BookingConfirmationEmailContent.BodyValues(email),
             ct);
 
-        Log.Information(
-            "Confirmation email sent for booking {BookingNumber} to {GuestEmail}.",
-            email.BookingNumber, email.GuestEmail);
+        // ! no email address in the logs (GDPR), the booking number leads to the guest
+        Log.Information("Confirmation email sent for booking {BookingNumber}.", email.BookingNumber);
     }
 
     public async Task SendRefundDecisionAsync(RefundDecisionEmail email, CancellationToken ct = default)
@@ -51,9 +51,7 @@ public sealed class SmtpEmailService : IEmailService, IEmailSender
             RefundDecisionEmailContent.BodyValues(email),
             ct);
 
-        Log.Information(
-            "Refund decision email sent for booking {BookingNumber} to {GuestEmail}.",
-            email.BookingNumber, email.GuestEmail);
+        Log.Information("Refund decision email sent for booking {BookingNumber}.", email.BookingNumber);
     }
 
     /// <summary>
@@ -73,6 +71,13 @@ public sealed class SmtpEmailService : IEmailService, IEmailSender
 
     public async Task SendAsync(string toEmail, string toName, string subject, string htmlBody, CancellationToken ct = default)
     {
+        // ! an erased guest can still have an old booking, its address goes nowhere and would only fail the send
+        if (Guest.IsAnonymizedEmail(toEmail))
+        {
+            Log.Information("No email sent, the guest of this email was erased.");
+            return;
+        }
+
         var message = new MimeMessage();
         message.From.Add(new MailboxAddress(_options.FromName, _options.FromAddress));
         message.To.Add(new MailboxAddress(toName, toEmail));

@@ -142,4 +142,83 @@ public class GuestListShould : BunitContext
         _guestService.LastRequest!.Skip.ShouldBe(10);
         _guestService.LastRequest.Take.ShouldBe(10);
     }
+
+    // ──────────────────────────────────────────────
+    // GDPR erasure
+    // ──────────────────────────────────────────────
+
+    // bob's row, his stays are over, ann stays now
+    private static AngleSharp.Dom.IElement EraseButtonOf(IRenderedComponent<GuestList> cut, string name)
+        => cut.FindAll("li.guest-row").Single(x => x.TextContent.Contains(name)).QuerySelector(".guest-erase")!;
+
+    [Fact]
+    public void BlockTheErasureOfAGuestWhoIsStaying()
+    {
+        var cut = Render<GuestList>();
+
+        var button = EraseButtonOf(cut, "Ann Peeters");
+        button.HasAttribute("disabled").ShouldBeTrue();
+        button.GetAttribute("title").ShouldBe("This guest has a stay now or later");
+    }
+
+    [Fact]
+    public void AskBeforeErasingAGuest()
+    {
+        var cut = Render<GuestList>();
+
+        EraseButtonOf(cut, "Bob Maes").Click();
+
+        cut.Find("#guest-erase-heading").TextContent.ShouldBe("Delete the personal data of Bob Maes?");
+        _guestService.ErasedGuestIds.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void EraseTheGuestOnceConfirmed()
+    {
+        var cut = Render<GuestList>();
+        EraseButtonOf(cut, "Bob Maes").Click();
+
+        cut.Find(".guest-erase-confirm").Click();
+
+        _guestService.ErasedGuestIds.ShouldBe([2]);
+        cut.FindAll(".guest-erase-panel").ShouldBeEmpty();
+        cut.Find(".guest-erased").TextContent.ShouldBe("The personal data of Bob Maes is deleted.");
+    }
+
+    [Fact]
+    public void ReloadTheListAfterTheErasure()
+    {
+        var cut = Render<GuestList>();
+        EraseButtonOf(cut, "Bob Maes").Click();
+        _guestService.IndexAnswer = Result.Success(new GuestResponse.Index { Guests = [], TotalCount = 0 });
+
+        cut.Find(".guest-erase-confirm").Click();
+
+        cut.FindAll("li.guest-row").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void KeepTheGuestWhenCancelled()
+    {
+        var cut = Render<GuestList>();
+        EraseButtonOf(cut, "Bob Maes").Click();
+
+        cut.FindAll(".guest-erase-actions button").Single(x => x.TextContent.Trim() == "Cancel").Click();
+
+        cut.FindAll(".guest-erase-panel").ShouldBeEmpty();
+        _guestService.ErasedGuestIds.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowWhyTheServerRefused()
+    {
+        _guestService.DeleteAnswer = Result.Conflict("This guest has a stay now or later, cancel it before erasing the guest.");
+        var cut = Render<GuestList>();
+        EraseButtonOf(cut, "Bob Maes").Click();
+
+        cut.Find(".guest-erase-confirm").Click();
+
+        cut.Find(".guest-erase-error").TextContent.ShouldBe("This guest has a stay now or later, cancel it before erasing the guest.");
+        cut.FindAll(".guest-erase-panel").Count.ShouldBe(1);
+    }
 }

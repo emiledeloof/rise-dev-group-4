@@ -1,3 +1,4 @@
+using Destructurama.Attributed;
 namespace Rise.Shared.Guests;
 
 /// <summary>
@@ -10,36 +11,43 @@ public static partial class GuestRequest
     /// Represents the input data required to register/create a new guest.
     /// This DTO is used both for form binding in Blazor and as the HTTP request body sent to the API.
     /// </summary>
+    // ! the personal fields are masked in the logs (GDPR), the request logger writes every request at debug level
     public class Create
     {
         /// <summary>
         /// The guest's first name.
         /// </summary>
+        [LogMasked]
         public string FirstName { get; set; } = string.Empty;
 
         /// <summary>
         /// The guest's last name.
         /// </summary>
+        [LogMasked]
         public string LastName { get; set; } = string.Empty;
 
         /// <summary>
         /// The guest's email address (used for booking confirmations; unique in the database).
         /// </summary>
+        [LogMasked]
         public string Email { get; set; } = string.Empty;
 
         /// <summary>
         /// The guest's phone number.
         /// </summary>
+        [LogMasked]
         public string PhoneNumber { get; set; } = string.Empty;
 
         /// <summary>
         /// The primary address line (e.g., street and house number).
         /// </summary>
+        [LogMasked]
         public string AddressLine1 { get; set; } = string.Empty;
 
         /// <summary>
         /// Optional secondary address line (e.g., apartment, suite, floor).
         /// </summary>
+        [LogMasked]
         public string? AddressLine2 { get; set; }
 
         /// <summary>

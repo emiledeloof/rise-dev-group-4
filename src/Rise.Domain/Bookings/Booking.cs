@@ -141,6 +141,19 @@ public class Booking : Entity
 
     public bool IsSettled => SettledAt is not null;
 
+    // copy of the guest on the closed bill, a bill must be kept 10 years even after the guest asked to be erased
+    // null while the bill is open, the bill then shows the guest as he is now
+
+    /// <summary>name of the guest when the bill was settled</summary>
+    public string? BilledName { get; private set; }
+
+    /// <summary>street of the guest when the bill was settled</summary>
+    public string? BilledAddressLine1 { get; private set; }
+
+    public string? BilledAddressLine2 { get; private set; }
+
+    public string? BilledCountry { get; private set; }
+
     /// <summary>
     /// Sum of the settled payments, the most that can be refunded.
     /// </summary>
@@ -346,9 +359,39 @@ public class Booking : Entity
             throw new InvalidOperationException("The refund of a cancelled room still has to be decided.");
 
         SettledAt = settledAt;
+
+        // ! an erased guest has nothing left to copy, the copy made before (settle or erasure) stays
+        if (!Guest.IsAnonymized)
+            KeepGuestForBilling();
     }
 
-    /// <summary>reopens a settled bill so a mistake can be corrected, it can be settled again afterwards</summary>
+    /// <summary>
+    /// true when the booking carries a bill or money, so the law asks to keep who it was for 10 years:
+    /// a paid payment (e.g. the deposit of a cancelled booking), or rooms that are not all cancelled (the bill of the stay)
+    /// a booking cancelled without any payment keeps nothing
+    /// ! the rooms and the payments must be loaded
+    /// </summary>
+    public bool NeedsGuestForBilling => PaidAmount > 0 || !IsCancelled;
+
+    /// <summary>
+    /// copies the name and address of the guest on the booking, settling does it and so does erasing the guest,
+    /// so a bill still open or a payment of a cancelled booking keeps them after the erasure
+    /// </summary>
+    public void KeepGuestForBilling()
+    {
+        if (Guest.IsAnonymized)
+            throw new InvalidOperationException("The guest is erased, there is nothing left to copy.");
+
+        BilledName = Guest.Name;
+        BilledAddressLine1 = Guest.Address.AddressLine1;
+        BilledAddressLine2 = Guest.Address.AddressLine2;
+        BilledCountry = Guest.Address.Country;
+    }
+
+    /// <summary>
+    /// reopens a settled bill so a mistake can be corrected, it can be settled again afterwards,
+    /// the copy of the guest stays, it is the only one left once the guest is erased
+    /// </summary>
     public void UndoSettlement()
     {
         if (!IsSettled)
