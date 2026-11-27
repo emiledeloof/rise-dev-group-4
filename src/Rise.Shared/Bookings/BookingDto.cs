@@ -480,6 +480,10 @@ public static class BookingDto
         public required DateOnly CheckIn { get; set; }
         public required DateOnly CheckOut { get; set; }
         /// <summary>
+        /// people in the booking, shown in the excel export
+        /// </summary>
+        public int Adults { get; set; }
+        /// <summary>
         /// Visual cell status derived from the payment state of this booking.
         /// <see cref="CellStatus.Occupied"/> when at least one payment is settled,
         /// <see cref="CellStatus.Temporary"/> when the booking exists but is unpaid.

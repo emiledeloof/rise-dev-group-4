@@ -98,6 +98,123 @@
     color: var(--color-primary-dark);
 }
 
+/* excel export: the button opens a popup with the period, the sheets and the statuses */
+.matrix-export-open {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+/* the other admin popups get their padding from their form panel, this one has its own */
+.matrix-export-panel {
+    padding: 1.5rem;
+}
+
+.matrix-export-group {
+    margin: 0 0 1.25rem;
+    padding: 0;
+    border: none;
+}
+
+.matrix-export-group legend {
+    margin-bottom: 0.5rem;
+    color: var(--color-primary-dark);
+    font-weight: 600;
+}
+
+.matrix-export-periods {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-bottom: 0.75rem;
+}
+
+.matrix-export-period {
+    padding: 0.35rem 0.8rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    cursor: pointer;
+}
+
+.matrix-export-period:hover {
+    border-color: var(--color-primary);
+}
+
+.matrix-export-period.is-picked {
+    border-color: var(--color-primary);
+    background: var(--color-primary);
+    color: var(--color-surface);
+}
+
+.matrix-export-dates {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.matrix-export-date {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    color: var(--color-text-muted);
+}
+
+.matrix-export-date input {
+    height: 2.25rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    color: var(--color-text);
+}
+
+.matrix-export-check {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.4rem;
+    cursor: pointer;
+}
+
+.matrix-export-check .legend-chip {
+    padding: 0.1rem 0.6rem;
+}
+
+.matrix-export-error {
+    margin: 0 0 0.75rem;
+    color: var(--color-danger, #e02424);
+    font-size: 0.875rem;
+}
+
+.matrix-export-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
+
+/* ! the shared Button drops the href of a disabled link but has no style for it, so it still looked clickable */
+.matrix-export-actions ::deep a.button[aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+@media (max-width: 640px) {
+    .matrix-export-panel {
+        padding: 1rem;
+    }
+
+    /* both dates on their own line, a date field is too wide for 2 side by side */
+    .matrix-export-date {
+        flex: 1 1 100%;
+    }
+
+    .matrix-export-actions {
+        flex-direction: column-reverse;
+    }
+}
+
 .matrix-window-box {
     display: flex;
     align-items: center;
