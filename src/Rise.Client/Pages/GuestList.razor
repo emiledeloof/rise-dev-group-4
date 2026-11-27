@@ -57,7 +57,7 @@
                                     <a class="guest-phone" href="tel:@guest.Phone">@guest.Phone</a>
                                 </p>
                                 <p class="guest-muted guest-stays">
-                                    <span class="guest-booking-count">@guest.BookingCount booking@(guest.BookingCount == 1 ? "" : "s")</span>
+                                    <span class="guest-stay-count">@guest.StayCount stay@(guest.StayCount == 1 ? "" : "s")</span>
                                     @if (guest.LastCheckIn is not null && guest.LastCheckOut is not null)
                                     {
                                         <span aria-hidden="true">·</span>

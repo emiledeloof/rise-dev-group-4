@@ -102,7 +102,7 @@
     gap: 0 var(--space-xs);
 }
 
-.guest-booking-count {
+.guest-stay-count {
     color: var(--color-text);
     font-weight: 600;
 }

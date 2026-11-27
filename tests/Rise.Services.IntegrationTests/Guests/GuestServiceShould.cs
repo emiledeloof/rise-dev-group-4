@@ -83,7 +83,7 @@ public class GuestServiceShould(PostgresFixture database) : IAsyncLifetime
 
         bob.Email.ShouldBe("Bob.Maes@Example.com");
         bob.Phone.ShouldBe("+39 333 111 2222");
-        bob.BookingCount.ShouldBe(2);
+        bob.StayCount.ShouldBe(2);
         bob.LastCheckIn.ShouldBe(Today.AddDays(-30));
         bob.LastCheckOut.ShouldBe(Today.AddDays(-27));
         bob.IsStaying.ShouldBeFalse();
@@ -100,13 +100,24 @@ public class GuestServiceShould(PostgresFixture database) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task NotCountAStayThatIsNotOverYet()
+    {
+        await ArrangeGuestsAsync();
+
+        var ann = (await IndexAsync()).Guests.Single(g => g.Name == "Ann Peeters");
+
+        ann.StayCount.ShouldBe(0);
+        ann.IsStaying.ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task NotCountAFullyCancelledBooking()
     {
         await ArrangeGuestsAsync();
 
         var cara = (await IndexAsync()).Guests.Single(g => g.Name == "Cara Janssens");
 
-        cara.BookingCount.ShouldBe(0);
+        cara.StayCount.ShouldBe(0);
         cara.LastCheckIn.ShouldBeNull();
     }
 

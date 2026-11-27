@@ -57,7 +57,7 @@ public class GuestListShould : BunitContext
         var cut = Render<GuestList>();
 
         var bob = cut.FindAll("li.guest-row")[1];
-        bob.QuerySelector(".guest-booking-count")!.TextContent.ShouldBe("2 bookings");
+        bob.QuerySelector(".guest-stay-count")!.TextContent.ShouldBe("2 stays");
         bob.QuerySelector(".guest-last-stay")!.TextContent.ShouldStartWith("Last stay");
     }
 
@@ -80,7 +80,7 @@ public class GuestListShould : BunitContext
                 new GuestDto.Index
                 {
                     Id = 3, Name = "Cara Janssens", Email = "cara@example.com", Phone = "+32 470 00 00 00",
-                    BookingCount = 1, LastCheckIn = today.AddDays(30), LastCheckOut = today.AddDays(33),
+                    StayCount = 1, LastCheckIn = today.AddDays(30), LastCheckOut = today.AddDays(33),
                 },
             ],
             TotalCount = 1,
