@@ -64,6 +64,27 @@
     border-bottom: 0;
 }
 
+/* GDPR erasure, the button sits under the guest on a phone, in the last column on bigger screens */
+.guest-actions {
+    padding-top: var(--space-xs);
+}
+
+.guest-erase-panel {
+    padding: 1.5rem;
+}
+
+.guest-erase-keeps {
+    margin: 0.75rem 0 1rem 1.25rem;
+    list-style: disc;
+    color: var(--color-text-muted);
+}
+
+.guest-erase-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
+
 .guest-table td {
     display: block;
     color: var(--color-text);
@@ -164,6 +185,11 @@
 
     .guest-col-stays {
         text-align: center;
+    }
+
+    .guest-table td.guest-actions {
+        text-align: right;
+        white-space: nowrap;
     }
 
     /* stay kind above the dates, so the dates line up in the column */

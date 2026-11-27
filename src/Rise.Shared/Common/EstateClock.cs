@@ -31,4 +31,10 @@ public static class EstateClock
     /// </summary>
     public static DateOnly Today() =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, EstateTimeZone).DateTime);
+
+    /// <summary>
+    /// Date of a UTC moment in the estate's timezone.
+    /// </summary>
+    public static DateOnly DateOf(DateTime utc) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), EstateTimeZone));
 }

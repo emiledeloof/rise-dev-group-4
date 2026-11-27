@@ -1,3 +1,4 @@
+using Destructurama.Attributed;
 namespace Rise.Shared.PromotionCodes;
 
 public static partial class PromotionCodeRequest
@@ -5,6 +6,7 @@ public static partial class PromotionCodeRequest
     public class Validate
     {
         public string Code { get; set; } = string.Empty;
+        [LogMasked]
         public string? GuestEmail { get; set; }
         public DateOnly CheckIn { get; set; }
         public DateOnly CheckOut { get; set; }
@@ -14,6 +16,7 @@ public static partial class PromotionCodeRequest
         {
             public int RoomId { get; set; }
             public int RateId { get; set; }
+            public decimal? CustomNetPricePerNight { get; set; }
         }
 
         public class Validator : AbstractValidator<Validate>
@@ -35,6 +38,16 @@ public static partial class PromotionCodeRequest
                 RuleFor(x => x.Rooms)
                     .NotEmpty()
                     .WithMessage("Please select at least one room.");
+
+                RuleForEach(x => x.Rooms).ChildRules(room =>
+                {
+                    room.RuleFor(r => r.CustomNetPricePerNight)
+                        .GreaterThan(0m)
+                        .WithMessage("The custom net price must be greater than zero.")
+                        .PrecisionScale(18, 2, true)
+                        .WithMessage("The custom net price can have at most 2 decimal places.")
+                        .When(r => r.CustomNetPricePerNight.HasValue);
+                });
             }
         }
     }

@@ -55,7 +55,7 @@ public static class RefundDecisionEmailContent
 
     private static string RefundMessage(RefundDecisionEmail email) => email.TotalRefund > 0
         ? $"A refund of <strong>{Euro(email.TotalRefund)}</strong> will be paid back to your original payment method. Please allow a few business days for it to appear on your statement."
-        : "In line with the cancellation policy of your rate, no refund is due for this cancellation.";
+        : "We have reviewed your cancellation and no refund is due.";
 
     private static string RoomsTable(RefundDecisionEmail email)
     {

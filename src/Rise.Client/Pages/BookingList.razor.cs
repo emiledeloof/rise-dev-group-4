@@ -56,6 +56,12 @@ public partial class BookingList
 
     private BookingDraft Draft => ServiceProvider.GetService<BookingDraft>() ?? _fallbackDraft;
 
+    private void StartSimulation()
+    {
+        ServiceProvider.GetService<BookingDraft>()?.StartSimulation();
+        Navigation.NavigateTo("/search");
+    }
+
     private void OpenManualBookingDialog()
     {
         _manualBookingForm = new BookingRequest.StartManual();
@@ -126,6 +132,7 @@ public partial class BookingList
         BookingStatusFilters.Paid => "Paid",
         BookingStatusFilters.PartiallyCancelled => "Partially cancelled",
         BookingStatusFilters.Cancelled => "Cancelled",
+        BookingStatusFilters.RefundToDecide => "Refund to decide",
         BookingStatusFilters.RefundPending => "Refund pending",
         BookingStatusFilters.Refunded => "Refunded",
         _ => "All bookings",

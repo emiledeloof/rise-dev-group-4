@@ -23,6 +23,19 @@ public class GuestAddress : ValueObject
         Country = Guard.Against.NullOrWhiteSpace(country).Trim();
     }
 
+    // only for Erased, it skips the guards that refuse an empty street
+    private GuestAddress(string country, bool erased)
+    {
+        AddressLine1 = string.Empty;
+        AddressLine2 = null;
+        Country = country;
+    }
+
+    /// <summary>
+    /// the address of a guest whose personal data is erased, only the country is left
+    /// </summary>
+    public static GuestAddress Erased(string country) => new(country, erased: true);
+
     protected override IEnumerable<object> GetEqualityComponents()
     {
         yield return AddressLine1;

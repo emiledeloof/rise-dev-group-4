@@ -33,7 +33,7 @@ public class InvoiceService(ApplicationDbContext dbContext) : IInvoiceService
                 Id = p.Id,
                 BookingId = p.Booking.Id,
                 BookingNumber = p.Booking.BookingNumber,
-                GuestName = p.Booking.Guest.Name,
+                GuestName = p.Booking.BilledName ?? p.Booking.Guest.Name,
                 Amount = p.Amount,
                 PaidAt = p.PaidAt,
                 InvoiceNumber = p.InvoiceNumber,

@@ -125,6 +125,41 @@
     text-align: right;
 }
 
+/* price quote breakdown shown in simulation mode */
+.overview-quote-breakdown {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    padding-bottom: var(--space-sm);
+    margin-bottom: var(--space-xs);
+    border-bottom: 1px solid var(--color-border);
+    font-size: 0.875rem;
+}
+
+.overview-quote-breakdown div {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-sm);
+}
+
+.overview-quote-breakdown dt {
+    color: var(--color-text-muted);
+}
+
+.overview-quote-breakdown dd {
+    margin: 0;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.overview-quote-sub {
+    font-size: 0.8rem;
+}
+
+.overview-simulation-note {
+    margin-top: var(--space-xs);
+}
+
 .overview-promo-section {
     padding-bottom: var(--space-sm);
     border-bottom: 1px solid var(--color-border);
@@ -177,6 +212,7 @@
     display: flex;
     justify-content: space-between;
     align-items: baseline;
+    gap: var(--space-sm);
     font-size: 0.875rem;
     color: var(--color-text-muted);
 }
@@ -201,12 +237,108 @@
 }
 
 /* ::deep because the btn comes from the Button child component */
-.overview-summary ::deep .pay-btn {
+.overview-summary ::deep .pay-btn,
+.overview-summary ::deep .simulation-new-btn,
+.overview-summary ::deep .simulation-end-btn {
     margin-top: var(--space-sm);
 }
 
 .overview-error {
     margin-top: var(--space-md);
+}
+
+.overview-room-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.overview-room-original-price {
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+    text-decoration: line-through;
+    white-space: nowrap;
+}
+
+.overview-override-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: var(--space-xs);
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    background-color: color-mix(in srgb, var(--color-primary) 12%, var(--color-surface));
+    color: var(--color-primary-dark);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.overview-override-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-md);
+    margin-top: var(--space-xs);
+}
+
+.overview-override-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-primary);
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+}
+
+.overview-override-link:hover {
+    color: var(--color-primary-dark);
+}
+
+.overview-override-form {
+    margin-top: var(--space-sm);
+    padding: var(--space-sm);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background-color: var(--color-bg);
+}
+
+.overview-override-label {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--color-text);
+}
+
+.overview-override-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs);
+    margin-top: var(--space-xs);
+}
+
+.overview-override-input {
+    width: 8rem;
+}
+
+.overview-summary-breakdown {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding-bottom: var(--space-xs);
+    margin-bottom: var(--space-xs);
+    border-bottom: 1px solid var(--color-border);
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+}
+
+.overview-summary-original span:last-child {
+    text-decoration: line-through;
 }
 
 .overview-manual-banner {
@@ -294,7 +426,6 @@
     font-weight: 600;
     color: var(--color-text);
 }
-
 /* tablets and phones, one column, the total goes under the details */
 @media (max-width: 1024px) {
     .overview-layout {

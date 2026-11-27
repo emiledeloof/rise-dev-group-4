@@ -114,6 +114,23 @@ public static class TestAdminDetails
     }
 
     /// <summary>
+    /// <see cref="PartlyCancelled"/> by the guest, the policy recommends 210 for room 103 and the admin still has to decide
+    /// </summary>
+    public static BookingDto.AdminDetail PartlyCancelledByTheGuest()
+    {
+        var booking = PartlyCancelled();
+        booking.RefundStatus = BookingRefundStatus.RefundToDecide;
+        booking.RefundedAmount = 0m;
+        booking.RefundOpenAmount = 0m;
+        booking.RefundableAmount = booking.PaidAmount;
+        booking.Rooms[1].IsRefundable = true;
+        booking.Rooms[1].RefundPercent = 50;
+        booking.Rooms[1].RefundAmount = 210m;
+        booking.Rooms[1].Cancellation!.RefundAmount = null;
+        return booking;
+    }
+
+    /// <summary>
     /// <see cref="PartlyCancelled"/> where the refund of room 103 was paid back on 8 oct with 200 instead of 210
     /// </summary>
     public static BookingDto.AdminDetail PartlyCancelledAndRefunded()

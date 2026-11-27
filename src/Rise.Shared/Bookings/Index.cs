@@ -71,6 +71,11 @@ public static class BookingStatusFilters
     public const string Cancelled = "Cancelled";
 
     /// <summary>
+    /// Bookings with a cancelled room whose refund the admin still has to decide.
+    /// </summary>
+    public const string RefundToDecide = "RefundToDecide";
+
+    /// <summary>
     /// Bookings with a refund that still has to be paid back, fully or partly cancelled.
     /// </summary>
     public const string RefundPending = "RefundPending";
@@ -83,7 +88,7 @@ public static class BookingStatusFilters
     /// <summary>
     /// Values about the money of the booking, the "Payment status" group of the filter.
     /// </summary>
-    public static readonly IReadOnlyList<string> PaymentValues = [Pending, Paid, RefundPending, Refunded];
+    public static readonly IReadOnlyList<string> PaymentValues = [Pending, Paid, RefundToDecide, RefundPending, Refunded];
 
     /// <summary>
     /// Values about the cancelled rooms, the "Cancellation status" group of the filter.

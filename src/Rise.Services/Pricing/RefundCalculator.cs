@@ -44,4 +44,19 @@ public static class RefundCalculator
     public static decimal RefundAmount(BookingRoom bookingRoom, DateOnly checkIn, int nights, DateOnly cancelledOn)
         => PriceCalculator.RoundToCents(
             bookingRoom.DiscountedTotal * RefundPercent(bookingRoom, checkIn, cancelledOn) / 100m);
+
+    /// <summary>
+    /// last day of every refund step with its pct, biggest refund first, empty for a non refundable rate
+    /// the pct itself comes from <see cref="RefundPercent"/>, so the deadlines never say something else than the refund
+    /// </summary>
+    /// <param name="bookingRoom">booked room, holds a copy of the policy of the rate at booking time</param>
+    /// <param name="checkIn">arrival date of the booking</param>
+    public static List<(DateOnly Until, int Percent)> Deadlines(BookingRoom bookingRoom, DateOnly checkIn)
+        // ! at least 1 day, a guest can't cancel on the check-in day, see Booking.CanGuestCancel
+        => new[] { bookingRoom.FullRefundDays, Math.Max(bookingRoom.PartialRefundDays, 1) }
+            .Distinct()
+            .Select(days => checkIn.AddDays(-days))
+            .Select(until => (Until: until, Percent: RefundPercent(bookingRoom, checkIn, until)))
+            .Where(x => x.Percent > 0)
+            .ToList();
 }

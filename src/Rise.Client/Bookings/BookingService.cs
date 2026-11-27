@@ -118,6 +118,16 @@ public class BookingService(HttpClient httpClient, Toolbelt.Blazor.I18nText.I18n
         return await ReadCommandResultAsync<BookingResponse.Cancel>(response, cancellationToken);
     }
 
+    public async Task<Result<BookingResponse.Refund>> DecideRefundAsync(
+        BookingRequest.DecideRefund request,
+        CancellationToken ctx = default)
+    {
+        var response = await httpClient.PutAsJsonAsync(
+            $"/api/bookings/{request.BookingId}/rooms/{request.BookingRoomId}/refund-decision", request, ctx);
+
+        return await ReadCommandResultAsync<BookingResponse.Refund>(response, ctx);
+    }
+
     public async Task<Result<BookingResponse.Refund>> RecordRefundAsync(
         BookingRequest.RecordRefund request,
         CancellationToken ctx = default)

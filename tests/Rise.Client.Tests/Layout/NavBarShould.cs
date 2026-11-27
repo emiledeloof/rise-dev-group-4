@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Rise.Client.Bookings;
 using Shouldly;
 
 namespace Rise.Client.Layout;
@@ -84,5 +85,34 @@ public class NavBarShould : BunitContext
         cut.Find(".navbar-burger").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Escape" });
 
         cut.Find(".navbar-burger").GetAttribute("aria-expanded").ShouldBe("false");
+    }
+
+    [Fact]
+    public void EndActiveSimulationWhenClickingBookARoom()
+    {
+        var draft = new BookingDraft();
+        draft.StartSimulation();
+        draft.SetRooms(TestDrafts.CheckIn, TestDrafts.CheckOut, TestDrafts.Adults, [TestDrafts.DoubleRoom]);
+        Services.AddSingleton(draft);
+        var cut = Render<NavBar>();
+
+        cut.Find("a[href='search']").Click();
+
+        draft.IsSimulation.ShouldBeFalse();
+        draft.HasRooms.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void KeepManualBookingIntactWhenClickingBookARoom()
+    {
+        var draft = new BookingDraft();
+        draft.StartManualBooking("Phone");
+        Services.AddSingleton(draft);
+        var cut = Render<NavBar>();
+
+        cut.Find("a[href='search']").Click();
+
+        draft.IsManualBooking.ShouldBeTrue();
+        draft.Source.ShouldBe("Phone");
     }
 }
