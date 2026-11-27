@@ -33,6 +33,7 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         await RoomsAsync();
         await ExtraServicesAsync();
         await EmailTemplatesAsync();
+        await ContentEntriesAsync();
 
         if (!includeDemoData)
             return;
@@ -331,6 +332,37 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
 
         dbContext.EmailTemplates.AddRange(
             Rise.Domain.Email.DefaultEmailTemplates.All().Where(x => !existingKeys.Contains(x.Key)));
+        await dbContext.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Seeds default English content entries that are not yet in the database, preserving any admin edits.
+    /// </summary>
+    public async Task ContentEntriesAsync()
+    {
+        var existingKeys = await dbContext.ContentEntries
+            .Where(x => !x.IsDeleted && x.Language == Language.Default)
+            .Select(x => new { x.PageKey, x.FieldKey })
+            .ToListAsync();
+
+        var existingSet = existingKeys
+            .Select(x => $"{x.PageKey}:{x.FieldKey}")
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var toAdd = Rise.Domain.Content.DefaultContentEntries.Fields
+            .Where(f => !existingSet.Contains($"{f.PageKey}:{f.FieldKey}"))
+            .Select(f => new Rise.Domain.Content.ContentEntry(
+                f.PageKey,
+                f.FieldKey,
+                Language.Default,
+                f.Type,
+                f.DefaultValue))
+            .ToList();
+
+        if (toAdd.Count == 0)
+            return;
+
+        dbContext.ContentEntries.AddRange(toAdd);
         await dbContext.SaveChangesAsync();
     }
 }
