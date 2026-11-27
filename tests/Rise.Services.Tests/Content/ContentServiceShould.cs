@@ -109,4 +109,25 @@ public class ContentServiceShould
 
         result.Status.ShouldBe(ResultStatus.NotFound);
     }
+
+    [Fact]
+    public async Task ShareLegalContentAcrossAllLanguages()
+    {
+        await using var db = CreateDbContext(nameof(ShareLegalContentAcrossAllLanguages));
+        var service = new ContentService(db);
+
+        await service.UpdatePageAsync(new ContentRequest.UpdatePage
+        {
+            PageKey = "legal",
+            Language = "fr",
+            Entries = [new ContentRequest.UpdateEntry { FieldKey = "privacy.title", Value = "Privacy PDF" }],
+        });
+
+        var deResult = await service.GetPageAsync("legal", "de");
+        deResult.IsSuccess.ShouldBeTrue();
+        deResult.Value.IsLocalized.ShouldBeFalse();
+        var title = deResult.Value.Entries.Single(x => x.FieldKey == "privacy.title");
+        title.Value.ShouldBe("Privacy PDF");
+        title.IsFallback.ShouldBeFalse();
+    }
 }
