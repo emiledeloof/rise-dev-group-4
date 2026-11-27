@@ -423,6 +423,26 @@ public class BookingServiceShould
     }
 
     [Fact]
+    public async Task GetIndexReturnsOnlyTheBookingsOfTheGuest()
+    {
+        // arrange — a second guest with an own booking next to the seeded one of Jan
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(GetIndexReturnsOnlyTheBookingsOfTheGuest));
+        var otherGuest = new Guest("Piet Peeters", "piet.peeters@example.com", "+32 470 99 99 99",
+            new GuestAddress("Kerkstraat 1", null, "Belgium"));
+        dbContext.Guests.Add(otherGuest);
+        dbContext.Bookings.Add(new Booking("20261001-SVM-000002", otherGuest, new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 3), 1));
+        await dbContext.SaveChangesAsync();
+        var janId = dbContext.Guests.Single(g => g.Email == ExistingEmail).Id;
+
+        // act
+        var result = await CreateService(dbContext).GetIndexAsync(new BookingRequest.Index { Skip = 0, Take = 50, GuestId = janId });
+
+        // assert
+        result.Value.TotalCount.ShouldBe(1);
+        result.Value.Bookings.Single().GuestName.ShouldBe("Jan Janssens");
+    }
+
+    [Fact]
     public async Task GetIndexReturnsPaidStatusWhenPaymentIsPaid()
     {
         // arrange — booking has a paid payment
