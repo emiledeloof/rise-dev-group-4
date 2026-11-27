@@ -6,7 +6,7 @@ self.importScripts('./service-worker-assets.js');
 self.addEventListener('install', event => event.waitUntil(onInstall(event)));
 self.addEventListener('activate', event => event.waitUntil(onActivate(event)));
 self.addEventListener('fetch', event => {
-    // ! requests to other origins (Bulma, Font Awesome, Google Fonts) are left to the browser,
+    // ! requests to other origins are left to the browser (fonts, Bulma and Font Awesome are self-hosted in lib/),
     // a fetch from the worker is checked against the worker's CSP (connect-src 'self') and blocked
     if (new URL(event.request.url).origin !== self.origin) return;
     event.respondWith(onFetch(event));
@@ -17,7 +17,7 @@ const cacheNamePrefix = 'offline-cache-';
 const cacheName = `${cacheNamePrefix}${self.assetsManifest.version}`;
 
 // the app shell: the framework, the client dll's, the styles, the translations and the icons
-const offlineAssetsInclude = [/\.dll$/, /\.pdb$/, /\.wasm/, /\.html/, /\.js$/, /\.json$/, /\.css$/, /\.woff$/, /\.png$/, /\.jpe?g$/, /\.gif$/, /\.ico$/, /\.blat$/, /\.dat$/, /\.webmanifest$/];
+const offlineAssetsInclude = [/\.dll$/, /\.pdb$/, /\.wasm/, /\.html/, /\.js$/, /\.json$/, /\.css$/, /\.woff2?$/, /\.png$/, /\.jpe?g$/, /\.gif$/, /\.ico$/, /\.blat$/, /\.dat$/, /\.webmanifest$/];
 const offlineAssetsExclude = [/^service-worker\.js$/];
 
 // ! the api and the server pages are never answered with index.html, they must always reach the server
