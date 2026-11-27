@@ -1286,6 +1286,7 @@ public sealed class BookingService(
                 GuestName = br.Booking.Guest.Name,
                 br.Booking.CheckIn,
                 br.Booking.CheckOut,
+                br.Booking.Adults,
                 IsPaid = br.Booking.Payments.Any(p => p.PaidAt != null),
                 IsBillSettled = br.Booking.SettledAt != null,
             })
@@ -1323,6 +1324,7 @@ public sealed class BookingService(
                     GuestName = b.GuestName,
                     CheckIn = b.CheckIn,
                     CheckOut = b.CheckOut,
+                    Adults = b.Adults,
                     Status = b.IsBillSettled ? CellStatus.Settled
                         : b.IsPaid ? CellStatus.Occupied
                         : CellStatus.Temporary,
