@@ -498,6 +498,7 @@ namespace Rise.Persistence.Migrations
                         .HasColumnType("character varying(4000)");
 
                     b.Property<decimal?>("RefundAmount")
+                        .IsConcurrencyToken()
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 

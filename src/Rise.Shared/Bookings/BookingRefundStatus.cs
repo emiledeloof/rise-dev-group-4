@@ -17,6 +17,11 @@ public static class BookingRefundStatus
     public const string NoRefund = "NoRefund";
 
     /// <summary>
+    /// At least one room was cancelled by the guest and the admin still has to decide its refund.
+    /// </summary>
+    public const string RefundToDecide = "RefundToDecide";
+
+    /// <summary>
     /// At least one decided refund is not paid back yet, the admin still has to pay it.
     /// </summary>
     public const string RefundPending = "RefundPending";

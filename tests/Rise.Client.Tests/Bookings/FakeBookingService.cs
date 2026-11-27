@@ -198,6 +198,17 @@ public class FakeBookingService : IBookingService
     /// </summary>
     public List<BookingRequest.UndoRefund> UndoRefundRequests { get; } = [];
 
+    /// <summary>
+    /// every refund the page decided
+    /// </summary>
+    public List<BookingRequest.DecideRefund> DecideRefundRequests { get; } = [];
+
+    public Task<Result<BookingResponse.Refund>> DecideRefundAsync(BookingRequest.DecideRefund request, CancellationToken ctx = default)
+    {
+        DecideRefundRequests.Add(request);
+        return Task.FromResult(RefundAnswer);
+    }
+
     public Task<Result<BookingResponse.Refund>> RecordRefundAsync(BookingRequest.RecordRefund request, CancellationToken ctx = default)
     {
         RecordRefundRequests.Add(request);

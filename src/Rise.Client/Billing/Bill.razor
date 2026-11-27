@@ -292,9 +292,9 @@
                                 <li @key="room.RoomNumber" class="bill-line bill-refund">
                                     <div class="bill-line-text">
                                         <p class="bill-line-title">Refund · Room @room.RoomNumber</p>
-                                        <p class="bill-muted">Recorded on @Format.Date(room.Cancellation!.CancelledAt), paid back by hand</p>
+                                        <p class="bill-muted">@(room.Cancellation!.NeedsRefundDecision ? "Decide it on the booking page" : $"Recorded on {Format.Date(room.Cancellation.CancelledAt)}, paid back by hand")</p>
                                     </div>
-                                    <span class="bill-line-amount bill-refund-amount">@(room.Cancellation.RefundAmount > 0 ? $"+ {Format.Amount(room.Cancellation.RefundAmount)}" : "No refund")</span>
+                                    <span class="bill-line-amount bill-refund-amount">@(room.Cancellation.NeedsRefundDecision ? "Not decided yet" : room.Cancellation.RefundAmount > 0 ? $"+ {Format.Amount(room.Cancellation.RefundAmount)}" : "No refund")</span>
                                 </li>
                             }
                         </ul>

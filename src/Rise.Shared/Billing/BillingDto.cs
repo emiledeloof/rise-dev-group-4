@@ -182,6 +182,11 @@ public static class BillingDto
         public required DateTime CancelledAt { get; set; }
         public required string Reason { get; set; }
         public required decimal RefundAmount { get; set; }
+
+        /// <summary>
+        /// The admin still has to decide the refund, until then <see cref="RefundAmount"/> is 0.
+        /// </summary>
+        public bool NeedsRefundDecision { get; set; }
     }
 
     /// <summary>
