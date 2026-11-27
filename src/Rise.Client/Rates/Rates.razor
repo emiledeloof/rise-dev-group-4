@@ -139,7 +139,7 @@
                                     }
                                 </td>
                                 <td>
-                                    <label class="rate-switch">
+                                    <label class="toggle-switch">
                                         <input type="checkbox"
                                                role="switch"
                                                aria-label="@(rate.IsActive ? $"Deactivate {rate.Name}" : $"Activate {rate.Name}")"
@@ -236,7 +236,7 @@
                         </div>
                         <label class="rate-settings-toggle">
                             <span>Enable VAT</span>
-                            <span class="rate-switch">
+                            <span class="toggle-switch">
                                 <InputCheckbox @bind-Value="_generalSettingsModel.IsVatEnabled"
                                                role="switch"
                                                aria-label="Enable VAT" />

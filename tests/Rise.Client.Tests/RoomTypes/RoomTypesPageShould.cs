@@ -161,7 +161,7 @@ public class RoomTypesPageShould : BunitContext
     {
         var cut = Render<RoomTypes>();
 
-        cut.Find(".room-type-status .rate-switch input").HasAttribute("checked").ShouldBeTrue();
+        cut.Find(".room-type-status .toggle-switch input").HasAttribute("checked").ShouldBeTrue();
         cut.Find(".room-type-status-label").TextContent.ShouldBe("Open");
     }
 
@@ -170,7 +170,7 @@ public class RoomTypesPageShould : BunitContext
     {
         var cut = Render<RoomTypes>();
 
-        cut.Find(".room-type-status .rate-switch input").Change(false);
+        cut.Find(".room-type-status .toggle-switch input").Change(false);
 
         _roomTypeService.LastDeactivated.ShouldBe(7);
         cut.Find(".notification.is-success").TextContent.ShouldContain("closed for sale");
@@ -187,7 +187,7 @@ public class RoomTypesPageShould : BunitContext
         cut.Find("tbody tr").ClassList.ShouldContain("is-inactive");
         cut.Find(".room-type-status-label").TextContent.ShouldBe("Closed");
 
-        cut.Find(".room-type-status .rate-switch input").Change(true);
+        cut.Find(".room-type-status .toggle-switch input").Change(true);
 
         _roomTypeService.LastActivated.ShouldBe(7);
     }
@@ -198,7 +198,7 @@ public class RoomTypesPageShould : BunitContext
         _roomTypeService.StatusAnswer = Ardalis.Result.Result.NotFound("Room type with id '7' was not found.");
         var cut = Render<RoomTypes>();
 
-        cut.Find(".room-type-status .rate-switch input").Change(false);
+        cut.Find(".room-type-status .toggle-switch input").Change(false);
 
         cut.Find(".notification.is-danger").TextContent.ShouldContain("was not found");
     }

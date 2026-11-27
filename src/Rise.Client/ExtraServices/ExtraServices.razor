@@ -55,7 +55,7 @@
                                 <td>@(service.Cadence == ChargeCadence.PerNight ? "Per night" : "Once")</td>
                                 <td>@(service.IsPerPerson ? "Per person" : "Per booking")</td>
                                 <td>
-                                    <label class="rate-switch">
+                                    <label class="toggle-switch">
                                         <input type="checkbox"
                                                role="switch"
                                                aria-label="@(service.IsActive ? $"Deactivate {service.Name}" : $"Activate {service.Name}")"
@@ -165,7 +165,7 @@
                         {
                             <label class="rate-settings-toggle">
                                 <span>Active (available for bookings and rates)</span>
-                                <span class="rate-switch">
+                                <span class="toggle-switch">
                                     <InputCheckbox @bind-Value="editModel.IsActive"
                                                    id="service-active"
                                                    role="switch"

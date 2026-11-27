@@ -55,7 +55,7 @@
                                 <td class="room-type-rooms">@(roomType.RoomNumbers.Count == 0 ? "—" : string.Join(", ", roomType.RoomNumbers))</td>
                                 <td class="room-type-status">
                                     @* global switch of theme.css, the @key renders it again when the server refuses the change *@
-                                    <label class="rate-switch">
+                                    <label class="toggle-switch">
                                         <input @key="(roomType.Id, _switchVersion)"
                                                type="checkbox"
                                                role="switch"

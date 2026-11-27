@@ -1,0 +1,13 @@
+@* on/off slider, the look comes from .toggle-switch in theme.css *@
+<label class="@CssClass">
+    @* the @key renders the input again when the parent refused the change, so it shows the real state *@
+    <input @key="_version"
+           type="checkbox"
+           role="switch"
+           aria-label="@Label"
+           checked="@Checked"
+           disabled="@(IsDisabled || _isBusy)"
+           @onchange="OnChangeAsync"
+           @attributes="AdditionalAttributes" />
+    <span aria-hidden="true"></span>
+</label>

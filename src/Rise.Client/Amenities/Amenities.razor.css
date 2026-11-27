@@ -98,7 +98,7 @@
     margin-top: var(--space-xs);
 }
 
-/* on/off switch, the same look as .rate-switch on the rates page */
+/* on/off switch, the same look as .toggle-switch on the rates page */
 .amenity-table .amenity-status {
     display: flex;
     gap: var(--space-sm);
