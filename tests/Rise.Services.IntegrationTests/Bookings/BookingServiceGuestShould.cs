@@ -1,5 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
+using Npgsql;
 using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
 using Rise.Services.Bookings;
@@ -54,10 +57,10 @@ public class BookingServiceGuestShould(PostgresFixture database) : IAsyncLifetim
     }
 
     /// <summary>
-    /// ! an email does not care about case, Jan@Example.com and jan@example.com are the same guest
-    /// postgres compares text with case, so today a second guest is created and the guest list shows them twice
+    /// an email does not care about case, Jan@Example.com and jan@example.com are the same guest
+    /// postgres compares text with case, this only works because the email is stored and looked up in lower case
     /// </summary>
-    [Fact(Skip = "known bug, the guest email is compared with case so a returning guest is created twice, remove Skip once fixed")]
+    [Fact]
     public async Task ReuseTheGuestWhenTheEmailIsWrittenWithOtherCapitals()
     {
         var (roomId, rateId) = await ArrangeOneRoomAsync();
@@ -66,8 +69,61 @@ public class BookingServiceGuestShould(PostgresFixture database) : IAsyncLifetim
         await BookAsync(roomId, rateId, "Jan@Example.com", checkInDay: 20);
 
         await using var check = database.CreateDbContext();
-        (await check.Guests.CountAsync()).ShouldBe(1);
+        var guest = await check.Guests.Include(x => x.Bookings).SingleAsync();
+        guest.Email.ShouldBe("jan@example.com");
+        guest.Bookings.Count.ShouldBe(2);
     }
+
+    /// <summary>
+    /// the database refuses an email with capitals, even when the domain is bypassed with raw sql
+    /// </summary>
+    [Fact]
+    public async Task RefuseAnEmailWithCapitalsInTheDatabase()
+    {
+        var (roomId, rateId) = await ArrangeOneRoomAsync();
+        await BookAsync(roomId, rateId, "jan@example.com", checkInDay: 10);
+
+        await using var dbContext = database.CreateDbContext();
+        var act = () => dbContext.Database.ExecuteSqlRawAsync("""UPDATE "Guest" SET "Email" = 'Jan@Example.com'""");
+
+        (await act.ShouldThrowAsync<PostgresException>()).ConstraintName.ShouldBe("CK_Guest_Email_LowerCase");
+    }
+
+    /// <summary>
+    /// the migration on data written before it: duplicates in other capitals become one guest with all the bookings,
+    /// the oldest guest is kept as it is, the other emails are stored in lower case
+    /// </summary>
+    [Fact]
+    public async Task MergeTheGuestsThatOnlyDifferByCapitalsWhenMigrating()
+    {
+        var (roomId, rateId) = await ArrangeOneRoomAsync();
+        await BookAsync(roomId, rateId, "jan@example.com", checkInDay: 10);
+        await BookAsync(roomId, rateId, "jan.second@example.com", checkInDay: 20, firstName: "Eve", phone: "+32 499 00 00 00");
+        await BookAsync(roomId, rateId, "marie@example.com", checkInDay: 25);
+
+        // back to the schema before the migration, where emails were stored as typed
+        await using (var before = database.CreateDbContext())
+        {
+            var migrator = before.GetService<IMigrator>();
+            await migrator.MigrateAsync(MigrationBefore);
+            await before.Database.ExecuteSqlRawAsync("""UPDATE "Guest" SET "Email" = ' Jan@Example.COM' WHERE "Email" = 'jan.second@example.com'""");
+            await before.Database.ExecuteSqlRawAsync("""UPDATE "Guest" SET "Email" = 'MARIE@Example.com' WHERE "Email" = 'marie@example.com'""");
+            await migrator.MigrateAsync();
+        }
+
+        await using var check = database.CreateDbContext();
+        var guests = await check.Guests.Include(x => x.Bookings).OrderBy(x => x.Id).ToListAsync();
+        guests.Count.ShouldBe(2);
+        guests[0].Email.ShouldBe("jan@example.com");
+        guests[0].Name.ShouldBe("Jan Janssens");
+        guests[0].Phone.ShouldBe("+32 470 12 34 56");
+        guests[0].Bookings.Count.ShouldBe(2);
+        guests[1].Email.ShouldBe("marie@example.com");
+        guests[1].Bookings.Count.ShouldBe(1);
+    }
+
+    // the migration just before NormalizeGuestEmail
+    private const string MigrationBefore = "20261202110713_AddReadAtToContactRequest";
 
     // 1 room with 1 rate, vat off
     private async Task<(int RoomId, int RateId)> ArrangeOneRoomAsync()
