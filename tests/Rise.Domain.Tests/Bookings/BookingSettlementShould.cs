@@ -200,4 +200,74 @@ public class BookingSettlementShould
 
         booking.BilledName.ShouldBe("Jan Peeters");
     }
+
+    // ──────────────────────────────────────────────
+    // which bookings keep the guest when he is erased (a bill or money, kept 10 years)
+    // ──────────────────────────────────────────────
+
+    private static void CancelAll(Booking booking)
+        => booking.CancelRooms(booking.Rooms.Select(x => new RoomCancellation(x, 0m)).ToList(), SettledAt, "Changed plans");
+
+    [Fact]
+    public void NeedTheGuestForTheBillOfAStay()
+    {
+        var booking = CreateBooking();
+        AddRoom(booking);
+
+        booking.NeedsGuestForBilling.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void NeedTheGuestForTheDepositOfACancelledBooking()
+    {
+        var booking = CreateBooking();
+        AddRoom(booking);
+        booking.AddPayment(50m).MarkAsPaid(SettledAt);
+        CancelAll(booking);
+
+        booking.NeedsGuestForBilling.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void NotNeedTheGuestForACancelledBookingWithoutPayment()
+    {
+        var booking = CreateBooking();
+        AddRoom(booking);
+        CancelAll(booking);
+
+        booking.NeedsGuestForBilling.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void KeepTheGuestOnAnOpenBill()
+    {
+        var booking = CreateBooking();
+
+        booking.KeepGuestForBilling();
+
+        booking.IsSettled.ShouldBeFalse();
+        booking.BilledName.ShouldBe("Jan Janssens");
+        booking.BilledCountry.ShouldBe("Belgium");
+    }
+
+    [Fact]
+    public void KeepTheCopyMadeBeforeTheErasureWhenSettledAfter()
+    {
+        var booking = CreateBooking();
+        booking.KeepGuestForBilling();
+        booking.Guest.Anonymize(SettledAt);
+
+        booking.Settle(SettledAt.AddDays(1));
+
+        booking.BilledName.ShouldBe("Jan Janssens");
+    }
+
+    [Fact]
+    public void NotCopyAnErasedGuest()
+    {
+        var booking = CreateBooking();
+        booking.Guest.Anonymize(SettledAt);
+
+        Should.Throw<InvalidOperationException>(booking.KeepGuestForBilling);
+    }
 }
