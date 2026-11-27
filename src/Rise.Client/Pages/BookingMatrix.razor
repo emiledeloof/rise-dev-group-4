@@ -27,12 +27,17 @@
 
             @* excel file of a period, both days included, the visible window until the admin picks other dates *@
             <div class="matrix-export">
-                <label class="matrix-jump-label" for="matrix-export-from">Export from</label>
-                <input id="matrix-export-from" class="matrix-jump-date" type="date"
-                       value="@_exportFrom.ToString("yyyy-MM-dd")" @onchange="SetExportFrom" />
-                <label class="matrix-jump-label" for="matrix-export-to">to</label>
-                <input id="matrix-export-to" class="matrix-jump-date" type="date"
-                       value="@_exportTo.ToString("yyyy-MM-dd")" @onchange="SetExportTo" />
+                @* each label stays with its date when the block wraps on a phone *@
+                <span class="matrix-export-field">
+                    <label class="matrix-jump-label" for="matrix-export-from">Export from</label>
+                    <input id="matrix-export-from" class="matrix-jump-date" type="date"
+                           value="@_exportFrom.ToString("yyyy-MM-dd")" @onchange="SetExportFrom" />
+                </span>
+                <span class="matrix-export-field">
+                    <label class="matrix-jump-label" for="matrix-export-to">to</label>
+                    <input id="matrix-export-to" class="matrix-jump-date" type="date"
+                           value="@_exportTo.ToString("yyyy-MM-dd")" @onchange="SetExportTo" />
+                </span>
                 @if (ExportError is null)
                 {
                     @* a plain link, the login cookie goes with it and the server names the file *@

@@ -106,6 +106,12 @@
     gap: 0.4rem;
 }
 
+.matrix-export-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
 .matrix-export-btn {
     display: inline-flex;
     align-items: center;
