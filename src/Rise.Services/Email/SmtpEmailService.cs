@@ -37,9 +37,8 @@ public sealed class SmtpEmailService : IEmailService, IEmailSender
             BookingConfirmationEmailContent.BodyValues(email),
             ct);
 
-        Log.Information(
-            "Confirmation email sent for booking {BookingNumber} to {GuestEmail}.",
-            email.BookingNumber, email.GuestEmail);
+        // ! no email address in the logs (GDPR), the booking number leads to the guest
+        Log.Information("Confirmation email sent for booking {BookingNumber}.", email.BookingNumber);
     }
 
     public async Task SendRefundDecisionAsync(RefundDecisionEmail email, CancellationToken ct = default)
@@ -52,9 +51,7 @@ public sealed class SmtpEmailService : IEmailService, IEmailSender
             RefundDecisionEmailContent.BodyValues(email),
             ct);
 
-        Log.Information(
-            "Refund decision email sent for booking {BookingNumber} to {GuestEmail}.",
-            email.BookingNumber, email.GuestEmail);
+        Log.Information("Refund decision email sent for booking {BookingNumber}.", email.BookingNumber);
     }
 
     /// <summary>

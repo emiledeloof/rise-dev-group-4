@@ -30,7 +30,8 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
         var emailNormalized = request.Email.Trim();
         if (await dbContext.Guests.AnyAsync(g => g.Email == emailNormalized, ctx))
         {
-            Log.Warning("Guest with email '{Email}' already exists.", emailNormalized);
+            // ! no email in the logs (GDPR)
+            Log.Warning("A guest with this email already exists.");
             return Result.Conflict($"A guest with email '{emailNormalized}' already exists.");
         }
 
@@ -59,7 +60,7 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
         // EntityBeforeSaveTrigger automatically handles CreatedAt and UpdatedAt UTC timestamps.
         await dbContext.SaveChangesAsync(ctx);
 
-        Log.Information("Guest '{Name}' (ID: {GuestId}) created successfully.", guest.Name, guest.Id);
+        Log.Information("Guest {GuestId} created.", guest.Id);
 
         // 7. Return Result.Created with the generated database ID.
         // Processors/GlobalResponseSender will map this to HTTP 201 Created on the server.
