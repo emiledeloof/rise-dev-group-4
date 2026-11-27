@@ -156,6 +156,11 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
         foreach (var code in promotionCodes)
             code.EmailRestriction = Guest.AnonymizedEmail(guest.Id);
 
+        // the remarks are typed by the guest when booking, often health data like an allergy (GDPR art. 9),
+        // a bill does not need them
+        foreach (var booking in guest.Bookings)
+            booking.SetRemarks(null);
+
         guest.Anonymize(DateTime.UtcNow);
         await dbContext.SaveChangesAsync(ctx);
 
