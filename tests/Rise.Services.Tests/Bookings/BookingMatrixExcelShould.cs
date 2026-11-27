@@ -217,6 +217,48 @@ public class BookingMatrixExcelShould
     }
 
     [Fact]
+    public void LeaveOutTheUntickedSheets()
+    {
+        var options = new BookingRequest.MatrixExport { IncludeGrid = false, IncludeClosures = false };
+
+        using var workbook = new XLWorkbook(new MemoryStream(BookingMatrixExcel.Create(Matrix(Room("101")), options)));
+
+        workbook.Worksheets.Select(x => x.Name).ShouldBe([BookingMatrixExcel.BookingsSheet]);
+    }
+
+    [Fact]
+    public void LeaveOutTheBookingsOfAnUntickedStatus()
+    {
+        var options = new BookingRequest.MatrixExport { IncludeTemporary = false };
+        var matrix = Matrix(Room("101",
+        [
+            Booking(1, "Anna Paid", 0, 2, CellStatus.Occupied),
+            Booking(2, "Bob Unpaid", 4, 6, CellStatus.Temporary),
+        ]));
+
+        using var workbook = new XLWorkbook(new MemoryStream(BookingMatrixExcel.Create(matrix, options)));
+        var grid = workbook.Worksheet(BookingMatrixExcel.MatrixSheet);
+        var list = workbook.Worksheet(BookingMatrixExcel.BookingsSheet);
+
+        // the unpaid booking is gone from the grid, the totals and the list
+        DayCell(grid, 0, 4).IsEmpty().ShouldBeTrue();
+        DayCell(grid, 0, 4).Style.Fill.BackgroundColor.ShouldBe(BookingMatrixExcel.Look(CellStatus.Available).Fill);
+        grid.Cell(BookingMatrixExcel.FirstRoomRow + 2, BookingMatrixExcel.FirstDayColumn + 4).GetDouble().ShouldBe(0);
+        list.Cell(2, 3).GetString().ShouldBe("Anna Paid");
+        list.Cell(3, 3).IsEmpty().ShouldBeTrue();
+        // and the file says so
+        grid.Cell(2, 1).GetString().ShouldEndWith("Statuses: Occupied, Settled");
+    }
+
+    [Fact]
+    public void SayNothingAboutStatusesWhenAllAreIn()
+    {
+        using var workbook = Open(Matrix(Room("101")));
+
+        workbook.Worksheet(BookingMatrixExcel.MatrixSheet).Cell(2, 1).GetString().ShouldNotContain("Statuses");
+    }
+
+    [Fact]
     public void PrintOnLandscapePages()
     {
         using var workbook = Open(Matrix(Room("101")));
