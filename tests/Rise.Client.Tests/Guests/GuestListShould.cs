@@ -1,5 +1,7 @@
 using Ardalis.Result;
+using Rise.Client.Bookings;
 using Rise.Client.Pages;
+using Rise.Shared.Bookings;
 using Rise.Shared.Guests;
 using Rise.Shared.Identity;
 using Shouldly;
@@ -13,11 +15,13 @@ namespace Rise.Client.Guests;
 public class GuestListShould : BunitContext
 {
     private readonly FakeGuestService _guestService = new();
+    private readonly FakeBookingService _bookingService = new();
 
     public GuestListShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IGuestService>(_guestService);
+        Services.AddSingleton<IBookingService>(_bookingService);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
     }
 
@@ -141,5 +145,84 @@ public class GuestListShould : BunitContext
 
         _guestService.LastRequest!.Skip.ShouldBe(10);
         _guestService.LastRequest.Take.ShouldBe(10);
+    }
+    // ── booking history popup ──────────────────────────────────────────────────
+
+    [Fact]
+    public void AskTheBookingsOfTheClickedGuestNewestFirst()
+    {
+        var cut = Render<GuestList>();
+
+        cut.FindAll(".guest-open")[1].Click();
+
+        var request = _bookingService.IndexRequests.ShouldHaveSingleItem();
+        request.GuestId.ShouldBe(2);
+        request.OrderBy.ShouldBe("CheckIn");
+        request.OrderDescending.ShouldBeTrue();
+        cut.Find("#guest-history-title").TextContent.ShouldBe("Bob Maes");
+    }
+
+    [Fact]
+    public void ShowEachBookingWithItsStatusAndLinkToItsDetail()
+    {
+        var cut = Render<GuestList>();
+
+        cut.FindAll(".guest-open")[1].Click();
+
+        var bookings = cut.FindAll("a.guest-history-booking");
+        bookings.Count.ShouldBe(3);
+        bookings[0].GetAttribute("href").ShouldBe("admin/bookings/1");
+        bookings[0].QuerySelector(".guest-history-number")!.TextContent.ShouldBe("20261001-SVM-000001");
+        bookings[0].TextContent.ShouldContain("Paid");
+    }
+
+    [Fact]
+    public void SayWhenTheGuestHasNoBookings()
+    {
+        _bookingService.IndexAnswer = Result.Success(new BookingResponse.Index { Bookings = [], TotalCount = 0 });
+        var cut = Render<GuestList>();
+
+        cut.FindAll(".guest-open")[0].Click();
+
+        cut.Find(".guest-history-state").TextContent.ShouldBe("No bookings yet.");
+    }
+
+    [Fact]
+    public void ShowAnErrorWhenTheBookingsCannotBeLoaded()
+    {
+        _bookingService.IndexAnswer = Result.Error("boom");
+        var cut = Render<GuestList>();
+
+        cut.FindAll(".guest-open")[0].Click();
+
+        cut.Find(".guest-history .notification.is-danger").TextContent.ShouldBe("The bookings could not be loaded.");
+    }
+
+    [Fact]
+    public void CloseTheHistory()
+    {
+        var cut = Render<GuestList>();
+        cut.FindAll(".guest-open")[0].Click();
+
+        cut.Find(".guest-history-close").Click();
+
+        cut.FindAll(".guest-history").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void KeepTheBookingsOfTheOpenGuestWhenAnOlderAnswerArrivesLate()
+    {
+        // ann's answer is still on its way when the admin closes her popup and opens bob
+        var annAnswer = new TaskCompletionSource<Result<BookingResponse.Index>>();
+        _bookingService.PendingIndexAnswers.Enqueue(annAnswer.Task);
+        var cut = Render<GuestList>();
+        cut.FindAll(".guest-open")[0].Click();
+        cut.Find(".guest-history-close").Click();
+        cut.FindAll(".guest-open")[1].Click();
+
+        cut.InvokeAsync(() => annAnswer.SetResult(Result.Success(new BookingResponse.Index { Bookings = [], TotalCount = 0 })));
+
+        cut.Find("#guest-history-title").TextContent.ShouldBe("Bob Maes");
+        cut.FindAll("a.guest-history-booking").Count.ShouldBe(3);
     }
 }
