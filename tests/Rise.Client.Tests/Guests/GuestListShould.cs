@@ -30,7 +30,7 @@ public class GuestListShould : BunitContext
     {
         var cut = Render<GuestList>();
 
-        var rows = cut.FindAll("li.guest-row");
+        var rows = cut.FindAll("tr.guest-row");
         rows.Count.ShouldBe(2);
         rows[0].QuerySelector(".guest-name")!.TextContent.ShouldContain("Ann Peeters");
         rows[0].QuerySelector(".guest-email")!.TextContent.ShouldBe("ann@example.com");
@@ -52,7 +52,7 @@ public class GuestListShould : BunitContext
         var cut = Render<GuestList>();
 
         cut.FindAll(".guest-staying").ShouldHaveSingleItem();
-        cut.FindAll("li.guest-row")[0].QuerySelector(".guest-staying").ShouldNotBeNull();
+        cut.FindAll("tr.guest-row")[0].QuerySelector(".guest-staying").ShouldNotBeNull();
     }
 
     [Fact]
@@ -60,9 +60,9 @@ public class GuestListShould : BunitContext
     {
         var cut = Render<GuestList>();
 
-        var bob = cut.FindAll("li.guest-row")[1];
-        bob.QuerySelector(".guest-stay-count")!.TextContent.ShouldBe("2 stays");
-        bob.QuerySelector(".guest-last-stay")!.TextContent.ShouldStartWith("Last stay");
+        var bob = cut.FindAll("tr.guest-row")[1];
+        bob.QuerySelector(".guest-stay-count")!.TextContent.ShouldBe("2");
+        bob.QuerySelector(".guest-last-stay")!.TextContent.Trim().ShouldStartWith("Last stay");
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public class GuestListShould : BunitContext
     {
         var cut = Render<GuestList>();
 
-        cut.FindAll("li.guest-row")[0].QuerySelector(".guest-last-stay")!.TextContent.ShouldStartWith("Current stay");
+        cut.FindAll("tr.guest-row")[0].QuerySelector(".guest-last-stay")!.TextContent.Trim().ShouldStartWith("Current stay");
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public class GuestListShould : BunitContext
 
         var cut = Render<GuestList>();
 
-        cut.Find(".guest-last-stay").TextContent.ShouldStartWith("Upcoming stay");
+        cut.Find(".guest-last-stay").TextContent.Trim().ShouldStartWith("Upcoming stay");
     }
 
     [Fact]
