@@ -42,4 +42,16 @@ public class FakeGuestService : IGuestService
         LastRequest = request;
         return Task.FromResult(IndexAnswer);
     }
+
+    /// <summary>the answer of the erasure, success unless a test says otherwise</summary>
+    public Result DeleteAnswer { get; set; } = Result.Success();
+
+    /// <summary>the guests the page asked to erase, in order</summary>
+    public List<int> ErasedGuestIds { get; } = [];
+
+    public Task<Result> DeletePersonalDataAsync(int guestId, CancellationToken ctx = default)
+    {
+        ErasedGuestIds.Add(guestId);
+        return Task.FromResult(DeleteAnswer);
+    }
 }
