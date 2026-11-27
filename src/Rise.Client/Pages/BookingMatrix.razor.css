@@ -98,6 +98,35 @@
     color: var(--color-primary-dark);
 }
 
+/* excel export, same look as the go to block, wraps under it on a small screen */
+.matrix-export {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+.matrix-export-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    text-decoration: none;
+}
+
+.matrix-export-btn.is-disabled,
+.matrix-export-btn.is-disabled:hover {
+    opacity: 0.5;
+    cursor: not-allowed;
+    border-color: var(--color-border);
+    color: var(--color-text);
+}
+
+.matrix-export-error {
+    margin: 0 0 0.75rem;
+    color: var(--color-danger, #e02424);
+    font-size: 0.875rem;
+}
+
 .matrix-window-box {
     display: flex;
     align-items: center;

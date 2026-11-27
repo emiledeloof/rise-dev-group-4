@@ -24,13 +24,41 @@
                        value="@_windowStart.AddDays(1).ToString("yyyy-MM-dd")" @onchange="JumpToAsync" />
                 <button class="matrix-today-btn" type="button" @onclick="TodayAsync">Today</button>
             </div>
-            
+
+            @* excel file of a period, both days included, the visible window until the admin picks other dates *@
+            <div class="matrix-export">
+                <label class="matrix-jump-label" for="matrix-export-from">Export from</label>
+                <input id="matrix-export-from" class="matrix-jump-date" type="date"
+                       value="@_exportFrom.ToString("yyyy-MM-dd")" @onchange="SetExportFrom" />
+                <label class="matrix-jump-label" for="matrix-export-to">to</label>
+                <input id="matrix-export-to" class="matrix-jump-date" type="date"
+                       value="@_exportTo.ToString("yyyy-MM-dd")" @onchange="SetExportTo" />
+                @if (ExportError is null)
+                {
+                    @* a plain link, the login cookie goes with it and the server names the file *@
+                    <a class="matrix-today-btn matrix-export-btn" href="@ExcelUrl" download>
+                        <i class="fas fa-file-excel" aria-hidden="true"></i> Excel
+                    </a>
+                }
+                else
+                {
+                    <span class="matrix-today-btn matrix-export-btn is-disabled" aria-disabled="true">
+                        <i class="fas fa-file-excel" aria-hidden="true"></i> Excel
+                    </span>
+                }
+            </div>
+
             @*<div class="matrix-top-actions">
                 <button class="action-btn outline-btn" type="button">Open or close rooms</button>
                 <button class="action-btn outline-btn" type="button">Print poster</button>
             </div>*@
         </div>
     </div>
+
+    @if (ExportError is not null)
+    {
+        <p class="matrix-export-error" role="alert">@ExportError</p>
+    }
 
     <div class="matrix-legend">
         <span class="legend-chip available">Available</span>

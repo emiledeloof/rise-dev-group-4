@@ -11,6 +11,11 @@ public partial class BookingMatrix
     // Start yesterday so today is always visible in the grid
     private DateOnly _windowStart = DateOnly.FromDateTime(DateTime.Today).AddDays(-1);
 
+    // the period of the excel export, the visible window until the admin changes it
+    private DateOnly _exportFrom;
+    private DateOnly _exportTo;
+    private static readonly BookingRequest.MatrixExport.Validator ExportValidator = new();
+
     private BookingResponse.Matrix? _matrix;
     private string? _errorMessage;
 
@@ -29,8 +34,22 @@ public partial class BookingMatrix
     protected override async Task OnInitializedAsync()
         => await LoadAsync();
 
+    /// <summary>
+    /// the first error of the export period, null when the file can be downloaded,
+    /// same validator as the server so both refuse the same periods
+    /// </summary>
+    private string? ExportError => ExportValidator
+        .Validate(new BookingRequest.MatrixExport { From = _exportFrom, To = _exportTo })
+        .Errors.FirstOrDefault()?.ErrorMessage;
+
+    private string ExcelUrl => $"/api/bookings/matrix/excel?from={_exportFrom:yyyy-MM-dd}&to={_exportTo:yyyy-MM-dd}";
+
     private async Task LoadAsync()
     {
+        // moving the window moves the export period with it
+        _exportFrom = _windowStart;
+        _exportTo = _windowStart.AddDays(WindowDays - 1);
+
         _matrix = null;
         _errorMessage = null;
 
@@ -76,6 +95,22 @@ public partial class BookingMatrix
         _windowStart = DateOnly.FromDateTime(DateTime.Today).AddDays(-1);
         await LoadAsync();
     }
+
+    private void SetExportFrom(ChangeEventArgs e)
+    {
+        if (TryReadDate(e, out var day))
+            _exportFrom = day;
+    }
+
+    private void SetExportTo(ChangeEventArgs e)
+    {
+        if (TryReadDate(e, out var day))
+            _exportTo = day;
+    }
+
+    // an emptied date field keeps the last date
+    private static bool TryReadDate(ChangeEventArgs e, out DateOnly day)
+        => DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out day);
 
     private static bool IsToday(DateOnly day)
         => day == DateOnly.FromDateTime(DateTime.Today);
