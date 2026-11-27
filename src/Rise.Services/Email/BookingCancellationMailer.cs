@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Bookings;
 using Rise.Domain.Email;
@@ -32,37 +31,19 @@ public sealed class BookingCancellationMailer(ApplicationDbContext dbContext, IE
                 .AsNoTracking()
                 .FirstOrDefaultAsync(x => x.Key == EmailTemplateKeys.BookingCancellation && !x.IsDeleted, timeout.Token);
 
-            var text = new Dictionary<string, string>
-            {
-                [BookingCancellationPlaceholders.GuestName] = booking.Guest.Name,
-                [BookingCancellationPlaceholders.BookingNumber] = booking.BookingNumber,
-                [BookingCancellationPlaceholders.CheckIn] = Date(booking.CheckIn),
-                [BookingCancellationPlaceholders.CheckOut] = Date(booking.CheckOut),
-            };
-            var html = new Dictionary<string, string>
-            {
-                [BookingCancellationPlaceholders.CancelledRooms] = Rooms(cancelledRooms),
-                [BookingCancellationPlaceholders.RemainingRooms] = Rooms(booking.ActiveRooms),
-            };
+            var subject = BookingCancellationEmailContent.SubjectValues(booking);
+            var body = BookingCancellationEmailContent.BodyValues(booking, cancelledRooms, booking.ActiveRooms);
 
             await emailSender.SendAsync(
                 booking.Guest.Email,
                 booking.Guest.Name,
-                EmailTemplateRenderer.Subject(template?.Subject ?? DefaultEmailTemplates.BookingCancellationSubject, text),
-                EmailTemplateRenderer.Body(template?.Body ?? DefaultEmailTemplates.BookingCancellationBody, text, html),
+                EmailTemplateRenderer.Subject(template?.Subject ?? DefaultEmailTemplates.BookingCancellationSubject, subject),
+                EmailTemplateRenderer.Body(template?.Body ?? DefaultEmailTemplates.BookingCancellationBody, new Dictionary<string, string>(), body),
                 timeout.Token);
         }
         catch (Exception ex)
         {
             Log.Error(ex, "The cancellation email of booking {BookingNumber} was not sent, the cancellation itself is saved.", booking.BookingNumber);
         }
-    }
-
-    private static string Date(DateOnly date) => date.ToString("d MMMM yyyy", CultureInfo.InvariantCulture);
-
-    private static string Rooms(IEnumerable<BookingRoom> rooms)
-    {
-        var names = rooms.Select(x => x.Room.RoomType.Name).ToList();
-        return names.Count > 0 ? EmailTemplateRenderer.List(names) : "<p>None, the whole booking is cancelled.</p>";
     }
 }
