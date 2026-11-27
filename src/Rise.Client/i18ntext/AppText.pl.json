@@ -269,7 +269,7 @@
   "KeepMyBooking": "Zachowaj rezerwację",
   "GuestsStaying": "Liczba gości, którzy zostają",
   "RemainingRoomsFit": "Pokoje, które zostają, mieszczą maksymalnie {0} gości.",
-  "CancelRefundNote": "Zwroty są zgodne z warunkami Twojej taryfy. Posiadłość skontaktuje się z Tobą w tej sprawie.",
+  "CancelRefundNote": "Jeśli płatność została już dokonana, posiadłość rozpatrzy Twój zwrot i skontaktuje się z Tobą w tej sprawie.",
   "RefundIfCancelToday": "Przewidywany zwrot, jeśli anulujesz dzisiaj ({0})",
   "RefundUntil": "Do {0} włącznie: zwrot {1} ceny pokoju",
   "RefundDeadlinePassed": "minęło",

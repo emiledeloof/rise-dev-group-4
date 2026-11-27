@@ -376,7 +376,7 @@ public static class BookingDto
         /// </summary>
         public required int RefundPercent { get; set; }
         /// <summary>
-        /// Refund the policy gives for this room on <see cref="RefundReferenceDate"/>, prefills the cancel form.
+        /// Refund the policy gives for this room on <see cref="RefundReferenceDate"/>, prefills the cancel form and the refund decision.
         /// </summary>
         public required decimal RefundAmount { get; set; }
         /// <summary>
@@ -393,9 +393,9 @@ public static class BookingDto
         public required DateTime CancelledAt { get; set; }
         public required string Reason { get; set; }
         /// <summary>
-        /// Refund decided when cancelling, 0 means no refund.
+        /// Refund the admin decided on, 0 means no refund, null means it still has to be decided.
         /// </summary>
-        public required decimal RefundAmount { get; set; }
+        public required decimal? RefundAmount { get; set; }
         /// <summary>
         /// Day the refund was paid back, null while it is open.
         /// </summary>

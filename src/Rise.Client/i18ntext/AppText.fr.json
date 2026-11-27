@@ -276,7 +276,7 @@
   "KeepMyBooking": "Garder ma réservation",
   "GuestsStaying": "Nombre de personnes qui restent",
   "RemainingRoomsFit": "Les chambres que vous gardez accueillent au maximum {0} personnes.",
-  "CancelRefundNote": "Les remboursements suivent les conditions de votre tarif. Le domaine vous contactera à ce sujet.",
+  "CancelRefundNote": "Si vous avez déjà payé, le domaine examinera votre remboursement et vous contactera à ce sujet.",
   "RefundIfCancelToday": "Remboursement prévu si vous annulez aujourd’hui ({0})",
   "RefundUntil": "Jusqu’au {0} inclus : {1} du prix de la chambre remboursés",
   "RefundDeadlinePassed": "dépassé",

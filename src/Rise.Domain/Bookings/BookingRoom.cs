@@ -48,7 +48,8 @@ public class BookingRoom : Entity
     public string? CancellationReason { get; private set; }
 
     /// <summary>
-    /// Refund decided on when cancelling this room, the website never refunds it, the admin does it by hand.
+    /// Refund the admin decided on, 0 means no refund, null on a cancelled room means it still has to be decided.
+    /// The website never refunds it, the admin does it by hand.
     /// </summary>
     public decimal? RefundAmount { get; private set; }
 
@@ -70,6 +71,11 @@ public class BookingRoom : Entity
     public string? RefundNote { get; private set; }
 
     public bool IsRefundPaid => RefundPaidOn is not null;
+
+    /// <summary>
+    /// True when this cancelled room waits for the admin to decide the refund, see <see cref="Booking.DecideRefund"/>.
+    /// </summary>
+    public bool NeedsRefundDecision => IsCancelled && RefundAmount is null;
 
     /// <summary>
     /// True when a refund was decided for this cancelled room but not paid back yet.
@@ -139,10 +145,18 @@ public class BookingRoom : Entity
     /// <summary>
     /// Only called by <see cref="Booking.CancelRooms"/>, which checks the rules over all rooms first.
     /// </summary>
-    internal void Cancel(DateTime cancelledAt, string reason, decimal refundAmount)
+    internal void Cancel(DateTime cancelledAt, string reason, decimal? refundAmount)
     {
         CancelledAt = cancelledAt;
         CancellationReason = reason;
+        RefundAmount = refundAmount;
+    }
+
+    /// <summary>
+    /// Only called by <see cref="Booking.DecideRefund"/>, which checks the rules first.
+    /// </summary>
+    internal void SetRefund(decimal refundAmount)
+    {
         RefundAmount = refundAmount;
     }
 

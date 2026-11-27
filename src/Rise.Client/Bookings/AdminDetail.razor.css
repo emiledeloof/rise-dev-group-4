@@ -841,7 +841,8 @@
         justify-content: flex-end;
     }
 
-    .booking-detail-refund-payment.is-open:not(:has(.booking-refund-form)) {
+    /* the recommendation needs the full width, its button stays below it */
+    .booking-detail-refund-payment.is-open:not(:has(.booking-refund-form), .booking-detail-refund-decision) {
         grid-template-columns: minmax(0, 1fr) auto;
         align-items: center;
     }

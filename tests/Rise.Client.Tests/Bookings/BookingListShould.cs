@@ -204,6 +204,7 @@ public class BookingListShould : BunitContext
     [InlineData(BookingStatusFilters.Pending, "Pending bookings")]
     [InlineData(BookingStatusFilters.Paid, "Paid bookings")]
     [InlineData(BookingStatusFilters.PartiallyCancelled, "Partially cancelled bookings")]
+    [InlineData(BookingStatusFilters.RefundToDecide, "Refund to decide bookings")]
     [InlineData(BookingStatusFilters.RefundPending, "Refund pending bookings")]
     [InlineData(BookingStatusFilters.Refunded, "Refunded bookings")]
     public async Task SendSelectedFilterToService(string filter, string title)

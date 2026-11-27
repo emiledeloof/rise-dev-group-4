@@ -272,7 +272,7 @@
   "KeepMyBooking": "Buchung behalten",
   "GuestsStaying": "Verbleibende Gäste",
   "RemainingRoomsFit": "Die verbleibenden Zimmer bieten Platz für höchstens {0} Gäste.",
-  "CancelRefundNote": "Erstattungen richten sich nach den Bedingungen Ihres Tarifs. Das Anwesen meldet sich dazu bei Ihnen.",
+  "CancelRefundNote": "Wenn Sie bereits bezahlt haben, prüft das Anwesen Ihre Erstattung und meldet sich dazu bei Ihnen.",
   "RefundIfCancelToday": "Voraussichtliche Erstattung bei Stornierung heute ({0})",
   "RefundUntil": "Bis einschließlich {0}: {1} des Zimmerpreises zurück",
   "RefundDeadlinePassed": "abgelaufen",

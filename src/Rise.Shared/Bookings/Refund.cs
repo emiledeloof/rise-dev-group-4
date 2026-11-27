@@ -3,6 +3,43 @@ namespace Rise.Shared.Bookings;
 public static partial class BookingRequest
 {
     /// <summary>
+    /// Decides the refund of a room the guest cancelled online, sent from the admin booking detail page.
+    /// The policy only recommends an amount, the admin decides. Nothing is paid back here, see <see cref="RecordRefund"/>.
+    /// </summary>
+    public sealed class DecideRefund
+    {
+        /// <summary>
+        /// From the route, /api/bookings/{BookingId}/rooms/{BookingRoomId}/refund-decision
+        /// </summary>
+        public int BookingId { get; set; }
+
+        /// <summary>
+        /// From the route, the cancelled room whose refund is decided.
+        /// </summary>
+        public int BookingRoomId { get; set; }
+
+        /// <summary>
+        /// Refund the admin decided on, 0 means no refund, checked again by the server.
+        /// </summary>
+        public decimal RefundAmount { get; set; }
+
+        /// <summary>
+        /// Emails the refund decision to the guest once it is saved.
+        /// </summary>
+        public bool NotifyGuest { get; set; } = true;
+
+        public class Validator : AbstractValidator<DecideRefund>
+        {
+            public Validator()
+            {
+                RuleFor(x => x.RefundAmount)
+                    .GreaterThanOrEqualTo(0)
+                    .WithMessage("The refund can't be negative.");
+            }
+        }
+    }
+
+    /// <summary>
     /// Records that the refund of a cancelled room was paid back by hand, sent from the admin booking detail page.
     /// The website never pays the refund itself, it only keeps track so no refund gets forgotten.
     /// </summary>
@@ -75,7 +112,7 @@ public static partial class BookingRequest
 public static partial class BookingResponse
 {
     /// <summary>
-    /// Answer to <see cref="BookingRequest.RecordRefund"/> and <see cref="BookingRequest.UndoRefund"/>.
+    /// Answer to <see cref="BookingRequest.DecideRefund"/>, <see cref="BookingRequest.RecordRefund"/> and <see cref="BookingRequest.UndoRefund"/>.
     /// </summary>
     public sealed class Refund
     {
@@ -91,5 +128,10 @@ public static partial class BookingResponse
         /// Sum of the refunds of the booking that still have to be paid back.
         /// </summary>
         public required decimal RefundOpenAmount { get; init; }
+
+        /// <summary>
+        /// True when the refund decision email was sent to the guest.
+        /// </summary>
+        public bool GuestNotified { get; init; }
     }
 }
