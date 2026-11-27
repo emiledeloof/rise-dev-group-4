@@ -72,7 +72,13 @@ public class Guest : Entity
     /// the email that replaces the real one, unique per guest because the email column has a unique index,
     /// .invalid is a reserved domain, so no mail can ever go to it
     /// </summary>
-    public static string AnonymizedEmail(int guestId) => $"deleted-{guestId}@deleted.invalid";
+    public static string AnonymizedEmail(int guestId) => $"deleted-{guestId}@{AnonymizedEmailDomain}";
+
+    public const string AnonymizedEmailDomain = "deleted.invalid";
+
+    /// <summary>true for the email of an erased guest, nothing must be sent to it</summary>
+    public static bool IsAnonymizedEmail(string email)
+        => email.EndsWith($"@{AnonymizedEmailDomain}", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// erases the name, email, phone and address for good, the row stays so the bookings and bills keep their guest
