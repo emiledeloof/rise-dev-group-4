@@ -35,6 +35,25 @@ public class BookingServiceGuestShould(PostgresFixture database) : IAsyncLifetim
     }
 
     /// <summary>
+    /// the anonymous booking form proves nobody owns the email, a 2nd booking with the same email keeps the saved guest as it is
+    /// </summary>
+    [Fact]
+    public async Task KeepTheGuestDetailsWhenSomeoneElseBooksWithTheSameEmail()
+    {
+        var (roomId, rateId) = await ArrangeOneRoomAsync();
+
+        await BookAsync(roomId, rateId, "jan@example.com", checkInDay: 10);
+        await BookAsync(roomId, rateId, "jan@example.com", checkInDay: 20, firstName: "Eve", phone: "+32 499 00 00 00", addressLine1: "Elsewhere 1");
+
+        await using var check = database.CreateDbContext();
+        var guest = await check.Guests.Include(x => x.Bookings).SingleAsync();
+        guest.Name.ShouldBe("Jan Janssens");
+        guest.Phone.ShouldBe("+32 470 12 34 56");
+        guest.Address.AddressLine1.ShouldBe("Koningstraat 12");
+        guest.Bookings.Count.ShouldBe(2);
+    }
+
+    /// <summary>
     /// ! an email does not care about case, Jan@Example.com and jan@example.com are the same guest
     /// postgres compares text with case, so today a second guest is created and the guest list shows them twice
     /// </summary>
@@ -67,7 +86,8 @@ public class BookingServiceGuestShould(PostgresFixture database) : IAsyncLifetim
 
     // books 2 nights in june 2027, each call is its own request with its own db context
     // ? creating a booking never calls stripe, the payment only starts at checkout
-    private async Task BookAsync(int roomId, int rateId, string email, int checkInDay)
+    private async Task BookAsync(int roomId, int rateId, string email, int checkInDay,
+        string firstName = "Jan", string phone = "+32 470 12 34 56", string addressLine1 = "Koningstraat 12")
     {
         await using var dbContext = database.CreateDbContext();
         var service = new BookingService(dbContext, null!, new ConfigurationBuilder().Build(), new FakeLanguageProvider());
@@ -80,11 +100,11 @@ public class BookingServiceGuestShould(PostgresFixture database) : IAsyncLifetim
             Rooms = [new() { RoomId = roomId, RateId = rateId }],
             Guest = new GuestRequest.Create
             {
-                FirstName = "Jan",
+                FirstName = firstName,
                 LastName = "Janssens",
                 Email = email,
-                PhoneNumber = "+32 470 12 34 56",
-                AddressLine1 = "Koningstraat 12",
+                PhoneNumber = phone,
+                AddressLine1 = addressLine1,
                 Country = "Belgium",
             },
         });
