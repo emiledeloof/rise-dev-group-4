@@ -31,9 +31,9 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
         var emailNormalized = request.Email.Trim();
         if (await dbContext.Guests.AnyAsync(g => g.Email == emailNormalized, ctx))
         {
-            // ! no email in the logs (GDPR)
+            // ! no email in the message nor the log, it would tell who is a guest and keep personal data in the logs
             Log.Warning("A guest with this email already exists.");
-            return Result.Conflict($"A guest with email '{emailNormalized}' already exists.");
+            return Result.Conflict("A guest with this email already exists.");
         }
 
         // 2. Instantiate Value Object: GuestAddress encapsulates and validates address fields via Guard.Against.

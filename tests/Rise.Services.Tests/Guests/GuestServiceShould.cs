@@ -97,6 +97,7 @@ public class GuestServiceShould
         result.Status.ShouldBe(ResultStatus.Conflict);
         result.Errors.ShouldNotBeEmpty();
         result.Errors.ShouldContain(e => e.Contains("already exists"));
+        result.Errors.ShouldNotContain(e => e.Contains("existing.guest@example.com"));
 
         // Verify only 1 guest exists in the database
         var totalGuests = await dbContext.Guests.CountAsync();
