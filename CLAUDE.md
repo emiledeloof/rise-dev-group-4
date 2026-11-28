@@ -66,8 +66,8 @@ This template combines Clean Architecture, DDD and vertical slices. The project 
 xUnit + Shouldly everywhere; NSubstitute is available.
 - Tests are named `<Subject>Should` and methods describe behavior, e.g. `IgnoreDeletedBookings`.
 - `Rise.Client.Tests`: bUnit. Test classes inherit `BunitContext`, register fakes (e.g. `FakeRoomService`) and use `this.AddAuthorization().SetAuthorized(...)`. Their root namespace is `Rise.Client`.
-- `Rise.Services.Tests`: these currently use the EF InMemory provider, though a comment in the code advises moving to a real database with cleanup between tests.
-- There are no integration tests yet. The README points to FastEndpoints integration testing.
+- `Rise.Services.Tests`: every test that needs a database runs on real PostgreSQL. There is no EF InMemory. `Infrastructure/PostgresFixture` starts one `postgres:17-alpine` Testcontainer, applies the migrations and registers the `EntityBeforeSaveTrigger`. A database test class is `[Collection(DatabaseCollection.Name)]`, takes `PostgresFixture database` in its primary ctor and implements `IAsyncLifetime` with `InitializeAsync() => database.ResetAsync()`. Respawn empties all tables and restarts the ids before each test, so re-add data the migrations seed (e.g. `Fakers/VatRateSeed`). Get contexts with `database.CreateDbContext()` and call `ChangeTracker.Clear()` (or use a new context) between arrange, act and assert. Docker must be running for `dotnet test`.
+- There are no HTTP-level integration tests yet. Keep the name `IntegrationTests` for those (the README points to FastEndpoints integration testing).
 
 
 ## Requirements
