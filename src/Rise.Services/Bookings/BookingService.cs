@@ -217,7 +217,7 @@ public sealed class BookingService(
             return Result.Invalid(extras.ValidationErrors);
 
         // TODO: two simultaneous requests can both pass this check, add a Postgres exclusion constraint
-        // or a serializable transaction (InMemory tests don't support transactions)
+        // or a serializable transaction (the tests run on postgres, so BookingServiceConcurrencyShould can cover it)
         var takenRoomIds = await dbContext.BookingRooms
             .Overlapping(request.CheckIn, request.CheckOut)
             .Where(br => roomIds.Contains(br.Room.Id))
