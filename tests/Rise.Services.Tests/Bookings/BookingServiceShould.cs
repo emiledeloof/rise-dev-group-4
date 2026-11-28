@@ -427,7 +427,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
     public async Task GetIndexReturnsOnlyTheBookingsOfTheGuest()
     {
         // arrange — a second guest with an own booking next to the seeded one of Jan
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(GetIndexReturnsOnlyTheBookingsOfTheGuest));
+        await using var dbContext = await CreateSeededDbContextAsync();
         var otherGuest = new Guest("Piet Peeters", "piet.peeters@example.com", "+32 470 99 99 99",
             new GuestAddress("Kerkstraat 1", null, "Belgium"));
         dbContext.Guests.Add(otherGuest);
