@@ -4,9 +4,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Rise.Domain.Email;
 using Rise.Persistence;
-using Rise.Services.IntegrationTests.Infrastructure;
+using Rise.Services.Tests.Infrastructure;
 
-namespace Rise.Services.IntegrationTests.Seeding;
+namespace Rise.Services.Tests.Seeding;
 
 /// <summary>
 /// the seeder on a real postgres: staging and production seed without demo data and may seed an existing database again

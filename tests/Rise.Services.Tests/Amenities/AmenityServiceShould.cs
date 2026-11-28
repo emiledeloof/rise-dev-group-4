@@ -2,10 +2,10 @@ using Ardalis.Result;
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Rooms;
 using Rise.Services.Amenities;
-using Rise.Services.IntegrationTests.Infrastructure;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.Amenities;
 
-namespace Rise.Services.IntegrationTests.Amenities;
+namespace Rise.Services.Tests.Amenities;
 
 [Collection(DatabaseCollection.Name)]
 public class AmenityServiceShould(PostgresFixture database) : IAsyncLifetime
