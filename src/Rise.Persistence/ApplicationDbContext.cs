@@ -29,12 +29,14 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> opts) :
     public DbSet<RoomTypePhoto> RoomTypePhotos => Set<RoomTypePhoto>();
     public DbSet<Amenity> Amenities => Set<Amenity>();
     public DbSet<Rate> Rates => Set<Rate>();
+    public DbSet<RefundPolicy> RefundPolicies => Set<RefundPolicy>();
     public DbSet<RoomClosure> RoomClosures => Set<RoomClosure>();
     public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<BookingRoom> BookingRooms => Set<BookingRoom>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<BillLine> BillLines => Set<BillLine>();
     public DbSet<GeneralSettings> GeneralSettings => Set<GeneralSettings>();
+    public DbSet<VatRate> VatRates => Set<VatRate>();
     public DbSet<ExtraService> ExtraServices => Set<ExtraService>();
     public DbSet<PromotionCode> PromotionCodes => Set<PromotionCode>();
     public DbSet<Rise.Domain.Email.EmailTemplate> EmailTemplates => Set<Rise.Domain.Email.EmailTemplate>();

@@ -1,7 +1,10 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
 using Rise.Client.Common;
 using Rise.Shared.Billing;
+using Rise.Client.VatRates;
 using Rise.Shared.ExtraServices;
+using Rise.Shared.VatRates;
 
 namespace Rise.Client.Billing;
 
@@ -28,6 +31,13 @@ public partial class Bill
     [Inject] public required IBillingService BillingService { get; set; }
 
     [Inject] public required IExtraServiceService ExtraServiceService { get; set; }
+
+    [Inject] public required IVatRateService VatRateService { get; set; }
+
+    // the managed VAT rates for the line sheet, loaded the 1st time the sheet opens
+    private IReadOnlyList<VatRateDto.Index>? _vatRates;
+
+    [Inject] public IJSRuntime? JSRuntime { get; set; }
 
     // bill from the api, null while loading or when it could not be loaded
     private BillingDto.Bill? _bill;
@@ -86,6 +96,19 @@ public partial class Bill
     // why the server refused the payment, shown in the sheet
     private string? _paymentError;
 
+    // form of the payment link sheet, open while set
+    private BillingRequest.CreatePaymentLink? _paymentLinkForm;
+
+    private bool _isCreatingPaymentLink;
+
+    private string? _paymentLinkError;
+
+    private string? _createdPaymentLinkUrl;
+
+    private bool _copiedLink;
+
+    private int? _copiedPaymentId;
+
     // on-site payment that asks "delete this payment?", only 1 at a time
     private int? _confirmDeletePaymentId;
 
@@ -119,6 +142,8 @@ public partial class Bill
 
     // a payment only makes sense while something is still open and the bill isn't closed yet
     private bool CanRecordPayment => _bill is { IsClosed: false, OutstandingBalance: > 0 };
+
+    private bool CanCreatePaymentLink => _bill is { IsClosed: false, OutstandingBalance: > 0 };
 
     // a settled bill is closed, its payments stay as they are
     private bool CanDeletePayments => _bill is { IsClosed: false };
@@ -164,17 +189,35 @@ public partial class Bill
         _isLoading = false;
     }
 
-    private void OpenAddLine()
+    private async Task<IReadOnlyList<VatRateDto.Index>> LoadVatRatesAsync()
     {
-        _lineError = null;
-        _confirmDeleteId = null;
-        _lineForm = new BillingRequest.EditLine { BookingId = BookingId };
+        if (_vatRates is not null)
+            return _vatRates;
+
+        var result = await VatRateService.GetIndexAsync();
+        if (!result.IsSuccess)
+        {
+            _lineError = "The VAT rates could not be loaded.";
+            return [];
+        }
+
+        _vatRates = result.Value.VatRates;
+        return _vatRates;
     }
 
-    private void OpenEditLine(BillingDto.OtherServiceLine line)
+    private async Task OpenAddLine()
     {
         _lineError = null;
         _confirmDeleteId = null;
+        var rates = await LoadVatRatesAsync();
+        _lineForm = new BillingRequest.EditLine { BookingId = BookingId, VatPercentage = VatRateOptions.Default(rates) };
+    }
+
+    private async Task OpenEditLine(BillingDto.OtherServiceLine line)
+    {
+        _lineError = null;
+        _confirmDeleteId = null;
+        var rates = await LoadVatRatesAsync();
         _lineForm = new BillingRequest.EditLine
         {
             BookingId = BookingId,
@@ -182,8 +225,8 @@ public partial class Bill
             Description = line.Description,
             Quantity = line.Quantity,
             UnitPrice = line.UnitPrice,
-            // the db gives eg 22.00, the dropdown only knows 22
-            VatPercentage = VatRates.Presets.FirstOrDefault(x => x == line.VatPercentage, VatRates.Default),
+            // a rate removed since stays on the line, the sheet shows it as an extra option
+            VatPercentage = VatRateOptions.Match(rates, line.VatPercentage),
         };
     }
 
@@ -335,6 +378,84 @@ public partial class Bill
 
         _bill = result.Value;
         _paymentForm = null;
+    }
+
+    private void OpenPaymentLink()
+    {
+        _paymentLinkError = null;
+        _createdPaymentLinkUrl = null;
+        _copiedLink = false;
+        _paymentLinkForm = new BillingRequest.CreatePaymentLink
+        {
+            BookingId = BookingId,
+            Amount = _bill!.OutstandingBalance > 0 ? _bill.OutstandingBalance : 0.01m,
+        };
+    }
+
+    private void ClosePaymentLinkSheet()
+    {
+        if (!_isCreatingPaymentLink)
+        {
+            _paymentLinkForm = null;
+            _paymentLinkError = null;
+            _createdPaymentLinkUrl = null;
+            _copiedLink = false;
+        }
+    }
+
+    private async Task CreatePaymentLinkAsync()
+    {
+        if (_paymentLinkForm is null)
+            return;
+
+        _isCreatingPaymentLink = true;
+        _paymentLinkError = null;
+        _createdPaymentLinkUrl = null;
+        _copiedLink = false;
+
+        var result = await BillingService.CreatePaymentLinkAsync(_paymentLinkForm);
+
+        _isCreatingPaymentLink = false;
+
+        if (!result.IsSuccess)
+        {
+            _paymentLinkError = result.ValidationErrors.Select(x => x.ErrorMessage)
+                .Concat(result.Errors)
+                .FirstOrDefault() ?? "Sorry, the payment link could not be created. Please try again later.";
+            return;
+        }
+
+        _createdPaymentLinkUrl = result.Value.PaymentLinkUrl;
+        _bill = result.Value.Bill;
+    }
+
+    private async Task CopyToClipboardAsync(string? url, int? paymentId = null)
+    {
+        if (JSRuntime is null || string.IsNullOrWhiteSpace(url))
+            return;
+
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("navigator.clipboard.writeText", url);
+            if (paymentId is { } id)
+            {
+                _copiedPaymentId = id;
+                StateHasChanged();
+                await Task.Delay(2000);
+                if (_copiedPaymentId == id)
+                {
+                    _copiedPaymentId = null;
+                }
+            }
+            else
+            {
+                _copiedLink = true;
+            }
+        }
+        catch
+        {
+            // fallback if clipboard API not available
+        }
     }
 
     private void AskDeletePayment(int paymentId)

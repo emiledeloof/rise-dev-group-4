@@ -9,7 +9,7 @@ public class Create(IRateService rateService)
     public override void Configure()
     {
         Post("/api/rates");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
     public override Task<Result<RateResponse.Create>> ExecuteAsync(RateRequest.Create req, CancellationToken ct)
         => rateService.CreateAsync(req, ct);

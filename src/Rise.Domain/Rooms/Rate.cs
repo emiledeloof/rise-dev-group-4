@@ -42,39 +42,14 @@ public class Rate : Entity
     }
 
     /// <summary>
-    /// refundable by default, the standard policy of the client
+    /// non refundable until the admin picks a <see cref="RefundPolicy"/>, see <see cref="MakeRefundable"/>
     /// </summary>
-    public CancellationPolicy CancellationPolicy { get; set; } = CancellationPolicy.Refundable;
+    public CancellationPolicy CancellationPolicy { get; private set; } = CancellationPolicy.NonRefundable;
 
     /// <summary>
-    /// 100 pct refund when cancelled at least this nb of days before arrival, only for a refundable rate
+    /// refund rules of a refundable rate, always null for a non refundable one
     /// </summary>
-    private int _fullRefundDays = 30;
-    public int FullRefundDays
-    {
-        get => _fullRefundDays;
-        set => _fullRefundDays = Guard.Against.Negative(value);
-    }
-
-    /// <summary>
-    /// partial refund when cancelled at least this nb of days before arrival, nothing after
-    /// </summary>
-    private int _partialRefundDays = 7;
-    public int PartialRefundDays
-    {
-        get => _partialRefundDays;
-        set => _partialRefundDays = Guard.Against.Negative(value);
-    }
-
-    /// <summary>
-    /// pct refunded in the partial period, between 0 and 100
-    /// </summary>
-    private int _partialRefundPercent = 50;
-    public int PartialRefundPercent
-    {
-        get => _partialRefundPercent;
-        set => _partialRefundPercent = Guard.Against.OutOfRange(value, nameof(value), 0, 100);
-    }
+    public RefundPolicy? RefundPolicy { get; private set; }
 
     /// <summary>
     /// conditions of the rate shown to the guest, e.g. no refund after booking
@@ -100,6 +75,24 @@ public class Rate : Entity
         Description = description;
         StartDate = startDate;
         EndDate = endDate;
+    }
+
+    /// <summary>
+    /// the guest gets money back following the rules of the given policy
+    /// </summary>
+    public void MakeRefundable(RefundPolicy refundPolicy)
+    {
+        RefundPolicy = Guard.Against.Null(refundPolicy);
+        CancellationPolicy = CancellationPolicy.Refundable;
+    }
+
+    /// <summary>
+    /// the guest gets nothing back after booking
+    /// </summary>
+    public void MakeNonRefundable()
+    {
+        RefundPolicy = null;
+        CancellationPolicy = CancellationPolicy.NonRefundable;
     }
 
     /// <summary>

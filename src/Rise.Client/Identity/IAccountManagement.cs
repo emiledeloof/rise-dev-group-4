@@ -20,5 +20,10 @@
         public Task LogoutAsync();
 
         public Task<bool> CheckAuthenticatedAsync();
+
+        /// <summary>
+        /// Change the password of the logged in user.
+        /// </summary>
+        public Task<Result> ChangePasswordAsync(Rise.Shared.Identity.Accounts.AccountRequest.ChangePassword request);
     }
 }

@@ -12,6 +12,11 @@ namespace Rise.Client.Bookings;
 public class BookingDraft
 {
     /// <summary>
+    /// raised when simulation mode starts or the draft is cleared so banners can update in place
+    /// </summary>
+    public event Action? Changed;
+
+    /// <summary>
     /// arrival date of the stay
     /// </summary>
     public DateOnly? CheckIn { get; private set; }
@@ -42,19 +47,97 @@ public class BookingDraft
     public GuestRequest.Create? Guest { get; private set; }
 
     /// <summary>
+    /// true when an admin is simulating a booking to calculate a price quote without creating a booking
+    /// </summary>
+    public bool IsSimulation { get; private set; }
+
+    /// <summary>
+    /// custom net prices per night (excl. VAT) entered by an admin, keyed by room id
+    /// </summary>
+    private readonly Dictionary<int, decimal> _netPriceOverrides = [];
+
+    /// <summary>
+    /// explicit VAT percentage from admin settings when loaded, null falls back to inferring from room prices
+    /// </summary>
+    private decimal? _vatPercentage;
+
+    /// <summary>
+    /// remarks the guest typed, null until set
+    /// </summary>
+    public string? Remarks { get; private set; }
+
+    /// <summary>
+    /// channel entered by the admin when starting a manual booking (e.g. Phone, E-mail), null for regular website bookings
+    /// </summary>
+    public string? Source { get; private set; }
+
+    /// <summary>
+    /// true when the admin started a manual booking from the admin booking list
+    /// </summary>
+    public bool IsManualBooking => !string.IsNullOrWhiteSpace(Source);
+
+    /// <summary>
+    /// payment option chosen by the admin for a manual booking, defaults to Stripe
+    /// </summary>
+    public string PaymentOption { get; private set; } = BookingPaymentOptions.Stripe;
+
+    /// <summary>
     /// nb of nights of the stay, 0 when the dates are missing
     /// </summary>
     public int Nights => CheckIn is { } checkIn && CheckOut is { } checkOut ? checkOut.DayNumber - checkIn.DayNumber : 0;
 
     /// <summary>
-    /// subtotal of all the picked rooms and extras for the whole stay before promotion discount
+    /// true when an admin overrode the net price of at least one room
     /// </summary>
-    public decimal Subtotal => Rooms.Sum(r => r.TotalPrice) + Extras.Sum(e => e.TotalPrice);
+    public bool HasPriceOverrides => _netPriceOverrides.Count > 0;
 
     /// <summary>
-    /// total of all the picked rooms and extras for the whole stay after promotion discount
+    /// effective total of all picked rooms for the whole stay
+    /// </summary>
+    public decimal RoomsTotal => Rooms.Sum(EffectiveTotalPriceOf);
+
+    /// <summary>
+    /// total of all picked extras for the whole stay
+    /// </summary>
+    public decimal ExtrasTotal => Extras.Sum(e => e.TotalPrice);
+
+    /// <summary>
+    /// VAT percentage applied to room prices, 0 when VAT is off
+    /// </summary>
+    public decimal EffectiveVatPercentage
+    {
+        get
+        {
+            if (_vatPercentage.HasValue)
+                return _vatPercentage.Value;
+
+            var roomWithVat = Rooms.FirstOrDefault(r => r.TotalPriceExclVat is > 0m);
+            if (roomWithVat?.TotalPriceExclVat is { } excl and > 0m)
+                return Math.Round(((roomWithVat.TotalPrice / excl) - 1m) * 100m, 2, MidpointRounding.AwayFromZero);
+
+            return 0m;
+        }
+    }
+
+    /// <summary>
+    /// original total of all picked rooms and extras before any admin price override
+    /// </summary>
+    public decimal OriginalTotal => Rooms.Sum(r => r.TotalPrice) + Extras.Sum(e => e.TotalPrice);
+
+    /// <summary>
+    /// subtotal of all the picked rooms (using any admin price overrides) and extras for the whole stay before promotion discount
+    /// </summary>
+    public decimal Subtotal => Rooms.Sum(EffectiveTotalPriceOf) + Extras.Sum(e => e.TotalPrice);
+
+    /// <summary>
+    /// total of all the picked rooms (using any admin price overrides) and extras for the whole stay after promotion discount
     /// </summary>
     public decimal Total => Math.Max(0m, Subtotal - PromotionDiscount);
+
+    /// <summary>
+    /// sum of the net room prices (excl. VAT) for the whole stay, taking any admin price overrides into account
+    /// </summary>
+    public decimal RoomsNetTotal => Rooms.Sum(EffectiveTotalPriceExclVatOf);
 
     /// <summary>
     /// applied promotion code if any
@@ -92,7 +175,17 @@ public class BookingDraft
     /// <summary>
     /// true when the prices include VAT, the server only sends a VAT-exclusive amount when VAT is enabled and above 0
     /// </summary>
-    public bool IncludesVat => Rooms.Any(r => r.TotalPriceExclVat is not null);
+    public bool IncludesVat => Rooms.Any(r => r.TotalPriceExclVat is not null) || _vatPercentage is > 0m;
+
+    /// <summary>
+    /// VAT-exclusive total of all picked rooms when VAT applies, null otherwise
+    /// </summary>
+    public decimal? RoomsTotalExclVat => IncludesVat ? RoomsNetTotal : null;
+
+    /// <summary>
+    /// VAT portion included in the picked rooms when VAT applies, null otherwise
+    /// </summary>
+    public decimal? RoomsVatAmount => RoomsTotalExclVat is { } excl ? RoomsTotal - excl : null;
 
     /// <summary>
     /// true when the dates and at least one room are picked
@@ -105,6 +198,11 @@ public class BookingDraft
     public bool IsComplete => HasRooms && Guest is not null;
 
     /// <summary>
+    /// true when the overview page can be shown (guest details are skipped in simulation mode)
+    /// </summary>
+    public bool IsReadyForOverview => HasRooms && (IsSimulation || Guest is not null);
+
+    /// <summary>
     /// stores the stay and the picked rooms, called by the continue btn of the results page
     /// </summary>
     public void SetRooms(DateOnly checkIn, DateOnly checkOut, int adults, IEnumerable<DraftRoom> rooms)
@@ -113,8 +211,96 @@ public class BookingDraft
         CheckOut = checkOut;
         Adults = adults;
         Rooms = rooms.ToList();
+        // drop overrides for rooms that are no longer part of the selection
+        var roomIds = Rooms.Select(r => r.RoomId).ToHashSet();
+        foreach (var removedId in _netPriceOverrides.Keys.Where(id => !roomIds.Contains(id)).ToList())
+            _netPriceOverrides.Remove(removedId);
+
         RemovePromotion();
     }
+
+    /// <summary>
+    /// stores the VAT setting loaded by the admin overview so overridden net prices apply the exact VAT percentage
+    /// </summary>
+    public void SetVatSettings(bool isVatEnabled, decimal vatPercentage)
+    {
+        _vatPercentage = isVatEnabled && vatPercentage > 0m ? vatPercentage : 0m;
+    }
+
+    /// <summary>
+    /// returns the custom net price per night for a room, or null when using the calculated rate price
+    /// </summary>
+    public decimal? GetNetPriceOverride(int roomId)
+        => _netPriceOverrides.TryGetValue(roomId, out var price) ? price : null;
+
+    /// <summary>
+    /// overrides the calculated net price per night (excl. VAT) of a picked room, or clears it when null
+    /// </summary>
+    public void SetNetPriceOverride(int roomId, decimal? netPricePerNight)
+    {
+        if (Rooms.All(r => r.RoomId != roomId))
+            throw new ArgumentException("The room is not part of the booking draft.", nameof(roomId));
+
+        if (netPricePerNight is null)
+        {
+            _netPriceOverrides.Remove(roomId);
+            return;
+        }
+
+        if (netPricePerNight.Value <= 0m)
+            throw new ArgumentOutOfRangeException(nameof(netPricePerNight), "The custom net price must be greater than zero.");
+
+        _netPriceOverrides[roomId] = RoundToCents(netPricePerNight.Value);
+    }
+
+    /// <summary>
+    /// calculated net price per night (excl. VAT) before any admin override
+    /// </summary>
+    public decimal OriginalNetPricePerNightOf(DraftRoom room)
+    {
+        if (room.TotalPriceExclVat is { } excl && Nights > 0)
+            return RoundToCents(excl / Nights);
+
+        return room.PricePerNight;
+    }
+
+    /// <summary>
+    /// effective price per night (incl. VAT when enabled), applying any admin net price override
+    /// </summary>
+    public decimal EffectivePricePerNightOf(DraftRoom room)
+    {
+        if (_netPriceOverrides.TryGetValue(room.RoomId, out var customNet))
+        {
+            var vat = EffectiveVatPercentage;
+            return vat > 0m
+                ? RoundToCents(customNet * (1m + vat / 100m))
+                : customNet;
+        }
+
+        return room.PricePerNight;
+    }
+
+    /// <summary>
+    /// effective total price for the whole stay (incl. VAT when enabled)
+    /// </summary>
+    public decimal EffectiveTotalPriceOf(DraftRoom room)
+        => _netPriceOverrides.ContainsKey(room.RoomId)
+            ? EffectivePricePerNightOf(room) * Nights
+            : room.TotalPrice;
+
+    /// <summary>
+    /// effective total net price for the whole stay (excl. VAT)
+    /// </summary>
+    public decimal EffectiveTotalPriceExclVatOf(DraftRoom room)
+    {
+        if (_netPriceOverrides.TryGetValue(room.RoomId, out var customNet))
+            return RoundToCents(customNet * Nights);
+
+        return room.TotalPriceExclVat ?? room.TotalPrice;
+    }
+
+    private static decimal RoundToCents(decimal amount)
+        => Math.Round(amount, 2, MidpointRounding.AwayFromZero);
 
     /// <summary>true when the extra is already in the rate of every picked room, the guest would pay it twice</summary>
     public bool IsIncludedInEveryRoom(int extraServiceId)
@@ -140,6 +326,73 @@ public class BookingDraft
     }
 
     /// <summary>
+    /// routes belonging to the active simulation flow; navigating anywhere else ends the simulation
+    /// </summary>
+    public static bool IsSimulationRoute(string? relativePath)
+    {
+        var path = (relativePath ?? string.Empty).Split('?', '#')[0].Trim('/');
+
+        return path.Equals("search", StringComparison.OrdinalIgnoreCase)
+            || path.Equals("search/results", StringComparison.OrdinalIgnoreCase)
+            || path.Equals("booking/extras", StringComparison.OrdinalIgnoreCase)
+            || path.Equals("booking/overview", StringComparison.OrdinalIgnoreCase)
+            || (path.StartsWith("rooms/", StringComparison.OrdinalIgnoreCase) && path.Length > "rooms/".Length);
+    }
+
+    /// <summary>
+    /// starts a fresh price simulation without creating a booking
+    /// </summary>
+    public void StartSimulation()
+    {
+        Clear();
+        IsSimulation = true;
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// ends the simulation and clears any selected stay, rooms or extras
+    /// </summary>
+    public void EndSimulation()
+    {
+        if (!IsSimulation)
+            return;
+
+        Clear();
+    }
+
+    /// <summary>
+    /// stores the special requests/remarks entered by the guest
+    /// </summary>
+    public void SetRemarks(string? remarks)
+    {
+        Remarks = remarks;
+    }
+
+    /// <summary>
+    /// starts a fresh manual booking with the required booking source
+    /// </summary>
+    public void StartManualBooking(string source)
+    {
+        if (string.IsNullOrWhiteSpace(source))
+            throw new ArgumentException("A booking source is required for a manual booking.", nameof(source));
+
+        Clear();
+        Source = source.Trim();
+        PaymentOption = BookingPaymentOptions.Stripe;
+    }
+
+    /// <summary>
+    /// sets the payment choice of the manual booking on the overview page
+    /// </summary>
+    public void SetPaymentOption(string paymentOption)
+    {
+        if (!BookingPaymentOptions.All.Contains(paymentOption))
+            throw new ArgumentException("Please choose a valid payment option.", nameof(paymentOption));
+
+        PaymentOption = paymentOption;
+    }
+
+    /// <summary>
     /// forgets everything, called once the booking is saved
     /// </summary>
     public void Clear()
@@ -150,7 +403,14 @@ public class BookingDraft
         Rooms = [];
         Extras = [];
         Guest = null;
+        IsSimulation = false;
+        _netPriceOverrides.Clear();
+        _vatPercentage = null;
+        Remarks = null;
+        Source = null;
+        PaymentOption = BookingPaymentOptions.Stripe;
         RemovePromotion();
+        Changed?.Invoke();
     }
 
     /// <summary>
@@ -158,6 +418,9 @@ public class BookingDraft
     /// </summary>
     public BookingRequest.Create ToCreateRequest()
     {
+        if (IsSimulation)
+            throw new InvalidOperationException("A simulated booking cannot be created.");
+
         if (!IsComplete)
             throw new InvalidOperationException("The booking draft is not complete.");
 
@@ -167,8 +430,16 @@ public class BookingDraft
             CheckOut = CheckOut!.Value,
             Adults = Adults,
             Guest = Guest!,
-            Rooms = Rooms.Select(r => new BookingRequest.Create.RoomSelection { RoomId = r.RoomId, RateId = r.RateId }).ToList(),
+            Source = Source,
+            PaymentOption = PaymentOption,
+            Rooms = Rooms.Select(r => new BookingRequest.Create.RoomSelection
+            {
+                RoomId = r.RoomId,
+                RateId = r.RateId,
+                CustomNetPricePerNight = GetNetPriceOverride(r.RoomId),
+            }).ToList(),
             Extras = Extras.Select(e => new BookingRequest.Create.ExtraSelection { ExtraServiceId = e.ExtraServiceId, Quantity = e.Quantity }).ToList(),
+            Remarks = Remarks,
             PromotionCode = AppliedPromotionCode,
         };
     }

@@ -60,6 +60,23 @@ public static class TestAdminDetails
                 StripeReceiptUrl = "https://pay.stripe.com/receipts/test_11",
             },
         ],
+        Remarks = "Late check-in please",
+    };
+
+    /// <summary>
+    /// the same booking as <see cref="Full"/>, as the matrix popup gets it
+    /// </summary>
+    public static BookingDto.Summary Summary() => new()
+    {
+        BookingNumber = "20261004-SVM-000007",
+        Status = "Paid",
+        CheckIn = new DateOnly(2026, 10, 17),
+        CheckOut = new DateOnly(2026, 10, 20),
+        Nights = 3,
+        GuestName = "Lukas Müller",
+        GuestEmail = "lukas.mueller@example.com",
+        GuestPhone = "+49 151 23456789",
+        RoomNumbers = ["101", "103"],
     };
 
     /// <summary>
@@ -93,6 +110,23 @@ public static class TestAdminDetails
         booking.RefundableAmount = 510m;
         booking.Rooms[1].Cancellation = Cancellation(new DateTime(2026, 10, 5, 8, 0, 0, DateTimeKind.Utc), 210m);
         booking.Rooms[1].RefundReferenceDate = new DateOnly(2026, 10, 5);
+        return booking;
+    }
+
+    /// <summary>
+    /// <see cref="PartlyCancelled"/> by the guest, the policy recommends 210 for room 103 and the admin still has to decide
+    /// </summary>
+    public static BookingDto.AdminDetail PartlyCancelledByTheGuest()
+    {
+        var booking = PartlyCancelled();
+        booking.RefundStatus = BookingRefundStatus.RefundToDecide;
+        booking.RefundedAmount = 0m;
+        booking.RefundOpenAmount = 0m;
+        booking.RefundableAmount = booking.PaidAmount;
+        booking.Rooms[1].IsRefundable = true;
+        booking.Rooms[1].RefundPercent = 50;
+        booking.Rooms[1].RefundAmount = 210m;
+        booking.Rooms[1].Cancellation!.RefundAmount = null;
         return booking;
     }
 

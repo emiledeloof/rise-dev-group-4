@@ -1,6 +1,6 @@
 @page "/admin/guests"
 @layout AdminLayout
-@attribute [Authorize(Roles = AppRoles.Administrator)]
+@attribute [Authorize(Policy = AppPolicies.AdministratorsOnly)]
 @using Rise.Client.Common
 @using Rise.Shared.Identity
 
@@ -17,6 +17,38 @@
         </label>
         <Button Type="submit" Class="guest-search-btn">Search</Button>
     </form>
+
+    @if (_erasedMessage is not null)
+    {
+        <p class="notification is-success is-light guest-erased" role="status">@_erasedMessage</p>
+    }
+
+    @if (_guestToErase is { } guestToErase)
+    {
+        <AdminDialog LabelledBy="guest-erase-heading" OnClose="CancelErase">
+            <section class="guest-erase-panel" aria-labelledby="guest-erase-heading">
+                <h3 id="guest-erase-heading">Delete the personal data of @guestToErase.Name?</h3>
+                <p>The name, email, phone and address of this guest are erased for good. This can't be undone.</p>
+                <ul class="guest-erase-keeps">
+                    <li>The bookings stay, shown as "@DeletedGuestName", without the remarks the guest wrote.</li>
+                    <li>The bills and payments keep the name and address, the law asks to keep them 10 years.</li>
+                    <li>A promotion code kept for this guest can't be used anymore.</li>
+                </ul>
+
+                @if (_eraseError is not null)
+                {
+                    <p class="notification is-danger is-light guest-erase-error" role="alert">@_eraseError</p>
+                }
+
+                <div class="guest-erase-actions">
+                    <Button Variant="ButtonVariant.Secondary" OnClick="CancelErase">Cancel</Button>
+                    <Button Variant="ButtonVariant.Danger" OnClick="EraseAsync" IsLoading="_isErasing" Class="guest-erase-confirm">
+                        Delete for good
+                    </Button>
+                </div>
+            </section>
+        </AdminDialog>
+    }
 
     @if (_guests is null)
     {
@@ -64,6 +96,15 @@
                                         <span class="guest-last-stay">@StayLabel(guest) @Format.Date(guest.LastCheckIn.Value) – @Format.Date(guest.LastCheckOut.Value)</span>
                                     }
                                 </p>
+                            </div>
+                            @* GDPR art. 17, only once the guest has no stay now or later, the server checks it again *@
+                            <div class="guest-actions">
+                                <button type="button" class="button is-small is-danger is-outlined guest-erase"
+                                        disabled="@HasStayToCome(guest)"
+                                        title="@(HasStayToCome(guest) ? "This guest has a stay now or later" : null)"
+                                        @onclick="() => AskErase(guest)">
+                                    <i class="fas fa-user-slash mr-2" aria-hidden="true"></i> Delete personal data
+                                </button>
                             </div>
                         </li>
                     }

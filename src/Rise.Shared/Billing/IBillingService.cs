@@ -37,4 +37,9 @@ public interface IBillingService
 
     /// <summary>reopens a settled bill so a mistake can be corrected, only a settled bill can be reopened</summary>
     Task<Result<BillingDto.Bill>> UndoSettlementAsync(BillingRequest.UndoSettlement request, CancellationToken ctx = default);
+
+    /// <summary>
+    /// Creates a Stripe payment link for an additional amount on a booking, eg for an added service.
+    /// </summary>
+    Task<Result<BillingDto.PaymentLinkResult>> CreatePaymentLinkAsync(BillingRequest.CreatePaymentLink request, CancellationToken ctx = default);
 }

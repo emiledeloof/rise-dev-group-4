@@ -88,14 +88,15 @@ public class BookingStatusRuleShould
             new Guest("Jan Janssens", "jan@example.com", "+32 470 12 34 56", new GuestAddress("Koningstraat 12", null, "Belgium")),
             new DateOnly(2026, 10, 10), new DateOnly(2026, 10, 12), 2);
     [Theory]
-    [InlineData(0, 0, 0, BookingRefundStatus.None)]
-    [InlineData(2, 0, 0, BookingRefundStatus.NoRefund)]
-    [InlineData(2, 2, 1, BookingRefundStatus.RefundPending)]
-    [InlineData(2, 2, 0, BookingRefundStatus.Refunded)]
-    [InlineData(2, 1, 0, BookingRefundStatus.Refunded)]
-    public void LetAnOpenRefundWinOverAPaidOne(int cancelledRooms, int roomsWithRefund, int openRefunds, string expected)
+    [InlineData(0, 0, 0, 0, BookingRefundStatus.None)]
+    [InlineData(2, 0, 0, 0, BookingRefundStatus.NoRefund)]
+    [InlineData(2, 0, 2, 1, BookingRefundStatus.RefundPending)]
+    [InlineData(2, 0, 2, 0, BookingRefundStatus.Refunded)]
+    [InlineData(2, 0, 1, 0, BookingRefundStatus.Refunded)]
+    [InlineData(2, 1, 1, 1, BookingRefundStatus.RefundToDecide)]
+    public void LetWhatTheAdminMustStillDoWin(int cancelledRooms, int undecidedRefunds, int roomsWithRefund, int openRefunds, string expected)
     {
-        BookingStatusRule.RefundStatusFor(cancelledRooms, roomsWithRefund, openRefunds).ShouldBe(expected);
+        BookingStatusRule.RefundStatusFor(cancelledRooms, undecidedRefunds, roomsWithRefund, openRefunds).ShouldBe(expected);
     }
 
     [Fact]

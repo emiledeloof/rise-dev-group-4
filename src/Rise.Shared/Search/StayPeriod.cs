@@ -25,6 +25,11 @@ public static partial class SearchRequest
         public const int DefaultAdults = 2;
 
         /// <summary>
+        /// default maximum number of adults supported by the estate
+        /// </summary>
+        public const int DefaultMaxAdults = 6;
+
+        /// <summary>
         /// minimum number of rooms required for a booking
         /// </summary>
         public const int MinRooms = 1;
@@ -33,6 +38,11 @@ public static partial class SearchRequest
         /// default number of rooms in search forms
         /// </summary>
         public const int DefaultRooms = 1;
+
+        /// <summary>
+        /// default maximum number of rooms supported by the estate
+        /// </summary>
+        public const int DefaultMaxRooms = 3;
 
         /// <summary>
         /// arrival date, null until the guest picks one

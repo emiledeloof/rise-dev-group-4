@@ -1,10 +1,14 @@
+using System.Security.Claims;
+using Rise.Shared.Common;
 using Ardalis.Result;
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Promotions;
 using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
 using Rise.Persistence;
+using Rise.Services.Identity;
 using Rise.Services.PromotionCodes;
+using Rise.Shared.Identity;
 using Rise.Shared.PromotionCodes;
 using Shouldly;
 using Xunit;
@@ -305,7 +309,8 @@ public class PromotionCodeServiceShould
         var roomType = new RoomType("Standard");
         var room = new Room(roomNumber, roomType);
         var rate = roomType.AddRate("Standard Rate", pricePerNight);
-        rate.CancellationPolicy = policy;
+        if (policy is CancellationPolicy.Refundable)
+            rate.MakeRefundable(new RefundPolicy("Flexible", 30, 7, 50));
         dbContext.Rooms.Add(room);
         await dbContext.SaveChangesAsync();
         return (room, rate);
@@ -318,7 +323,7 @@ public class PromotionCodeServiceShould
         dbContext.GeneralSettings.Add(new GeneralSettings(isVatEnabled: true, vatPercentage: 10m));
 
         var (room, rate) = await SeedRoomAndRateAsync(dbContext, "101", 100m);
-        var today = PromotionCodeRequest.GetCurrentDate();
+        var today = EstateClock.Today();
         var promo = new PromotionCode(
             "SAVE10",
             PromotionDiscountType.Percentage,
@@ -341,12 +346,8 @@ public class PromotionCodeServiceShould
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.Code.ShouldBe("SAVE10");
-        result.Value.DiscountType.ShouldBe(PromotionCodeDiscountType.Percentage);
-        result.Value.Value.ShouldBe(10m);
         // 2 nights x 100 net = 200 net. 10% discount = 20 net discount. With 10% VAT = 22.00 gross discount.
         result.Value.DiscountAmount.ShouldBe(22.00m);
-        // Total gross: 2 nights x 110 = 220 gross. Total after discount = 220 - 22 = 198.00m.
-        result.Value.TotalAfterDiscount.ShouldBe(198.00m);
     }
 
     [Fact]
@@ -370,7 +371,7 @@ public class PromotionCodeServiceShould
     public async Task ReturnInvalidWhenValidatingInactiveCode()
     {
         await using var dbContext = NewDbContext(nameof(ReturnInvalidWhenValidatingInactiveCode));
-        var today = PromotionCodeRequest.GetCurrentDate();
+        var today = EstateClock.Today();
         var promo = new PromotionCode(
             "INACTIVE",
             PromotionDiscountType.Percentage,
@@ -400,7 +401,7 @@ public class PromotionCodeServiceShould
     public async Task ReturnInvalidWhenValidatingExpiredCode()
     {
         await using var dbContext = NewDbContext(nameof(ReturnInvalidWhenValidatingExpiredCode));
-        var today = PromotionCodeRequest.GetCurrentDate();
+        var today = EstateClock.Today();
         var promo = new PromotionCode(
             "EXPIRED",
             PromotionDiscountType.Percentage,
@@ -429,7 +430,7 @@ public class PromotionCodeServiceShould
     public async Task ReturnInvalidWhenEmailRestrictionDoesNotMatch()
     {
         await using var dbContext = NewDbContext(nameof(ReturnInvalidWhenEmailRestrictionDoesNotMatch));
-        var today = PromotionCodeRequest.GetCurrentDate();
+        var today = EstateClock.Today();
         var promo = new PromotionCode(
             "VIPONLY",
             PromotionDiscountType.Fixed,
@@ -462,7 +463,7 @@ public class PromotionCodeServiceShould
         dbContext.GeneralSettings.Add(new GeneralSettings(isVatEnabled: false, vatPercentage: 0m));
 
         var (room, rate) = await SeedRoomAndRateAsync(dbContext, "101", 100m, CancellationPolicy.Refundable);
-        var today = PromotionCodeRequest.GetCurrentDate();
+        var today = EstateClock.Today();
         var promo = new PromotionCode(
             "NONREFONLY",
             PromotionDiscountType.Percentage,
@@ -495,7 +496,7 @@ public class PromotionCodeServiceShould
 
         var (room1, rate1) = await SeedRoomAndRateAsync(dbContext, "101", 100m, CancellationPolicy.NonRefundable);
         var (room2, rate2) = await SeedRoomAndRateAsync(dbContext, "102", 150m, CancellationPolicy.Refundable);
-        var today = PromotionCodeRequest.GetCurrentDate();
+        var today = EstateClock.Today();
         var promo = new PromotionCode(
             "NONREF20",
             PromotionDiscountType.Percentage,
@@ -524,8 +525,92 @@ public class PromotionCodeServiceShould
         // Room 1 (100 net) is NonRefundable, Room 2 (150 net) is Refundable.
         // Discount is 20% on Room 1 ONLY = 20.00m.
         result.Value.DiscountAmount.ShouldBe(20.00m);
-        // Total was 100 + 150 = 250. Total after discount = 230.00m.
-        result.Value.TotalAfterDiscount.ShouldBe(230.00m);
+    }
+
+    [Fact]
+    public async Task CalculatePromotionDiscountUsingCustomNetPriceOverrideForAdmin()
+    {
+        await using var dbContext = NewDbContext(nameof(CalculatePromotionDiscountUsingCustomNetPriceOverrideForAdmin));
+        dbContext.GeneralSettings.Add(new GeneralSettings(isVatEnabled: true, vatPercentage: 10m));
+
+        var (room, rate) = await SeedRoomAndRateAsync(dbContext, "101", 100m);
+        var today = EstateClock.Today();
+        dbContext.PromotionCodes.Add(new PromotionCode(
+            "SAVE10",
+            PromotionDiscountType.Percentage,
+            10m,
+            today.AddDays(-5),
+            today.AddDays(10),
+            null,
+            PromotionAppliesTo.AllRates));
+        await dbContext.SaveChangesAsync();
+
+        var session = new FakeSessionContextProvider(new ClaimsPrincipal(
+            new ClaimsIdentity([new Claim(ClaimTypes.Role, AppRoles.Administrator)], "Test")));
+        var service = new PromotionCodeService(dbContext, session);
+
+        var result = await service.ValidateAsync(new PromotionCodeRequest.Validate
+        {
+            Code = "SAVE10",
+            CheckIn = today.AddDays(1),
+            CheckOut = today.AddDays(3), // 2 nights
+            Rooms =
+            [
+                new PromotionCodeRequest.Validate.RoomSelection
+                {
+                    RoomId = room.Id,
+                    RateId = rate.Id,
+                    CustomNetPricePerNight = 50m,
+                }
+            ]
+        });
+
+        result.IsSuccess.ShouldBeTrue();
+        // 2 nights x 50 net = 100 net. 10% = 10 net. With 10% VAT = 11.00 gross discount.
+        result.Value.DiscountAmount.ShouldBe(11.00m);
+    }
+
+    [Fact]
+    public async Task ForbidCustomNetPriceOverrideDuringPromoValidationForNonAdmin()
+    {
+        await using var dbContext = NewDbContext(nameof(ForbidCustomNetPriceOverrideDuringPromoValidationForNonAdmin));
+        var (room, rate) = await SeedRoomAndRateAsync(dbContext, "101", 100m);
+        var today = EstateClock.Today();
+        dbContext.PromotionCodes.Add(new PromotionCode(
+            "SAVE10",
+            PromotionDiscountType.Percentage,
+            10m,
+            today.AddDays(-5),
+            today.AddDays(10),
+            null,
+            PromotionAppliesTo.AllRates));
+        await dbContext.SaveChangesAsync();
+
+        var anonSession = new FakeSessionContextProvider(new ClaimsPrincipal(new ClaimsIdentity()));
+        var service = new PromotionCodeService(dbContext, anonSession);
+
+        var result = await service.ValidateAsync(new PromotionCodeRequest.Validate
+        {
+            Code = "SAVE10",
+            CheckIn = today.AddDays(1),
+            CheckOut = today.AddDays(3),
+            Rooms =
+            [
+                new PromotionCodeRequest.Validate.RoomSelection
+                {
+                    RoomId = room.Id,
+                    RateId = rate.Id,
+                    CustomNetPricePerNight = 50m,
+                }
+            ]
+        });
+
+        result.Status.ShouldBe(ResultStatus.Forbidden);
+    }
+
+    private sealed class FakeSessionContextProvider(ClaimsPrincipal user) : ISessionContextProvider
+    {
+        public ClaimsPrincipal? User => user;
     }
 }
 

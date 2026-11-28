@@ -15,6 +15,7 @@ public class RefundStatusTagShould : BunitContext
     }
 
     [Theory]
+    [InlineData(BookingRefundStatus.RefundToDecide, "refund-tag-decide", "Refund to decide")]
     [InlineData(BookingRefundStatus.RefundPending, "refund-tag-pending", "Refund pending")]
     [InlineData(BookingRefundStatus.Refunded, "refund-tag-refunded", "Refunded")]
     [InlineData(BookingRefundStatus.NoRefund, "refund-tag-none", "No refund")]

@@ -7,7 +7,8 @@ namespace Rise.Server.Endpoints.Identity.Accounts;
 /// See https://fast-endpoints.com/
 /// </summary>
 /// <param name="signInManager"></param>
-public class Logout(SignInManager<IdentityUser> signInManager) : EndpointWithoutRequest
+/// <param name="logger"></param>
+public class Logout(SignInManager<IdentityUser> signInManager, ILogger<Logout> logger) : EndpointWithoutRequest
 {
     public override void Configure()
     {
@@ -17,6 +18,8 @@ public class Logout(SignInManager<IdentityUser> signInManager) : EndpointWithout
     public override async Task<Result> HandleAsync(CancellationToken ct)
     {
         await signInManager.SignOutAsync();
+        logger.LogInformation("Admin logout for {Email} from {RemoteIp}",
+            User.Identity?.Name, HttpContext.Connection.RemoteIpAddress?.ToString());
         return Result.NoContent();
     }
 }

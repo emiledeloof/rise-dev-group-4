@@ -12,7 +12,7 @@ public sealed class DeleteLine(IBillingService billingService)
     public override void Configure()
     {
         Delete("/api/bookings/{BookingId}/bill/lines/{LineId}");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result<BillingDto.Bill>> ExecuteAsync(BillingRequest.DeleteLine req, CancellationToken ct)

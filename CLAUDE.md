@@ -16,7 +16,7 @@ dotnet test Rise.sln                                                     # all t
 dotnet test tests/Rise.Services.Tests                                    # one project
 dotnet test --filter "FullyQualifiedName~RoomServiceShould.IgnoreDeletedBookings"  # one test
 
-# Run the app (from src/Rise.Server) — serves API + Blazor client on https://localhost:5001, Swagger at /swagger
+# Run the app (from src/Rise.Server) — serves API + Blazor client on https://localhost:5001, Swagger at /swagger (Development only)
 dotnet watch --non-interactive
 dotnet run
 
@@ -28,7 +28,7 @@ dotnet ef migrations add <Name> --startup-project Rise.Server --project Rise.Per
 dotnet ef database update --startup-project Rise.Server --project Rise.Persistence
 ```
 
-In Development, the server applies migrations and runs `DbSeeder` on startup (after `EnsureDeleted`). In other environments, it only does so when `Database:MigrateOnStartup` / `Database:Seed` are true (the Docker compose files set them). With `Database:MigrateOnly` it migrates (and seeds if enabled) and exits; Kubernetes runs that as the `rise-migrate` Job. `docker-compose.prod.yml` prepares the real deployment; `deploy.yaml` still uses `dotnet publish`. The Blazor client calls the API on its own origin (`HostEnvironment.BaseAddress`). The database is PostgreSQL in Docker (`docker-compose.yml`, db/user `rise`, password from the git-ignored `.env`). No passwords are committed: `appsettings.json` only holds an empty `DatabaseConnection` placeholder; the dev connection string comes from User Secrets (`ConnectionStrings:DatabaseConnection`, `UserSecretsId` in `Rise.Server.csproj`), non-dev environments must supply `ConnectionStrings__DatabaseConnection`. The only seeded user is `admin@example.com` (password `A1b2C3!`), linked to a `Domain/Admins/Admin` entity. The only role is Administrator; there is no self-registration.
+In Development, the server applies migrations and runs `DbSeeder` on startup (after `EnsureDeleted`). In other environments, it only does so when `Database:MigrateOnStartup` / `Database:Seed` are true (the Docker compose files set them). Outside Development the seeder only adds the static data (roles, admin, rooms, extra services, email templates); demo guests and bookings are Development-only (`SeedAsync(includeDemoData)`). With `Database:MigrateOnly` it migrates (and seeds if enabled) and exits; Kubernetes runs that as the `rise-migrate` Job. Staging and production run in Kubernetes (`.config/`); `docker-compose.prod.yml` is a single-server alternative the pipelines don't use. The Blazor client calls the API on its own origin (`HostEnvironment.BaseAddress`). The database is PostgreSQL in Docker (`docker-compose.yml`, db/user `rise`, password from the git-ignored `.env`). No passwords are committed: `appsettings.json` only holds an empty `DatabaseConnection` placeholder; the dev connection string comes from User Secrets (`ConnectionStrings:DatabaseConnection`, `UserSecretsId` in `Rise.Server.csproj`), non-dev environments must supply `ConnectionStrings__DatabaseConnection`. The only seeded user is `admin@example.com` (password `Rise-Admin-2026!`), read from `Database:Admin:Email`/`Password` (set only in `appsettings.Development.json`, compose files pass `SEED_ADMIN_*`), linked to a `Domain/Admins/Admin` entity. The only role is Administrator; there is no self-registration.
 
 ## Architecture
 
@@ -47,7 +47,7 @@ This template combines Clean Architecture, DDD and vertical slices. The project 
 2. **Domain**: create an entity that inherits `Entity` (int `Id`, `CreatedAt`, `UpdatedAt`, `IsDeleted`; equality is by Id). Enforce invariants in property setters/constructors with `Guard.Against`. Add a private parameterless ctor for EF.
 3. **Persistence**: create a configuration that inherits `EntityConfiguration<T>` and calls `base.Configure`; it is picked up automatically via `ApplyConfigurationsFromAssembly`. Add a `DbSet` to `ApplicationDbContext`, then add a migration. Tables use the singular class name, strings default to max length 4000, and decimals default to (18,2).
 4. **Services**: implement the interface and register it in `ServiceCollectionExtensions.AddApplicationServices`.
-5. **Server** `Endpoints/<Feature>/`: one class per endpoint, `Endpoint<TRequest, Result<TResponse>>`, which delegates to the service. Use `Roles(AppRoles.X)` or `AllowAnonymous()` in `Configure`.
+5. **Server** `Endpoints/<Feature>/`: one class per endpoint, `Endpoint<TRequest, Result<TResponse>>`, which delegates to the service. Use `Policies(AppPolicies.X)` or `AllowAnonymous()` in `Configure`.
 6. **Client**: write the `HttpClient` implementation of the interface, register it in `Client/Program.cs`, and add the Razor pages (code-behind in `.razor.cs`).
 
 - take care to run dotnet format after a change, we have a CI pipeline which enforces that
@@ -56,8 +56,7 @@ This template combines Clean Architecture, DDD and vertical slices. The project 
 - **Responses**: endpoints return `Ardalis.Result`, and auto-send is disabled (`ep.DontAutoSendResponse()`). `Processors/GlobalResponseSender` maps `ResultStatus` to HTTP codes (Invalid→400, NotFound→404, Conflict→409, Error→422, …). Return the right `Result.*` from services instead of throwing or setting status codes. The client deserializes the body as `Result<T>`.
 - **Validation**: FastEndpoints discovers validators from the `Rise.Shared` assembly (configured in `Server/Program.cs`). The client uses the same validators via Blazored.FluentValidation.
 - **Timestamps / soft delete**: `Persistence/Triggers/EntityBeforeSaveTrigger` sets `CreatedAt`/`UpdatedAt`. It also converts deletes into `IsDeleted = true` updates, so never set these fields manually. Note that no global query filter on `IsDeleted` exists yet.
-- **Current user in services**: inject `ISessionContextProvider` (defined in `Services/Identity/IIdentityContextProvider.cs`, implemented by `HttpContextSessionProvider` in Server). Use `User.GetUserId()` from `Shared/Identity/ClaimsPrincipalExtentions.cs`. Tests substitute `FakeSessionContextProvider`. The file names differ from the type names.
-- **Auth**: ASP.NET Identity with cookie auth. The client uses `CookieAuthenticationStateProvider` (which also implements `IAccountManager`) and `CookieHandler` on the `"SecureApi"` HttpClient. Role names live in `Shared/Identity/Roles.cs` (`AppRoles`), and policies live in `Policies.cs`.
+- **Auth**: ASP.NET Identity with cookie auth. The client uses `CookieAuthenticationStateProvider` (which also implements `IAccountManager`) and `CookieHandler` on the `"SecureApi"` HttpClient. Role names live in `Shared/Identity/Roles.cs` (`AppRoles`), and policies live in `Policies.cs` (`AppPolicies`, registered with `AddPolicy` in both `Program.cs` files).
 - **Logging**: Serilog is configured in `appsettings.json` (console + `Logs/` file). Mark sensitive DTO properties with Destructurama attributes so they are masked.
 - **PostgreSQL specifics**: the provider is set by `UseNpgsql` in `Server/Program.cs`. `DateTime` maps to `timestamp with time zone`, so only store UTC values (`DateTime.UtcNow`, `DateTimeKind.Utc`); Npgsql rejects Local/Unspecified kinds. String comparisons (`Contains`, `==`) are case-sensitive.
 

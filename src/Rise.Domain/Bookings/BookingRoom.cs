@@ -27,17 +27,17 @@ public class BookingRoom : Entity
     public CancellationPolicy CancellationPolicy { get; private set; }
 
     /// <summary>
-    /// copy of <see cref="Rate.FullRefundDays"/> at booking time
+    /// copy of <see cref="RefundPolicy.FullRefundDays"/> at booking time
     /// </summary>
     public int FullRefundDays { get; private set; }
 
     /// <summary>
-    /// copy of <see cref="Rate.PartialRefundDays"/> at booking time
+    /// copy of <see cref="RefundPolicy.PartialRefundDays"/> at booking time
     /// </summary>
     public int PartialRefundDays { get; private set; }
 
     /// <summary>
-    /// copy of <see cref="Rate.PartialRefundPercent"/> at booking time
+    /// copy of <see cref="RefundPolicy.PartialRefundPercent"/> at booking time
     /// </summary>
     public int PartialRefundPercent { get; private set; }
 
@@ -48,7 +48,8 @@ public class BookingRoom : Entity
     public string? CancellationReason { get; private set; }
 
     /// <summary>
-    /// Refund decided on when cancelling this room, the website never refunds it, the admin does it by hand.
+    /// Refund the admin decided on, 0 means no refund, null on a cancelled room means it still has to be decided.
+    /// The website never refunds it, the admin does it by hand.
     /// </summary>
     public decimal? RefundAmount { get; private set; }
 
@@ -70,6 +71,11 @@ public class BookingRoom : Entity
     public string? RefundNote { get; private set; }
 
     public bool IsRefundPaid => RefundPaidOn is not null;
+
+    /// <summary>
+    /// True when this cancelled room waits for the admin to decide the refund, see <see cref="Booking.DecideRefund"/>.
+    /// </summary>
+    public bool NeedsRefundDecision => IsCancelled && RefundAmount is null;
 
     /// <summary>
     /// True when a refund was decided for this cancelled room but not paid back yet.
@@ -120,9 +126,15 @@ public class BookingRoom : Entity
         RateName = rate.Name;
         // * snapshot of the cancellation policy, later changes on the rate dont touch this booking
         CancellationPolicy = rate.CancellationPolicy;
-        FullRefundDays = rate.FullRefundDays;
-        PartialRefundDays = rate.PartialRefundDays;
-        PartialRefundPercent = rate.PartialRefundPercent;
+
+        // ! the policy must be loaded, a refundable room without its rules would refund nothing
+        if (rate.CancellationPolicy is CancellationPolicy.Refundable && rate.RefundPolicy is null)
+            throw new InvalidOperationException("The refund policy of a refundable rate must be loaded.");
+
+        // * 0 for a non refundable rate, the refund calculator never reads them then
+        FullRefundDays = rate.RefundPolicy?.FullRefundDays ?? 0;
+        PartialRefundDays = rate.RefundPolicy?.PartialRefundDays ?? 0;
+        PartialRefundPercent = rate.RefundPolicy?.PartialRefundPercent ?? 0;
     }
 
     internal void ApplyDiscount(decimal discountAmount)
@@ -133,10 +145,18 @@ public class BookingRoom : Entity
     /// <summary>
     /// Only called by <see cref="Booking.CancelRooms"/>, which checks the rules over all rooms first.
     /// </summary>
-    internal void Cancel(DateTime cancelledAt, string reason, decimal refundAmount)
+    internal void Cancel(DateTime cancelledAt, string reason, decimal? refundAmount)
     {
         CancelledAt = cancelledAt;
         CancellationReason = reason;
+        RefundAmount = refundAmount;
+    }
+
+    /// <summary>
+    /// Only called by <see cref="Booking.DecideRefund"/>, which checks the rules first.
+    /// </summary>
+    internal void SetRefund(decimal refundAmount)
+    {
         RefundAmount = refundAmount;
     }
 

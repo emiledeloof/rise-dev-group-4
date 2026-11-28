@@ -64,7 +64,6 @@ public class FakeBookingService : IBookingService
             Id = i,
             BookingNumber = $"20261001-SVM-00000{i}",
             GuestName = $"Guest {i}",
-            GuestEmail = $"guest{i}@example.com",
             CheckIn = new DateOnly(2026, 10, i + 1),
             CheckOut = new DateOnly(2026, 10, i + 3),
             TotalAmount = i * 100m,
@@ -92,6 +91,14 @@ public class FakeBookingService : IBookingService
         => Task.FromResult(AdminDetailAnswer);
 
     /// <summary>
+    /// what GetSummaryAsync sends back, the booking of <see cref="TestAdminDetails.Summary"/> by default
+    /// </summary>
+    public Result<BookingDto.Summary> SummaryAnswer { get; set; } = Result.Success(TestAdminDetails.Summary());
+
+    public Task<Result<BookingDto.Summary>> GetSummaryAsync(int bookingId, CancellationToken ctx = default)
+        => Task.FromResult(SummaryAnswer);
+
+    /// <summary>
     /// what GetGuestDetailAsync sends back, NotFound by default like a wrong email address
     /// </summary>
     public Result<BookingDto.GuestDetail> GuestDetailAnswer { get; set; } = Result.NotFound();
@@ -105,6 +112,22 @@ public class FakeBookingService : IBookingService
     {
         GuestDetailRequests.Add(new BookingRequest.GuestDetail { Token = request.Token, Email = request.Email });
         return Task.FromResult(GuestDetailAnswer);
+    }
+
+    /// <summary>
+    /// what GuestCancelAsync sends back, the booking after the cancellation when set
+    /// </summary>
+    public Result<BookingDto.GuestDetail> GuestCancelAnswer { get; set; } = Result.Error("not set in this test");
+
+    /// <summary>
+    /// every cancellation the page sent
+    /// </summary>
+    public List<BookingRequest.GuestCancel> GuestCancelRequests { get; } = [];
+
+    public Task<Result<BookingDto.GuestDetail>> GuestCancelAsync(BookingRequest.GuestCancel request, CancellationToken ctx = default)
+    {
+        GuestCancelRequests.Add(request);
+        return Task.FromResult(GuestCancelAnswer);
     }
 
     public Task<Result<BookingDto.Detail>> GetDetailByCheckoutSessionAsync(string checkoutSessionId, CancellationToken ctx = default)
@@ -174,6 +197,17 @@ public class FakeBookingService : IBookingService
     /// every refund payment the page undid
     /// </summary>
     public List<BookingRequest.UndoRefund> UndoRefundRequests { get; } = [];
+
+    /// <summary>
+    /// every refund the page decided
+    /// </summary>
+    public List<BookingRequest.DecideRefund> DecideRefundRequests { get; } = [];
+
+    public Task<Result<BookingResponse.Refund>> DecideRefundAsync(BookingRequest.DecideRefund request, CancellationToken ctx = default)
+    {
+        DecideRefundRequests.Add(request);
+        return Task.FromResult(RefundAnswer);
+    }
 
     public Task<Result<BookingResponse.Refund>> RecordRefundAsync(BookingRequest.RecordRefund request, CancellationToken ctx = default)
     {

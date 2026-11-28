@@ -1,8 +1,10 @@
 using Ardalis.Result;
 using Rise.Client.Tests.ExtraServices;
+using Rise.Client.VatRates;
 using Rise.Shared.Billing;
 using Rise.Shared.ExtraServices;
 using Rise.Shared.Identity;
+using Rise.Shared.VatRates;
 using Shouldly;
 using Xunit.Abstractions;
 
@@ -20,7 +22,7 @@ public class BillShould : BunitContext
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IBillingService>(_billingService);
         Services.AddSingleton<IExtraServiceService>(new FakeExtraServiceService());
-        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 
     private IRenderedComponent<Bill> RenderPage()
@@ -212,7 +214,7 @@ public class BillShould : BunitContext
         request.BookingId.ShouldBe(7);
         request.Description.ShouldBe("Guided vineyard tour");
         request.UnitPrice.ShouldBe(45m);
-        request.VatPercentage.ShouldBe(VatRates.Default);
+        request.VatPercentage.ShouldBe(22m);
         cut.FindAll(".bill-line-dialog").ShouldBeEmpty();
         cut.Find(".bill-total-amount").TextContent.ShouldBe("€391.00");
     }
@@ -246,6 +248,33 @@ public class BillShould : BunitContext
         var request = _billingService.EditRequests.ShouldHaveSingleItem();
         request.LineId.ShouldBe(11);
         request.VatPercentage.ShouldBe(22m);
+    }
+
+    [Fact]
+    public void OfferTheManagedVatRatesForALine()
+    {
+        var cut = RenderPage();
+
+        cut.Find(".bill-add-line").Click();
+
+        cut.FindAll("#bill-line-vat option").Select(x => x.GetAttribute("value")).ShouldBe(["22", "10", "5", "4", "0"]);
+    }
+
+    [Fact]
+    public void KeepTheVatOfALineWhoseRateWasRemoved()
+    {
+        var vatRates = new FakeVatRateService();
+        vatRates.IndexAnswer = Result.Success(new VatRateResponse.Index
+        {
+            VatRates = FakeVatRateService.ItalianRates.Where(x => x.Percentage != 22m).ToList(),
+        });
+        Services.AddSingleton<IVatRateService>(vatRates);
+        var cut = RenderPage();
+
+        cut.Find(".bill-edit-line").Click();
+
+        cut.Find("#bill-line-vat").GetAttribute("value").ShouldBe("22");
+        cut.Find("#bill-line-vat option").TextContent.ShouldBe("22 % (no longer available)");
     }
 
     [Fact]
@@ -401,5 +430,54 @@ public class BillShould : BunitContext
 
         cut.Find(".bill-payment-error").TextContent.ShouldContain("only owes");
         cut.FindAll(".bill-payment-dialog").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void OpenPaymentLinkSheetAndSubmit()
+    {
+        var cut = RenderPage();
+
+        cut.Find(".bill-create-payment-link").Click();
+        cut.FindAll(".bill-payment-link-dialog").Count.ShouldBe(1);
+
+        cut.Find("#bill-payment-link-amount").Change("50.00");
+        cut.Find(".bill-payment-link-dialog form").Submit();
+
+        var request = _billingService.CreatePaymentLinkRequests.ShouldHaveSingleItem();
+        request.BookingId.ShouldBe(7);
+        request.Amount.ShouldBe(50.00m);
+
+        cut.Find(".bill-payment-link-success").ShouldNotBeNull();
+        cut.Find(".bill-link-text").TextContent.ShouldContain("checkout.stripe.com");
+    }
+
+    [Fact]
+    public void HideCreatePaymentLinkForACancelledBooking()
+    {
+        _billingService.BillAnswer = Result.Success(TestBills.Cancelled());
+
+        var cut = RenderPage();
+
+        cut.FindAll(".bill-create-payment-link").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowPaymentLinkInUnpaidPaymentItemWhenAvailable()
+    {
+        var bill = TestBills.Open();
+        bill.Payments.Add(new BillingDto.Payment
+        {
+            Id = 99,
+            Amount = 50m,
+            Method = PaymentMethods.Online,
+            PaidAt = null,
+            CheckoutUrl = "https://checkout.stripe.com/pay/cs_test_sample",
+        });
+        _billingService.BillAnswer = Result.Success(bill);
+
+        var cut = RenderPage();
+
+        cut.Find(".bill-payment-link-url").GetAttribute("href").ShouldBe("https://checkout.stripe.com/pay/cs_test_sample");
+        cut.FindAll(".bill-copy-link").Count.ShouldBeGreaterThan(0);
     }
 }

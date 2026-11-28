@@ -11,7 +11,7 @@ public partial class BookingPopup
 
     [Inject] public required IBookingService BookingService { get; set; }
 
-    private BookingDto.AdminDetail? _detail;
+    private BookingDto.Summary? _detail;
     private bool _loading;
     private string? _errorMessage;
     private int? _lastFetchedId;
@@ -35,7 +35,7 @@ public partial class BookingPopup
         _detail = null;
         _errorMessage = null;
 
-        var result = await BookingService.GetDetailAsync(targetId);
+        var result = await BookingService.GetSummaryAsync(targetId);
 
         if (BookingId != targetId) return;
 

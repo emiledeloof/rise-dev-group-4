@@ -193,9 +193,8 @@ public class BookingShould
     {
         var room = new Room("101", new RoomType("Single Room", maxGuests: 1));
         var rate = room.RoomType.AddRate("Flexible", 79m);
-        rate.FullRefundDays = 45;
-        rate.PartialRefundDays = 10;
-        rate.PartialRefundPercent = 30;
+        var policy = new RefundPolicy("Flexible", 45, 10, 30);
+        rate.MakeRefundable(policy);
         var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2);
 
         var bookingRoom = booking.AddRoom(room, rate);
@@ -205,14 +204,27 @@ public class BookingShould
         bookingRoom.PartialRefundDays.ShouldBe(10);
         bookingRoom.PartialRefundPercent.ShouldBe(30);
 
-        // the admin changes the rate after the booking
-        rate.CancellationPolicy = CancellationPolicy.NonRefundable;
-        rate.FullRefundDays = 60;
-        rate.PartialRefundPercent = 0;
+        // the admin changes the policy and the rate after the booking
+        policy.Update("Flexible", 60, 10, 0);
+        rate.MakeNonRefundable();
 
         bookingRoom.CancellationPolicy.ShouldBe(CancellationPolicy.Refundable);
         bookingRoom.FullRefundDays.ShouldBe(45);
         bookingRoom.PartialRefundPercent.ShouldBe(30);
+    }
+
+    [Fact]
+    public void CopyNoRefundRulesForANonRefundableRate()
+    {
+        var room = new Room("101", new RoomType("Single Room", maxGuests: 1));
+        var rate = room.RoomType.AddRate("Non-refundable", 79m);
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2);
+
+        var bookingRoom = booking.AddRoom(room, rate);
+
+        bookingRoom.CancellationPolicy.ShouldBe(CancellationPolicy.NonRefundable);
+        bookingRoom.FullRefundDays.ShouldBe(0);
+        bookingRoom.PartialRefundPercent.ShouldBe(0);
     }
 
     private static readonly DateTime CancelledAt = new(2026, 10, 5, 8, 0, 0, DateTimeKind.Utc);
@@ -691,6 +703,69 @@ public class BookingShould
         booking.ActiveAmount.ShouldBe(a.TotalPrice);
     }
 
+    [Fact]
+    public void WaitForARefundDecision()
+    {
+        var (booking, _, b) = CreatePaidBookingWithTwoRooms();
+
+        booking.CancelRooms([new RoomCancellation(b, null)], CancelledAt, "Cancelled by the guest");
+
+        b.NeedsRefundDecision.ShouldBeTrue();
+        b.HasOpenRefund.ShouldBeFalse();
+        booking.RefundedAmount.ShouldBe(0m);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(40)]
+    public void TakeTheRefundTheAdminDecides(decimal amount)
+    {
+        var (booking, _, b) = CreatePaidBookingWithTwoRooms();
+        booking.CancelRooms([new RoomCancellation(b, null)], CancelledAt, "Cancelled by the guest");
+
+        booking.DecideRefund(b, amount);
+
+        b.NeedsRefundDecision.ShouldBeFalse();
+        b.RefundAmount.ShouldBe(amount);
+        booking.RefundOpenAmount.ShouldBe(amount);
+    }
+
+    [Fact]
+    public void RefuseARefundDecisionOutsideTheLimits()
+    {
+        var (booking, a, b) = CreatePaidBookingWithTwoRooms();
+        booking.CancelRooms([new RoomCancellation(b, null)], CancelledAt, "Cancelled by the guest");
+
+        Should.Throw<ArgumentException>(() => booking.DecideRefund(b, -1m));
+        Should.Throw<ArgumentException>(() => booking.DecideRefund(b, b.DiscountedTotal + 0.01m));
+        // not cancelled
+        Should.Throw<InvalidOperationException>(() => booking.DecideRefund(a, 10m));
+        b.NeedsRefundDecision.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void NotDecideARefundTwice()
+    {
+        var (booking, _, b) = CreatePaidBookingWithTwoRooms();
+        booking.CancelRooms([new RoomCancellation(b, 40m)], CancelledAt, "Guest is ill");
+
+        Should.Throw<InvalidOperationException>(() => booking.DecideRefund(b, 10m));
+        b.RefundAmount.ShouldBe(40m);
+    }
+
+    [Fact]
+    public void NotSettleBeforeTheRefundIsDecided()
+    {
+        var (booking, _, b) = CreatePaidBookingWithTwoRooms();
+        booking.CancelRooms([new RoomCancellation(b, null)], CancelledAt, "Cancelled by the guest");
+        Should.Throw<InvalidOperationException>(() => booking.Settle(CancelledAt));
+
+        booking.DecideRefund(b, 0m);
+        booking.Settle(CancelledAt);
+
+        booking.IsSettled.ShouldBeTrue();
+    }
+
     private static readonly DateOnly RefundPaidOn = new(2026, 10, 7);
 
     [Fact]
@@ -867,6 +942,99 @@ public class BookingShould
         act.ShouldThrow<InvalidOperationException>();
     }
 
+    [Theory]
+    [InlineData(8, true)]    // two days before
+    [InlineData(9, true)]    // the day before, last chance
+    [InlineData(10, false)]  // check-in day
+    [InlineData(11, false)]  // already staying
+    public void LetTheGuestCancelOnlyBeforeTheCheckInDay(int day, bool expected)
+    {
+        var (booking, a, _) = CreatePaidBookingWithTwoRooms();
+
+        booking.CanGuestCancel(a, new DateOnly(2026, 10, day)).ShouldBe(expected);
+    }
+
+    [Fact]
+    public void NotLetTheGuestCancelARoomThatIsAlreadyCancelled()
+    {
+        var (booking, a, b) = CreatePaidBookingWithTwoRooms();
+        booking.CancelRooms([new RoomCancellation(b, 40m)], CancelledAt, "Guest is ill");
+
+        booking.CanGuestCancel(b, new DateOnly(2026, 10, 8)).ShouldBeFalse();
+        booking.CanGuestCancel(a, new DateOnly(2026, 10, 8)).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void NotLetTheGuestCancelASettledBooking()
+    {
+        var (booking, a, _) = CreatePaidBookingWithTwoRooms();
+        booking.Settle(new DateTime(2026, 10, 2, 8, 0, 0, DateTimeKind.Utc));
+
+        booking.CanGuestCancel(a, new DateOnly(2026, 10, 8)).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void NotAnswerForARoomOfAnotherBooking()
+    {
+        var (booking, _, _) = CreatePaidBookingWithTwoRooms();
+        var (_, other, _) = CreatePaidBookingWithTwoRooms();
+
+        Should.Throw<ArgumentException>(() => booking.CanGuestCancel(other, new DateOnly(2026, 10, 8)));
+    }
+
+    [Fact]
+    public void StoreTrimmedSourceWhenProvided()
+    {
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2, source: "  Phone  ");
+
+        booking.Source.ShouldBe("Phone");
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void LeaveSourceNullWhenNotProvided(string? source)
+    {
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2, source: source);
+
+        booking.Source.ShouldBeNull();
+    }
+
+    [Fact]
+    public void RejectASourceLongerThanTheMaxLength()
+    {
+        Action act = () => new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2, source: new string('x', Booking.SourceMaxLength + 1));
+
+        act.ShouldThrow<ArgumentException>();
+    }
+
+    [Fact]
+    public void DefaultPaymentOptionToStripe()
+    {
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2);
+
+        booking.PaymentOption.ShouldBe(BookingPaymentOption.Stripe);
+    }
+
+    [Theory]
+    [InlineData(BookingPaymentOption.PayOnSite)]
+    [InlineData(BookingPaymentOption.NoPaymentYet)]
+    public void StoreSelectedPaymentOptionWhenProvided(BookingPaymentOption paymentOption)
+    {
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2, paymentOption: paymentOption);
+
+        booking.PaymentOption.ShouldBe(paymentOption);
+    }
+
+    [Fact]
+    public void RejectOutOfRangePaymentOption()
+    {
+        Action act = () => new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2, paymentOption: (BookingPaymentOption)99);
+
+        act.ShouldThrow<ArgumentException>();
+    }
+
     [Fact]
     public void ApplyPromotionCodeAndDeductFromAmountDue()
     {
@@ -991,5 +1159,46 @@ public class BookingShould
 
         act.ShouldThrow<ArgumentException>()
             .Message.ShouldContain("The refund can't be more than the price of the room");
+    }
+
+    [Fact]
+    public void StoreRemarks()
+    {
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2);
+
+        booking.SetRemarks("  Ground floor room preferred please  ");
+
+        booking.Remarks.ShouldBe("Ground floor room preferred please");
+    }
+
+    [Fact]
+    public void AllowNullRemarks()
+    {
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2);
+
+        booking.SetRemarks(null);
+
+        booking.Remarks.ShouldBeNull();
+    }
+
+    [Fact]
+    public void TreatWhitespaceRemarksAsNull()
+    {
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2);
+
+        booking.SetRemarks("    ");
+
+        booking.Remarks.ShouldBeNull();
+    }
+
+    [Fact]
+    public void NotAllowRemarksThatExceed500Characters()
+    {
+        var booking = new Booking("20261006-0042", CreateGuest(), CheckIn, CheckOut, 2);
+        var tooLong = new string('x', 501);
+
+        Action act = () => booking.SetRemarks(tooLong);
+
+        act.ShouldThrow<ArgumentException>();
     }
 }

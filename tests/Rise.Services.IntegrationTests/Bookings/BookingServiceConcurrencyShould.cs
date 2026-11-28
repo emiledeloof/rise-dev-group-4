@@ -62,7 +62,7 @@ public class BookingServiceConcurrencyShould(PostgresFixture database) : IAsyncL
 
     // ? creating a booking never calls stripe, the payment only starts at checkout
     private static BookingService CreateService(Persistence.ApplicationDbContext dbContext)
-        => new(dbContext, null!, new ConfigurationBuilder().Build(), new FakeLanguageProvider());
+        => new(dbContext, null!, new ConfigurationBuilder().Build(), new FakeLanguageProvider(), null!);
 
     // same room and dates for every guest, only the email differs
     private static BookingRequest.Create Request(int roomId, int rateId, int guest) => new()

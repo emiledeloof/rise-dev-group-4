@@ -123,7 +123,7 @@ public partial class SearchBar : LocalizedComponentBase
             {
                 try
                 {
-                    var result = await roomService.GetListAsync(new RoomRequest.List { Take = 0 });
+                    var result = await roomService.GetListAsync(new RoomRequest.List { Take = 1 });
                     if (result.IsSuccess)
                     {
                         if (!_stay.MaxRooms.HasValue && result.Value.TotalCount > 0)

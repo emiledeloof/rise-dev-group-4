@@ -1,3 +1,4 @@
+using Destructurama.Attributed;
 using Rise.Shared.ExtraServices;
 using Rise.Shared.Guests;
 using Rise.Shared.Search;
@@ -36,17 +37,44 @@ public static partial class BookingRequest
         public List<ExtraSelection> Extras { get; set; } = [];
 
         /// <summary>
+        /// Optional free-text remarks or special requests, max 500 characters.
+        /// </summary>
+        // ! typed by the guest, can hold health data (GDPR art. 9), never in the logs
+        [LogMasked]
+        public string? Remarks { get; set; }
+
+        /// <summary>
+        /// Max length of <see cref="Source"/>.
+        /// </summary>
+        public const int SourceMaxLength = 100;
+
+        /// <summary>
+        /// Channel through which a manual booking was received (e.g. Phone, E-mail), null for regular website bookings.
+        /// </summary>
+        public string? Source { get; set; }
+
+        /// <summary>
+        /// Payment choice for the booking, one of <see cref="BookingPaymentOptions"/>.
+        /// </summary>
+        public string PaymentOption { get; set; } = BookingPaymentOptions.Stripe;
+
+        /// <summary>
         /// Optional promotion code applied to this booking.
         /// </summary>
         public string? PromotionCode { get; set; }
 
         /// <summary>
-        /// A room of the booking with its chosen rate.
+        /// A room of the booking with its chosen rate and optional admin net price override.
         /// </summary>
         public class RoomSelection
         {
             public int RoomId { get; set; }
             public int RateId { get; set; }
+
+            /// <summary>
+            /// Optional custom net price per night (excl. VAT) set by an administrator, null uses the rate's price.
+            /// </summary>
+            public decimal? CustomNetPricePerNight { get; set; }
         }
 
         /// <summary>
@@ -84,6 +112,12 @@ public static partial class BookingRequest
                 {
                     room.RuleFor(r => r.RoomId).GreaterThan(0);
                     room.RuleFor(r => r.RateId).GreaterThan(0);
+                    room.RuleFor(r => r.CustomNetPricePerNight)
+                        .GreaterThan(0m)
+                        .WithMessage("The custom net price must be greater than zero.")
+                        .PrecisionScale(18, 2, true)
+                        .WithMessage("The custom net price can have at most 2 decimal places.")
+                        .When(r => r.CustomNetPricePerNight.HasValue);
                 });
 
                 // client decision 1/10: an extra can't be booked on its own
@@ -106,12 +140,68 @@ public static partial class BookingRequest
                     .NotNull()
                     .SetValidator(new GuestRequest.Create.Validator());
 
+                RuleFor(x => x.Remarks)
+                    .MaximumLength(500)
+                    .WithMessage("Remarks can't be longer than 500 characters.")
+                    .When(x => x.Remarks is not null);
+
+                RuleFor(x => x.Source)
+                    .Must(s => s is null || !string.IsNullOrWhiteSpace(s))
+                    .WithMessage("Please enter a valid booking source.")
+                    .MaximumLength(SourceMaxLength)
+                    .WithMessage($"The source can't be longer than {SourceMaxLength} characters.");
+
+                RuleFor(x => x.PaymentOption)
+                    .NotEmpty()
+                    .Must(p => BookingPaymentOptions.All.Contains(p))
+                    .WithMessage("Please choose a valid payment option.");
+
                 RuleFor(x => x.PromotionCode)
                     .MaximumLength(50)
                     .When(x => !string.IsNullOrWhiteSpace(x.PromotionCode));
             }
         }
     }
+
+    /// <summary>
+    /// Form model to start a manual booking from the admin booking list, requires the source before proceeding to the search.
+    /// </summary>
+    public class StartManual
+    {
+        public string Source { get; set; } = string.Empty;
+
+        public class Validator : AbstractValidator<StartManual>
+        {
+            public Validator()
+            {
+                RuleFor(x => x.Source)
+                    .NotEmpty()
+                    .WithMessage("Please enter the booking source.")
+                    .MaximumLength(Create.SourceMaxLength)
+                    .WithMessage($"The source can't be longer than {Create.SourceMaxLength} characters.");
+            }
+        }
+    }
+}
+
+/// <summary>
+/// Payment choices available when completing a booking.
+/// </summary>
+public static class BookingPaymentOptions
+{
+    public const string Stripe = "Stripe";
+    public const string PayOnSite = "PayOnSite";
+    public const string NoPaymentYet = "NoPaymentYet";
+
+    public static readonly IReadOnlyList<string> All = [Stripe, PayOnSite, NoPaymentYet];
+
+    public static string Label(string paymentOption) => paymentOption switch
+    {
+        Stripe => "Pay with Stripe",
+        PayOnSite => "Pay on site",
+        NoPaymentYet => "No payment yet",
+        _ => paymentOption,
+    };
 }
 
 public static partial class BookingResponse

@@ -16,6 +16,7 @@ public static class ExtraServiceDto
         public required decimal Price { get; set; }
         public required ChargeCadence Cadence { get; set; }
         public required bool IsPerPerson { get; set; }
+        public decimal VatPercentage { get; set; }
         public required bool IsActive { get; set; }
     }
 }

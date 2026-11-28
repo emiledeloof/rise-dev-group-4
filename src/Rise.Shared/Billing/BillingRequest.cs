@@ -1,3 +1,5 @@
+using Rise.Shared.VatRates;
+
 namespace Rise.Shared.Billing;
 
 public static partial class BillingRequest
@@ -22,9 +24,9 @@ public static partial class BillingRequest
         public decimal UnitPrice { get; set; }
 
         /// <summary>
-        /// One of <see cref="VatRates.Presets"/>.
+        /// One of the managed VAT rates, the server checks it against them.
         /// </summary>
-        public decimal VatPercentage { get; set; } = VatRates.Default;
+        public decimal VatPercentage { get; set; }
 
         public class Validator : AbstractValidator<AddLine>
         {
@@ -45,8 +47,7 @@ public static partial class BillingRequest
                     .PrecisionScale(8, 2, true)
                     .WithMessage("The price can have at most 2 decimals.");
                 RuleFor(x => x.VatPercentage)
-                    .Must(x => VatRates.Presets.Contains(x))
-                    .WithMessage("Please pick one of the VAT rates.");
+                    .VatPercentage();
             }
         }
     }
@@ -183,5 +184,32 @@ public static partial class BillingRequest
     {
         /// <summary>from the route, /api/bookings/{BookingId}/bill/settle/undo</summary>
         public int BookingId { get; set; }
+    }
+
+    /// <summary>
+    /// Creates a Stripe payment link for an additional amount on a booking, eg for an added service.
+    /// </summary>
+    public class CreatePaymentLink
+    {
+        /// <summary>
+        /// From the route, /api/bookings/{BookingId}/bill/payment-link
+        /// </summary>
+        public int BookingId { get; set; }
+
+        public decimal Amount { get; set; }
+
+        public class Validator : AbstractValidator<CreatePaymentLink>
+        {
+            public Validator()
+            {
+                RuleFor(x => x.Amount)
+                    .GreaterThan(0)
+                    .WithMessage("The amount must be more than €0.")
+                    .LessThanOrEqualTo(100_000)
+                    .WithMessage("The amount can be at most €100,000.")
+                    .PrecisionScale(8, 2, true)
+                    .WithMessage("The amount can have at most 2 decimals.");
+            }
+        }
     }
 }

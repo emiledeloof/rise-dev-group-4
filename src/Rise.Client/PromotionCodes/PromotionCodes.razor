@@ -1,6 +1,6 @@
 @page "/admin/promotion-codes"
 @layout AdminLayout
-@attribute [Authorize(Roles = AppRoles.Administrator)]
+@attribute [Authorize(Policy = AppPolicies.AdministratorsOnly)]
 @using Rise.Shared.Identity
 @using Rise.Shared.PromotionCodes
 

@@ -10,6 +10,7 @@ on:
     # pushes with an SSH deploy key, unlike GITHUB_TOKEN, do trigger workflows.
     paths-ignore:
       - '.config/overlays/staging/**'
+      - '.config/overlays/production/**'
 
 # One staging deploy at a time. A newer push waits for the running one instead of racing it.
 concurrency:

@@ -1,5 +1,91 @@
 /* booking list, same card style as the invoice list */
 
+.booking-list-heading {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--space-md);
+}
+
+.booking-list-heading .title {
+    margin-bottom: 0;
+}
+
+.booking-list-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+    align-items: center;
+}
+
+.manual-booking-panel {
+    padding: var(--space-md);
+    background: var(--color-surface);
+}
+
+.manual-booking-panel h3 {
+    margin-bottom: var(--space-xs);
+    font-family: var(--font-title);
+    font-size: 1.4rem;
+}
+
+.manual-booking-subtitle {
+    margin-bottom: var(--space-md);
+}
+
+.manual-booking-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+    margin-bottom: var(--space-md);
+}
+
+.manual-booking-preset {
+    padding: 0.35rem 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 0.8125rem;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.manual-booking-preset:hover {
+    border-color: var(--color-primary);
+    color: var(--color-primary-dark);
+}
+
+.manual-booking-preset.is-selected {
+    border-color: var(--color-primary);
+    background: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface));
+    color: var(--color-primary-dark);
+    font-weight: 600;
+}
+
+.manual-booking-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    margin-bottom: var(--space-md);
+}
+
+.manual-booking-field span {
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.manual-booking-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+    margin-top: var(--space-md);
+}
+
 .booking-list {
     background-color: var(--color-surface);
     padding: var(--space-md) var(--space-lg);

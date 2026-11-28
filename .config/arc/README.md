@@ -2,7 +2,7 @@
 
 GitHub Actions runners that run as pods in the Kubernetes cluster, managed by Argo CD.
 Every job gets a fresh pod that is deleted when the job ends: nothing piles up between jobs
-(workspaces, Docker images, NuGet caches), and when nothing is queued no runner pods exist.
+(workspaces, Docker images, NuGet caches). One idle runner waits for the next job.
 
 Workflows use these runners with:
 
@@ -43,7 +43,7 @@ daemon runs as a native sidecar container.
 
 1. A workflow job with `runs-on: rise-build` is queued.
 2. The listener sees it and asks the controller for a runner (as long as fewer than
-   `maxRunners: 2` exist).
+   `maxRunners: 3` exist).
 3. The controller creates an `EphemeralRunner` with a pod from the template in
    `values-rise-build.yaml`. The runner registers just-in-time with GitHub and gets the job.
 4. When the job ends, the runner exits and the controller deletes the pod with all its
@@ -69,7 +69,7 @@ Kubernetes objects ARC creates (useful with `kubectl get`):
 | `runner` | `ghcr.io/emiledeloof/rise-runner:2.338.2` | the job's steps (`dotnet build/test`, scripts, actions) | 500m CPU, 1 Gi | 4 Gi |
 
 Per pod that's 750m CPU and 2 Gi memory reserved, up to 8 Gi memory used. With
-`maxRunners: 2` the scale set never uses more than 16 Gi.
+`maxRunners: 3` the scale set reserves up to 6 Gi and never uses more than 24 Gi.
 
 Which container needs the memory depends on the job:
 
@@ -132,12 +132,10 @@ dind sidecar inside the runner pod, not the Kubernetes node.
 | Workflow / job | Runner | Why |
 | --- | --- | --- |
 | `ci.yaml` → `ci` | `rise-build` | .NET SDK in the runner image |
-| `staging.yaml` → `build-test-env` | `rise-build` | image build in dind |
-| `uat.yaml` → `build` | `rise-build` | image build in dind |
+| `staging.yaml` → `build-test-env`, `update-manifest` | `rise-build` | image build in dind; git push with the deploy key from a secret |
+| `uat.yaml` → `promote`, `backup`, `update-manifest` | `rise-build` | registry retag, SSH to the DB server (the node IPs are allowed there), git push |
+| `notify.yaml` | `rise-build` | python3 is in the image |
 | `arc-smoke.yaml` | `rise-build` | test job for these runners |
-| `staging.yaml` → `update-manifest`, `uat.yaml` → `backup`, `update-manifest` | VM `[self-hosted, build-server]` | SSH key for the DB server / git push; can move later |
-| `uat.yaml` → `deploy` | VM `[self-hosted, prod-server]` | must run on the prod VM (Docker deployment) |
-| `notify.yaml` | VM `[self-hosted, build-server]` | could move (python3 is in the image) |
 | `runner-image.yaml` | VM `[self-hosted, build-server]` | must work when ARC is down, and builds the image ARC needs |
 
 Keep at least one VM runner. If the cluster is down, CI on ARC is down too, and you can't use
@@ -308,10 +306,11 @@ for the app, more replicas share a node.
 
 - One runner pod reserves 750m CPU and 2 Gi memory and may use up to 8 Gi memory and 15 Gi disk
   for Docker, plus the workspace.
-- `maxRunners: 2`: at most two jobs run at once across CI, staging, release and smoke tests.
+- `maxRunners: 3`: at most three jobs run at once across CI, staging, release and smoke tests.
   Others wait in the queue ("Waiting for a runner").
-- `minRunners: 0`: no pods while idle, so the first job waits for a pod to start (image pull
-  plus Docker startup, usually under a minute).
+- `minRunners: 1`: one runner pod stays up while idle, so a job starts right away. That pod
+  keeps its 750m CPU / 2 Gi reserved on the runner node all the time. With `0` nothing is
+  reserved, but every first job waits for a pod to start (usually under a minute).
 - Every job starts with empty caches: no NuGet packages and no Docker layers. If builds get
   too slow, add `actions/cache` for `~/.nuget/packages`, or
   `cache-from`/`cache-to: type=registry` to `docker/build-push-action`.

@@ -2,6 +2,7 @@ using Ardalis.Result;
 using Microsoft.AspNetCore.Components;
 using NSubstitute;
 using Rise.Shared.Bookings;
+using Rise.Shared.Identity;
 using Rise.Shared.PromotionCodes;
 using Shouldly;
 using Xunit.Abstractions;
@@ -213,6 +214,213 @@ public class OverviewShould : BunitContext
     }
 
     [Fact]
+    public void ShowPriceSimulationWithoutGuestDetailsAndWithoutPayButton()
+    {
+        // arrange
+        var draft = new BookingDraft();
+        draft.StartSimulation();
+        draft.SetRooms(TestDrafts.CheckIn, TestDrafts.CheckOut, TestDrafts.Adults, [TestDrafts.DoubleRoomWithVat]);
+        draft.SetExtras([new DraftExtra(1, "Breakfast × 2 nights", 2, 60m)]);
+
+        // act
+        var cut = RenderWith(draft);
+
+        // assert
+        Navigation.Uri.ShouldEndWith("/booking/overview");
+        cut.Find(".simulation-banner").TextContent.ShouldContain("Simulation mode");
+        cut.FindAll(".overview-guest").ShouldBeEmpty();
+        cut.FindAll(".pay-btn").ShouldBeEmpty();
+        cut.Find(".overview-quote-breakdown").TextContent.ShouldContain("€392.40");
+        cut.Find(".overview-quote-breakdown").TextContent.ShouldContain("€60.00");
+        cut.Find(".overview-quote-breakdown").TextContent.ShouldContain("€327.00");
+        cut.Find(".overview-quote-breakdown").TextContent.ShouldContain("€65.40");
+        cut.Find(".overview-total-amount").TextContent.ShouldBe("€452.40");
+        _bookingService.CreateRequests.ShouldBeEmpty();
+        Should.Throw<InvalidOperationException>(() => draft.ToCreateRequest());
+    }
+
+    [Fact]
+    public void ResetDraftAndKeepSimulationModeWhenStartingNewSimulation()
+    {
+        // arrange
+        var draft = new BookingDraft();
+        draft.StartSimulation();
+        draft.SetRooms(TestDrafts.CheckIn, TestDrafts.CheckOut, TestDrafts.Adults, [TestDrafts.DoubleRoom]);
+        var cut = RenderWith(draft);
+
+        // act
+        cut.Find(".simulation-new-btn").Click();
+
+        // assert
+        draft.IsSimulation.ShouldBeTrue();
+        draft.HasRooms.ShouldBeFalse();
+        _bookingService.CreateRequests.ShouldBeEmpty();
+        Navigation.Uri.ShouldEndWith("/search");
+    }
+
+    [Fact]
+    public void ClearDraftAndNavigateToBookingListWhenEndingSimulation()
+    {
+        // arrange
+        var draft = new BookingDraft();
+        draft.StartSimulation();
+        draft.SetRooms(TestDrafts.CheckIn, TestDrafts.CheckOut, TestDrafts.Adults, [TestDrafts.DoubleRoom]);
+        var cut = RenderWith(draft);
+
+        // act
+        cut.Find(".simulation-end-btn").Click();
+
+        // assert
+        draft.IsSimulation.ShouldBeFalse();
+        draft.HasRooms.ShouldBeFalse();
+        _bookingService.CreateRequests.ShouldBeEmpty();
+        Navigation.Uri.ShouldEndWith("/admin/booking-list");
+    }
+
+    [Fact]
+    public void HidePriceOverrideControlsForNonAdminUsers()
+    {
+        var cut = RenderWith(TestDrafts.WithRooms(withGuest: true));
+
+        cut.FindAll(".overview-override-open").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void AllowAdminToOverrideCalculatedNetPriceAndRecalculateVatLive()
+    {
+        // arrange: admin user, 3 nights with 20% VAT (109 net -> 130.80 incl. VAT -> 392.40 total)
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        var draft = TestDrafts.WithRooms(withGuest: true, withVat: true);
+        var cut = RenderWith(draft);
+
+        // act: override net price to 100 / night (100 * 1.20 = 120 / night * 3 nights = 360.00)
+        cut.Find(".overview-override-open").Click();
+        cut.Find("#override-net-price-1").Change("100");
+        cut.Find(".overview-override-apply").Click();
+
+        // assert: updated prices shown live and sent to server on submit
+        cut.Find(".overview-room-original-price").TextContent.ShouldBe("€392.40");
+        cut.Find(".overview-room-price").TextContent.ShouldBe("€360.00");
+        cut.Find(".overview-override-badge").TextContent.ShouldContain("€100.00");
+        cut.Find(".overview-total-amount").TextContent.ShouldBe("€360.00");
+
+        cut.Find(".pay-btn").Click();
+        _bookingService.CreateRequests.Single().Rooms.Single().CustomNetPricePerNight.ShouldBe(100m);
+    }
+
+    [Fact]
+    public void RejectNonPositiveNetPriceOverrideInOverview()
+    {
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        var draft = TestDrafts.WithRooms(withGuest: true);
+        var cut = RenderWith(draft);
+
+        cut.Find(".overview-override-open").Click();
+        cut.Find("#override-net-price-1").Change("0");
+        cut.Find(".overview-override-apply").Click();
+
+        cut.Find(".overview-override-error").TextContent.ShouldBe("The custom net price must be greater than zero.");
+        draft.HasPriceOverrides.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ResetOverriddenPriceBackToCalculatedPrice()
+    {
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        var draft = TestDrafts.WithRooms(withGuest: true);
+        draft.SetNetPriceOverride(1, 80m);
+        var cut = RenderWith(draft);
+
+        cut.Find(".overview-total-amount").TextContent.ShouldBe("€240.00");
+
+        cut.Find(".overview-override-reset").Click();
+
+        draft.HasPriceOverrides.ShouldBeFalse();
+        cut.Find(".overview-total-amount").TextContent.ShouldBe("€327.00");
+        cut.FindAll(".overview-override-badge").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowSourceAndPaymentOptionsForManualBooking()
+    {
+        var draft = new BookingDraft();
+        draft.StartManualBooking("Phone");
+        draft.SetRooms(TestDrafts.CheckIn, TestDrafts.CheckOut, TestDrafts.Adults, [TestDrafts.DoubleRoom]);
+        draft.SetGuest(TestDrafts.Guest);
+
+        var cut = RenderWith(draft);
+
+        cut.Find(".overview-manual-source").TextContent.ShouldContain("Phone");
+        cut.FindAll(".overview-payment-option").Count.ShouldBe(3);
+    }
+
+    [Fact]
+    public void CreateManualBookingWithPayOnSiteWithoutStartingStripeCheckout()
+    {
+        var draft = new BookingDraft();
+        draft.StartManualBooking("Phone");
+        draft.SetRooms(TestDrafts.CheckIn, TestDrafts.CheckOut, TestDrafts.Adults, [TestDrafts.DoubleRoom]);
+        draft.SetGuest(TestDrafts.Guest);
+        draft.SetPaymentOption(BookingPaymentOptions.PayOnSite);
+        var cut = RenderWith(draft);
+
+        cut.Find(".pay-btn").Click();
+
+        var request = _bookingService.CreateRequests.ShouldHaveSingleItem();
+        request.Source.ShouldBe("Phone");
+        request.PaymentOption.ShouldBe(BookingPaymentOptions.PayOnSite);
+        _bookingService.CheckoutRequests.ShouldBeEmpty();
+        draft.IsManualBooking.ShouldBeFalse();
+        Navigation.Uri.ShouldEndWith("/admin/bookings/1");
+    }
+
+    [Fact]
+    public void CreateManualBookingWithOverriddenPriceAndPayOnSite()
+    {
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        var draft = new BookingDraft();
+        draft.StartManualBooking("Phone");
+        draft.SetRooms(TestDrafts.CheckIn, TestDrafts.CheckOut, TestDrafts.Adults, [TestDrafts.DoubleRoom]);
+        draft.SetGuest(TestDrafts.Guest);
+        draft.SetPaymentOption(BookingPaymentOptions.PayOnSite);
+        var cut = RenderWith(draft);
+
+        cut.Find(".overview-override-open").Click();
+        cut.Find("#override-net-price-1").Change("90");
+        cut.Find(".overview-override-apply").Click();
+        cut.Find(".pay-btn").Click();
+
+        var request = _bookingService.CreateRequests.ShouldHaveSingleItem();
+        request.Source.ShouldBe("Phone");
+        request.PaymentOption.ShouldBe(BookingPaymentOptions.PayOnSite);
+        request.Rooms.Single().CustomNetPricePerNight.ShouldBe(90m);
+        _bookingService.CheckoutRequests.ShouldBeEmpty();
+        draft.HasPriceOverrides.ShouldBeFalse();
+        draft.IsManualBooking.ShouldBeFalse();
+        Navigation.Uri.ShouldEndWith("/admin/bookings/1");
+    }
+
+    [Fact]
+    public void CreateManualBookingWithNoPaymentYetWithoutStartingStripeCheckout()
+    {
+        var draft = new BookingDraft();
+        draft.StartManualBooking("E-mail");
+        draft.SetRooms(TestDrafts.CheckIn, TestDrafts.CheckOut, TestDrafts.Adults, [TestDrafts.DoubleRoom]);
+        draft.SetGuest(TestDrafts.Guest);
+        draft.SetPaymentOption(BookingPaymentOptions.NoPaymentYet);
+        var cut = RenderWith(draft);
+
+        cut.Find(".pay-btn").Click();
+
+        var request = _bookingService.CreateRequests.ShouldHaveSingleItem();
+        request.Source.ShouldBe("E-mail");
+        request.PaymentOption.ShouldBe(BookingPaymentOptions.NoPaymentYet);
+        _bookingService.CheckoutRequests.ShouldBeEmpty();
+        draft.IsManualBooking.ShouldBeFalse();
+        Navigation.Uri.ShouldEndWith("/admin/bookings/1");
+    }
+
+    [Fact]
     public async Task ApplyPromotionCodeAndDisplayDiscountLine()
     {
         // arrange
@@ -220,10 +428,7 @@ public class OverviewShould : BunitContext
             .Returns(Result.Success(new PromotionCodeResponse.Validate
             {
                 Code = "SAVE20",
-                DiscountType = PromotionCodeDiscountType.Percentage,
-                Value = 20m,
                 DiscountAmount = 65.40m,
-                TotalAfterDiscount = 261.60m,
             }));
 
         var cut = RenderWith(TestDrafts.WithRooms(withGuest: true));
@@ -267,10 +472,7 @@ public class OverviewShould : BunitContext
             .Returns(Result.Success(new PromotionCodeResponse.Validate
             {
                 Code = "SAVE20",
-                DiscountType = PromotionCodeDiscountType.Percentage,
-                Value = 20m,
                 DiscountAmount = 65.40m,
-                TotalAfterDiscount = 261.60m,
             }));
 
         var cut = RenderWith(TestDrafts.WithRooms(withGuest: true));
@@ -287,5 +489,106 @@ public class OverviewShould : BunitContext
         cut.FindAll(".overview-promo-tag").ShouldBeEmpty();
         cut.FindAll(".overview-discount-row").ShouldBeEmpty();
         cut.Find(".overview-total-amount").TextContent.ShouldBe("€327.00");
+    }
+
+    [Fact]
+    public void AllowDecimalNetPriceOverrideWithMinAndStepOfOneCent()
+    {
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        var draft = TestDrafts.WithRooms(withGuest: true);
+        var cut = RenderWith(draft);
+
+        cut.Find(".overview-override-open").Click();
+        var input = cut.Find("#override-net-price-1");
+        input.GetAttribute("min").ShouldBe("0.01");
+        input.GetAttribute("step").ShouldBe("0.01");
+
+        input.Change("99.50");
+        cut.Find(".overview-override-apply").Click();
+
+        draft.GetNetPriceOverride(1).ShouldBe(99.50m);
+        cut.Find(".overview-override-badge").TextContent.ShouldContain("€99.50");
+        cut.Find(".overview-total-amount").TextContent.ShouldBe("€298.50");
+    }
+
+    [Fact]
+    public void RejectNetPriceOverrideWithMoreThanTwoDecimalPlacesInOverview()
+    {
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        var draft = TestDrafts.WithRooms(withGuest: true);
+        var cut = RenderWith(draft);
+
+        cut.Find(".overview-override-open").Click();
+        cut.Find("#override-net-price-1").Change("99.555");
+        cut.Find(".overview-override-apply").Click();
+
+        cut.Find(".overview-override-error").TextContent.ShouldBe("The custom net price can have at most 2 decimal places.");
+        draft.HasPriceOverrides.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task RecalculatePromotionDiscountWhenAdminAppliesAndResetsPriceOverride()
+    {
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        _promotionCodeService.ValidateAsync(Arg.Any<PromotionCodeRequest.Validate>())
+            .Returns(call =>
+            {
+                var req = call.Arg<PromotionCodeRequest.Validate>();
+                var perNight = req.Rooms.Single().CustomNetPricePerNight ?? 109m;
+                return Result.Success(new PromotionCodeResponse.Validate
+                {
+                    Code = req.Code,
+                    DiscountAmount = decimal.Round(perNight * 3m * 0.10m, 2, MidpointRounding.AwayFromZero),
+                });
+            });
+
+        var draft = TestDrafts.WithRooms(withGuest: true);
+        var cut = RenderWith(draft);
+
+        cut.Find("#promo-code-input").Input("SAVE10");
+        await cut.Find(".overview-promo-apply-btn").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        draft.PromotionDiscount.ShouldBe(32.70m);
+
+        // Apply price override -> promo validation receives CustomNetPricePerNight and recalculates discount
+        cut.Find(".overview-override-open").Click();
+        cut.Find("#override-net-price-1").Change("100");
+        await cut.Find(".overview-override-apply").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+
+        draft.PromotionDiscount.ShouldBe(30.00m);
+        cut.Find(".overview-total-amount").TextContent.ShouldBe("€270.00");
+
+        // Reset price override -> promo validation recalculates back to calculated price discount
+        await cut.Find(".overview-override-reset").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+
+        draft.HasPriceOverrides.ShouldBeFalse();
+        draft.PromotionDiscount.ShouldBe(32.70m);
+        cut.Find(".overview-total-amount").TextContent.ShouldBe("€294.30");
+    }
+
+    [Fact]
+    public async Task RemovePromotionDiscountWhenRevalidationFailsAfterPriceOverride()
+    {
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        var callCount = 0;
+        _promotionCodeService.ValidateAsync(Arg.Any<PromotionCodeRequest.Validate>())
+            .Returns(_ => ++callCount == 1
+                ? Result.Success(new PromotionCodeResponse.Validate { Code = "SAVE10", DiscountAmount = 32.70m })
+                : Result.Invalid(new ValidationError("Promotion code is no longer valid.")));
+
+        var draft = TestDrafts.WithRooms(withGuest: true);
+        var cut = RenderWith(draft);
+
+        cut.Find("#promo-code-input").Input("SAVE10");
+        await cut.Find(".overview-promo-apply-btn").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        draft.PromotionDiscount.ShouldBe(32.70m);
+
+        cut.Find(".overview-override-open").Click();
+        cut.Find("#override-net-price-1").Change("90");
+        await cut.Find(".overview-override-apply").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+
+        draft.HasPromotion.ShouldBeFalse();
+        draft.PromotionDiscount.ShouldBe(0m);
+        cut.Find(".overview-promo-error").TextContent.ShouldContain("no longer valid");
+        cut.Find(".overview-total-amount").TextContent.ShouldBe("€270.00");
     }
 }

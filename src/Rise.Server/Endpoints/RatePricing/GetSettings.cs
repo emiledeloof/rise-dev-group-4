@@ -10,7 +10,7 @@ public class GetSettings(IRatePricingService ratePricingService)
     public override void Configure()
     {
         Get("/api/rate-pricing/settings");
-        Roles(AppRoles.Administrator);
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     public override Task<Result<GeneralSettingsDto>> ExecuteAsync(CancellationToken ct)

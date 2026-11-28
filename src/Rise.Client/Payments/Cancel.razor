@@ -47,7 +47,7 @@
     }
 
     <div class="cancel-actions">
-        @if (_booking is not null && !_booking.Payments.Any(p => p.PaidAt is not null))
+        @if (_booking is not null && !_booking.IsPaid)
         {
             <Button Variant="ButtonVariant.Primary"
                     OnClick="RetryPaymentAsync"

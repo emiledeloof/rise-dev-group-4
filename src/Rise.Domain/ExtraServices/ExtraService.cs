@@ -56,6 +56,23 @@ public class ExtraService : Entity
     public bool IsActive { get; set; } = true;
 
     /// <summary>
+    /// Italian standard rate, used when no VAT pct is given.
+    /// </summary>
+    public const decimal DefaultVatPercentage = 22m;
+
+    private decimal _vatPercentage = DefaultVatPercentage;
+
+    /// <summary>
+    /// VAT pct charged on this extra when VAT is enabled, one of the managed VAT rates.
+    /// Each extra has its own, eg breakfast 10% and an excursion 22%.
+    /// </summary>
+    public decimal VatPercentage
+    {
+        get => _vatPercentage;
+        set => _vatPercentage = Guard.Against.OutOfRange(value, nameof(VatPercentage), 0m, 100m);
+    }
+
+    /// <summary>
     /// Parameterless constructor for Entity Framework Core.
     /// </summary>
     private ExtraService()
@@ -70,13 +87,15 @@ public class ExtraService : Entity
         decimal price,
         ChargeCadence cadence = ChargeCadence.PerNight,
         bool isPerPerson = false,
-        string? description = null)
+        string? description = null,
+        decimal vatPercentage = DefaultVatPercentage)
     {
         Name = name;
         Price = price;
         Cadence = cadence;
         IsPerPerson = isPerPerson;
         Description = description;
+        VatPercentage = vatPercentage;
         IsActive = true;
     }
 
@@ -88,13 +107,15 @@ public class ExtraService : Entity
         decimal price,
         ChargeCadence cadence,
         bool isPerPerson,
-        string? description)
+        string? description,
+        decimal vatPercentage)
     {
         Name = name;
         Price = price;
         Cadence = cadence;
         IsPerPerson = isPerPerson;
         Description = description;
+        VatPercentage = vatPercentage;
     }
 
     public void Deactivate() => IsActive = false;

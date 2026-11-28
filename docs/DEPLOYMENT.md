@@ -5,7 +5,7 @@ This guide has two parts:
 | Part | Where it runs | Affects production? |
 | --- | --- | --- |
 | [**Part A: Local test deployment**](#part-a-local-test-deployment) (recommended before every release) | Your machine, http://localhost:8080 | No |
-| [**Part B: Real deployment**](#part-b-real-deployment) | Production server, via GitHub Actions | **Yes** |
+| [**Part B: Real deployment**](#part-b-real-deployment) | Kubernetes cluster, via GitHub Actions and Argo CD | **Yes** |
 
 Do Part A first. Only start Part B when the local test works.
 
@@ -24,7 +24,7 @@ Before every real deployment, run the exact state you are about to release as a 
 - **Same image recipe**: the app is built from the same `Dockerfile` as in the pipeline (Release build, `ASPNETCORE_ENVIRONMENT=Production`, plain HTTP on port 8080, non-root user). The image is built locally, not pulled from Docker Hub.
 - **Own database**: a separate PostgreSQL container and volume (project `rise-local`). It does not touch your development database (`docker-compose.yml`), and both stacks can run side by side.
 - **Startup like production**: migrations are applied on startup (`Database__MigrateOnStartup=true`) without deleting the database, unlike development, which recreates it every time.
-- **Test data**: unlike production, it seeds test data by default (`APP_SEED=true`), including `admin@example.com` / `A1b2C3!`.
+- **Seed data**: unlike production, it seeds by default (`APP_SEED=true`). Like production, that is only the static data (roles, `admin@example.com` / `Rise-Admin-2026!`, rooms, extra services, email templates), no demo guests or bookings.
 - **Stripe**: without `STRIPE_SECRET_KEY` in `.env` the app starts with a placeholder key and payments fail. Put your Stripe **test** keys in `.env` to test payments.
 
 ## A.2 Run it
@@ -64,7 +64,7 @@ docker compose -f docker-compose.local.yml down -v   # stop and delete the test 
 
 # Part B: Real deployment
 
-> From here on you work on GitHub and the production server. Step B.2 deploys to the live site.
+> From here on you work on GitHub. Step B.2 deploys to the live site.
 
 ## How the pipeline works
 
@@ -73,13 +73,17 @@ Production is deployed by the GitHub Actions workflow `.github/workflows/uat.yam
 | Event | What runs |
 | --- | --- |
 | PR to `main` | `ci`: restore + CVE audit, `dotnet format --verify-no-changes`, Release build with `--warnaserror`, tests |
-| Push to `main` | `staging`: image `gussderuss/rise-staging`, rollout in the `staging` namespace |
-| Push of a tag `vX.Y.Z` | `build` (image `emiledeloofhg/devops:X.Y.Z` + `:latest` to Docker Hub) → `backup` (database backup on the DB server) → `update-manifest` and `deploy` (see below) |
+| Push to `main` | `staging`: image `emiledeloofhg/devops:src-<hash>` (a hash of the source; skipped when it already exists), rollout in the `staging` namespace |
+| Push of a tag `vX.Y.Z` | `promote` (retags the staging image of the same source as `emiledeloofhg/devops:X.Y.Z`, no new build) → `backup` (database backup on the DB server) → `update-manifest` → `notify` (Discord) |
 
-Production is moving from the prod VM to Kubernetes. During the migration a release goes to both:
+Production runs what staging tested: the same image, only with a version tag. So a release must
+first have gone through `main` and the staging pipeline; otherwise `promote` fails because the
+`src-<hash>` image doesn't exist.
 
-- **Kubernetes** (`update-manifest`): the pipeline sets `newTag: "X.Y.Z"` in `.config/overlays/production/kustomization.yaml` and commits it to `release` as `ci: deploy X.Y.Z to production`. Argo CD (application `rise-production`) syncs `release` and does a rolling update: new pods must pass their readiness check before old ones are removed.
-- **Prod VM** (`deploy`): the prod server pulls the image and restarts the `rise-server-prod` container. This job is removed after the cutover.
+`update-manifest` sets `newTag: "X.Y.Z"` in `.config/overlays/production/kustomization.yaml` and
+commits it to `release` as `ci: deploy X.Y.Z to production`. Argo CD (application
+`rise-production`) syncs `release`: the `rise-migrate` Job applies the migrations, then a rolling
+update replaces the pods. New pods must pass their readiness check before old ones are removed.
 
 Because `update-manifest` commits to `release`, run `git pull` before working on `release` locally.
 
@@ -112,11 +116,15 @@ List existing versions with `git tag -l` (after `git fetch --tags`).
 
 ## B.3 Watch the run
 
-In the repository's **Actions** tab, open the run for the tag. `ci`, `Build image` and `Deploy to Production` must all be green. On failure, the `deploy` job prints the container logs.
+In the repository's **Actions** tab, open the run for the tag. `promote`, `backup` and
+`update-manifest` must be green. A green `update-manifest` means the version is committed, not
+that it runs yet: Argo CD rolls it out within a few minutes and posts the sync result to Discord.
+Check it in Argo CD (`rise-production`) or with
+`kubectl rollout status deployment/rise-server -n production`.
 
 ## B.4 When something goes wrong
 
 - **Don't move or reuse a published tag.** Fix the problem on `main`, test it again with Part A, then release with the next patch version (e.g. `v1.0.2`).
-- **Roll back (Kubernetes)**: revert the `ci: deploy X.Y.Z to production` commit on `release` (`git revert <sha>` in a PR to `release`). Argo CD rolls back to the previous image. Database migrations are not rolled back; restore the pre-deploy backup if a migration broke the data.
-- **Roll back (prod VM, until the cutover)**: in the Actions tab, open the run of the last working tag and click **Re-run all jobs**. This builds and deploys that version again.
-- **Pipeline or server problems** (runners, Docker Hub, `/opt/rise/.env` on the prod server): contact the ops team.
+- **Roll back**: revert the `ci: deploy X.Y.Z to production` commit on `release` (`git revert <sha>` in a PR to `release`). Argo CD rolls back to the previous image. Database migrations are not rolled back; restore the pre-deploy backup if a migration broke the data.
+- **Or re-run an older release**: in the Actions tab, open the run of the last working tag and click **Re-run all jobs**. `update-manifest` sets that version again.
+- **Pipeline or cluster problems** (runners, Docker Hub, Argo CD, `rise-secrets`): contact the ops team. Operations are documented in [`.config/README.md`](../.config/README.md).

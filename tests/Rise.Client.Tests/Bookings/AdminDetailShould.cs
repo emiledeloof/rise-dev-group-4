@@ -18,7 +18,7 @@ public class AdminDetailShould : BunitContext
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IBookingService>(_bookingService);
-        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 
     private IRenderedComponent<AdminDetail> RenderPage()
@@ -575,6 +575,65 @@ public class AdminDetailShould : BunitContext
     }
 
     [Fact]
+    public void EmailTheGuestByDefault()
+    {
+        var cut = RenderOpenDialog();
+        SelectAllRooms(cut);
+        cut.Find("#booking-cancel-reason").Change("Guest is ill");
+        cut.Find(".booking-cancel-notify-email").TextContent.ShouldBe("lukas.mueller@example.com");
+        _bookingService.CancelAnswer = CancelAnswer(guestNotified: true);
+
+        cut.Find(".booking-cancel-dialog form").Submit();
+
+        _bookingService.CancelRequests.ShouldHaveSingleItem().NotifyGuest.ShouldBeTrue();
+        cut.Find(".booking-detail-cancel-success").TextContent.ShouldContain("The guest was informed by e-mail.");
+        cut.FindAll(".booking-detail-email-warning").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void NotEmailTheGuestWhenUnticked()
+    {
+        var cut = RenderOpenDialog();
+        SelectAllRooms(cut);
+        cut.Find("#booking-cancel-reason").Change("Guest is ill");
+        cut.Find(".booking-cancel-notify-input").Change(false);
+
+        cut.Find(".booking-cancel-dialog form").Submit();
+
+        _bookingService.CancelRequests.ShouldHaveSingleItem().NotifyGuest.ShouldBeFalse();
+        cut.Find(".booking-detail-cancel-success").TextContent.ShouldNotContain("e-mail");
+        cut.FindAll(".booking-detail-email-warning").ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// the cancellation is saved even when the email fails, the admin must know the guest was not told
+    /// </summary>
+    [Fact]
+    public void WarnWhenTheEmailCouldNotBeSent()
+    {
+        var cut = RenderOpenDialog();
+        SelectAllRooms(cut);
+        cut.Find("#booking-cancel-reason").Change("Guest is ill");
+        _bookingService.CancelAnswer = CancelAnswer(guestNotified: false);
+
+        cut.Find(".booking-cancel-dialog form").Submit();
+
+        cut.Find(".booking-detail-cancel-success").TextContent.ShouldContain("is cancelled");
+        cut.Find(".booking-detail-email-warning").TextContent.ShouldContain("could not be sent");
+    }
+
+    private static Result<BookingResponse.Cancel> CancelAnswer(bool guestNotified) => Result.Success(new BookingResponse.Cancel
+    {
+        BookingId = 7,
+        BookingNumber = "20261004-SVM-000007",
+        CancelledAt = new DateTime(2026, 10, 10, 8, 0, 0, DateTimeKind.Utc),
+        RefundAmount = 360m,
+        CancelledRoomCount = 2,
+        RemainingRoomCount = 0,
+        GuestNotified = guestNotified,
+    });
+
+    [Fact]
     public void ShowWhyTheServerRefusedTheCancellation()
     {
         _bookingService.CancelAnswer = Result.Conflict("Booking 20261004-SVM-000007 is already cancelled.");
@@ -825,6 +884,80 @@ public class AdminDetailShould : BunitContext
     }
 
     [Fact]
+    public void RecommendARefundWhenTheGuestCancelled()
+    {
+        _bookingService.AdminDetailAnswer = Result.Success(TestAdminDetails.PartlyCancelledByTheGuest());
+
+        var cut = RenderPage();
+
+        cut.Find(".booking-detail-refund-recommended").TextContent.ShouldBe("€210.00");
+        cut.Find(".booking-detail-refund").TextContent.ShouldBe("To be decided");
+        cut.Find(".booking-detail-status .refund-tag-decide").TextContent.Trim().ShouldBe("Refund to decide");
+        // nothing to pay back before the decision
+        cut.FindAll(".booking-detail-refund-mark").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void NotRecommendMoreThanCanStillBeRefunded()
+    {
+        var booking = TestAdminDetails.PartlyCancelledByTheGuest();
+        booking.RefundableAmount = 100m;
+        _bookingService.AdminDetailAnswer = Result.Success(booking);
+
+        var cut = RenderPage();
+
+        cut.Find(".booking-detail-refund-recommended").TextContent.ShouldBe("€100.00");
+    }
+
+    [Fact]
+    public void LetTheAdminDecideAnotherRefundThanRecommended()
+    {
+        _bookingService.AdminDetailAnswer = Result.Success(TestAdminDetails.PartlyCancelledByTheGuest());
+        var cut = RenderPage();
+        cut.Find(".booking-detail-refund-decide").Click();
+        cut.Find("#booking-decision-amount").GetAttribute("value").ShouldBe("210");
+
+        cut.Find("#booking-decision-amount").Change("80");
+        cut.Find(".booking-detail-refund-decision form").Submit();
+
+        var request = _bookingService.DecideRefundRequests.ShouldHaveSingleItem();
+        request.BookingId.ShouldBe(7);
+        request.BookingRoomId.ShouldBe(23);
+        request.RefundAmount.ShouldBe(80m);
+        request.NotifyGuest.ShouldBeTrue();
+        cut.Find(".booking-detail-cancel-success").TextContent.ShouldContain("The refund of €80.00 for room 103 is decided");
+        // the fake answers that no email was sent
+        cut.Find(".booking-detail-email-warning").TextContent.ShouldContain("could not be sent");
+    }
+
+    [Fact]
+    public void ShowWhyTheRefundDecisionWasRefused()
+    {
+        _bookingService.AdminDetailAnswer = Result.Success(TestAdminDetails.PartlyCancelledByTheGuest());
+        _bookingService.RefundAnswer = Result.Conflict("The refund of room 103 is already decided.");
+        var cut = RenderPage();
+        cut.Find(".booking-detail-refund-decide").Click();
+
+        cut.Find(".booking-detail-refund-decision form").Submit();
+
+        cut.Find(".booking-refund-error").TextContent.ShouldBe("The refund of room 103 is already decided.");
+    }
+
+    [Fact]
+    public void NotDecideANegativeRefund()
+    {
+        _bookingService.AdminDetailAnswer = Result.Success(TestAdminDetails.PartlyCancelledByTheGuest());
+        var cut = RenderPage();
+        cut.Find(".booking-detail-refund-decide").Click();
+
+        cut.Find("#booking-decision-amount").Change("-1");
+        cut.Find(".booking-detail-refund-decision form").Submit();
+
+        _bookingService.DecideRefundRequests.ShouldBeEmpty();
+        cut.Find(".booking-detail-refund-decision .help.is-danger").TextContent.ShouldBe("The refund can't be negative.");
+    }
+
+    [Fact]
     public void PrefillTheRefundFormWithTodayAndTheDecidedRefund()
     {
         _bookingService.AdminDetailAnswer = Result.Success(TestAdminDetails.PartlyCancelled());
@@ -955,5 +1088,80 @@ public class AdminDetailShould : BunitContext
         cut.Find(".booking-detail-refund-undo-confirm-button").Click();
 
         cut.Find(".booking-refund-error").TextContent.ShouldBe("The refund of room 103 is not paid.");
+    }
+
+    [Fact]
+    public void ShowTheBookingSourceOnTheDetailPage()
+    {
+        var booking = TestAdminDetails.Full();
+        booking.Source = "Phone";
+        _bookingService.AdminDetailAnswer = Result.Success(booking);
+
+        var cut = RenderPage();
+
+        cut.Find(".booking-detail-source-value").TextContent.ShouldBe("Phone");
+    }
+
+    [Fact]
+    public void ShowWebsiteSourceWhenBookingHasNoManualSource()
+    {
+        var cut = RenderPage();
+
+        cut.Find(".booking-detail-source-value").TextContent.ShouldBe("Website");
+    }
+
+    [Theory]
+    [InlineData(BookingPaymentOptions.Stripe, "Pay with Stripe")]
+    [InlineData(BookingPaymentOptions.PayOnSite, "Pay on site")]
+    [InlineData(BookingPaymentOptions.NoPaymentYet, "No payment yet")]
+    public void ShowTheBookingPaymentOptionOnTheDetailPage(string paymentOption, string expectedLabel)
+    {
+        var booking = TestAdminDetails.Full();
+        booking.PaymentOption = paymentOption;
+        _bookingService.AdminDetailAnswer = Result.Success(booking);
+
+        var cut = RenderPage();
+
+        cut.Find(".booking-detail-payment-option-value").TextContent.ShouldBe(expectedLabel);
+    }
+
+    [Theory]
+    [InlineData(BookingPaymentOptions.PayOnSite, "guest will pay on site")]
+    [InlineData(BookingPaymentOptions.NoPaymentYet, "booked without payment")]
+    public void ShowTheManualPaymentOptionHintWhenNoPaymentsAreRecorded(string paymentOption, string expectedText)
+    {
+        var booking = TestAdminDetails.Full();
+        booking.Payments = [];
+        booking.PaymentOption = paymentOption;
+        _bookingService.AdminDetailAnswer = Result.Success(booking);
+
+        var cut = RenderPage();
+
+        cut.Find(".booking-detail-no-payments").TextContent.ShouldContain(expectedText);
+    }
+
+    [Fact]
+    public void ShowRemarksWhenPresent()
+    {
+        var booking = TestAdminDetails.Full();
+        booking.Remarks = "Late check-in please";
+        _bookingService.AdminDetailAnswer = Result.Success(booking);
+
+        var cut = RenderPage();
+
+        var remarks = cut.Find(".booking-detail-remarks-text");
+        remarks.TextContent.ShouldBe("Late check-in please");
+    }
+
+    [Fact]
+    public void HideRemarksSectionWhenNull()
+    {
+        var booking = TestAdminDetails.Full();
+        booking.Remarks = null;
+        _bookingService.AdminDetailAnswer = Result.Success(booking);
+
+        var cut = RenderPage();
+
+        cut.FindAll(".booking-detail-remarks").ShouldBeEmpty();
     }
 }

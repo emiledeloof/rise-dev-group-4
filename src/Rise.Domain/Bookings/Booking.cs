@@ -10,6 +10,11 @@ namespace Rise.Domain.Bookings;
 public class Booking : Entity
 {
     /// <summary>
+    /// Max length of <see cref="Source"/>.
+    /// </summary>
+    public const int SourceMaxLength = 100;
+
+    /// <summary>
     /// Readable booking number with booking date and hotel initials, e.g. 20261007-SVM-000042.
     /// </summary>
     public string BookingNumber { get; private set; } = default!;
@@ -23,6 +28,26 @@ public class Booking : Entity
     public Guest Guest { get; private set; } = default!;
     public DateOnly CheckIn { get; private set; }
     public DateOnly CheckOut { get; private set; }
+
+    /// <summary>
+    /// Max length of <see cref="Remarks"/>.
+    /// </summary>
+    public const int RemarksMaxLength = 500;
+
+    /// <summary>
+    /// Optional free-text remarks or special requests the guest added at booking time.
+    /// </summary>
+    public string? Remarks { get; private set; }
+
+    /// <summary>
+    /// Channel through which a manual booking was received (e.g. Phone, E-mail), null for regular website bookings.
+    /// </summary>
+    public string? Source { get; private set; }
+
+    /// <summary>
+    /// Payment arrangement agreed when creating the booking, defaults to <see cref="BookingPaymentOption.Stripe"/>.
+    /// </summary>
+    public BookingPaymentOption PaymentOption { get; private set; } = BookingPaymentOption.Stripe;
 
     /// <summary>
     /// Nb of guests of the stay, chosen in the search, at least 1.
@@ -116,6 +141,19 @@ public class Booking : Entity
 
     public bool IsSettled => SettledAt is not null;
 
+    // copy of the guest on the closed bill, a bill must be kept 10 years even after the guest asked to be erased
+    // null while the bill is open, the bill then shows the guest as he is now
+
+    /// <summary>name of the guest when the bill was settled</summary>
+    public string? BilledName { get; private set; }
+
+    /// <summary>street of the guest when the bill was settled</summary>
+    public string? BilledAddressLine1 { get; private set; }
+
+    public string? BilledAddressLine2 { get; private set; }
+
+    public string? BilledCountry { get; private set; }
+
     /// <summary>
     /// Sum of the settled payments, the most that can be refunded.
     /// </summary>
@@ -134,14 +172,28 @@ public class Booking : Entity
     }
 
     /// <param name="language">site language of the guest, must be supported, english when not given</param>
+    /// <param name="source">channel through which a manual booking was received, null for regular website bookings</param>
+    /// <param name="paymentOption">payment arrangement agreed when creating the booking, defaults to Stripe</param>
     public Booking(string bookingNumber, Guest guest, DateOnly checkIn, DateOnly checkOut, int adults,
-        string language = Common.Language.Default)
+        string language = Common.Language.Default, string? source = null,
+        BookingPaymentOption paymentOption = BookingPaymentOption.Stripe)
     {
         BookingNumber = Guard.Against.NullOrWhiteSpace(bookingNumber).Trim();
         Guest = Guard.Against.Null(guest);
         Adults = Guard.Against.NegativeOrZero(adults);
         Language = Common.Language.EnsureSupported(language);
+        Guard.Against.EnumOutOfRange(paymentOption);
+        PaymentOption = paymentOption;
         ChangeDates(checkIn, checkOut);
+
+        if (!string.IsNullOrWhiteSpace(source))
+        {
+            var trimmedSource = source.Trim();
+            if (trimmedSource.Length > SourceMaxLength)
+                throw new ArgumentException($"The source can't be longer than {SourceMaxLength} characters.", nameof(source));
+
+            Source = trimmedSource;
+        }
     }
 
     public void ChangeDates(DateOnly checkIn, DateOnly checkOut)
@@ -151,6 +203,14 @@ public class Booking : Entity
 
         CheckIn = checkIn;
         CheckOut = checkOut;
+    }
+
+    public void SetRemarks(string? remarks)
+    {
+        var trimmed = string.IsNullOrWhiteSpace(remarks) ? null : remarks.Trim();
+        if (trimmed?.Length > RemarksMaxLength)
+            throw new ArgumentException($"Remarks can't be longer than {RemarksMaxLength} characters.", nameof(remarks));
+        Remarks = trimmed;
     }
 
     /// <summary>
@@ -175,7 +235,7 @@ public class Booking : Entity
     }
 
     /// <summary>
-    /// Cancels one or more rooms and records the refund of each, cancelling all rooms cancels the booking.
+    /// Cancels one or more rooms and records the refund of each when it is decided, cancelling all rooms cancels the booking.
     /// Everything is checked first, so a refused cancellation changes nothing.
     /// The rooms with their <see cref="Room"/> and the payments must be loaded.
     /// BookingService.CancelAsync checks the same rules first to return a Result, keep both in sync.
@@ -208,13 +268,17 @@ public class Booking : Entity
             if (room.IsCancelled)
                 throw new InvalidOperationException("The room is already cancelled.");
 
-            Guard.Against.Negative(refund);
+            // null, the admin decides later with DecideRefund
+            if (refund is not { } amount)
+                continue;
 
-            if (refund > room.DiscountedTotal)
+            Guard.Against.Negative(amount);
+
+            if (amount > room.DiscountedTotal)
                 throw new ArgumentException("The refund can't be more than the price of the room.", nameof(rooms));
         }
 
-        if (RefundedAmount + rooms.Sum(x => x.RefundAmount) > PaidAmount)
+        if (RefundedAmount + rooms.Sum(x => x.RefundAmount ?? 0m) > PaidAmount)
             throw new ArgumentException("The refunds can't be more than the amount paid.", nameof(rooms));
 
         var remaining = ActiveRooms.Where(x => rooms.All(c => c.Room != x)).ToList();
@@ -235,6 +299,51 @@ public class Booking : Entity
             room.Cancel(cancelledAt, trimmedReason, refund);
     }
 
+    /// <summary>
+    /// The guest can cancel a room until the day before check-in (estate time), never on the check-in day itself,
+    /// as long as the room isn't cancelled yet and the bill isn't settled. Non-refundable rooms can be cancelled too,
+    /// how much money comes back is RefundCalculator's job, not this rule's.
+    /// </summary>
+    public bool CanGuestCancel(BookingRoom room, DateOnly today)
+    {
+        Guard.Against.Null(room);
+
+        // ! a room of another booking is a bug in the caller, not a guest situation
+        if (!_rooms.Contains(room) || room.IsDeleted)
+            throw new ArgumentException("The room is not part of this booking.", nameof(room));
+
+        return !room.IsCancelled && !IsSettled && today < CheckIn;
+    }
+
+    /// <summary>
+    /// Decides the refund of a cancelled room that still waits for it, eg one the guest cancelled online.
+    /// The policy only gives a recommendation, the admin can choose any amount the guest paid and that isn't refunded yet.
+    /// The rooms and the payments must be loaded.
+    /// BookingService.DecideRefundAsync checks the same rules first to return a Result, keep both in sync.
+    /// </summary>
+    /// <param name="room">cancelled room of this booking without a decided refund</param>
+    /// <param name="amount">refund the admin decided on, 0 means no refund</param>
+    public void DecideRefund(BookingRoom room, decimal amount)
+    {
+        Guard.Against.Null(room);
+
+        if (!_rooms.Contains(room) || room.IsDeleted)
+            throw new ArgumentException("The room is not part of this booking.", nameof(room));
+
+        if (!room.NeedsRefundDecision)
+            throw new InvalidOperationException("This room has no refund to decide.");
+
+        Guard.Against.Negative(amount);
+
+        if (amount > room.DiscountedTotal)
+            throw new ArgumentException("The refund can't be more than the price of the room.", nameof(amount));
+
+        if (RefundedAmount + amount > PaidAmount)
+            throw new ArgumentException("The refunds can't be more than the amount paid.", nameof(amount));
+
+        room.SetRefund(amount);
+    }
+
     /// <summary>closes the bill, it can be settled before everything is paid and payments stay recorded by the admin</summary>
     public void Settle(DateTime settledAt)
     {
@@ -245,10 +354,44 @@ public class Booking : Entity
         if (IsSettled)
             throw new InvalidOperationException("The booking is already settled.");
 
+        // ! the decision changes what the guest pays for the cancelled room, so it comes before the bill is closed
+        if (_rooms.Any(x => !x.IsDeleted && x.NeedsRefundDecision))
+            throw new InvalidOperationException("The refund of a cancelled room still has to be decided.");
+
         SettledAt = settledAt;
+
+        // ! an erased guest has nothing left to copy, the copy made before (settle or erasure) stays
+        if (!Guest.IsAnonymized)
+            KeepGuestForBilling();
     }
 
-    /// <summary>reopens a settled bill so a mistake can be corrected, it can be settled again afterwards</summary>
+    /// <summary>
+    /// true when the booking carries a bill or money, so the law asks to keep who it was for 10 years:
+    /// a paid payment (e.g. the deposit of a cancelled booking), or rooms that are not all cancelled (the bill of the stay)
+    /// a booking cancelled without any payment keeps nothing
+    /// ! the rooms and the payments must be loaded
+    /// </summary>
+    public bool NeedsGuestForBilling => PaidAmount > 0 || !IsCancelled;
+
+    /// <summary>
+    /// copies the name and address of the guest on the booking, settling does it and so does erasing the guest,
+    /// so a bill still open or a payment of a cancelled booking keeps them after the erasure
+    /// </summary>
+    public void KeepGuestForBilling()
+    {
+        if (Guest.IsAnonymized)
+            throw new InvalidOperationException("The guest is erased, there is nothing left to copy.");
+
+        BilledName = Guest.Name;
+        BilledAddressLine1 = Guest.Address.AddressLine1;
+        BilledAddressLine2 = Guest.Address.AddressLine2;
+        BilledCountry = Guest.Address.Country;
+    }
+
+    /// <summary>
+    /// reopens a settled bill so a mistake can be corrected, it can be settled again afterwards,
+    /// the copy of the guest stays, it is the only one left once the guest is erased
+    /// </summary>
     public void UndoSettlement()
     {
         if (!IsSettled)
@@ -327,9 +470,9 @@ public class Booking : Entity
         room.UndoRefundPaid();
     }
 
-    public Payment AddPayment(decimal amount, string? stripeCheckoutSession = null)
+    public Payment AddPayment(decimal amount, string? stripeCheckoutSession = null, string? stripeCheckoutUrl = null)
     {
-        var payment = new Payment(this, amount, stripeCheckoutSession);
+        var payment = new Payment(this, amount, stripeCheckoutSession, stripeCheckoutUrl);
         _payments.Add(payment);
         return payment;
     }
