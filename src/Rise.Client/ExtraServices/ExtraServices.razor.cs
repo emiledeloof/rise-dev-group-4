@@ -15,7 +15,7 @@ public partial class ExtraServices : ComponentBase
     private bool _loadFailed;
 
     // stays on the page, the table is not really empty
-    private string? _loadError;
+    private bool _vatRatesLoadFailed;
 
     private ExtraServiceRequest.Form? _formModel;
     private string? _formError;
@@ -42,7 +42,7 @@ public partial class ExtraServices : ComponentBase
             return;
         }
 
-        _loadError = "The VAT rates could not be loaded.";
+        _vatRatesLoadFailed = true;
     }
 
     private async Task LoadAsync()
@@ -52,7 +52,6 @@ public partial class ExtraServices : ComponentBase
 
         if (_loadFailed)
         {
-            _loadError = "The extra services could not be loaded.";
             _services = [];
             return;
         }

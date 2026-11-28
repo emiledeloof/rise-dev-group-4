@@ -81,7 +81,8 @@
             }
         </div>
 
-        <InlineAlert Message="@_loadError" />
+        <InlineAlert Message="@(_vatRatesLoadFailed ? "The VAT rates could not be loaded." : null)" />
+        <InlineAlert Message="@(_loadFailed ? "The extra services could not be loaded." : null)" />
 
         @if (_formModel is not null)
         {
