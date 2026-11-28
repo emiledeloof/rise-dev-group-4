@@ -4,6 +4,7 @@ using Rise.Persistence;
 
 using Rise.Services.Billing;
 using Rise.Services.Bookings;
+using Rise.Services.Content;
 using Rise.Services.ExtraServices;
 using Rise.Services.Email;
 using Rise.Services.Guests;
@@ -13,6 +14,7 @@ using Rise.Services.Rates;
 using Rise.Services.RefundPolicies;
 using Rise.Shared.Billing;
 using Rise.Shared.Bookings;
+using Rise.Shared.Content;
 using Rise.Shared.Email;
 using Rise.Shared.ExtraServices;
 using Rise.Shared.Guests;
@@ -40,6 +42,7 @@ public static class ServiceCollectionExtensions
     {
         services.AddScoped<IBillingService, BillingService>();
         services.AddScoped<IBookingService, BookingService>();
+        services.AddScoped<IContentService, ContentService>();
         services.AddScoped<IGuestService, GuestService>();
         services.AddScoped<IInvoiceService, InvoiceService>();
         services.AddScoped<IStripePaymentGateway, StripePaymentGateway>();
@@ -77,6 +80,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IVatRateService, VatRateService>();
         services.AddScoped<Rise.Shared.Email.IEmailTemplateService, Rise.Services.Email.EmailTemplateService>();
         services.AddScoped<BookingCancellationMailer>();
+        // one per email template, the test email of a template needs its values
+        services.AddSingleton<IBookingEmailValues, BookingConfirmationTestValues>();
+        services.AddSingleton<IBookingEmailValues, RefundDecisionTestValues>();
+        services.AddSingleton<IBookingEmailValues, BookingCancellationTestValues>();
         services.AddTransient<DbSeeder>();
 
         // Add other application services here.

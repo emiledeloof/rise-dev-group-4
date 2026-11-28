@@ -20,6 +20,17 @@ public class EmailTemplateSummaryDto
     public string Subject { get; set; } = string.Empty;
 }
 
+/// <summary>
+/// Values the test email dialog starts with.
+/// </summary>
+public class EmailTemplateTestDefaultsDto
+{
+    /// <summary>
+    /// Number of the first booking, null when there are no bookings.
+    /// </summary>
+    public string? BookingNumber { get; set; }
+}
+
 public class EmailPlaceholderDto
 {
     public string Tag { get; set; } = string.Empty;

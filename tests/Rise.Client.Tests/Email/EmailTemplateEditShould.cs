@@ -1,5 +1,6 @@
 using Ardalis.Result;
 using Bunit;
+using System.Security.Claims;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 using Rise.Client.Email;
@@ -19,7 +20,8 @@ public class EmailTemplateEditShould : BunitContext
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton(_templateService);
-        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
+        this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator)
+            .SetClaims(new Claim(ClaimTypes.Email, "admin@example.com"));
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
@@ -128,5 +130,77 @@ public class EmailTemplateEditShould : BunitContext
         copyBtn.Click();
 
         cut.Find(".copied-badge").TextContent.ShouldBe("Copied!");
+    }
+
+    private IRenderedComponent<EmailTemplateEdit> RenderWithTemplate()
+    {
+        var template = new EmailTemplateDto
+        {
+            Id = 1,
+            Key = "BookingConfirmation",
+            Name = "Booking Confirmation",
+            Subject = "Subject",
+            Body = "Body",
+            Placeholders = []
+        };
+        _templateService.GetByKeyAsync("BookingConfirmation", Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Result<EmailTemplateDto>.Success(template)));
+        _templateService.GetTestDefaultsAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Result<EmailTemplateTestDefaultsDto>.Success(new EmailTemplateTestDefaultsDto { BookingNumber = "BK-1" })));
+
+        return Render<EmailTemplateEdit>(parameters => parameters.Add(p => p.Key, "BookingConfirmation"));
+    }
+
+    [Fact]
+    public void OpenTestDialogWithPrefilledValues()
+    {
+        var cut = RenderWithTemplate();
+
+        cut.Find(".send-test-btn").Click();
+
+        cut.Find("#test-booking-number").GetAttribute("value").ShouldBe("BK-1");
+        cut.Find("#test-recipient").GetAttribute("value").ShouldBe("admin@example.com");
+    }
+
+    [Fact]
+    public void ShowSuccessAfterTestEmail()
+    {
+        _templateService.SendTestAsync(Arg.Any<EmailTemplateRequest.SendTest>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Result.Success()));
+        var cut = RenderWithTemplate();
+        cut.Find(".send-test-btn").Click();
+
+        cut.Find("#test-recipient").Change("me@example.com");
+        cut.Find(".test-email-dialog form").Submit();
+
+        _templateService.Received(1).SendTestAsync(
+            Arg.Is<EmailTemplateRequest.SendTest>(r =>
+                r.Key == "BookingConfirmation" && r.BookingNumber == "BK-1" && r.RecipientEmail == "me@example.com"),
+            Arg.Any<CancellationToken>());
+        cut.FindAll(".test-email-dialog").ShouldBeEmpty();
+        cut.Find(".notification.is-success").TextContent.ShouldContain("Test email sent to me@example.com.");
+    }
+
+    [Fact]
+    public void ShowErrorInDialogOnFailure()
+    {
+        _templateService.SendTestAsync(Arg.Any<EmailTemplateRequest.SendTest>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Result.NotFound("Booking 'BK-1' was not found.")));
+        var cut = RenderWithTemplate();
+        cut.Find(".send-test-btn").Click();
+
+        cut.Find(".test-email-dialog form").Submit();
+
+        cut.Find(".test-email-dialog .notification.is-danger").TextContent.ShouldContain("Booking 'BK-1' was not found.");
+    }
+
+    [Fact]
+    public void DisableTestButtonWithUnsavedChanges()
+    {
+        var cut = RenderWithTemplate();
+
+        cut.Find("#subject").Change("Changed subject");
+
+        cut.Find(".send-test-btn").HasAttribute("disabled").ShouldBeTrue();
     }
 }

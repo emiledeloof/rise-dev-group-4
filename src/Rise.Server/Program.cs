@@ -171,8 +171,8 @@ try
     var contentSecurityPolicy = string.Join("; ",
         "default-src 'self'",
         "script-src 'self' 'wasm-unsafe-eval'", // Blazor WASM needs to compile WebAssembly
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com", // inline styles, Google Fonts, Bulma + Font Awesome (imported by app.css)
-        "font-src https://fonts.gstatic.com https://cdnjs.cloudflare.com", // Google Fonts + Font Awesome webfonts
+        "style-src 'self' 'unsafe-inline'", // inline styles; fonts, Bulma and Font Awesome are self-hosted (no visitor IP sent to a CDN)
+        "font-src 'self'", // self-hosted site fonts + Font Awesome webfonts (wwwroot/lib)
         "img-src 'self' data:", // data: icons in app.css
         "object-src 'none'",
         "base-uri 'self'",

@@ -1,11 +1,22 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Rise.Persistence;
 using Rise.Shared.Email;
 
 namespace Rise.Services.Email;
 
-public class EmailTemplateService(ApplicationDbContext dbContext) : IEmailTemplateService
+public class EmailTemplateService(
+    ApplicationDbContext dbContext,
+    StoredEmailTemplateRenderer renderer,
+    IEmailSender emailSender,
+    IEnumerable<IBookingEmailValues> emailValues,
+    IOptions<EmailOptions> emailOptions) : IEmailTemplateService
 {
+    public const string TestSubjectPrefix = "[TEST] ";
+
+    // the admin waits for the answer, a mail server that hangs must not hold the dialog up
+    private static readonly TimeSpan TestEmailTimeout = TimeSpan.FromSeconds(10);
+
     public async Task<Result<IEnumerable<EmailTemplateSummaryDto>>> GetAllAsync(CancellationToken ct = default)
     {
         var templates = await dbContext.EmailTemplates
@@ -66,6 +77,64 @@ public class EmailTemplateService(ApplicationDbContext dbContext) : IEmailTempla
         template.Update(request.Subject, request.Body);
         await dbContext.SaveChangesAsync(ct);
 
+        return Result.Success();
+    }
+
+    public async Task<Result<EmailTemplateTestDefaultsDto>> GetTestDefaultsAsync(CancellationToken ct = default)
+    {
+        var bookingNumber = await dbContext.Bookings
+            .AsNoTracking()
+            .Where(b => !b.IsDeleted)
+            .OrderBy(b => b.Id)
+            .Select(b => b.BookingNumber)
+            .FirstOrDefaultAsync(ct);
+
+        return Result.Success(new EmailTemplateTestDefaultsDto { BookingNumber = bookingNumber });
+    }
+
+    public async Task<Result> SendTestAsync(EmailTemplateRequest.SendTest request, CancellationToken ct = default)
+    {
+        var values = emailValues.SingleOrDefault(x => x.TemplateKey == request.Key);
+        if (values is null)
+            return Result.NotFound($"Test emails are not available for template '{request.Key}'.");
+
+        // without SMTP the null sender drops the email, the admin would be told it was sent
+        if (string.IsNullOrWhiteSpace(emailOptions.Value.SmtpHost))
+            return Result.Error("Email sending is not configured on this server.");
+
+        var bookingNumber = request.BookingNumber.Trim();
+        var booking = await dbContext.Bookings
+            .AsNoTracking()
+            .Include(b => b.Guest)
+            .Include(b => b.BillLines)
+            .Include(b => b.Rooms)
+                .ThenInclude(br => br.Room)
+                    .ThenInclude(r => r.RoomType)
+            .SingleOrDefaultAsync(b => b.BookingNumber == bookingNumber && !b.IsDeleted, ct);
+
+        if (booking is null)
+            return Result.NotFound($"Booking '{bookingNumber}' was not found.");
+
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TestEmailTimeout);
+
+            var filled = values.Build(booking);
+            var email = await renderer.RenderAsync(request.Key, filled.Subject, filled.Body, timeout.Token);
+
+            // ! to the address of the admin, never to the guest of the booking
+            await emailSender.SendAsync(
+                request.RecipientEmail.Trim(), "Test recipient", TestSubjectPrefix + email.Subject, email.HtmlBody, timeout.Token);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "The test email of template {TemplateKey} with booking {BookingNumber} was not sent.",
+                request.Key, booking.BookingNumber);
+            return Result.Error("The test email could not be sent, please try again later.");
+        }
+
+        Log.Information("Test email of template {TemplateKey} sent with booking {BookingNumber}.", request.Key, booking.BookingNumber);
         return Result.Success();
     }
 }

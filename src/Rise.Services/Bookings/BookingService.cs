@@ -1222,6 +1222,10 @@ public sealed class BookingService(
     {
         var query = dbContext.Bookings.Where(b => !b.IsDeleted);
 
+        // before the count, so the total and the paging only cover the bookings of this guest
+        if (request.GuestId is not null)
+            query = query.Where(b => b.Guest.Id == request.GuestId);
+
         // same rules as Booking.IsCancelled and BookingStatusRule, a partly cancelled booking still has booked rooms so it counts as not cancelled
         var notCancelled = query.Where(b =>
             !b.Rooms.Any(r => !r.IsDeleted) || b.Rooms.Any(r => !r.IsDeleted && r.CancelledAt == null));

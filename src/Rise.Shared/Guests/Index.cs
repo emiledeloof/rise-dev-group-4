@@ -58,16 +58,16 @@ public static class GuestDto
 
         public required string Phone { get; init; }
 
-        /// <summary>bookings that still have a room, a fully cancelled booking does not count</summary>
-        public int BookingCount { get; init; }
+        /// <summary>completed stays: bookings that still have a room and whose check-out day has come, a fully cancelled or upcoming booking does not count</summary>
+        public int StayCount { get; init; }
 
-        /// <summary>arrival of the latest of those bookings, null when the guest has none</summary>
+        /// <summary>arrival of the latest booking that still has a room, null when the guest has none</summary>
         public DateOnly? LastCheckIn { get; init; }
 
-        /// <summary>departure of the latest of those bookings, null when the guest has none</summary>
+        /// <summary>departure of the latest booking that still has a room, null when the guest has none</summary>
         public DateOnly? LastCheckOut { get; init; }
 
-        /// <summary>true when one of those bookings covers today, the guest is at the estate now</summary>
+        /// <summary>true when a booking that still has a room covers today, the guest is at the estate now</summary>
         public bool IsStaying { get; init; }
     }
 }

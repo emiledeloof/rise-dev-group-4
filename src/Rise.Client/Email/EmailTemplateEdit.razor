@@ -70,7 +70,15 @@
                         <Button Variant="ButtonVariant.Secondary" Href="/admin/email-templates">
                             Cancel
                         </Button>
+                        <Button Variant="ButtonVariant.Secondary" OnClick="OpenTestDialog" IsDisabled="IsDirty"
+                                Class="send-test-btn">
+                            <i class="fas fa-envelope mr-1" aria-hidden="true"></i> Send test email
+                        </Button>
                     </div>
+                    @if (IsDirty)
+                    {
+                        <span class="field-hint">Save your changes first, the test email uses the saved template.</span>
+                    }
                 </EditForm>
             </div>
 
@@ -116,5 +124,45 @@
                 </div>
             </aside>
         </div>
+
+        @if (_testModel is not null)
+        {
+            <AdminDialog LabelledBy="test-email-heading" OnClose="CloseTestDialog">
+                <section class="box test-email-dialog" aria-labelledby="test-email-heading">
+                    <h2 id="test-email-heading" class="test-email-title">Send test email</h2>
+                    <p class="test-email-hint">
+                        The saved template is filled with the data of the booking and sent to the address below, never to the guest.
+                    </p>
+
+                    @if (_testError is not null)
+                    {
+                        <div class="notification is-danger is-light">
+                            <i class="fas fa-exclamation-circle mr-2" aria-hidden="true"></i> @_testError
+                        </div>
+                    }
+
+                    <EditForm Model="_testModel" OnValidSubmit="SendTestAsync">
+                        <FluentValidationValidator />
+
+                        <div class="edit-field">
+                            <label for="test-booking-number">Booking number</label>
+                            <InputText id="test-booking-number" class="input" @bind-Value="_testModel.BookingNumber" />
+                            <ValidationMessage For="@(() => _testModel.BookingNumber)" class="help is-danger" />
+                        </div>
+
+                        <div class="edit-field">
+                            <label for="test-recipient">Send to</label>
+                            <InputText id="test-recipient" type="email" class="input" @bind-Value="_testModel.RecipientEmail" />
+                            <ValidationMessage For="@(() => _testModel.RecipientEmail)" class="help is-danger" />
+                        </div>
+
+                        <div class="edit-actions">
+                            <Button Type="submit" IsLoading="@_sendingTest">Send</Button>
+                            <Button Variant="ButtonVariant.Secondary" OnClick="CloseTestDialog">Cancel</Button>
+                        </div>
+                    </EditForm>
+                </section>
+            </AdminDialog>
+        }
     }
 </div>

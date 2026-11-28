@@ -20,6 +20,7 @@ directory `kubernetes/`). That repository also manages the database server the p
 │   ├── pdb.yaml               ← PodDisruptionBudget, max. 1 pod down during maintenance
 │   ├── ingress.yaml           ← Traefik ingress, host filled in per environment
 │   ├── migrate-job.yaml       ← rise-migrate: database migrations before every sync
+│   ├── smoke-test-job.yaml    ← rise-smoke-test: checks the app after every sync
 │   ├── networkpolicy.yaml     ← default deny, then only the traffic Rise needs
 │   └── maintenance/           ← maintenance page shown when rise-server is down → base/maintenance/README.md
 ├── overlays/                  ← per-environment changes                     → overlays/README.md
@@ -211,6 +212,10 @@ in `staging`: both environments pull from `emiledeloofhg/devops`.
 4. Argo CD notices the new commit on `main` and starts a rolling update: one new pod at a time
    (`maxSurge: 1`), and every new pod has to pass its readiness probe before an old pod is
    stopped (`maxUnavailable: 0`).
+5. When every pod is healthy, the PostSync Job `rise-smoke-test` checks `/` and
+   `/api/rooms?take=0`. Only then does the sync succeed and Argo CD posts
+   "✅ rise-staging deployed" with the image tag to Discord; a failing check posts
+   "❌ rise-staging sync failed" instead (`base/README.md`, `smoke-test-job.yaml`).
 
 Runs are serialized (`concurrency: deploy-staging`), so two quick merges deploy in order
 instead of racing. Pushes with a deploy key trigger workflows (unlike `GITHUB_TOKEN`), so the
@@ -246,10 +251,12 @@ Environments → staging**. Then delete both files.
       triggers on pushes to `release`, so this doesn't start another run.
    4. `notify`: posts the result of all jobs to Discord.
 4. Argo CD notices the new commit on `release` (it polls git every few minutes, or click
-   **Refresh**) and rolls out the new image with the same rolling update as staging.
+   **Refresh**) and rolls out the new image with the same rolling update as staging, followed by
+   the same `rise-smoke-test` and Discord message.
 
 A green `update-manifest` job means the version is committed, not that the pods run it yet.
-Check Argo CD or `kubectl rollout status deployment/rise-server -n production`.
+The Argo CD message "✅ rise-production deployed" in Discord means it runs and passed the smoke
+test. Or check Argo CD or `kubectl rollout status deployment/rise-server -n production`.
 
 ### Manifest changes
 
@@ -316,6 +323,7 @@ undone by Argo CD; change the file instead (or add a `replicas` patch in an over
 | Pods `CreateContainerConfigError` | `rise-secrets` missing | `kubectl get secret rise-secrets -n <ns>` |
 | Pods restart, `Startup probe failed` | app needs more than 60 s to start, or crashes at startup | `kubectl logs --previous`; raise `failureThreshold` of the startup probe |
 | Argo CD sync stuck or failed at `PreSync` | `rise-migrate` Job failed (migration error, DB unreachable) or ran over 10 min | `kubectl logs job/rise-migrate -n <ns>`; fix and sync again, the old pods keep running |
+| Sync failed at `PostSync`, Discord "sync failed" naming `rise-smoke-test` | the new version is rolled out but `/` or `/api/rooms` fails (often the database) | `kubectl logs job/rise-smoke-test -n <ns>`, then the app logs; revert the deploy commit if needed |
 | Pods `Running` but `0/1` ready | app answers `/` with an error | `kubectl logs`, `kubectl describe pod` (readiness probe events) |
 | App logs `no pg_hba.conf entry for host "10.11.x.x"` | the node's IP isn't allowed on the DB server | add the node to the `k3s_cluster` group in the ops repo's `ansible/inventory.yaml` and run Ansible |
 | App logs connection timeouts to `10.11.2.113`, Loki or Stripe | a NetworkPolicy blocks it, or the DB server firewall | `kubectl get networkpolicy -n <ns>`; `nc -zv 10.11.2.113 5432` from the node; see `base/README.md` |

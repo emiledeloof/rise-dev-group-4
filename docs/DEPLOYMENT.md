@@ -118,7 +118,8 @@ List existing versions with `git tag -l` (after `git fetch --tags`).
 
 In the repository's **Actions** tab, open the run for the tag. `promote`, `backup` and
 `update-manifest` must be green. A green `update-manifest` means the version is committed, not
-that it runs yet: Argo CD rolls it out within a few minutes and posts the sync result to Discord.
+that it runs yet: Argo CD rolls it out within a few minutes, runs a smoke test (`rise-smoke-test`) and
+posts the result to Discord: "✅ rise-production deployed" with the image tag, or "❌ … sync failed".
 Check it in Argo CD (`rise-production`) or with
 `kubectl rollout status deployment/rise-server -n production`.
 
