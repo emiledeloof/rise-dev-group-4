@@ -3,24 +3,22 @@ using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Content;
 using Rise.Persistence;
 using Rise.Services.Content;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.Content;
 
 namespace Rise.Services.Tests.Content;
 
-public class ContentServiceShould
+[Collection(DatabaseCollection.Name)]
+public class ContentServiceShould(PostgresFixture database) : IAsyncLifetime
 {
-    private static ApplicationDbContext CreateDbContext(string name)
-    {
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(name)
-            .Options;
-        return new ApplicationDbContext(options);
-    }
+    public Task InitializeAsync() => database.ResetAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
 
     [Fact]
     public async Task ReturnAllEditablePages()
     {
-        await using var db = CreateDbContext(nameof(ReturnAllEditablePages));
+        await using var db = database.CreateDbContext();
         var service = new ContentService(db);
 
         var result = await service.GetPagesAsync();
@@ -34,9 +32,10 @@ public class ContentServiceShould
     [Fact]
     public async Task FallBackToEnglishWhenTranslationIsMissing()
     {
-        await using var db = CreateDbContext(nameof(FallBackToEnglishWhenTranslationIsMissing));
+        await using var db = database.CreateDbContext();
         db.ContentEntries.Add(new ContentEntry("home", "hero.title", "en", ContentType.Text, "English Custom Title"));
         await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
 
         var service = new ContentService(db);
         var result = await service.GetPageAsync("home", "fr");
@@ -50,7 +49,7 @@ public class ContentServiceShould
     [Fact]
     public async Task UpdateAndReturnLocalizedPageContent()
     {
-        await using var db = CreateDbContext(nameof(UpdateAndReturnLocalizedPageContent));
+        await using var db = database.CreateDbContext();
         var service = new ContentService(db);
 
         var update = await service.UpdatePageAsync(new ContentRequest.UpdatePage
@@ -77,7 +76,7 @@ public class ContentServiceShould
     [Fact]
     public async Task ResetNonDefaultLanguageBackToFallback()
     {
-        await using var db = CreateDbContext(nameof(ResetNonDefaultLanguageBackToFallback));
+        await using var db = database.CreateDbContext();
         var service = new ContentService(db);
 
         await service.UpdatePageAsync(new ContentRequest.UpdatePage
@@ -102,7 +101,7 @@ public class ContentServiceShould
     [Fact]
     public async Task ReturnNotFoundForUnknownPage()
     {
-        await using var db = CreateDbContext(nameof(ReturnNotFoundForUnknownPage));
+        await using var db = database.CreateDbContext();
         var service = new ContentService(db);
 
         var result = await service.GetPageAsync("unknown-page", "en");
@@ -113,7 +112,7 @@ public class ContentServiceShould
     [Fact]
     public async Task ReturnInvalidWhenDuplicateFieldKeysAreSubmitted()
     {
-        await using var db = CreateDbContext(nameof(ReturnInvalidWhenDuplicateFieldKeysAreSubmitted));
+        await using var db = database.CreateDbContext();
         var service = new ContentService(db);
 
         var result = await service.UpdatePageAsync(new ContentRequest.UpdatePage
