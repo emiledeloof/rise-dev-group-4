@@ -99,7 +99,6 @@
   "Language_IT": "Italiano",
   "Language": "Langue",
   "ManorFarmTitle": "Une ferme seigneuriale au milieu de trois petits vignobles",
-  "FiveOutOfFiveStars": "5 étoiles sur 5",
   "For": "pour",
   "Selected": "Sélectionné",
   "SelectCombination": "Sélectionner la combinaison",
@@ -313,5 +312,14 @@
   "RoomVat": "TVA chambres",
   "SimulationNoBookingSaved": "Aucune réservation n'est créée ni enregistrée.",
   "StartNewSimulation": "Démarrer une nouvelle simulation",
-  "EndSimulation": "Terminer la simulation"
+  "EndSimulation": "Terminer la simulation",
+  "ResetDates": "Réinitialiser les dates",
+  "ReadAllReviews": "Lire tous les avis",
+  "NoReviewsYet": "Aucun avis client n'a encore été publié.",
+  "ReviewsCouldNotBeLoaded": "Les avis de nos clients ne peuvent pas être chargés pour le moment.",
+  "StarsOutOfFive": "{0} étoiles sur 5",
+  "LoadMoreReviews": "Afficher plus d'avis",
+  "ReviewsOnGoogle": "{0} avis sur Google",
+  "ReviewOnGoogleMaps": "Avis sur Google Maps",
+  "ReviewsNewestFirst": "Avis les plus récents d'abord"
 }
