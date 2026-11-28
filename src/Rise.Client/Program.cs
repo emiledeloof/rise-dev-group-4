@@ -65,6 +65,9 @@ try
     });
     builder.Services.AddScoped<IAppTextProvider, AppTextProvider>();
 
+    // short feedback messages of the pages, shown by the ToastHost of the layout
+    builder.Services.AddScoped<ToastService>();
+
     // set up authorization
     builder.Services.AddAuthorizationCore(o => o.AddPolicy(AppPolicies.AdministratorsOnly, p => p.RequireRole(AppRoles.Administrator)));
 

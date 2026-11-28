@@ -1,10 +1,14 @@
 using Microsoft.AspNetCore.Components;
+using Rise.Client.Common;
 using Shouldly;
 
 namespace Rise.Client.Layout;
 
 public class AdminLayoutShould : BunitContext
 {
+    // the layout holds the toast host of the admin pages
+    public AdminLayoutShould() => Services.AddSingleton(new ToastService());
+
     private IRenderedComponent<AdminLayout> RenderLayout()
         => Render<AdminLayout>(p => p.Add(x => x.Body, (RenderFragment)(b => b.AddContent(0, "page"))));
 

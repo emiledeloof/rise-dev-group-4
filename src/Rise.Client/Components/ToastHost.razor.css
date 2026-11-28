@@ -1,0 +1,48 @@
+/* mobile first, full width at the bottom, above the home bar of a phone */
+.toast-stack {
+    position: fixed;
+    z-index: 1100; /* above the modals and the booking popup */
+    left: 16px;
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    pointer-events: none; /* the empty stack never blocks a click on the page */
+}
+
+.toast-stack ::deep .inline-alert {
+    margin: 0;
+    pointer-events: auto;
+    box-shadow: 0 10px 30px rgba(43, 43, 43, 0.12), 0 2px 6px rgba(43, 43, 43, 0.06);
+    animation: toast-in 200ms ease-out;
+}
+
+/* from tablets on, a narrow stack in the top right corner */
+@media (min-width: 769px) {
+    .toast-stack {
+        top: var(--space-lg);
+        right: var(--space-lg);
+        bottom: auto;
+        left: auto;
+        width: 24rem;
+    }
+}
+
+@keyframes toast-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .toast-stack ::deep .inline-alert {
+        animation: none;
+    }
+}
