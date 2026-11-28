@@ -117,7 +117,7 @@ public class BookingListShould : BunitContext
 
         var cut = Render<BookingList>();
 
-        cut.Find(".notification.is-danger").TextContent.ShouldContain("could not be loaded");
+        cut.Find(".inline-alert.is-error").TextContent.ShouldContain("could not be loaded");
     }
 
     [Fact]

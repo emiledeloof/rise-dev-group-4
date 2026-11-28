@@ -21,7 +21,7 @@
 
             @if (errorMessage is not null)
             {
-                <p class="notification is-danger is-light">@errorMessage</p>
+                <InlineAlert Message="@errorMessage" />
             }
             else if (!invoices.Any())
             {
