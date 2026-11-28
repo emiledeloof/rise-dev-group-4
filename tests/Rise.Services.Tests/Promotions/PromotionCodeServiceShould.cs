@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.Common;
 using Ardalis.Result;
 using Microsoft.EntityFrameworkCore;
@@ -15,20 +16,18 @@ using Xunit;
 
 namespace Rise.Services.Tests.Promotions;
 
-public class PromotionCodeServiceShould
+[Collection(DatabaseCollection.Name)]
+public class PromotionCodeServiceShould(PostgresFixture database) : IAsyncLifetime
 {
-    private static ApplicationDbContext NewDbContext(string name)
-    {
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(name)
-            .Options;
-        return new ApplicationDbContext(options);
-    }
+    public Task InitializeAsync() => database.ResetAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
 
     [Fact]
     public async Task ReturnEmptyListWhenNoPromotionCodesExist()
     {
-        await using var dbContext = NewDbContext(nameof(ReturnEmptyListWhenNoPromotionCodesExist));
+        await using var dbContext = database.CreateDbContext();
+        dbContext.ChangeTracker.Clear();
         var service = new PromotionCodeService(dbContext);
 
         var result = await service.GetIndexAsync();
@@ -40,7 +39,7 @@ public class PromotionCodeServiceShould
     [Fact]
     public async Task ReturnActiveAndInactivePromotionCodesExcludingDeleted()
     {
-        await using var dbContext = NewDbContext(nameof(ReturnActiveAndInactivePromotionCodesExcludingDeleted));
+        await using var dbContext = database.CreateDbContext();
 
         var promo1 = new PromotionCode(
             "SUMMER26",
@@ -82,6 +81,7 @@ public class PromotionCodeServiceShould
 
         dbContext.PromotionCodes.AddRange(promo1, promo2, deletedPromo);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var service = new PromotionCodeService(dbContext);
 
@@ -109,7 +109,7 @@ public class PromotionCodeServiceShould
     [Fact]
     public async Task EditExistingPromotionCodeSuccessfully()
     {
-        await using var dbContext = NewDbContext(nameof(EditExistingPromotionCodeSuccessfully));
+        await using var dbContext = database.CreateDbContext();
         var promo = new PromotionCode(
             "ORIGINAL",
             PromotionDiscountType.Percentage,
@@ -120,6 +120,7 @@ public class PromotionCodeServiceShould
             PromotionAppliesTo.AllRates);
         dbContext.PromotionCodes.Add(promo);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var service = new PromotionCodeService(dbContext);
 
@@ -153,7 +154,8 @@ public class PromotionCodeServiceShould
     [Fact]
     public async Task ReturnNotFoundWhenEditingNonExistentPromotionCode()
     {
-        await using var dbContext = NewDbContext(nameof(ReturnNotFoundWhenEditingNonExistentPromotionCode));
+        await using var dbContext = database.CreateDbContext();
+        dbContext.ChangeTracker.Clear();
         var service = new PromotionCodeService(dbContext);
 
         var result = await service.EditAsync(new PromotionCodeRequest.Edit
@@ -174,11 +176,12 @@ public class PromotionCodeServiceShould
     [Fact]
     public async Task ReturnConflictWhenEditingWithCodeAlreadyUsedByAnotherPromotionCode()
     {
-        await using var dbContext = NewDbContext(nameof(ReturnConflictWhenEditingWithCodeAlreadyUsedByAnotherPromotionCode));
+        await using var dbContext = database.CreateDbContext();
         var promo1 = new PromotionCode("PROMO1", PromotionDiscountType.Percentage, 10m, new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31), null, PromotionAppliesTo.AllRates);
         var promo2 = new PromotionCode("PROMO2", PromotionDiscountType.Percentage, 10m, new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31), null, PromotionAppliesTo.AllRates);
         dbContext.PromotionCodes.AddRange(promo1, promo2);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var service = new PromotionCodeService(dbContext);
 
@@ -200,10 +203,11 @@ public class PromotionCodeServiceShould
     [Fact]
     public async Task AllowEditingWithSameCodeForSameEntity()
     {
-        await using var dbContext = NewDbContext(nameof(AllowEditingWithSameCodeForSameEntity));
+        await using var dbContext = database.CreateDbContext();
         var promo = new PromotionCode("PROMO1", PromotionDiscountType.Percentage, 10m, new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31), null, PromotionAppliesTo.AllRates);
         dbContext.PromotionCodes.Add(promo);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var service = new PromotionCodeService(dbContext);
 
@@ -227,11 +231,12 @@ public class PromotionCodeServiceShould
     [Fact]
     public async Task ActivateExistingPromotionCode()
     {
-        await using var dbContext = NewDbContext(nameof(ActivateExistingPromotionCode));
+        await using var dbContext = database.CreateDbContext();
         var promo = new PromotionCode("PROMO1", PromotionDiscountType.Percentage, 10m, new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31), null, PromotionAppliesTo.AllRates);
         promo.Deactivate();
         dbContext.PromotionCodes.Add(promo);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var service = new PromotionCodeService(dbContext);
 
@@ -245,10 +250,11 @@ public class PromotionCodeServiceShould
     [Fact]
     public async Task DeactivateExistingPromotionCode()
     {
-        await using var dbContext = NewDbContext(nameof(DeactivateExistingPromotionCode));
+        await using var dbContext = database.CreateDbContext();
         var promo = new PromotionCode("PROMO1", PromotionDiscountType.Percentage, 10m, new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31), null, PromotionAppliesTo.AllRates);
         dbContext.PromotionCodes.Add(promo);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var service = new PromotionCodeService(dbContext);
 
@@ -262,7 +268,7 @@ public class PromotionCodeServiceShould
     [Fact]
     public async Task ReturnNotFoundWhenActivatingNonExistentOrDeletedPromotionCode()
     {
-        await using var dbContext = NewDbContext(nameof(ReturnNotFoundWhenActivatingNonExistentOrDeletedPromotionCode));
+        await using var dbContext = database.CreateDbContext();
         var deletedPromo = new PromotionCode("DELETED", PromotionDiscountType.Percentage, 10m, new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31), null, PromotionAppliesTo.AllRates)
         {
             IsDeleted = true
@@ -270,6 +276,7 @@ public class PromotionCodeServiceShould
         deletedPromo.Deactivate();
         dbContext.PromotionCodes.Add(deletedPromo);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var service = new PromotionCodeService(dbContext);
 
@@ -283,13 +290,14 @@ public class PromotionCodeServiceShould
     [Fact]
     public async Task ReturnNotFoundWhenDeactivatingNonExistentOrDeletedPromotionCode()
     {
-        await using var dbContext = NewDbContext(nameof(ReturnNotFoundWhenDeactivatingNonExistentOrDeletedPromotionCode));
+        await using var dbContext = database.CreateDbContext();
         var deletedPromo = new PromotionCode("DELETED", PromotionDiscountType.Percentage, 10m, new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31), null, PromotionAppliesTo.AllRates)
         {
             IsDeleted = true
         };
         dbContext.PromotionCodes.Add(deletedPromo);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var service = new PromotionCodeService(dbContext);
 
@@ -319,7 +327,7 @@ public class PromotionCodeServiceShould
     [Fact]
     public async Task ValidateSuccessfullyAndCalculatePercentageDiscountWithVat()
     {
-        await using var dbContext = NewDbContext(nameof(ValidateSuccessfullyAndCalculatePercentageDiscountWithVat));
+        await using var dbContext = database.CreateDbContext();
         dbContext.GeneralSettings.Add(new GeneralSettings(isVatEnabled: true, vatPercentage: 10m));
 
         var (room, rate) = await SeedRoomAndRateAsync(dbContext, "101", 100m);
@@ -334,6 +342,7 @@ public class PromotionCodeServiceShould
             PromotionAppliesTo.AllRates);
         dbContext.PromotionCodes.Add(promo);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var service = new PromotionCodeService(dbContext);
         var result = await service.ValidateAsync(new PromotionCodeRequest.Validate
@@ -353,7 +362,8 @@ public class PromotionCodeServiceShould
     [Fact]
     public async Task ReturnNotFoundWhenValidatingNonExistentCode()
     {
-        await using var dbContext = NewDbContext(nameof(ReturnNotFoundWhenValidatingNonExistentCode));
+        await using var dbContext = database.CreateDbContext();
+        dbContext.ChangeTracker.Clear();
         var service = new PromotionCodeService(dbContext);
 
         var result = await service.ValidateAsync(new PromotionCodeRequest.Validate
@@ -370,7 +380,7 @@ public class PromotionCodeServiceShould
     [Fact]
     public async Task ReturnInvalidWhenValidatingInactiveCode()
     {
-        await using var dbContext = NewDbContext(nameof(ReturnInvalidWhenValidatingInactiveCode));
+        await using var dbContext = database.CreateDbContext();
         var today = EstateClock.Today();
         var promo = new PromotionCode(
             "INACTIVE",
@@ -383,6 +393,7 @@ public class PromotionCodeServiceShould
             isActive: false);
         dbContext.PromotionCodes.Add(promo);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var service = new PromotionCodeService(dbContext);
         var result = await service.ValidateAsync(new PromotionCodeRequest.Validate
@@ -400,7 +411,7 @@ public class PromotionCodeServiceShould
     [Fact]
     public async Task ReturnInvalidWhenValidatingExpiredCode()
     {
-        await using var dbContext = NewDbContext(nameof(ReturnInvalidWhenValidatingExpiredCode));
+        await using var dbContext = database.CreateDbContext();
         var today = EstateClock.Today();
         var promo = new PromotionCode(
             "EXPIRED",
@@ -412,6 +423,7 @@ public class PromotionCodeServiceShould
             PromotionAppliesTo.AllRates);
         dbContext.PromotionCodes.Add(promo);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var service = new PromotionCodeService(dbContext);
         var result = await service.ValidateAsync(new PromotionCodeRequest.Validate
@@ -429,7 +441,7 @@ public class PromotionCodeServiceShould
     [Fact]
     public async Task ReturnInvalidWhenEmailRestrictionDoesNotMatch()
     {
-        await using var dbContext = NewDbContext(nameof(ReturnInvalidWhenEmailRestrictionDoesNotMatch));
+        await using var dbContext = database.CreateDbContext();
         var today = EstateClock.Today();
         var promo = new PromotionCode(
             "VIPONLY",
@@ -441,6 +453,7 @@ public class PromotionCodeServiceShould
             PromotionAppliesTo.AllRates);
         dbContext.PromotionCodes.Add(promo);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var service = new PromotionCodeService(dbContext);
         var result = await service.ValidateAsync(new PromotionCodeRequest.Validate
@@ -459,7 +472,7 @@ public class PromotionCodeServiceShould
     [Fact]
     public async Task ReturnInvalidWhenCodeAppliesToNonRefundableOnlyAndRoomsAreRefundable()
     {
-        await using var dbContext = NewDbContext(nameof(ReturnInvalidWhenCodeAppliesToNonRefundableOnlyAndRoomsAreRefundable));
+        await using var dbContext = database.CreateDbContext();
         dbContext.GeneralSettings.Add(new GeneralSettings(isVatEnabled: false, vatPercentage: 0m));
 
         var (room, rate) = await SeedRoomAndRateAsync(dbContext, "101", 100m, CancellationPolicy.Refundable);
@@ -474,6 +487,7 @@ public class PromotionCodeServiceShould
             PromotionAppliesTo.NonRefundable);
         dbContext.PromotionCodes.Add(promo);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var service = new PromotionCodeService(dbContext);
         var result = await service.ValidateAsync(new PromotionCodeRequest.Validate
@@ -491,7 +505,7 @@ public class PromotionCodeServiceShould
     [Fact]
     public async Task ApplyDiscountToEligibleRoomsOnlyWhenNonRefundable()
     {
-        await using var dbContext = NewDbContext(nameof(ApplyDiscountToEligibleRoomsOnlyWhenNonRefundable));
+        await using var dbContext = database.CreateDbContext();
         dbContext.GeneralSettings.Add(new GeneralSettings(isVatEnabled: false, vatPercentage: 0m));
 
         var (room1, rate1) = await SeedRoomAndRateAsync(dbContext, "101", 100m, CancellationPolicy.NonRefundable);
@@ -507,6 +521,7 @@ public class PromotionCodeServiceShould
             PromotionAppliesTo.NonRefundable);
         dbContext.PromotionCodes.Add(promo);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var service = new PromotionCodeService(dbContext);
         var result = await service.ValidateAsync(new PromotionCodeRequest.Validate
@@ -530,7 +545,7 @@ public class PromotionCodeServiceShould
     [Fact]
     public async Task CalculatePromotionDiscountUsingCustomNetPriceOverrideForAdmin()
     {
-        await using var dbContext = NewDbContext(nameof(CalculatePromotionDiscountUsingCustomNetPriceOverrideForAdmin));
+        await using var dbContext = database.CreateDbContext();
         dbContext.GeneralSettings.Add(new GeneralSettings(isVatEnabled: true, vatPercentage: 10m));
 
         var (room, rate) = await SeedRoomAndRateAsync(dbContext, "101", 100m);
@@ -547,6 +562,7 @@ public class PromotionCodeServiceShould
 
         var session = new FakeSessionContextProvider(new ClaimsPrincipal(
             new ClaimsIdentity([new Claim(ClaimTypes.Role, AppRoles.Administrator)], "Test")));
+        dbContext.ChangeTracker.Clear();
         var service = new PromotionCodeService(dbContext, session);
 
         var result = await service.ValidateAsync(new PromotionCodeRequest.Validate
@@ -573,7 +589,7 @@ public class PromotionCodeServiceShould
     [Fact]
     public async Task ForbidCustomNetPriceOverrideDuringPromoValidationForNonAdmin()
     {
-        await using var dbContext = NewDbContext(nameof(ForbidCustomNetPriceOverrideDuringPromoValidationForNonAdmin));
+        await using var dbContext = database.CreateDbContext();
         var (room, rate) = await SeedRoomAndRateAsync(dbContext, "101", 100m);
         var today = EstateClock.Today();
         dbContext.PromotionCodes.Add(new PromotionCode(
@@ -587,6 +603,7 @@ public class PromotionCodeServiceShould
         await dbContext.SaveChangesAsync();
 
         var anonSession = new FakeSessionContextProvider(new ClaimsPrincipal(new ClaimsIdentity()));
+        dbContext.ChangeTracker.Clear();
         var service = new PromotionCodeService(dbContext, anonSession);
 
         var result = await service.ValidateAsync(new PromotionCodeRequest.Validate
