@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
+using Rise.Client.Common;
 using Rise.Shared.Rooms;
 using Rise.Shared.RoomTypes;
 
@@ -27,14 +28,16 @@ public partial class ManageRooms : ComponentBase
     private string? _highlightedRoomNumber;
     private bool _highlightIsConflict;
 
-    // shown above the table after a room was created
-    private string? _successMessage;
-
     /// <summary>reads and creates the rooms through the api</summary>
     [Inject] public required IRoomAdminService RoomAdminService { get; set; }
 
     /// <summary>gives the room types for the dropdown</summary>
     [Inject] public required IRoomTypeService RoomTypeService { get; set; }
+
+    /// <summary>
+    /// feedback after a room was created
+    /// </summary>
+    [Inject] public required ToastService Toasts { get; set; }
 
     /// <summary>loads the rooms and the room types when the page opens</summary>
     protected override async Task OnInitializedAsync()
@@ -83,7 +86,6 @@ public partial class ManageRooms : ComponentBase
         _editContext.OnFieldChanged += ClearApiFeedback;
         _formError = null;
         _highlightedRoomNumber = null;
-        _successMessage = null;
         _isFormOpen = true;
     }
 
@@ -113,7 +115,7 @@ public partial class ManageRooms : ComponentBase
 
             if (!result.IsSuccess)
             {
-                _formError = result.Errors.FirstOrDefault() ?? "The room could not be created.";
+                _formError = result.FirstError("The room could not be created.");
                 // * when the number is taken, the existing room lights up in the table
                 _highlightedRoomNumber = number;
                 _highlightIsConflict = true;
@@ -124,7 +126,7 @@ public partial class ManageRooms : ComponentBase
             await LoadRoomsAsync();
             _highlightedRoomNumber = number;
             _highlightIsConflict = false;
-            _successMessage = $"Room {number} created.";
+            Toasts.Success($"Room {number} created.");
         }
         finally
         {

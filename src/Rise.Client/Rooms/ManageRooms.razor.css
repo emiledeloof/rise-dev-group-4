@@ -105,26 +105,6 @@
     font-weight: 600;
 }
 
-/* confirmation above the table, same green as the new row */
-.room-success {
-    margin-bottom: var(--space-sm);
-    padding: 0.5rem 0.75rem;
-    border-radius: var(--radius);
-    background: #e3f2d0;
-    color: #3d5a1e;
-    font-size: 0.85rem;
-}
-
-/* error of the api under the form, smaller than a bulma notification */
-.room-form-error {
-    margin-top: var(--space-sm);
-    padding: 0.5rem 0.75rem;
-    border-radius: var(--radius);
-    background: #f8e1df;
-    color: #7a2620;
-    font-size: 0.85rem;
-}
-
 /* one field per line on a phone, all three on one line from a tablet */
 .room-fields {
     display: grid;
