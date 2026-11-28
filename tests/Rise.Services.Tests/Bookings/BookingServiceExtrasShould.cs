@@ -1,3 +1,4 @@
+using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.Email;
 using Rise.Services.Tests.Fakers;
 using Ardalis.Result;
@@ -20,16 +21,19 @@ namespace Rise.Services.Tests.Bookings;
 /// a double room of 100 a night, 10% VAT in the settings, breakfast 15 per person per night and wine tasting 45 per person once
 /// at 10% VAT, an inactive spa and a guided tour of 50 once at 22% VAT
 /// </summary>
-public class BookingServiceExtrasShould
+[Collection(DatabaseCollection.Name)]
+public class BookingServiceExtrasShould(PostgresFixture database) : IAsyncLifetime
 {
+    public Task InitializeAsync() => database.ResetAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
     private sealed record Seed(ApplicationDbContext DbContext, BookingService Service, IStripePaymentGateway Stripe,
         int RoomId, int RateId, int BreakfastId, int WineId, int SpaId, int TourId);
 
-    private static async Task<Seed> SeedAsync(string databaseName)
+    private async Task<Seed> SeedAsync()
     {
-        var dbContext = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(databaseName)
-            .Options);
+        var dbContext = database.CreateDbContext();
         dbContext.GeneralSettings.Add(new GeneralSettings(true, 10m));
 
         var room = new Room("102", new RoomType("Double Room"));
@@ -77,7 +81,7 @@ public class BookingServiceExtrasShould
     [Fact]
     public async Task ChargeEachExtraWithItsOwnVatAndTheRoomsWithTheGlobalVat()
     {
-        var seed = await SeedAsync(nameof(ChargeEachExtraWithItsOwnVatAndTheRoomsWithTheGlobalVat));
+        var seed = await SeedAsync();
         await using var _db = seed.DbContext;
 
         var result = await seed.Service.CreateAsync(Request(seed, (seed.TourId, 1)));
@@ -94,7 +98,7 @@ public class BookingServiceExtrasShould
     public async Task PutTheExtrasOnTheBillWithVat()
     {
         // arrange
-        var seed = await SeedAsync(nameof(PutTheExtrasOnTheBillWithVat));
+        var seed = await SeedAsync();
         await using var _ = seed.DbContext;
 
         // act, breakfast for the 3 days after arrival and the wine tasting for both guests
@@ -118,7 +122,7 @@ public class BookingServiceExtrasShould
     public async Task RejectBreakfastOnTheArrivalDay()
     {
         // arrange
-        var seed = await SeedAsync(nameof(RejectBreakfastOnTheArrivalDay));
+        var seed = await SeedAsync();
         await using var _ = seed.DbContext;
 
         // act, 4 days would include the arrival day
@@ -134,7 +138,7 @@ public class BookingServiceExtrasShould
     public async Task RejectAnExtraThatIsNotActive()
     {
         // arrange
-        var seed = await SeedAsync(nameof(RejectAnExtraThatIsNotActive));
+        var seed = await SeedAsync();
         await using var _ = seed.DbContext;
 
         // act
@@ -150,7 +154,7 @@ public class BookingServiceExtrasShould
     public async Task ChargeTheExtrasAtCheckout()
     {
         // arrange
-        var seed = await SeedAsync(nameof(ChargeTheExtrasAtCheckout));
+        var seed = await SeedAsync();
         await using var _ = seed.DbContext;
         var created = await seed.Service.CreateAsync(Request(seed, (seed.WineId, 1)));
 
@@ -169,7 +173,7 @@ public class BookingServiceExtrasShould
     public async Task ShowTheExtrasOnTheConfirmation()
     {
         // arrange, the checkout gives the session id Stripe sends back to the confirmation page
-        var seed = await SeedAsync(nameof(ShowTheExtrasOnTheConfirmation));
+        var seed = await SeedAsync();
         await using var _ = seed.DbContext;
         var created = await seed.Service.CreateAsync(Request(seed, (seed.WineId, 1)));
         await seed.Service.CreateCheckoutSessionAsync(new BookingRequest.CreateCheckoutSession { BookingId = created.Value.BookingId });
@@ -188,7 +192,7 @@ public class BookingServiceExtrasShould
     public async Task RefuseAnExtraAlreadyIncludedInTheRate()
     {
         // arrange, the rate becomes a bed and breakfast package
-        var seed = await SeedAsync(nameof(RefuseAnExtraAlreadyIncludedInTheRate));
+        var seed = await SeedAsync();
         await using var _ = seed.DbContext;
         var room = await seed.DbContext.Rooms.Include(x => x.RoomType).ThenInclude(x => x.Rates).ThenInclude(x => x.IncludedServices).SingleAsync(x => x.Id == seed.RoomId);
         var breakfast = await seed.DbContext.ExtraServices.SingleAsync(x => x.Id == seed.BreakfastId);
@@ -209,7 +213,7 @@ public class BookingServiceExtrasShould
     public async Task LinkTheBookedExtrasToTheCatalogue()
     {
         // arrange
-        var seed = await SeedAsync(nameof(LinkTheBookedExtrasToTheCatalogue));
+        var seed = await SeedAsync();
         await using var _ = seed.DbContext;
 
         // act
