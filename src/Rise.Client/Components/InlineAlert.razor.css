@@ -1,0 +1,62 @@
+/* white card with a thin colored stripe on the left, like the cards of the site */
+.inline-alert {
+    --alert-color: var(--color-accent);
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    margin-bottom: var(--space-md);
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--color-border);
+    border-left: 3px solid var(--alert-color);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+    color: var(--color-text);
+}
+
+.inline-alert.is-success {
+    --alert-color: var(--color-primary);
+}
+
+/* small icon in a lightly tinted circle */
+.inline-alert-icon {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--alert-color) 12%, transparent);
+    color: var(--alert-color);
+    font-size: 0.8rem;
+}
+
+.inline-alert-message {
+    flex: 1;
+    margin: 0;
+    padding-top: 0.2rem;
+    font-size: 0.95rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.inline-alert-close {
+    flex: none;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--color-text-muted);
+    cursor: pointer;
+}
+
+.inline-alert-close:hover {
+    background: var(--color-hover-tint);
+    color: var(--color-text);
+}
+
+.inline-alert-close:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
