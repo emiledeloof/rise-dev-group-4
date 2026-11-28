@@ -6,8 +6,10 @@ namespace Rise.Client.Common;
 public static class ResultExtensions
 {
     /// <summary>
-    /// message of the server, for example the name already exists, or the fallback when there is none
+    /// message of the server, for example the name already exists, then the first validation error, or the fallback when there is none
     /// </summary>
     public static string FirstError(this Ardalis.Result.IResult result, string fallback)
-        => result.Errors.FirstOrDefault(error => !string.IsNullOrWhiteSpace(error)) ?? fallback;
+        => result.Errors.FirstOrDefault(error => !string.IsNullOrWhiteSpace(error))
+           ?? result.ValidationErrors.Select(error => error.ErrorMessage).FirstOrDefault(message => !string.IsNullOrWhiteSpace(message))
+           ?? fallback;
 }
