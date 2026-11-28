@@ -1,5 +1,6 @@
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
+using Rise.Client.Common;
 using Rise.Client.ExtraServices;
 using Rise.Shared.ExtraServices;
 using Rise.Shared.Identity;
@@ -12,11 +13,13 @@ namespace Rise.Client.Tests.ExtraServices;
 public class ExtraServicesPageShould : BunitContext
 {
     private readonly FakeExtraServiceService _service = new();
+    private readonly ToastService _toasts = new();
 
     public ExtraServicesPageShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IExtraServiceService>(_service);
+        Services.AddSingleton(_toasts);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 
@@ -58,7 +61,7 @@ public class ExtraServicesPageShould : BunitContext
         await cut.InvokeAsync(() => toggle.Change(false));
 
         _service.Services.First(s => s.Name == "Breakfast").IsActive.ShouldBeFalse();
-        cut.FindAll(".rate-success").ShouldBeEmpty();
+        _toasts.Items.ShouldBeEmpty();
         cut.Find(".service-table tbody tr:first-child").ClassList.ShouldContain("rate-inactive-row");
     }
 
