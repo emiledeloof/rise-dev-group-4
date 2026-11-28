@@ -42,6 +42,8 @@ public class EmailTemplateServiceShould(PostgresFixture database) : IAsyncLifeti
 
         db.EmailTemplates.Add(template);
         await db.SaveChangesAsync();
+        // the service must load what it needs from the database, not reuse the tracked entities
+        db.ChangeTracker.Clear();
 
         return db;
     }
@@ -58,7 +60,9 @@ public class EmailTemplateServiceShould(PostgresFixture database) : IAsyncLifeti
     {
         var room = new Room($"R-{bookingNumber[^1]}", new RoomType("Garden Suite"));
         var rate = room.RoomType.AddRate("Flexible", 100m);
-        var guest = new Guest("Jan Janssens", GuestEmail, "+32 470 12 34 56", new GuestAddress("Koningstraat 12", null, "Belgium"));
+        // ! the guest email is unique in the database, so an extra booking gets its own guest
+        var email = bookingNumber == BookingNumber ? GuestEmail : $"guest-{bookingNumber}@example.com";
+        var guest = new Guest("Jan Janssens", email, "+32 470 12 34 56", new GuestAddress("Koningstraat 12", null, "Belgium"));
         var booking = new Booking(bookingNumber, guest, new DateOnly(2026, 12, 10), new DateOnly(2026, 12, 12), 2);
         booking.AddRoom(room, rate);
         db.Rooms.Add(room);
