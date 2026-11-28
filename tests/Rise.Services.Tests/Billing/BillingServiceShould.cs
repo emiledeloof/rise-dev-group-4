@@ -18,7 +18,7 @@ namespace Rise.Services.Tests.Billing;
 
 /// <summary>
 /// tests for the final bill, <see cref="BillingService"/>
-/// an in memory db filled for each test, with the soft delete trigger so a deleted line stays in the db
+/// a postgres db filled for each test, with the soft delete trigger so a deleted line stays in the db
 /// </summary>
 [Collection(DatabaseCollection.Name)]
 public class BillingServiceShould(PostgresFixture database) : IAsyncLifetime

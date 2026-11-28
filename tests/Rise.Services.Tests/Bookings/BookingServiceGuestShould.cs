@@ -21,7 +21,7 @@ public class BookingServiceGuestShould(PostgresFixture database) : IAsyncLifetim
     public Task DisposeAsync() => Task.CompletedTask;
 
     /// <summary>
-    /// the same email written the same way twice reuses the guest, the in memory tests cannot prove the sql
+    /// the same email written the same way twice reuses the guest
     /// </summary>
     [Fact]
     public async Task ReuseTheGuestWhenTheSameEmailBooksAgain()

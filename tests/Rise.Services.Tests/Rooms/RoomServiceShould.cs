@@ -357,7 +357,7 @@ public class RoomServiceShould(PostgresFixture database) : IAsyncLifetime
         doubleRoom.Rates.ShouldHaveSingleItem();
     }
 
-    // id the in memory db gave to a room, the tests don't know it in advance
+    // id the db gave to a room, the tests don't know it in advance
     private static int IdOf(ApplicationDbContext dbContext, string name) =>
         dbContext.Rooms.Single(r => r.RoomType.Name == name).Id;
 

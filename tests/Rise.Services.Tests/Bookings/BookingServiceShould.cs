@@ -25,7 +25,7 @@ namespace Rise.Services.Tests.Bookings;
 
 /// <summary>
 /// tests for saving a booking with <see cref="BookingService.CreateAsync"/>
-/// same setup as RoomServiceShould, an in memory db filled for each test
+/// same setup as RoomServiceShould, a postgres db filled for each test
 /// </summary>
 [Collection(DatabaseCollection.Name)]
 public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
