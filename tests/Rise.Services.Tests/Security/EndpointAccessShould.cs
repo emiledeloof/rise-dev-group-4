@@ -5,6 +5,7 @@ using NSubstitute;
 using Rise.Services.Payments;
 using Rise.Shared.Billing;
 using Rise.Shared.Bookings;
+using Rise.Shared.Content;
 using Rise.Shared.Guests;
 using Rise.Shared.Identity;
 using Rise.Shared.Invoice;
@@ -16,6 +17,7 @@ using Rise.Shared.RoomTypes;
 using Rise.Shared.VatRates;
 using BillingEndpoints = Rise.Server.Endpoints.Billing;
 using BookingsEndpoints = Rise.Server.Endpoints.Bookings;
+using ContentEndpoints = Rise.Server.Endpoints.Content;
 using GuestsEndpoints = Rise.Server.Endpoints.Guests;
 using InvoicesEndpoints = Rise.Server.Endpoints.Invoice;
 using PaymentsEndpoints = Rise.Server.Endpoints.Payments;
@@ -76,6 +78,9 @@ public class EndpointAccessShould
             ["vat rate create"] = Configured<VatRatesEndpoints.Create>(Substitute.For<IVatRateService>()),
             ["vat rate edit"] = Configured<VatRatesEndpoints.Edit>(Substitute.For<IVatRateService>()),
             ["vat rate delete"] = Configured<VatRatesEndpoints.Delete>(Substitute.For<IVatRateService>()),
+            ["content pages"] = Configured<ContentEndpoints.Pages>(Substitute.For<IContentService>()),
+            ["content update"] = Configured<ContentEndpoints.UpdatePage>(Substitute.For<IContentService>()),
+            ["content reset"] = Configured<ContentEndpoints.ResetPage>(Substitute.For<IContentService>()),
         };
 
         foreach (var (name, definition) in adminEndpoints)
@@ -104,6 +109,7 @@ public class EndpointAccessShould
             ["booking after payment"] = Configured<BookingsEndpoints.DetailByCheckoutSession>(Substitute.For<IBookingService>()),
             ["booking of a guest"] = Configured<BookingsEndpoints.GuestDetail>(Substitute.For<IBookingService>()),
             ["cancel by a guest"] = Configured<BookingsEndpoints.GuestCancel>(Substitute.For<IBookingService>()),
+            ["content get page"] = Configured<ContentEndpoints.GetPage>(Substitute.For<IContentService>()),
         };
 
         foreach (var (name, definition) in publicEndpoints)
