@@ -1,3 +1,8 @@
+/* ! same z-index as the AdminDialog it asks about but earlier in the page, so it would sit under it */
+.unsaved-dialog {
+    z-index: 50;
+}
+
 .unsaved-sheet {
     width: calc(100% - 2 * var(--space-md));
     max-width: 28rem;
