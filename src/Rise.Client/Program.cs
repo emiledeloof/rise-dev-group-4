@@ -14,6 +14,8 @@ using Rise.Client.Invoice;
 using Rise.Shared.Identity;
 using Rise.Shared.Invoice;
 using Rise.Client.Rooms;
+using Rise.Client.Reviews;
+using Rise.Shared.Reviews;
 using Rise.Shared.Billing;
 using Rise.Shared.Bookings;
 using Rise.Shared.Content;
@@ -86,6 +88,12 @@ try
     {
         client.BaseAddress = backendUrl;
     }).AddHttpMessageHandler<CookieHandler>();
+
+    // the guest reviews are public, no auth cookie needed
+    builder.Services.AddHttpClient<IReviewService, ReviewService>(client =>
+    {
+        client.BaseAddress = backendUrl;
+    });
 
     // booking creation, checkout, confirmation and guest lookup are public, no auth cookie needed
     builder.Services.AddHttpClient<IBookingService, BookingService>(client =>

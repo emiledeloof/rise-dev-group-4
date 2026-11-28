@@ -1,0 +1,105 @@
+/* card of one guest review, quiet and airy, gold stars and a serif quote */
+
+.review-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+    height: 100%;
+    padding: var(--space-lg) var(--space-md);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+}
+
+.review-stars {
+    display: flex;
+    gap: 0.15em;
+    font-size: 1rem;
+    line-height: 1;
+}
+
+.review-star {
+    color: var(--color-border); /* empty star */
+}
+
+.review-star.is-filled {
+    color: var(--color-gold);
+}
+
+.review-text {
+    flex: 1;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    font-family: var(--font-title);
+    font-size: 1.2rem;
+    line-height: 1.5;
+    color: var(--color-text);
+    white-space: pre-line; /* keep the paragraphs of the author */
+    overflow-wrap: anywhere;
+}
+
+/* landing page, long texts stop after a few lines, the reviews page has the full text */
+.review-card.is-compact .review-text {
+    display: -webkit-box;
+    -webkit-line-clamp: 6;
+    line-clamp: 6;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.review-author {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding-top: var(--space-md);
+    border-top: 1px solid var(--color-border);
+}
+
+.review-avatar {
+    flex: none;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.review-avatar-initial {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--color-primary-tint);
+    color: var(--color-primary);
+    font-family: var(--font-title);
+    font-size: 1.2rem;
+    font-weight: 600;
+}
+
+.review-author-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.review-author-name {
+    font-weight: 600;
+    color: var(--color-text);
+    overflow-wrap: anywhere;
+}
+
+a.review-author-name:hover {
+    color: var(--color-primary);
+    text-decoration: underline;
+}
+
+.review-meta {
+    font-size: 0.8rem;
+    color: var(--color-text-muted);
+}
+
+@media (min-width: 769px) {
+    .review-card {
+        padding: var(--space-lg);
+    }
+}

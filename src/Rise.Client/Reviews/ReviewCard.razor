@@ -1,0 +1,45 @@
+@inherits LocalizedComponentBase
+
+@* one review: stars, the text in its own language, the author and where the review comes from *@
+<article class="review-card @(Compact ? "is-compact" : null)">
+    <div class="review-stars" role="img" aria-label="@StarsLabel">
+        @for (var i = 1; i <= MaxStars; i++)
+        {
+            <span class="review-star @(i <= Review.Rating ? "is-filled" : null)" aria-hidden="true">★</span>
+        }
+    </div>
+
+    @* lang so screen readers read a French review in French *@
+    <blockquote class="review-text" lang="@Review.LanguageCode">@Review.Text</blockquote>
+
+    <footer class="review-author">
+        @if (Review.AuthorPhotoUrl is not null)
+        {
+            @* no-referrer, Google photos refuse some referrers, decorative because the name is next to it *@
+            <img class="review-avatar" src="@Review.AuthorPhotoUrl" alt="" loading="lazy" referrerpolicy="no-referrer" />
+        }
+        else
+        {
+            <span class="review-avatar review-avatar-initial" aria-hidden="true">@Initial</span>
+        }
+
+        <div class="review-author-text">
+            @* Google asks to link the name to the profile of the author *@
+            @if (Review.AuthorUrl is not null)
+            {
+                <a class="review-author-name" href="@Review.AuthorUrl" target="_blank" rel="noopener noreferrer nofollow">@Review.AuthorName</a>
+            }
+            else
+            {
+                <span class="review-author-name">@Review.AuthorName</span>
+            }
+            <span class="review-meta">
+                <time datetime="@Review.PublishedAt.ToString("yyyy-MM-dd")">@PublishedLabel</time>
+                @if (Review.Source == ReviewDto.Origin.Google)
+                {
+                    <span class="review-source"> · <i class="fab fa-google" aria-hidden="true"></i> @Text["ReviewOnGoogleMaps"]</span>
+                }
+            </span>
+        </div>
+    </footer>
+</article>
