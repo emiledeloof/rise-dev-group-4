@@ -34,6 +34,8 @@ public class PostgresFixture : IAsyncLifetime
             SchemasToInclude = ["public"],
             // ! never empty this table, otherwise ef thinks no migration was applied
             TablesToIgnore = ["__EFMigrationsHistory"],
+            // ids restart at 1 for every test, so an unknown id like 42 never hits a row by accident
+            WithReseed = true,
         });
     }
 
