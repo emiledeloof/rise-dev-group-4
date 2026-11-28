@@ -1,4 +1,4 @@
-﻿@inherits LocalizedComponentBase
+@inherits LocalizedComponentBase
 @page "/booking/details"
 @page "/booking/details/{Token}"
 @using Rise.Client.Common
@@ -40,10 +40,7 @@
                     <ValidationMessage For="() => _form.Email" class="help is-danger" />
                 </div>
 
-                @if (_errorMessage is not null)
-                {
-                    <p class="notification is-danger guest-booking-error" role="alert">@_errorMessage</p>
-                }
+                <InlineAlert Message="@_errorMessage" />
 
                 <Button Type="submit" IsFullWidth="true" IsLoading="_isLoading">@Text["FindBooking"]</Button>
             </EditForm>
@@ -204,10 +201,7 @@
                     }
                     <p class="guest-booking-muted guest-booking-refund-note">@Text["CancelRefundNote"]</p>
 
-                    @if (_cancelError is not null)
-                    {
-                        <p class="notification is-danger guest-booking-error" role="alert">@_cancelError</p>
-                    }
+                    <InlineAlert Message="@_cancelError" />
 
                     <Button Variant="ButtonVariant.Secondary" IsFullWidth="true" IsDisabled="!CanAskConfirmation" OnClick="AskConfirmation">@Text["CancelSelectedRooms"]</Button>
                 }
