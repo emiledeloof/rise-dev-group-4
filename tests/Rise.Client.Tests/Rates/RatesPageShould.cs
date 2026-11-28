@@ -1,4 +1,5 @@
 using Ardalis.Result;
+using Rise.Client.Common;
 using Rise.Client.RefundPolicies;
 using Rise.Client.RoomTypes;
 using Rise.Client.Tests.ExtraServices;
@@ -22,6 +23,7 @@ public class RatesPageShould : BunitContext
     private readonly FakeExtraServiceService _extraServiceService = new();
     private readonly FakeRoomTypeService _roomTypeService = new();
     private readonly FakeRefundPolicyService _refundPolicyService = new();
+    private readonly ToastService _toasts = new();
 
     public RatesPageShould(ITestOutputHelper outputHelper)
     {
@@ -31,6 +33,7 @@ public class RatesPageShould : BunitContext
         Services.AddSingleton<IRatePricingService>(_ratePricingService);
         Services.AddSingleton<IExtraServiceService>(_extraServiceService);
         Services.AddSingleton<IRefundPolicyService>(_refundPolicyService);
+        Services.AddSingleton(_toasts);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 
@@ -161,7 +164,7 @@ public class RatesPageShould : BunitContext
 
         var cut = Render<Rates>();
 
-        cut.Find(".notification.is-danger").TextContent.ShouldContain("The rates could not be loaded.");
+        cut.Find(".inline-alert.is-error").TextContent.ShouldContain("The rates could not be loaded.");
     }
 
     [Fact]
@@ -188,7 +191,7 @@ public class RatesPageShould : BunitContext
 
         cut.Find(".rate-create-panel form").Submit();
 
-        cut.Find(".rate-create-panel .notification.is-danger").TextContent
+        cut.Find(".rate-create-panel .inline-alert.is-error").TextContent
             .ShouldContain("Room not found.");
     }
 
@@ -292,7 +295,7 @@ public class RatesPageShould : BunitContext
         var request = _ratePricingService.EditRequests.ShouldHaveSingleItem();
         request.IsRefundable.ShouldBeTrue();
         request.RefundPolicyId.ShouldBe(2);
-        cut.Find(".rate-success").TextContent.ShouldContain("refund policy");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldContain("refund policy");
     }
 
     /// <summary>
@@ -316,7 +319,7 @@ public class RatesPageShould : BunitContext
             request.MinNights.ShouldBe(3);
         });
         cut.FindAll(".rate-edit-panel").ShouldBeEmpty();
-        cut.Find(".rate-success").TextContent.ShouldBe("Saved: price and minimum nights.");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldBe("Saved: price and minimum nights.");
         // 1 load on open, 1 after the save
         _rateService.IndexRequests.Count.ShouldBe(2);
     }
@@ -335,7 +338,7 @@ public class RatesPageShould : BunitContext
         var edit = _ratePricingService.EditRequests.ShouldHaveSingleItem();
         edit.StartDate.ShouldBe(new DateOnly(2026, 10, 3));
         edit.EndDate.ShouldBe(new DateOnly(2026, 10, 8));
-        cut.Find(".rate-success").TextContent.ShouldContain("availability dates");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldContain("availability dates");
     }
 
     [Fact]
@@ -364,7 +367,7 @@ public class RatesPageShould : BunitContext
 
         cut.Find(".rate-edit-panel form").Submit();
 
-        cut.Find(".rate-edit-panel .notification.is-danger").TextContent
+        cut.Find(".rate-edit-panel .inline-alert.is-error").TextContent
             .ShouldContain("The changes could not be saved.");
     }
 
@@ -395,8 +398,9 @@ public class RatesPageShould : BunitContext
         cut.Find("input[role='switch'][aria-label='Activate Non-refundable']").Change(true);
 
         cut.Find(".rate-table tbody tr").GetAttribute("class").ShouldBe("rate-inactive-row");
-        cut.Find(".rate-success.notification.is-danger").TextContent
-            .ShouldContain("The rate status could not be updated.");
+        var toast = _toasts.Items.ShouldHaveSingleItem();
+        toast.Kind.ShouldBe(FeedbackKind.Error);
+        toast.Message.ShouldContain("The rate status could not be updated.");
     }
 
     /// <summary>

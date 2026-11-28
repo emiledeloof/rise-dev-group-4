@@ -259,9 +259,6 @@
 }
 
 /* msg after a save, under the table */
-.rate-success {
-    margin-top: 1rem;
-}
 
 /* small edit btn at the end of each row, ::deep since it comes from the Button component */
 .rate-table ::deep .rate-edit-btn {
