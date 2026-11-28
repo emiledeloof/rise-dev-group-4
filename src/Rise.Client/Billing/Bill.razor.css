@@ -141,10 +141,6 @@
     color: var(--color-text-muted);
 }
 
-.bill-error {
-    color: var(--color-text-muted);
-}
-
 .bill-empty {
     margin-top: var(--space-sm);
 }
@@ -247,10 +243,6 @@
 .bill-delete-actions {
     display: flex;
     gap: var(--space-sm);
-}
-
-.bill-delete-error {
-    width: 100%;
 }
 
 .bill-payment-info {
@@ -424,10 +416,6 @@
 
 .bill-sheet-total-amount {
     font-weight: 600;
-}
-
-.bill-line-error {
-    margin-top: var(--space-md);
 }
 
 /* ---------- payments ---------- */

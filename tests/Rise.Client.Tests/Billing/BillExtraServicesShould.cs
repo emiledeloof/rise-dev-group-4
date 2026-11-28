@@ -1,4 +1,5 @@
 using Ardalis.Result;
+using Rise.Client.Common;
 using Rise.Client.Tests.ExtraServices;
 using Rise.Shared.Billing;
 using Rise.Shared.ExtraServices;
@@ -15,6 +16,7 @@ namespace Rise.Client.Billing;
 public class BillExtraServicesShould : BunitContext
 {
     private readonly FakeBillingService _billingService = new();
+    private readonly ToastService _toasts = new();
     private readonly FakeExtraServiceService _extraServiceService = new();
 
     public BillExtraServicesShould(ITestOutputHelper outputHelper)
@@ -22,6 +24,7 @@ public class BillExtraServicesShould : BunitContext
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IBillingService>(_billingService);
         Services.AddSingleton<IExtraServiceService>(_extraServiceService);
+        Services.AddSingleton(_toasts);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 
@@ -158,7 +161,7 @@ public class BillExtraServicesShould : BunitContext
         cut.Find("#bill-extra-service").Change("1");
         cut.Find(".bill-extra-dialog form").Submit();
 
-        cut.Find(".bill-extra-error").TextContent.ShouldBe("Breakfast can be added at most 3 times for this stay.");
+        cut.Find(".inline-alert-message").TextContent.ShouldBe("Breakfast can be added at most 3 times for this stay.");
         cut.FindAll(".bill-extra-dialog").ShouldHaveSingleItem();
     }
 
