@@ -1,5 +1,6 @@
 using Ardalis.Result;
 using NSubstitute;
+using Rise.Client.Common;
 using Rise.Client.PromotionCodes;
 using Rise.Shared.Identity;
 using Rise.Shared.PromotionCodes;
@@ -11,6 +12,7 @@ namespace Rise.Client.Tests.PromotionCodes;
 public class PromotionCodesPageShould : BunitContext
 {
     private readonly IPromotionCodeService _promotionCodeService = Substitute.For<IPromotionCodeService>();
+    private readonly ToastService _toasts = new();
 
     public PromotionCodesPageShould(ITestOutputHelper outputHelper)
     {
@@ -21,6 +23,7 @@ public class PromotionCodesPageShould : BunitContext
                 PromotionCodes = []
             })));
         Services.AddSingleton(_promotionCodeService);
+        Services.AddSingleton(_toasts);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 
@@ -74,7 +77,7 @@ public class PromotionCodesPageShould : BunitContext
             Arg.Any<CancellationToken>());
 
         // Check success message is displayed and form is closed
-        cut.Find(".notification.is-success").TextContent.ShouldContain("Promotion code 'AUTUMN2026' created successfully.");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldContain("Promotion code 'AUTUMN2026' created successfully.");
         cut.FindAll(".promotion-code-form").ShouldBeEmpty();
     }
 
@@ -99,8 +102,8 @@ public class PromotionCodesPageShould : BunitContext
         // Submit form
         cut.Find("form").Submit();
 
-        // Check red notification box contains the error message and is not empty
-        var errorBox = cut.Find(".notification.is-danger");
+        // Check the red alert in the form contains the error message and is not empty
+        var errorBox = cut.Find(".inline-alert.is-error");
         errorBox.TextContent.ShouldContain("Code is invalid on the server.");
     }
 
@@ -186,7 +189,7 @@ public class PromotionCodesPageShould : BunitContext
 
         var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
 
-        cut.Find(".notification.is-danger").TextContent.ShouldContain("The promotion codes could not be loaded.");
+        cut.Find(".inline-alert.is-error").TextContent.ShouldContain("The promotion codes could not be loaded.");
     }
 
     [Fact]
@@ -291,7 +294,7 @@ public class PromotionCodesPageShould : BunitContext
             Arg.Any<CancellationToken>());
 
         // Check success message and form is closed
-        cut.Find(".notification.is-success").TextContent.ShouldContain("Promotion code 'MODIFIED' updated successfully.");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldContain("Promotion code 'MODIFIED' updated successfully.");
         cut.FindAll(".promotion-code-form").ShouldBeEmpty();
     }
 
@@ -341,7 +344,7 @@ public class PromotionCodesPageShould : BunitContext
         cut.Find(".promotion-code-switch input").Change(true);
 
         _promotionCodeService.Received(1).ActivateAsync(1, Arg.Any<CancellationToken>());
-        cut.Find(".notification.is-success").TextContent.ShouldContain("Promotion code 'WINTER26' activated.");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldContain("Promotion code 'WINTER26' activated.");
     }
 
     [Fact]
@@ -373,7 +376,7 @@ public class PromotionCodesPageShould : BunitContext
         cut.Find(".promotion-code-switch input").Change(false);
 
         _promotionCodeService.Received(1).DeactivateAsync(1, Arg.Any<CancellationToken>());
-        cut.Find(".notification.is-success").TextContent.ShouldContain("Promotion code 'SUMMER26' deactivated.");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldContain("Promotion code 'SUMMER26' deactivated.");
     }
 
     [Fact]
@@ -404,7 +407,9 @@ public class PromotionCodesPageShould : BunitContext
 
         cut.Find(".promotion-code-switch input").Change(true);
 
-        cut.Find(".notification.is-danger").TextContent.ShouldContain("Promotion code with ID '1' was not found.");
+        var toast = _toasts.Items.ShouldHaveSingleItem();
+        toast.Kind.ShouldBe(FeedbackKind.Error);
+        toast.Message.ShouldContain("Promotion code with ID '1' was not found.");
         cut.Find(".promotion-code-switch input").HasAttribute("checked").ShouldBeFalse();
     }
 
