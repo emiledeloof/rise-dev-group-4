@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Npgsql;
 using Respawn;
 using Rise.Persistence;
@@ -40,10 +41,12 @@ public class PostgresFixture : IAsyncLifetime
     }
 
     /// <summary>Creates a new short lived context, use one for arrange, one for act and one for assert.</summary>
-    public ApplicationDbContext CreateDbContext()
+    /// <param name="interceptors">optional, eg to simulate another user saving at the same time</param>
+    public ApplicationDbContext CreateDbContext(params IInterceptor[] interceptors)
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseNpgsql(container.GetConnectionString())
+            .AddInterceptors(interceptors)
             // same trigger as the server, so CreatedAt, UpdatedAt and soft delete behave like in production
             .UseTriggers(o => o.AddTrigger<EntityBeforeSaveTrigger>())
             .Options;
