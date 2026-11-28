@@ -216,7 +216,6 @@ public class GuestServiceDeletePersonalDataShould(PostgresFixture database) : IA
     public async Task NotFindAnUnknownGuest()
     {
         var db = database.CreateDbContext();
-        db.ChangeTracker.Clear();
 
         var result = await new GuestService(db).DeletePersonalDataAsync(999);
 

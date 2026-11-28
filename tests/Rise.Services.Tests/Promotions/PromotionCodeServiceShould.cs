@@ -27,7 +27,6 @@ public class PromotionCodeServiceShould(PostgresFixture database) : IAsyncLifeti
     public async Task ReturnEmptyListWhenNoPromotionCodesExist()
     {
         await using var dbContext = database.CreateDbContext();
-        dbContext.ChangeTracker.Clear();
         var service = new PromotionCodeService(dbContext);
 
         var result = await service.GetIndexAsync();
@@ -155,7 +154,6 @@ public class PromotionCodeServiceShould(PostgresFixture database) : IAsyncLifeti
     public async Task ReturnNotFoundWhenEditingNonExistentPromotionCode()
     {
         await using var dbContext = database.CreateDbContext();
-        dbContext.ChangeTracker.Clear();
         var service = new PromotionCodeService(dbContext);
 
         var result = await service.EditAsync(new PromotionCodeRequest.Edit
@@ -363,7 +361,6 @@ public class PromotionCodeServiceShould(PostgresFixture database) : IAsyncLifeti
     public async Task ReturnNotFoundWhenValidatingNonExistentCode()
     {
         await using var dbContext = database.CreateDbContext();
-        dbContext.ChangeTracker.Clear();
         var service = new PromotionCodeService(dbContext);
 
         var result = await service.ValidateAsync(new PromotionCodeRequest.Validate

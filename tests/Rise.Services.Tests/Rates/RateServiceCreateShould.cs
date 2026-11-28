@@ -53,7 +53,6 @@ public class RateServiceCreateShould(PostgresFixture database) : IAsyncLifetime
     public async Task ReturnNotFoundWhenCreatingRateForAnUnknownRoom()
     {
         await using var dbContext = database.CreateDbContext();
-        dbContext.ChangeTracker.Clear();
 
         var result = await new RateService(dbContext).CreateAsync(new RateRequest.Create
         {
