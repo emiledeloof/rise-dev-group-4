@@ -19,11 +19,6 @@
         <Button Type="submit" Class="guest-search-btn">Search</Button>
     </form>
 
-    @if (_erasedMessage is not null)
-    {
-        <p class="notification is-success is-light guest-erased" role="status">@_erasedMessage</p>
-    }
-
     @if (_guestToErase is { } guestToErase)
     {
         <AdminDialog LabelledBy="guest-erase-heading" OnClose="CancelErase">
@@ -36,10 +31,7 @@
                     <li>A promotion code kept for this guest can't be used anymore.</li>
                 </ul>
 
-                @if (_eraseError is not null)
-                {
-                    <p class="notification is-danger is-light guest-erase-error" role="alert">@_eraseError</p>
-                }
+                <InlineAlert Message="@_eraseError" />
 
                 <div class="guest-erase-actions">
                     <Button Variant="ButtonVariant.Secondary" OnClick="CancelErase">Cancel</Button>
@@ -61,7 +53,7 @@
         <div class="box guest-list">
             @if (_errorMessage is not null)
             {
-                <p class="notification is-danger is-light">@_errorMessage</p>
+                <InlineAlert Message="@_errorMessage" />
             }
             else if (_guests.Count == 0)
             {
@@ -176,7 +168,7 @@
                 }
                 else if (_historyError is not null)
                 {
-                    <p class="notification is-danger is-light guest-history-state">@_historyError</p>
+                    <div class="guest-history-state"><InlineAlert Message="@_historyError" /></div>
                 }
                 else if (_history.Count == 0)
                 {

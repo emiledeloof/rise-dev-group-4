@@ -1,5 +1,6 @@
 using Ardalis.Result;
 using Rise.Client.Bookings;
+using Rise.Client.Common;
 using Rise.Client.Pages;
 using Rise.Shared.Bookings;
 using Rise.Shared.Guests;
@@ -16,12 +17,14 @@ public class GuestListShould : BunitContext
 {
     private readonly FakeGuestService _guestService = new();
     private readonly FakeBookingService _bookingService = new();
+    private readonly ToastService _toasts = new();
 
     public GuestListShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IGuestService>(_guestService);
         Services.AddSingleton<IBookingService>(_bookingService);
+        Services.AddSingleton(_toasts);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
     }
 
@@ -126,7 +129,7 @@ public class GuestListShould : BunitContext
 
         var cut = Render<GuestList>();
 
-        cut.Find(".notification.is-danger").TextContent.ShouldBe("The guests could not be loaded.");
+        cut.Find(".inline-alert-message").TextContent.ShouldBe("The guests could not be loaded.");
     }
 
     [Fact]
@@ -194,7 +197,7 @@ public class GuestListShould : BunitContext
 
         cut.FindAll(".guest-open")[0].Click();
 
-        cut.Find(".guest-history .notification.is-danger").TextContent.ShouldBe("The bookings could not be loaded.");
+        cut.Find(".guest-history .inline-alert-message").TextContent.ShouldBe("The bookings could not be loaded.");
     }
 
     [Fact]
@@ -264,7 +267,7 @@ public class GuestListShould : BunitContext
 
         _guestService.ErasedGuestIds.ShouldBe([2]);
         cut.FindAll(".guest-erase-panel").ShouldBeEmpty();
-        cut.Find(".guest-erased").TextContent.ShouldBe("The personal data of Bob Maes is deleted.");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldBe("The personal data of Bob Maes is deleted.");
     }
 
     [Fact]
@@ -300,7 +303,7 @@ public class GuestListShould : BunitContext
 
         cut.Find(".guest-erase-confirm").Click();
 
-        cut.Find(".guest-erase-error").TextContent.ShouldBe("This guest has a stay now or later, cancel it before erasing the guest.");
+        cut.Find(".guest-erase-panel .inline-alert-message").TextContent.ShouldBe("This guest has a stay now or later, cancel it before erasing the guest.");
         cut.FindAll(".guest-erase-panel").Count.ShouldBe(1);
     }
 }
