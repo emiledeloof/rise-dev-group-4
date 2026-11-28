@@ -7,13 +7,19 @@ using Rise.Domain.Guests;
 using Rise.Domain.Rooms;
 using Rise.Persistence;
 using Rise.Services.Payments;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.Email;
 using Stripe;
 
 namespace Rise.Services.Tests.Payments;
 
-public class StripeWebhookServiceShould
+[Collection(DatabaseCollection.Name)]
+public class StripeWebhookServiceShould(PostgresFixture database) : IAsyncLifetime
 {
+    public Task InitializeAsync() => database.ResetAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
     private const string SessionId = "cs_test_1";
     private static readonly DateTime SessionCreated = new(2026, 10, 1, 14, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime ChargeCreated = new(2026, 10, 1, 14, 5, 0, DateTimeKind.Utc);
@@ -21,13 +27,9 @@ public class StripeWebhookServiceShould
     private readonly IStripePaymentGateway paymentGateway = Substitute.For<IStripePaymentGateway>();
     private readonly IEmailService emailService = Substitute.For<IEmailService>();
 
-    private static async Task<(ApplicationDbContext DbContext, Payment Payment)> CreateSeededDbContextAsync(string databaseName)
+    private async Task<(ApplicationDbContext DbContext, Payment Payment)> CreateSeededDbContextAsync()
     {
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(databaseName: databaseName) // Do NOT use InMemoryDatabase... it's not reliable. Use a real database and come up with a strategy to clean up the database between tests.
-            .Options;
-
-        var dbContext = new ApplicationDbContext(options);
+        var dbContext = database.CreateDbContext();
 
         var guest = new Guest("Jan Janssens", "jan.janssens@example.com", "+32 470 12 34 56",
             new GuestAddress("Koningstraat 12", null, "Belgium"));
@@ -55,7 +57,7 @@ public class StripeWebhookServiceShould
     public async Task StoreStripePaymentDetails()
     {
         // Arrange
-        var (dbContext, payment) = await CreateSeededDbContextAsync(nameof(StoreStripePaymentDetails));
+        var (dbContext, payment) = await CreateSeededDbContextAsync();
         await using var _ = dbContext;
         paymentGateway.GetPaymentDetailsAsync(SessionId, Arg.Any<CancellationToken>())
             .Returns(new StripePaymentDetails("pi_test_1", "https://pay.stripe.com/receipts/test_1", "visa", "4242", ChargeCreated));
@@ -79,7 +81,7 @@ public class StripeWebhookServiceShould
     public async Task MarkAsPaidWhenStripeDetailsCannotBeLoaded()
     {
         // Arrange
-        var (dbContext, payment) = await CreateSeededDbContextAsync(nameof(MarkAsPaidWhenStripeDetailsCannotBeLoaded));
+        var (dbContext, payment) = await CreateSeededDbContextAsync();
         await using var _ = dbContext;
         paymentGateway.GetPaymentDetailsAsync(SessionId, Arg.Any<CancellationToken>())
             .ThrowsAsync(new StripeException("Stripe is unreachable."));
@@ -106,8 +108,7 @@ public class StripeWebhookServiceShould
     public async Task MarkPaymentAsPaidAfterRoomsWereCancelled(int cancelledRooms, bool expectedCancelled, bool expectedPartial)
     {
         // Arrange
-        var databaseName = $"{nameof(MarkPaymentAsPaidAfterRoomsWereCancelled)}-{cancelledRooms}";
-        var (seedContext, seededPayment) = await CreateSeededDbContextAsync(databaseName);
+        var (seedContext, seededPayment) = await CreateSeededDbContextAsync();
         var paymentId = seededPayment.Id;
         await using (seedContext)
         {
@@ -119,9 +120,7 @@ public class StripeWebhookServiceShould
             await seedContext.SaveChangesAsync();
         }
 
-        await using var dbContext = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(databaseName)
-            .Options);
+        await using var dbContext = database.CreateDbContext();
         var service = CreateService(dbContext);
 
         // Act
@@ -140,7 +139,7 @@ public class StripeWebhookServiceShould
     public async Task NotLoadStripeDetailsWhenAlreadyPaid()
     {
         // Arrange
-        var (dbContext, payment) = await CreateSeededDbContextAsync(nameof(NotLoadStripeDetailsWhenAlreadyPaid));
+        var (dbContext, payment) = await CreateSeededDbContextAsync();
         await using var _ = dbContext;
         payment.MarkAsPaid(SessionCreated);
         await dbContext.SaveChangesAsync();
@@ -161,7 +160,7 @@ public class StripeWebhookServiceShould
     public async Task SendConfirmationEmailWhenPaymentSucceeds()
     {
         // Arrange
-        var (dbContext, payment) = await CreateSeededDbContextAsync(nameof(SendConfirmationEmailWhenPaymentSucceeds));
+        var (dbContext, payment) = await CreateSeededDbContextAsync();
         await using var _ = dbContext;
         var service = CreateService(dbContext);
 
@@ -180,7 +179,7 @@ public class StripeWebhookServiceShould
     public async Task SendConfirmationEmailWithCorrectGuestAndRoomData()
     {
         // Arrange
-        var (dbContext, payment) = await CreateSeededDbContextAsync(nameof(SendConfirmationEmailWithCorrectGuestAndRoomData));
+        var (dbContext, payment) = await CreateSeededDbContextAsync();
         await using var _ = dbContext;
         var service = CreateService(dbContext);
 
@@ -220,7 +219,7 @@ public class StripeWebhookServiceShould
     public async Task LinkToTheGuestBookingPageInTheEmail(string? successUrl, string? expectedPage)
     {
         // Arrange
-        var (dbContext, payment) = await CreateSeededDbContextAsync($"{nameof(LinkToTheGuestBookingPageInTheEmail)}-{successUrl ?? "null"}");
+        var (dbContext, payment) = await CreateSeededDbContextAsync();
         await using var _ = dbContext;
         var service = CreateService(dbContext, successUrl);
         var expectedUrl = expectedPage is null ? null : expectedPage + payment.Booking.AccessToken;
@@ -239,7 +238,7 @@ public class StripeWebhookServiceShould
     public async Task NotSendEmailWhenPaymentWasAlreadyPaid()
     {
         // Arrange — the payment is already paid (idempotency path returns early)
-        var (dbContext, payment) = await CreateSeededDbContextAsync(nameof(NotSendEmailWhenPaymentWasAlreadyPaid));
+        var (dbContext, payment) = await CreateSeededDbContextAsync();
         await using var _ = dbContext;
         payment.MarkAsPaid(SessionCreated);
         await dbContext.SaveChangesAsync();
@@ -258,7 +257,7 @@ public class StripeWebhookServiceShould
     public async Task NotFailWebhookWhenEmailServiceThrows()
     {
         // Arrange — the email service throws a transient error
-        var (dbContext, payment) = await CreateSeededDbContextAsync(nameof(NotFailWebhookWhenEmailServiceThrows));
+        var (dbContext, payment) = await CreateSeededDbContextAsync();
         await using var _ = dbContext;
         emailService
             .SendBookingConfirmationAsync(Arg.Any<BookingConfirmationEmail>(), Arg.Any<CancellationToken>())
