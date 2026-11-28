@@ -17,7 +17,7 @@
     }
     else if (_errorMessage is not null)
     {
-        <p class="notification is-danger is-light">@_errorMessage</p>
+        <InlineAlert Message="@_errorMessage" />
     }
     else if (_templates is null || !_templates.Any())
     {

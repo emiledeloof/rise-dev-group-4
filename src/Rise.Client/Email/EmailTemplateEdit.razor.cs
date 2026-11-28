@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.JSInterop;
+using Rise.Client.Common;
 using Rise.Client.Components;
 using Rise.Shared.Email;
 using Rise.Shared.Identity;
@@ -16,6 +17,7 @@ public partial class EmailTemplateEdit : ComponentBase, IDisposable
     [Inject] public required NavigationManager Navigation { get; set; }
     [Inject] public required IJSRuntime JS { get; set; }
     [Inject] public required AuthenticationStateProvider AuthenticationState { get; set; }
+    [Inject] public required ToastService Toasts { get; set; }
 
     private EmailTemplateDto? _template;
     private EmailTemplateRequest.Edit _model = new();
@@ -25,7 +27,6 @@ public partial class EmailTemplateEdit : ComponentBase, IDisposable
     private bool _saving;
     private string? _loadError;
     private string? _saveError;
-    private string? _successMessage;
     private string? _copiedTag;
     private CancellationTokenSource? _copyCts;
     private UnsavedChangesGuard _guard = default!;
@@ -65,7 +66,7 @@ public partial class EmailTemplateEdit : ComponentBase, IDisposable
         }
         else
         {
-            _loadError = result.Errors?.FirstOrDefault() ?? "Email template not found.";
+            _loadError = result.FirstError("Email template not found.");
         }
 
         _loading = false;
@@ -75,12 +76,11 @@ public partial class EmailTemplateEdit : ComponentBase, IDisposable
     {
         _saving = true;
         _saveError = null;
-        _successMessage = null;
 
         var result = await TemplateService.EditAsync(_model);
         if (result.IsSuccess)
         {
-            _successMessage = "Email template saved successfully!";
+            Toasts.Success("Email template saved successfully!");
             _initialSubject = _model.Subject;
             _initialBody = _model.Body;
             if (_template is not null)
@@ -91,7 +91,7 @@ public partial class EmailTemplateEdit : ComponentBase, IDisposable
         }
         else
         {
-            _saveError = result.Errors?.FirstOrDefault() ?? "Failed to save email template.";
+            _saveError = result.FirstError("Failed to save email template.");
         }
 
         _saving = false;
@@ -131,7 +131,6 @@ public partial class EmailTemplateEdit : ComponentBase, IDisposable
 
         _sendingTest = true;
         _testError = null;
-        _successMessage = null;
         _saveError = null;
 
         var result = await TemplateService.SendTestAsync(_testModel);
@@ -142,12 +141,12 @@ public partial class EmailTemplateEdit : ComponentBase, IDisposable
 
         if (result.IsSuccess)
         {
-            _successMessage = $"Test email sent to {_testModel.RecipientEmail}.";
+            Toasts.Success($"Test email sent to {_testModel.RecipientEmail}.");
             _testModel = null;
         }
         else
         {
-            _testError = result.Errors?.FirstOrDefault() ?? "The test email could not be sent.";
+            _testError = result.FirstError("The test email could not be sent.");
         }
     }
 

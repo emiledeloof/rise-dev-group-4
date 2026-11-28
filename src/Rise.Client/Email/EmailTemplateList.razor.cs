@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Rise.Client.Common;
 using Rise.Shared.Email;
 
 namespace Rise.Client.Email;
@@ -21,7 +22,7 @@ public partial class EmailTemplateList : ComponentBase
         }
         else
         {
-            _errorMessage = result.Errors?.FirstOrDefault() ?? "Failed to load email templates.";
+            _errorMessage = result.FirstError("Failed to load email templates.");
         }
 
         _loading = false;

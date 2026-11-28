@@ -3,6 +3,7 @@ using Bunit;
 using System.Security.Claims;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
+using Rise.Client.Common;
 using Rise.Client.Email;
 using Rise.Shared.Email;
 using Rise.Shared.Identity;
@@ -15,11 +16,13 @@ namespace Rise.Client.Tests.Email;
 public class EmailTemplateEditShould : BunitContext
 {
     private readonly IEmailTemplateService _templateService = Substitute.For<IEmailTemplateService>();
+    private readonly ToastService _toasts = new();
 
     public EmailTemplateEditShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton(_templateService);
+        Services.AddSingleton(_toasts);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator)
             .SetClaims(new Claim(ClaimTypes.Email, "admin@example.com"));
         JSInterop.Mode = JSRuntimeMode.Loose;
@@ -91,7 +94,7 @@ public class EmailTemplateEditShould : BunitContext
                 r.Body == "New Body with {GuestName}"),
             Arg.Any<CancellationToken>());
 
-        cut.Find(".notification.is-success").TextContent.ShouldContain("Email template saved successfully!");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldContain("Email template saved successfully!");
     }
 
     [Fact]
@@ -102,7 +105,7 @@ public class EmailTemplateEditShould : BunitContext
 
         var cut = Render<EmailTemplateEdit>(parameters => parameters.Add(p => p.Key, "NonExistent"));
 
-        cut.Find(".notification.is-danger").TextContent.ShouldContain("Email template not found.");
+        cut.Find(".inline-alert.is-error").TextContent.ShouldContain("Email template not found.");
     }
 
     [Fact]
@@ -178,7 +181,7 @@ public class EmailTemplateEditShould : BunitContext
                 r.Key == "BookingConfirmation" && r.BookingNumber == "BK-1" && r.RecipientEmail == "me@example.com"),
             Arg.Any<CancellationToken>());
         cut.FindAll(".test-email-dialog").ShouldBeEmpty();
-        cut.Find(".notification.is-success").TextContent.ShouldContain("Test email sent to me@example.com.");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldContain("Test email sent to me@example.com.");
     }
 
     [Fact]
@@ -191,7 +194,7 @@ public class EmailTemplateEditShould : BunitContext
 
         cut.Find(".test-email-dialog form").Submit();
 
-        cut.Find(".test-email-dialog .notification.is-danger").TextContent.ShouldContain("Booking 'BK-1' was not found.");
+        cut.Find(".test-email-dialog .inline-alert.is-error").TextContent.ShouldContain("Booking 'BK-1' was not found.");
     }
 
     [Fact]

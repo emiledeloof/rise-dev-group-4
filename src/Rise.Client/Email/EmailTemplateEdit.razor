@@ -26,23 +26,11 @@
     }
     else if (_loadError is not null)
     {
-        <p class="notification is-danger is-light">@_loadError</p>
+        <InlineAlert Message="@_loadError" />
     }
     else if (_template is not null)
     {
-        @if (_successMessage is not null)
-        {
-            <div class="notification is-success is-light">
-                <i class="fas fa-check-circle mr-2" aria-hidden="true"></i> @_successMessage
-            </div>
-        }
-
-        @if (_saveError is not null)
-        {
-            <div class="notification is-danger is-light">
-                <i class="fas fa-exclamation-circle mr-2" aria-hidden="true"></i> @_saveError
-            </div>
-        }
+        <InlineAlert Message="@_saveError" />
 
         <div class="edit-layout">
             <div class="box edit-form-card">
@@ -134,12 +122,7 @@
                         The saved template is filled with the data of the booking and sent to the address below, never to the guest.
                     </p>
 
-                    @if (_testError is not null)
-                    {
-                        <div class="notification is-danger is-light">
-                            <i class="fas fa-exclamation-circle mr-2" aria-hidden="true"></i> @_testError
-                        </div>
-                    }
+                    <InlineAlert Message="@_testError" />
 
                     <EditForm Model="_testModel" OnValidSubmit="SendTestAsync">
                         <FluentValidationValidator />
