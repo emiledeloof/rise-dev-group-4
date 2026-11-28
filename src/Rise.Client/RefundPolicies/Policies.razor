@@ -71,13 +71,7 @@
             }
         </div>
 
-        @if (_message is not null)
-        {
-            <div class="notification @(_messageIsError ? "is-danger" : "is-success") is-light policy-message" role="status">
-                <button class="delete" aria-label="close" @onclick="() => _message = null"></button>
-                @_message
-            </div>
-        }
+        <InlineAlert Message="@(_loadFailed ? "The policies could not be loaded." : null)" />
 
         @if (_formModel is not null)
         {
@@ -119,10 +113,7 @@
                             Free cancellation up to @_formModel.FullRefundDays days before arrival, @_formModel.PartialRefundPercent% refund up to @_formModel.PartialRefundDays days before.
                         </p>
 
-                        @if (_formError is not null)
-                        {
-                            <p class="notification is-danger is-light">@_formError</p>
-                        }
+                        <InlineAlert Message="@_formError" />
 
                         <div class="policy-form-actions">
                             <Button Type="submit" IsDisabled="_isSaving">Save policy</Button>

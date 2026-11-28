@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Rise.Client.Common;
 using Rise.Shared.RefundPolicies;
 
 namespace Rise.Client.RefundPolicies;
@@ -11,10 +12,6 @@ public partial class Policies : ComponentBase
     private IReadOnlyList<RefundPolicyDto.Index>? _policies;
     private bool _loadFailed;
 
-    // shown under the table after a save or a delete
-    private string? _message;
-    private bool _messageIsError;
-
     // values of the open form, null when it is closed
     private RefundPolicyRequest.Form? _formModel;
     private string? _formError;
@@ -25,6 +22,7 @@ public partial class Policies : ComponentBase
     private bool _isDeleting;
 
     [Inject] public required IRefundPolicyService RefundPolicyService { get; set; }
+    [Inject] public required ToastService Toasts { get; set; }
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
@@ -35,7 +33,6 @@ public partial class Policies : ComponentBase
 
         if (_loadFailed)
         {
-            ShowMessage("The policies could not be loaded.", isError: true);
             _policies = [];
             return;
         }
@@ -91,7 +88,7 @@ public partial class Policies : ComponentBase
             // form stays open so the admin can fix eg a duplicate name
             if (result.Status != ResultStatus.Ok)
             {
-                _formError = FirstError(result, "The policy could not be saved.");
+                _formError = result.FirstError("The policy could not be saved.");
                 return;
             }
 
@@ -101,7 +98,7 @@ public partial class Policies : ComponentBase
             CloseForm();
             await LoadAsync();
 
-            ShowMessage(isEdit ? $"Policy '{savedName}' was updated." : $"Policy '{savedName}' was created.");
+            Toasts.Success(isEdit ? $"Policy '{savedName}' was updated." : $"Policy '{savedName}' was created.");
         }
         finally
         {
@@ -112,7 +109,6 @@ public partial class Policies : ComponentBase
     private void AskDelete(RefundPolicyDto.Index policy)
     {
         CloseForm();
-        _message = null;
         _pendingDeleteId = policy.Id;
     }
 
@@ -130,24 +126,18 @@ public partial class Policies : ComponentBase
             // ! eg Conflict when a rate started using it since the page was loaded
             if (!result.IsSuccess)
             {
-                ShowMessage(FirstError(result, "The policy could not be deleted."), isError: true);
+                Toasts.Error(result.FirstError("The policy could not be deleted."));
                 await LoadAsync();
                 return;
             }
 
             await LoadAsync();
-            ShowMessage($"Policy '{policy.Name}' was deleted.");
+            Toasts.Success($"Policy '{policy.Name}' was deleted.");
         }
         finally
         {
             _isDeleting = false;
         }
-    }
-
-    private void ShowMessage(string message, bool isError = false)
-    {
-        _message = message;
-        _messageIsError = isError;
     }
 
     private static string FormatUsage(int rateCount) => rateCount switch
@@ -156,15 +146,4 @@ public partial class Policies : ComponentBase
         1 => "1 rate",
         _ => $"{rateCount} rates",
     };
-
-    private static string FirstError(Ardalis.Result.IResult result, string fallback)
-    {
-        if (result.Errors.Any())
-            return result.Errors.First();
-
-        if (result.ValidationErrors.Any())
-            return result.ValidationErrors.First().ErrorMessage;
-
-        return fallback;
-    }
 }
