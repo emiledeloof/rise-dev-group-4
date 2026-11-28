@@ -14,12 +14,10 @@ public class SmtpEmailServiceIntegrationShould(PostgresFixture database) : IAsyn
 
     public Task DisposeAsync() => Task.CompletedTask;
 
-    [Fact]
+    [MailpitFact]
     public async Task SendRealEmailToMailpitIfRunning()
     {
-        var host = Environment.GetEnvironmentVariable("MAILPIT_HOST");
-        if (string.IsNullOrWhiteSpace(host))
-            return; // Mailpit not available – skip silently on CI
+        var host = Environment.GetEnvironmentVariable(MailpitFactAttribute.HostVariable)!;
 
         var options = Options.Create(new EmailOptions
         {
@@ -56,6 +54,20 @@ public class SmtpEmailServiceIntegrationShould(PostgresFixture database) : IAsyn
             }
         };
 
-        await service.SendBookingConfirmationAsync(email);
+        await Should.NotThrowAsync(() => service.SendBookingConfirmationAsync(email));
+    }
+}
+
+/// <summary>
+/// ! a test that returns early is reported as passed, so without mailpit it is reported as skipped instead
+/// </summary>
+public sealed class MailpitFactAttribute : FactAttribute
+{
+    public const string HostVariable = "MAILPIT_HOST";
+
+    public MailpitFactAttribute()
+    {
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(HostVariable)))
+            Skip = $"needs a running mailpit, set {HostVariable} to run it";
     }
 }

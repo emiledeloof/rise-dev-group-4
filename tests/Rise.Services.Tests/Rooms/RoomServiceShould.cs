@@ -744,6 +744,7 @@ public class RoomServiceShould(PostgresFixture database) : IAsyncLifetime
 
         // assert, the room is there and each rate carries its min nb of nights
         var doubleRoom = result.Value.Rooms.Single(r => r.Name == DoubleRoom);
+        doubleRoom.Rates.ShouldNotBeEmpty();
         doubleRoom.Rates.ShouldAllBe(r => r.MinNights == 5);
     }
 

@@ -1140,6 +1140,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         });
 
         // assert
+        result.Value.Rows.ShouldNotBeEmpty();
         result.Value.Rows.ShouldAllBe(r => r.Bookings.Count == 0);
     }
 

@@ -40,7 +40,7 @@ public class AdminLayoutShould : BunitContext
         var cut = RenderLayout();
 
         cut.FindAll(".admin-sidebar nav a").ShouldBeEmpty();
-        cut.FindAll(".admin-nav-title").Select(x => x.GetAttribute("aria-expanded")).ShouldAllBe(x => x == "false");
+        cut.FindAll(".admin-nav-title").Select(x => x.GetAttribute("aria-expanded")).ShouldBe(["false", "false", "false", "false", "false"]);
     }
 
     [Fact]
