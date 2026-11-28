@@ -75,8 +75,11 @@ public class ToastServiceShould
     {
         _toasts.SuccessDuration = TimeSpan.FromMilliseconds(10);
         _toasts.Success("Saved.");
+        var closed = new TaskCompletionSource();
+        _toasts.Changed += () => closed.TrySetResult();
 
-        await Task.Delay(200);
+        // * waits for the change instead of a fixed delay, the test runs in parallel with many others
+        await closed.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         _toasts.Items.ShouldBeEmpty();
     }
