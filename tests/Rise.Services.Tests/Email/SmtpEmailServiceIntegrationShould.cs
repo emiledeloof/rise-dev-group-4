@@ -2,12 +2,18 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Rise.Persistence;
 using Rise.Services.Email;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.Email;
 
 namespace Rise.Services.Tests.Email;
 
-public class SmtpEmailServiceIntegrationShould
+[Collection(DatabaseCollection.Name)]
+public class SmtpEmailServiceIntegrationShould(PostgresFixture database) : IAsyncLifetime
 {
+    public Task InitializeAsync() => database.ResetAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
     [Fact]
     public async Task SendRealEmailToMailpitIfRunning()
     {
@@ -24,9 +30,7 @@ public class SmtpEmailServiceIntegrationShould
             FromName = "Rise Hotel",
         });
 
-        await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(nameof(SendRealEmailToMailpitIfRunning))
-            .Options);
+        await using var db = database.CreateDbContext();
         var service = new SmtpEmailService(options, new StoredEmailTemplateRenderer(db));
 
         var email = new BookingConfirmationEmail

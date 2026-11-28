@@ -4,13 +4,16 @@ using Rise.Persistence;
 using Rise.Services.Email;
 using Shouldly;
 using Xunit;
+using Rise.Services.Tests.Infrastructure;
 
 namespace Rise.Services.Tests.Email;
 
-public class StoredEmailTemplateRendererShould
+[Collection(DatabaseCollection.Name)]
+public class StoredEmailTemplateRendererShould(PostgresFixture database) : IAsyncLifetime
 {
-    private static ApplicationDbContext CreateDbContext(string dbName)
-        => new(new DbContextOptionsBuilder<ApplicationDbContext>().UseInMemoryDatabase(dbName).Options);
+    public Task InitializeAsync() => database.ResetAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
 
     private static readonly Dictionary<string, string> Values = new()
     {
@@ -21,7 +24,7 @@ public class StoredEmailTemplateRendererShould
     [Fact]
     public async Task ReplacePlaceholdersFromStoredTemplate()
     {
-        await using var db = CreateDbContext(nameof(ReplacePlaceholdersFromStoredTemplate));
+        await using var db = database.CreateDbContext();
         db.EmailTemplates.Add(new EmailTemplate(
             DefaultEmailTemplates.RefundDecisionKey, "Refund Decision", "Cancelled {BookingNumber}",
             "<p>Dear {GuestName}, booking {BookingNumber}</p>", "Description"));
@@ -37,7 +40,7 @@ public class StoredEmailTemplateRendererShould
     [Fact]
     public async Task UseSubjectValuesForSubjectAndBodyValuesForBody()
     {
-        await using var db = CreateDbContext(nameof(UseSubjectValuesForSubjectAndBodyValuesForBody));
+        await using var db = database.CreateDbContext();
         db.EmailTemplates.Add(new EmailTemplate(
             DefaultEmailTemplates.RefundDecisionKey, "Refund Decision", "{GuestName}", "{GuestName}", "Description"));
         await db.SaveChangesAsync();
@@ -54,7 +57,7 @@ public class StoredEmailTemplateRendererShould
     [Fact]
     public async Task FallBackToDefaultWhenTemplateMissing()
     {
-        await using var db = CreateDbContext(nameof(FallBackToDefaultWhenTemplateMissing));
+        await using var db = database.CreateDbContext();
 
         var rendered = await new StoredEmailTemplateRenderer(db)
             .RenderAsync(DefaultEmailTemplates.RefundDecisionKey, Values, Values);
