@@ -21,15 +21,7 @@
     }
     else
     {
-        @if (_successMessage is not null)
-        {
-            <p class="closure-success">@_successMessage</p>
-        }
-
-        @if (_loadError is not null)
-        {
-            <p class="closure-form-error">@_loadError</p>
-        }
+        <InlineAlert Message="@_loadError" />
 
         <div class="box closure-list">
             @if (_closures.Count == 0)
@@ -144,10 +136,7 @@
                             </label>
                         </div>
 
-                        @if (_formError is not null)
-                        {
-                            <p class="closure-form-error">@_formError</p>
-                        }
+                        <InlineAlert Message="@_formError" />
 
                         <div class="closure-form-actions">
                             <Button Type="submit" IsDisabled="_isSaving">Save closure</Button>
