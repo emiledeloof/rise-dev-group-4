@@ -317,6 +317,7 @@
   "ReadAllReviews": "Lire tous les avis",
   "NoReviewsYet": "Aucun avis client n'a encore été publié.",
   "ReviewsCouldNotBeLoaded": "Les avis de nos clients ne peuvent pas être chargés pour le moment.",
+  "RoomsCouldNotBeLoaded": "Nos chambres ne peuvent pas être chargées pour le moment.",
   "StarsOutOfFive": "{0} étoiles sur 5",
   "LoadMoreReviews": "Afficher plus d'avis",
   "ReviewsOnGoogle": "{0} avis sur Google",

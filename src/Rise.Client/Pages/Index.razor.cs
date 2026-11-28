@@ -89,7 +89,7 @@ public partial class Index : LocalizedComponentBase
 
         // an empty list gets the same msg as an error, the section never stays blank
         if (_rooms.Count == 0)
-            _errorMessage = "Our rooms could not be loaded right now.";
+            _errorMessage = Text["RoomsCouldNotBeLoaded"];
 
         _isLoading = false;
 
