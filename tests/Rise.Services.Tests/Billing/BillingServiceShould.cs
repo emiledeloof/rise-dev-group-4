@@ -7,9 +7,9 @@ using Rise.Domain.Guests;
 using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
 using Rise.Persistence;
-using Rise.Persistence.Triggers;
 using Rise.Services.Billing;
 using Rise.Services.Payments;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.Billing;
 using Rise.Shared.Bookings;
 using Rise.Services.Tests.Fakers;
@@ -20,21 +20,20 @@ namespace Rise.Services.Tests.Billing;
 /// tests for the final bill, <see cref="BillingService"/>
 /// an in memory db filled for each test, with the soft delete trigger so a deleted line stays in the db
 /// </summary>
-public class BillingServiceShould
+[Collection(DatabaseCollection.Name)]
+public class BillingServiceShould(PostgresFixture database) : IAsyncLifetime
 {
+    public Task InitializeAsync() => database.ResetAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
     /// <summary>
     /// fresh db with 1 booking of 2 nights: room 101 at 110 per night (10 % VAT) and room 102 at 122 per night (22 % VAT)
     /// </summary>
-    private static async Task<(ApplicationDbContext DbContext, Booking Booking)> CreateSeededDbContextAsync(
-        string databaseName,
+    private async Task<(ApplicationDbContext DbContext, Booking Booking)> CreateSeededDbContextAsync(
         Action<Booking>? tweak = null)
     {
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(databaseName: databaseName)
-            .UseTriggers(o => o.AddTrigger<EntityBeforeSaveTrigger>())
-            .Options;
-
-        var dbContext = new ApplicationDbContext(options);
+        var dbContext = database.CreateDbContext();
 
         var single = new Room("101", new RoomType("Single Room", maxGuests: 1));
         var singleRate = single.RoomType.AddRate("Standard", 100m);
@@ -79,8 +78,9 @@ public class BillingServiceShould
     [Fact]
     public async Task ReturnNotFoundForUnknownBooking()
     {
-        var (dbContext, _) = await CreateSeededDbContextAsync(nameof(ReturnNotFoundForUnknownBooking));
+        var (dbContext, _) = await CreateSeededDbContextAsync();
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
 
         var result = await new BillingService(dbContext).GetBillAsync(999);
 
@@ -90,8 +90,9 @@ public class BillingServiceShould
     [Fact]
     public async Task ReturnNotFoundForDeletedBooking()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(ReturnNotFoundForDeletedBooking), x => x.IsDeleted = true);
+        var (dbContext, booking) = await CreateSeededDbContextAsync(x => x.IsDeleted = true);
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
 
         var result = await new BillingService(dbContext).GetBillAsync(booking.Id);
 
@@ -101,8 +102,9 @@ public class BillingServiceShould
     [Fact]
     public async Task SumTheAccommodationOfAllRooms()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(SumTheAccommodationOfAllRooms));
+        var (dbContext, booking) = await CreateSeededDbContextAsync();
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
 
         var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
 
@@ -117,10 +119,11 @@ public class BillingServiceShould
     [Fact]
     public async Task TellThatVatIsEnabledInTheSettings()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(TellThatVatIsEnabledInTheSettings));
+        var (dbContext, booking) = await CreateSeededDbContextAsync();
         await using var _db = dbContext;
         dbContext.GeneralSettings.Add(new GeneralSettings(isVatEnabled: true, vatPercentage: 22m));
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
 
@@ -130,8 +133,9 @@ public class BillingServiceShould
     [Fact]
     public async Task TellThatVatIsDisabledWithoutSettings()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(TellThatVatIsDisabledWithoutSettings));
+        var (dbContext, booking) = await CreateSeededDbContextAsync();
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
 
         var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
 
@@ -141,9 +145,9 @@ public class BillingServiceShould
     [Fact]
     public async Task GroupTheVatPerRate()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(GroupTheVatPerRate),
-            x => x.AddBillLine("Minibar", 2, 8m, 22m));
+        var (dbContext, booking) = await CreateSeededDbContextAsync(x => x.AddBillLine("Minibar", 2, 8m, 22m));
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
 
         var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
 
@@ -161,12 +165,13 @@ public class BillingServiceShould
     [Fact]
     public async Task IncludeOtherServicesInTheTotal()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(IncludeOtherServicesInTheTotal), x =>
+        var (dbContext, booking) = await CreateSeededDbContextAsync(x =>
         {
             x.AddBillLine("Minibar", 2, 8m, 22m);
             x.AddBillLine("Guided vineyard tour", 1, 45m, 22m);
         });
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
 
         var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
 
@@ -179,9 +184,9 @@ public class BillingServiceShould
     [Fact]
     public async Task IgnoreDeletedOtherServices()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(IgnoreDeletedOtherServices),
-            x => x.AddBillLine("Minibar", 2, 8m, 22m).IsDeleted = true);
+        var (dbContext, booking) = await CreateSeededDbContextAsync(x => x.AddBillLine("Minibar", 2, 8m, 22m).IsDeleted = true);
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
 
         var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
 
@@ -192,12 +197,13 @@ public class BillingServiceShould
     [Fact]
     public async Task OnlySubtractSettledPayments()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(OnlySubtractSettledPayments), x =>
+        var (dbContext, booking) = await CreateSeededDbContextAsync(x =>
         {
             x.AddPayment(300m).MarkAsPaid(DateTime.UtcNow);
             x.AddPayment(164m);
         });
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
 
         var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
 
@@ -210,13 +216,14 @@ public class BillingServiceShould
     [Fact]
     public async Task IgnoreDeletedPayments()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(IgnoreDeletedPayments), x =>
+        var (dbContext, booking) = await CreateSeededDbContextAsync(x =>
         {
             var payment = x.AddPayment(464m);
             payment.MarkAsPaid(DateTime.UtcNow);
             payment.IsDeleted = true;
         });
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
 
         var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
 
@@ -229,9 +236,9 @@ public class BillingServiceShould
     [Fact]
     public async Task ShowACreditWhenOverpaid()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(ShowACreditWhenOverpaid),
-            x => x.AddPayment(500m).MarkAsPaid(DateTime.UtcNow));
+        var (dbContext, booking) = await CreateSeededDbContextAsync(x => x.AddPayment(500m).MarkAsPaid(DateTime.UtcNow));
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
 
         var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
 
@@ -241,12 +248,13 @@ public class BillingServiceShould
     [Fact]
     public async Task ShowNothingDueForACancelledBooking()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(ShowNothingDueForACancelledBooking), x =>
+        var (dbContext, booking) = await CreateSeededDbContextAsync(x =>
         {
             x.AddPayment(200m).MarkAsPaid(DateTime.UtcNow);
             x.CancelRooms([new RoomCancellation(x.Rooms[0], 150m), new RoomCancellation(x.Rooms[1], 0m)], DateTime.UtcNow, "Guest is ill");
         });
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
 
         var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
 
@@ -261,12 +269,13 @@ public class BillingServiceShould
     [Fact]
     public async Task KeepWhatIsPaidAndNotRefundedAsFeesOfAFullyCancelledBooking()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(KeepWhatIsPaidAndNotRefundedAsFeesOfAFullyCancelledBooking), x =>
+        var (dbContext, booking) = await CreateSeededDbContextAsync(x =>
         {
             x.AddPayment(464m).MarkAsPaid(DateTime.UtcNow);
             x.CancelRooms([new RoomCancellation(Twin(x), 100m), new RoomCancellation(Single(x), 0m)], DateTime.UtcNow, "Guest is ill");
         });
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
 
         var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
 
@@ -279,12 +288,13 @@ public class BillingServiceShould
     [Fact]
     public async Task BillTheRemainingRoomAndTheFeeOfAPartlyCancelledBooking()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(BillTheRemainingRoomAndTheFeeOfAPartlyCancelledBooking), x =>
+        var (dbContext, booking) = await CreateSeededDbContextAsync(x =>
         {
             x.AddPayment(464m).MarkAsPaid(DateTime.UtcNow);
             CancelTwin(x, 100m);
         });
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
 
         var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
 
@@ -302,12 +312,13 @@ public class BillingServiceShould
     [Fact]
     public async Task KeepTheCancelledRoomOnTheBillForTheRecords()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(KeepTheCancelledRoomOnTheBillForTheRecords), x =>
+        var (dbContext, booking) = await CreateSeededDbContextAsync(x =>
         {
             x.AddPayment(464m).MarkAsPaid(DateTime.UtcNow);
             CancelTwin(x, 100m);
         });
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
 
         var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
 
@@ -324,13 +335,14 @@ public class BillingServiceShould
     [Fact]
     public async Task NotLetAFreeLineLowerTheCancellationFee()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(NotLetAFreeLineLowerTheCancellationFee), x =>
+        var (dbContext, booking) = await CreateSeededDbContextAsync(x =>
         {
             x.AddPayment(464m).MarkAsPaid(DateTime.UtcNow);
             CancelTwin(x, 100m);
             x.AddBillLine("Minibar", 2, 8m, 22m);
         });
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
 
         var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
 
@@ -342,8 +354,9 @@ public class BillingServiceShould
     [Fact]
     public async Task ChargeNoFeeForACancelledRoomWhenNothingIsPaid()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(ChargeNoFeeForACancelledRoomWhenNothingIsPaid), x => CancelTwin(x, 0m));
+        var (dbContext, booking) = await CreateSeededDbContextAsync(x => CancelTwin(x, 0m));
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
 
         var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
 
@@ -356,12 +369,13 @@ public class BillingServiceShould
     [Fact]
     public async Task ChargeNoFeeWhenTheDepositOnlyCoversTheRemainingRoom()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(ChargeNoFeeWhenTheDepositOnlyCoversTheRemainingRoom), x =>
+        var (dbContext, booking) = await CreateSeededDbContextAsync(x =>
         {
             x.AddPayment(220m).MarkAsPaid(DateTime.UtcNow);
             CancelTwin(x, 0m);
         });
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
 
         var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
 
@@ -373,12 +387,13 @@ public class BillingServiceShould
     [Fact]
     public async Task LimitTheFeeToWhatWasPaidAboveTheRemainingRoom()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(LimitTheFeeToWhatWasPaidAboveTheRemainingRoom), x =>
+        var (dbContext, booking) = await CreateSeededDbContextAsync(x =>
         {
             x.AddPayment(300m).MarkAsPaid(DateTime.UtcNow);
             CancelTwin(x, 0m);
         });
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
 
         var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
 
@@ -390,12 +405,13 @@ public class BillingServiceShould
     [Fact]
     public async Task OnlyCountTheVatOfTheFeeForACancelledRoom()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(OnlyCountTheVatOfTheFeeForACancelledRoom), x =>
+        var (dbContext, booking) = await CreateSeededDbContextAsync(x =>
         {
             x.AddPayment(464m).MarkAsPaid(DateTime.UtcNow);
             CancelTwin(x, 100m);
         });
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
 
         var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
 
@@ -410,8 +426,9 @@ public class BillingServiceShould
     [Fact]
     public async Task NotShowAVatGroupForACancelledRoomWithoutFee()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(NotShowAVatGroupForACancelledRoomWithoutFee), x => CancelTwin(x, 0m));
+        var (dbContext, booking) = await CreateSeededDbContextAsync(x => CancelTwin(x, 0m));
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
 
         var bill = (await new BillingService(dbContext).GetBillAsync(booking.Id)).Value;
 
@@ -421,8 +438,9 @@ public class BillingServiceShould
     [Fact]
     public async Task LetTheAdminChangeTheBillOfAPartlyCancelledBooking()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(LetTheAdminChangeTheBillOfAPartlyCancelledBooking), x => CancelTwin(x, 0m));
+        var (dbContext, booking) = await CreateSeededDbContextAsync(x => CancelTwin(x, 0m));
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
         var service = new BillingService(dbContext);
         var bookingId = booking.Id;
         // the service must load the rooms itself, tracked rooms would hide a missing include
@@ -455,8 +473,9 @@ public class BillingServiceShould
     [Fact]
     public async Task AddALine()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(AddALine));
+        var (dbContext, booking) = await CreateSeededDbContextAsync();
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
 
         var result = await new BillingService(dbContext).AddLineAsync(Minibar(booking.Id));
 
@@ -471,10 +490,10 @@ public class BillingServiceShould
     [Fact]
     public async Task EditALine()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(EditALine),
-            x => x.AddBillLine("Minibar", 2, 8m, 22m));
+        var (dbContext, booking) = await CreateSeededDbContextAsync(x => x.AddBillLine("Minibar", 2, 8m, 22m));
         await using var _db = dbContext;
         var lineId = booking.BillLines.Single().Id;
+        dbContext.ChangeTracker.Clear();
 
         var result = await new BillingService(dbContext).EditLineAsync(new BillingRequest.EditLine
         {
@@ -496,10 +515,11 @@ public class BillingServiceShould
     [Fact]
     public async Task RefuseALineWithAVatRateThatIsNotManaged()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(RefuseALineWithAVatRateThatIsNotManaged));
+        var (dbContext, booking) = await CreateSeededDbContextAsync();
         await using var _db = dbContext;
         var request = Minibar(booking.Id);
         request.VatPercentage = 13m;
+        dbContext.ChangeTracker.Clear();
 
         var result = await new BillingService(dbContext).AddLineAsync(request);
 
@@ -511,10 +531,11 @@ public class BillingServiceShould
     [Fact]
     public async Task RefuseALineWithADeletedVatRate()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(RefuseALineWithADeletedVatRate));
+        var (dbContext, booking) = await CreateSeededDbContextAsync();
         await using var _db = dbContext;
         dbContext.VatRates.Remove(await dbContext.VatRates.SingleAsync(x => x.Percentage == 22m));
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var result = await new BillingService(dbContext).AddLineAsync(Minibar(booking.Id));
 
@@ -524,10 +545,10 @@ public class BillingServiceShould
     [Fact]
     public async Task KeepTheVatOfALineWhenItsRateWasRemovedSince()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(KeepTheVatOfALineWhenItsRateWasRemovedSince),
-            x => x.AddBillLine("Minibar", 2, 8m, 21m));
+        var (dbContext, booking) = await CreateSeededDbContextAsync(x => x.AddBillLine("Minibar", 2, 8m, 21m));
         await using var _db = dbContext;
         var lineId = booking.BillLines.Single().Id;
+        dbContext.ChangeTracker.Clear();
 
         var result = await new BillingService(dbContext).EditLineAsync(new BillingRequest.EditLine
         {
@@ -546,10 +567,10 @@ public class BillingServiceShould
     [Fact]
     public async Task DeleteALineSoftly()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(DeleteALineSoftly),
-            x => x.AddBillLine("Minibar", 2, 8m, 22m));
+        var (dbContext, booking) = await CreateSeededDbContextAsync(x => x.AddBillLine("Minibar", 2, 8m, 22m));
         await using var _db = dbContext;
         var lineId = booking.BillLines.Single().Id;
+        dbContext.ChangeTracker.Clear();
 
         var result = await new BillingService(dbContext).DeleteLineAsync(new BillingRequest.DeleteLine { BookingId = booking.Id, LineId = lineId });
 
@@ -563,10 +584,10 @@ public class BillingServiceShould
     [Fact]
     public async Task ReturnNotFoundForALineOfAnotherBooking()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(ReturnNotFoundForALineOfAnotherBooking),
-            x => x.AddBillLine("Minibar", 2, 8m, 22m));
+        var (dbContext, booking) = await CreateSeededDbContextAsync(x => x.AddBillLine("Minibar", 2, 8m, 22m));
         await using var _db = dbContext;
         var lineId = booking.BillLines.Single().Id;
+        dbContext.ChangeTracker.Clear();
 
         var result = await new BillingService(dbContext).DeleteLineAsync(new BillingRequest.DeleteLine { BookingId = booking.Id + 1, LineId = lineId });
 
@@ -577,12 +598,13 @@ public class BillingServiceShould
     [Fact]
     public async Task ReturnConflictWhenChangingTheBillOfACancelledBooking()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(ReturnConflictWhenChangingTheBillOfACancelledBooking), x =>
+        var (dbContext, booking) = await CreateSeededDbContextAsync(x =>
         {
             x.AddBillLine("Minibar", 2, 8m, 22m);
             x.CancelRooms([new RoomCancellation(x.Rooms[0], 0m), new RoomCancellation(x.Rooms[1], 0m)], DateTime.UtcNow, "Guest is ill");
         });
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
         var service = new BillingService(dbContext);
         var bookingId = booking.Id;
         var lineId = booking.BillLines.Single().Id;
@@ -608,12 +630,13 @@ public class BillingServiceShould
     [Fact]
     public async Task RecordACashPaymentAndLowerTheBalance()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(RecordACashPaymentAndLowerTheBalance), x =>
+        var (dbContext, booking) = await CreateSeededDbContextAsync(x =>
         {
             x.AddPayment(464m).MarkAsPaid(DateTime.UtcNow);
             x.AddBillLine("Minibar", 2, 8m, 22m);
         });
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
 
         var result = await new BillingService(dbContext).RecordPaymentAsync(Cash(booking.Id, 16m));
 
@@ -630,8 +653,9 @@ public class BillingServiceShould
     [Fact]
     public async Task RecordAPartOfTheBalance()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(RecordAPartOfTheBalance));
+        var (dbContext, booking) = await CreateSeededDbContextAsync();
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
 
         var result = await new BillingService(dbContext).RecordPaymentAsync(new BillingRequest.RecordPayment
         {
@@ -648,9 +672,9 @@ public class BillingServiceShould
     [Fact]
     public async Task RefuseAPaymentAboveTheOutstandingBalance()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(RefuseAPaymentAboveTheOutstandingBalance),
-            x => x.AddPayment(400m).MarkAsPaid(DateTime.UtcNow));
+        var (dbContext, booking) = await CreateSeededDbContextAsync(x => x.AddPayment(400m).MarkAsPaid(DateTime.UtcNow));
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
 
         var result = await new BillingService(dbContext).RecordPaymentAsync(Cash(booking.Id, 64.01m));
 
@@ -662,9 +686,9 @@ public class BillingServiceShould
     [Fact]
     public async Task RefuseAPaymentWhenNothingIsOutstanding()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(RefuseAPaymentWhenNothingIsOutstanding),
-            x => x.AddPayment(464m).MarkAsPaid(DateTime.UtcNow));
+        var (dbContext, booking) = await CreateSeededDbContextAsync(x => x.AddPayment(464m).MarkAsPaid(DateTime.UtcNow));
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
 
         var result = await new BillingService(dbContext).RecordPaymentAsync(Cash(booking.Id, 1m));
 
@@ -675,8 +699,9 @@ public class BillingServiceShould
     [Fact]
     public async Task ReturnNotFoundWhenPayingAnUnknownBooking()
     {
-        var (dbContext, _) = await CreateSeededDbContextAsync(nameof(ReturnNotFoundWhenPayingAnUnknownBooking));
+        var (dbContext, _) = await CreateSeededDbContextAsync();
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
 
         var result = await new BillingService(dbContext).RecordPaymentAsync(Cash(999, 10m));
 
@@ -686,9 +711,9 @@ public class BillingServiceShould
     [Fact]
     public async Task ReturnConflictWhenPayingACancelledBooking()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(ReturnConflictWhenPayingACancelledBooking),
-            x => x.CancelRooms(x.Rooms.Select(r => new RoomCancellation(r, 0m)).ToList(), DateTime.UtcNow, "Guest is ill"));
+        var (dbContext, booking) = await CreateSeededDbContextAsync(x => x.CancelRooms(x.Rooms.Select(r => new RoomCancellation(r, 0m)).ToList(), DateTime.UtcNow, "Guest is ill"));
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
 
         var result = await new BillingService(dbContext).RecordPaymentAsync(Cash(booking.Id, 10m));
 
@@ -700,13 +725,14 @@ public class BillingServiceShould
     public async Task NotTurnAnOnSitePaymentForOtherServicesIntoACancellationFee()
     {
         // the remaining room is paid online, the twin is cancelled without refund before it was paid
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(NotTurnAnOnSitePaymentForOtherServicesIntoACancellationFee), x =>
+        var (dbContext, booking) = await CreateSeededDbContextAsync(x =>
         {
             x.AddPayment(220m).MarkAsPaid(DateTime.UtcNow);
             CancelTwin(x, 0m);
             x.AddBillLine("Minibar", 2, 8m, 22m);
         });
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
 
         var result = await new BillingService(dbContext).RecordPaymentAsync(Cash(booking.Id, 16m));
 
@@ -718,10 +744,10 @@ public class BillingServiceShould
     [Fact]
     public async Task DeleteAnOnSitePaymentSoftly()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(DeleteAnOnSitePaymentSoftly),
-            x => x.RecordPayment(100m, PaymentMethod.Cash, DateTime.UtcNow));
+        var (dbContext, booking) = await CreateSeededDbContextAsync(x => x.RecordPayment(100m, PaymentMethod.Cash, DateTime.UtcNow));
         await using var _db = dbContext;
         var payment = booking.Payments.Single();
+        dbContext.ChangeTracker.Clear();
 
         var result = await new BillingService(dbContext).DeletePaymentAsync(new BillingRequest.DeletePayment
         {
@@ -738,9 +764,9 @@ public class BillingServiceShould
     [Fact]
     public async Task NotDeleteAStripePayment()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(NotDeleteAStripePayment),
-            x => x.AddPayment(464m).MarkAsPaid(DateTime.UtcNow));
+        var (dbContext, booking) = await CreateSeededDbContextAsync(x => x.AddPayment(464m).MarkAsPaid(DateTime.UtcNow));
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
 
         var result = await new BillingService(dbContext).DeletePaymentAsync(new BillingRequest.DeletePayment
         {
@@ -755,9 +781,9 @@ public class BillingServiceShould
     [Fact]
     public async Task ReturnNotFoundForAPaymentOfAnotherBooking()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(ReturnNotFoundForAPaymentOfAnotherBooking),
-            x => x.RecordPayment(100m, PaymentMethod.Cash, DateTime.UtcNow));
+        var (dbContext, booking) = await CreateSeededDbContextAsync(x => x.RecordPayment(100m, PaymentMethod.Cash, DateTime.UtcNow));
         await using var _db = dbContext;
+        dbContext.ChangeTracker.Clear();
 
         var result = await new BillingService(dbContext).DeletePaymentAsync(new BillingRequest.DeletePayment
         {
@@ -772,7 +798,7 @@ public class BillingServiceShould
     [Fact]
     public async Task CreateAStripePaymentLinkAndKeepOutstandingBalanceUnchangedUntilPaid()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(CreateAStripePaymentLinkAndKeepOutstandingBalanceUnchangedUntilPaid));
+        var (dbContext, booking) = await CreateSeededDbContextAsync();
         await using var _db = dbContext;
 
         var stripe = Substitute.For<IStripePaymentGateway>();
@@ -785,6 +811,7 @@ public class BillingServiceShould
             ["Stripe:SuccessUrl"] = "https://localhost:5001/booking/confirmation?session_id={CHECKOUT_SESSION_ID}",
             ["Stripe:CancelUrl"] = "https://localhost:5001/payment/cancel?session_id={CHECKOUT_SESSION_ID}",
         }).Build();
+        dbContext.ChangeTracker.Clear();
 
         var service = new BillingService(dbContext, stripe, config);
 
@@ -823,7 +850,7 @@ public class BillingServiceShould
     [Fact]
     public async Task RefusePaymentLinkOnCancelledBooking()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(RefusePaymentLinkOnCancelledBooking));
+        var (dbContext, booking) = await CreateSeededDbContextAsync();
         await using var _db = dbContext;
 
         booking.CancelRooms([new(booking.Rooms[0], 0m), new(booking.Rooms[1], 0m)], DateTime.UtcNow, "Guest cancelled");
@@ -831,6 +858,7 @@ public class BillingServiceShould
 
         var stripe = Substitute.For<IStripePaymentGateway>();
         var config = Substitute.For<IConfiguration>();
+        dbContext.ChangeTracker.Clear();
         var service = new BillingService(dbContext, stripe, config);
 
         var result = await service.CreatePaymentLinkAsync(new BillingRequest.CreatePaymentLink
@@ -845,7 +873,7 @@ public class BillingServiceShould
     [Fact]
     public async Task RefusePaymentLinkOnSettledBooking()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(RefusePaymentLinkOnSettledBooking));
+        var (dbContext, booking) = await CreateSeededDbContextAsync();
         await using var _db = dbContext;
 
         booking.Settle(DateTime.UtcNow);
@@ -853,6 +881,7 @@ public class BillingServiceShould
 
         var stripe = Substitute.For<IStripePaymentGateway>();
         var config = Substitute.For<IConfiguration>();
+        dbContext.ChangeTracker.Clear();
         var service = new BillingService(dbContext, stripe, config);
 
         var result = await service.CreatePaymentLinkAsync(new BillingRequest.CreatePaymentLink
@@ -867,7 +896,7 @@ public class BillingServiceShould
     [Fact]
     public async Task CleanUpPaymentWhenStripeFails()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(CleanUpPaymentWhenStripeFails));
+        var (dbContext, booking) = await CreateSeededDbContextAsync();
         await using var _db = dbContext;
 
         var stripe = Substitute.For<IStripePaymentGateway>();
@@ -880,6 +909,7 @@ public class BillingServiceShould
             ["Stripe:SuccessUrl"] = "https://localhost:5001/booking/confirmation?session_id={CHECKOUT_SESSION_ID}",
             ["Stripe:CancelUrl"] = "https://localhost:5001/payment/cancel?session_id={CHECKOUT_SESSION_ID}",
         }).Build();
+        dbContext.ChangeTracker.Clear();
 
         var service = new BillingService(dbContext, stripe, config);
 
@@ -898,11 +928,12 @@ public class BillingServiceShould
     [Fact]
     public async Task RefusePaymentLinkAboveOutstandingBalance()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(RefusePaymentLinkAboveOutstandingBalance));
+        var (dbContext, booking) = await CreateSeededDbContextAsync();
         await using var _db = dbContext;
 
         var stripe = Substitute.For<IStripePaymentGateway>();
         var config = Substitute.For<IConfiguration>();
+        dbContext.ChangeTracker.Clear();
         var service = new BillingService(dbContext, stripe, config);
 
         var result = await service.CreatePaymentLinkAsync(new BillingRequest.CreatePaymentLink
@@ -917,7 +948,7 @@ public class BillingServiceShould
     [Fact]
     public async Task IncludePromotionCodeAndDiscountInBill()
     {
-        var (dbContext, booking) = await CreateSeededDbContextAsync(nameof(IncludePromotionCodeAndDiscountInBill));
+        var (dbContext, booking) = await CreateSeededDbContextAsync();
         await using var _db = dbContext;
 
         var promo = new Rise.Domain.Promotions.PromotionCode(
@@ -934,6 +965,7 @@ public class BillingServiceShould
         // Apply 50 EUR discount
         booking.ApplyPromotionCode(promo, 50m);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var service = new BillingService(dbContext);
         var result = await service.GetBillAsync(booking.Id);
