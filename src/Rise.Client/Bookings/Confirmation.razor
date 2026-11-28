@@ -11,7 +11,7 @@
 else if (errorMessage is not null)
 {
     <div class="confirmation-page">
-        <p class="notification is-danger">@errorMessage</p>
+        <InlineAlert Message="@errorMessage" />
     </div>
 }
 else if (booking is not null)
