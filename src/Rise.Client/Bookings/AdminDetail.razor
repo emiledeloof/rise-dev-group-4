@@ -23,7 +23,7 @@
     {
         @* unknown or deleted booking, or the api call failed, msg set in the code-behind *@
         <div class="box booking-detail-card booking-detail-empty-state">
-            <p class="booking-detail-error">@_errorMessage</p>
+            <InlineAlert Message="@_errorMessage" />
             <Button Variant="ButtonVariant.Secondary" Href="admin/booking-list" Class="mt-3">Back to the bookings</Button>
         </div>
     }
@@ -48,14 +48,6 @@
                 <RefundStatusTag Status="@_booking.RefundStatus" IsMedium="true" />
             </span>
         </header>
-
-        @if (_successMessage is not null)
-        {
-            <div class="booking-detail-notice booking-detail-cancel-success" role="status">
-                <i class="fas fa-circle-check" aria-hidden="true"></i>
-                <p>@_successMessage</p>
-            </div>
-        }
 
         @if (_emailWarning is not null)
         {
@@ -118,10 +110,7 @@
                                                             <span>E-mail the refund decision to <strong class="booking-cancel-notify-email">@_booking.Guest.Email</strong></span>
                                                         </label>
 
-                                                        @if (_refundError is not null)
-                                                        {
-                                                            <p class="help is-danger booking-refund-error" role="alert">@_refundError</p>
-                                                        }
+                                                        <InlineAlert Message="@_refundError" />
 
                                                         <div class="booking-refund-actions">
                                                             <Button Variant="ButtonVariant.Secondary" OnClick="CloseDecisionForm" IsDisabled="_isSavingRefund">Cancel</Button>
@@ -167,10 +156,7 @@
                                                         <button type="button" class="booking-detail-link-button is-danger booking-detail-refund-undo-confirm-button" @onclick="() => UndoRefundAsync(room)" disabled="@_isSavingRefund">Undo payment</button>
                                                     </span>
                                                 </div>
-                                                @if (_refundError is not null)
-                                                {
-                                                    <p class="help is-danger booking-refund-error" role="alert">@_refundError</p>
-                                                }
+                                                <InlineAlert Message="@_refundError" />
                                             }
                                             else
                                             {
@@ -219,10 +205,7 @@
                                                             <ValidationMessage For="() => _refundForm.Note" class="help is-danger" />
                                                         </div>
 
-                                                        @if (_refundError is not null)
-                                                        {
-                                                            <p class="help is-danger booking-refund-error" role="alert">@_refundError</p>
-                                                        }
+                                                        <InlineAlert Message="@_refundError" />
 
                                                         <div class="booking-refund-actions">
                                                             <Button Variant="ButtonVariant.Secondary" OnClick="CloseRefundForm" IsDisabled="_isSavingRefund">Cancel</Button>
@@ -653,10 +636,7 @@
                             <span>E-mail the refund decision to <strong class="booking-cancel-notify-email">@_booking.Guest.Email</strong></span>
                         </label>
 
-                        @if (_cancelError is not null)
-                        {
-                            <p class="help is-danger booking-cancel-error" role="alert">@_cancelError</p>
-                        }
+                        <InlineAlert Message="@_cancelError" />
 
                         <div class="booking-cancel-actions">
                             <Button Variant="ButtonVariant.Secondary" OnClick="CloseCancelDialog" IsDisabled="_isCancelling">Keep booking</Button>

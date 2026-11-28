@@ -1,4 +1,5 @@
 using Ardalis.Result;
+using Rise.Client.Common;
 using Rise.Shared.Bookings;
 using Rise.Shared.Identity;
 using Shouldly;
@@ -13,11 +14,13 @@ namespace Rise.Client.Bookings;
 public class AdminDetailShould : BunitContext
 {
     private readonly FakeBookingService _bookingService = new();
+    private readonly ToastService _toasts = new();
 
     public AdminDetailShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IBookingService>(_bookingService);
+        Services.AddSingleton(_toasts);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 
@@ -151,7 +154,7 @@ public class AdminDetailShould : BunitContext
 
         var cut = RenderPage();
 
-        cut.Find(".booking-detail-error").TextContent.ShouldBe("This booking could not be found.");
+        cut.Find(".booking-detail-empty-state .inline-alert-message").TextContent.ShouldBe("This booking could not be found.");
         cut.FindAll(".booking-detail-number").ShouldBeEmpty();
     }
 
@@ -162,7 +165,7 @@ public class AdminDetailShould : BunitContext
 
         var cut = RenderPage();
 
-        cut.Find(".booking-detail-error").TextContent.ShouldBe("Sorry, we could not load this booking. Please try again later.");
+        cut.Find(".booking-detail-empty-state .inline-alert-message").TextContent.ShouldBe("Sorry, we could not load this booking. Please try again later.");
     }
 
     [Fact]
@@ -387,7 +390,7 @@ public class AdminDetailShould : BunitContext
         room.BookingRoomId.ShouldBe(23);
         room.RefundAmount.ShouldBe(100m);
         request.Adults.ShouldBeNull();
-        var success = cut.Find(".booking-detail-cancel-success").TextContent;
+        var success = _toasts.Items.Last().Message;
         success.ShouldContain("1 room of booking 20261004-SVM-000007 cancelled, 1 still booked");
         success.ShouldContain("A refund of €100.00 is recorded");
     }
@@ -417,7 +420,7 @@ public class AdminDetailShould : BunitContext
         cut.Find(".booking-cancel-dialog form").Submit();
 
         _bookingService.CancelRequests.ShouldBeEmpty();
-        cut.Find(".booking-cancel-error").TextContent.ShouldContain("remaining rooms fit at most 2");
+        cut.Find(".inline-alert-message").TextContent.ShouldContain("remaining rooms fit at most 2");
     }
 
     [Fact]
@@ -431,7 +434,7 @@ public class AdminDetailShould : BunitContext
         cut.Find(".booking-cancel-dialog form").Submit();
 
         _bookingService.CancelRequests.ShouldBeEmpty();
-        cut.Find(".booking-cancel-error").TextContent.ShouldContain("remaining rooms fit at most 2");
+        cut.Find(".inline-alert-message").TextContent.ShouldContain("remaining rooms fit at most 2");
     }
 
     [Fact]
@@ -568,7 +571,7 @@ public class AdminDetailShould : BunitContext
         request.Rooms.Select(x => (x.BookingRoomId, x.RefundAmount)).ShouldBe([(21, 150m), (23, 210m)]);
         request.Adults.ShouldBeNull();
         cut.FindAll(".booking-cancel-dialog").ShouldBeEmpty();
-        var success = cut.Find(".booking-detail-cancel-success").TextContent;
+        var success = _toasts.Items.Last().Message;
         success.ShouldContain("Booking 20261004-SVM-000007 is cancelled");
         success.ShouldContain("A refund of €360.00 is recorded");
         cut.Find(".booking-detail-status .tag.is-danger").TextContent.Trim().ShouldBe("Cancelled");
@@ -586,7 +589,7 @@ public class AdminDetailShould : BunitContext
         cut.Find(".booking-cancel-dialog form").Submit();
 
         _bookingService.CancelRequests.ShouldHaveSingleItem().NotifyGuest.ShouldBeTrue();
-        cut.Find(".booking-detail-cancel-success").TextContent.ShouldContain("The guest was informed by e-mail.");
+        _toasts.Items.Last().Message.ShouldContain("The guest was informed by e-mail.");
         cut.FindAll(".booking-detail-email-warning").ShouldBeEmpty();
     }
 
@@ -601,7 +604,7 @@ public class AdminDetailShould : BunitContext
         cut.Find(".booking-cancel-dialog form").Submit();
 
         _bookingService.CancelRequests.ShouldHaveSingleItem().NotifyGuest.ShouldBeFalse();
-        cut.Find(".booking-detail-cancel-success").TextContent.ShouldNotContain("e-mail");
+        _toasts.Items.Last().Message.ShouldNotContain("e-mail");
         cut.FindAll(".booking-detail-email-warning").ShouldBeEmpty();
     }
 
@@ -618,7 +621,7 @@ public class AdminDetailShould : BunitContext
 
         cut.Find(".booking-cancel-dialog form").Submit();
 
-        cut.Find(".booking-detail-cancel-success").TextContent.ShouldContain("is cancelled");
+        _toasts.Items.Last().Message.ShouldContain("is cancelled");
         cut.Find(".booking-detail-email-warning").TextContent.ShouldContain("could not be sent");
     }
 
@@ -643,7 +646,7 @@ public class AdminDetailShould : BunitContext
 
         cut.Find(".booking-cancel-dialog form").Submit();
 
-        cut.Find(".booking-cancel-error").TextContent.ShouldBe("Booking 20261004-SVM-000007 is already cancelled.");
+        cut.Find(".inline-alert-message").TextContent.ShouldBe("Booking 20261004-SVM-000007 is already cancelled.");
         cut.FindAll(".booking-cancel-dialog").Count.ShouldBe(1);
     }
 
@@ -925,7 +928,7 @@ public class AdminDetailShould : BunitContext
         request.BookingRoomId.ShouldBe(23);
         request.RefundAmount.ShouldBe(80m);
         request.NotifyGuest.ShouldBeTrue();
-        cut.Find(".booking-detail-cancel-success").TextContent.ShouldContain("The refund of €80.00 for room 103 is decided");
+        _toasts.Items.Last().Message.ShouldContain("The refund of €80.00 for room 103 is decided");
         // the fake answers that no email was sent
         cut.Find(".booking-detail-email-warning").TextContent.ShouldContain("could not be sent");
     }
@@ -940,7 +943,7 @@ public class AdminDetailShould : BunitContext
 
         cut.Find(".booking-detail-refund-decision form").Submit();
 
-        cut.Find(".booking-refund-error").TextContent.ShouldBe("The refund of room 103 is already decided.");
+        cut.Find(".inline-alert-message").TextContent.ShouldBe("The refund of room 103 is already decided.");
     }
 
     [Fact]
@@ -988,7 +991,7 @@ public class AdminDetailShould : BunitContext
         request.Amount.ShouldBe(200m);
         request.Note.ShouldBe("Bank transfer");
         request.PaidOn.ShouldBe(DateOnly.FromDateTime(DateTime.Today));
-        cut.Find(".booking-detail-cancel-success").TextContent.ShouldContain("The refund of €200.00 for room 103 is recorded as paid.");
+        _toasts.Items.Last().Message.ShouldContain("The refund of €200.00 for room 103 is recorded as paid.");
         cut.FindAll(".booking-detail-refund-payment form").ShouldBeEmpty();
     }
 
@@ -1016,7 +1019,7 @@ public class AdminDetailShould : BunitContext
 
         cut.Find(".booking-detail-refund-payment form").Submit();
 
-        cut.Find(".booking-refund-error").TextContent.ShouldBe("The refund of room 103 is already paid.");
+        cut.Find(".inline-alert-message").TextContent.ShouldBe("The refund of room 103 is already paid.");
         cut.FindAll(".booking-detail-refund-payment form").Count.ShouldBe(1);
     }
 
@@ -1074,7 +1077,7 @@ public class AdminDetailShould : BunitContext
         var request = _bookingService.UndoRefundRequests.ShouldHaveSingleItem();
         request.BookingId.ShouldBe(7);
         request.BookingRoomId.ShouldBe(23);
-        cut.Find(".booking-detail-cancel-success").TextContent.ShouldContain("The refund of room 103 is open again.");
+        _toasts.Items.Last().Message.ShouldContain("The refund of room 103 is open again.");
     }
 
     [Fact]
@@ -1087,7 +1090,7 @@ public class AdminDetailShould : BunitContext
 
         cut.Find(".booking-detail-refund-undo-confirm-button").Click();
 
-        cut.Find(".booking-refund-error").TextContent.ShouldBe("The refund of room 103 is not paid.");
+        cut.Find(".inline-alert-message").TextContent.ShouldBe("The refund of room 103 is not paid.");
     }
 
     [Fact]
