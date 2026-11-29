@@ -152,6 +152,24 @@ public class ResultsPageShould : BunitContext
     }
 
     /// <summary>
+    /// a stay longer than the max booking length shows the reason the server sends
+    /// </summary>
+    [Fact]
+    public void ShowWhyAStayIsTooLong()
+    {
+        // arrange, the server refuses the stay
+        _roomService.Answer = Result<RoomResponse.Available>.Invalid(
+            new ValidationError("Stays are limited to 30 nights. For a longer stay please contact us."));
+
+        // act
+        var cut = RenderWithDates(2, 40);
+
+        // assert
+        cut.Find(".has-text-danger").TextContent.ShouldBe("Stays are limited to 30 nights. For a longer stay please contact us.");
+        cut.FindAll(".room-card").ShouldBeEmpty();
+    }
+
+    /// <summary>
     /// no dates in the url sends the guest back to the search form, without calling the api
     /// </summary>
     [Fact]
