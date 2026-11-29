@@ -543,13 +543,14 @@ public class RatesPageShould : BunitContext
     }
 
     [Fact]
-    public void KeepTheMaxBookingLengthWhenSavingTheVat()
+    public void KeepTheBookingLimitsWhenSavingTheVat()
     {
         _ratePricingService.GeneralSettingsAnswer = Result.Success(new GeneralSettingsDto
         {
             IsVatEnabled = false,
             VatPercentage = 0m,
             MaxBookingNights = 14,
+            BookingWindowMonths = 6,
         });
         var cut = Render<Rates>();
 
@@ -558,8 +559,12 @@ public class RatesPageShould : BunitContext
         cut.Find("#general-vat-percentage").Change("10");
         cut.Find(".rate-settings-panel form").Submit();
 
-        // * the max booking length is edited on the general settings page, the rates page sends it back unchanged
-        _ratePricingService.GeneralSettingsRequests.ShouldHaveSingleItem().MaxBookingNights.ShouldBe(14);
+        // * the booking limits are edited on the general settings page, the rates page sends them back unchanged
+        _ratePricingService.GeneralSettingsRequests.ShouldHaveSingleItem().ShouldSatisfyAllConditions(request =>
+        {
+            request.MaxBookingNights.ShouldBe(14);
+            request.BookingWindowMonths.ShouldBe(6);
+        });
     }
 
     [Fact]
