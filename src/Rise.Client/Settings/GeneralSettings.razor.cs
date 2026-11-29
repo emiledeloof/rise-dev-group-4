@@ -8,7 +8,7 @@ using Rise.Shared.VatRates;
 namespace Rise.Client.Settings;
 
 /// <summary>
-/// admin page for the settings of the whole site: the VAT and the max booking length
+/// admin page for the settings of the whole site: the VAT, the max booking length and the booking window
 /// ! the VAT is the same setting as the one of the rates page, both pages save the same row
 /// </summary>
 public partial class GeneralSettings : ComponentBase
@@ -96,6 +96,7 @@ public partial class GeneralSettings : ComponentBase
             IsVatEnabled = settings.IsVatEnabled,
             VatPercentage = VatRateOptions.Match(_vatRates, settings.VatPercentage),
             MaxBookingNights = settings.MaxBookingNights,
+            BookingWindowMonths = settings.BookingWindowMonths,
         };
         _snapshot = Snapshot(_model);
     }

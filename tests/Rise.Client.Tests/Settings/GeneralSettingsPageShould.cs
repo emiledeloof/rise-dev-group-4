@@ -34,6 +34,7 @@ public class GeneralSettingsPageShould : BunitContext
             IsVatEnabled = true,
             VatPercentage = 10m,
             MaxBookingNights = 14,
+            BookingWindowMonths = 6,
         });
 
         var cut = Render<GeneralSettings>();
@@ -41,6 +42,7 @@ public class GeneralSettingsPageShould : BunitContext
         cut.Find("#settings-vat-enabled").HasAttribute("checked").ShouldBeTrue();
         cut.Find("#settings-vat-percentage").GetAttribute("value").ShouldBe("10");
         cut.Find("#settings-max-booking-nights").GetAttribute("value").ShouldBe("14");
+        cut.Find("#settings-booking-window-months").GetAttribute("value").ShouldBe("6");
     }
 
     [Fact]
@@ -49,16 +51,18 @@ public class GeneralSettingsPageShould : BunitContext
         var cut = Render<GeneralSettings>();
 
         cut.Find("#settings-max-booking-nights-info").TextContent.ShouldContain("Manual bookings created by an administrator are not limited");
+        cut.Find("#settings-booking-window-months-info").TextContent.ShouldContain("Manual bookings created by an administrator are not limited");
     }
 
     [Fact]
-    public void SaveTheVatAndTheMaxBookingLength()
+    public void SaveTheVatAndTheBookingLimits()
     {
         var cut = Render<GeneralSettings>();
 
         cut.Find("#settings-vat-enabled").Change(true);
         cut.Find("#settings-vat-percentage").Change("22");
         cut.Find("#settings-max-booking-nights").Change("21");
+        cut.Find("#settings-booking-window-months").Change("18");
         cut.Find("form").Submit();
 
         _ratePricingService.GeneralSettingsRequests.ShouldHaveSingleItem().ShouldSatisfyAllConditions(request =>
@@ -66,6 +70,7 @@ public class GeneralSettingsPageShould : BunitContext
             request.IsVatEnabled.ShouldBeTrue();
             request.VatPercentage.ShouldBe(22m);
             request.MaxBookingNights.ShouldBe(21);
+            request.BookingWindowMonths.ShouldBe(18);
         });
         cut.Find(".notification.is-success").TextContent.ShouldBe("General settings saved.");
     }
@@ -82,6 +87,28 @@ public class GeneralSettingsPageShould : BunitContext
 
         _ratePricingService.GeneralSettingsRequests.ShouldBeEmpty();
         cut.Markup.ShouldContain("Maximum booking length must be between 1 and 365 nights.");
+    }
+
+    [Fact]
+    public void StartWithAOneYearBookingWindow()
+    {
+        var cut = Render<GeneralSettings>();
+
+        cut.Find("#settings-booking-window-months").GetAttribute("value").ShouldBe("12");
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("37")]
+    public void NotSaveABookingWindowOutOfRange(string months)
+    {
+        var cut = Render<GeneralSettings>();
+
+        cut.Find("#settings-booking-window-months").Change(months);
+        cut.Find("form").Submit();
+
+        _ratePricingService.GeneralSettingsRequests.ShouldBeEmpty();
+        cut.Markup.ShouldContain("Booking window must be between 1 and 36 months.");
     }
 
     [Fact]

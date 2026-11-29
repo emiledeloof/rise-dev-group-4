@@ -46,6 +46,7 @@ public class FakeRatePricingService : IRatePricingService
             IsVatEnabled = request.IsVatEnabled,
             VatPercentage = request.VatPercentage,
             MaxBookingNights = request.MaxBookingNights,
+            BookingWindowMonths = request.BookingWindowMonths,
         });
         return Task.FromResult(GeneralSettingsAnswer);
     }

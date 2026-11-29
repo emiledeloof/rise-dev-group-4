@@ -89,6 +89,22 @@
                     <i class="fas fa-circle-info" aria-hidden="true"></i>
                     <span>Applies to guest bookings on the website only. Manual bookings created by an administrator are not limited and can be longer.</span>
                 </p>
+
+                <label class="settings-field settings-field-spaced" for="settings-booking-window-months">
+                    <span class="is-required">Booking window (months)</span>
+                    <InputNumber @bind-Value="_model.BookingWindowMonths"
+                                 id="settings-booking-window-months"
+                                 min="@GeneralSettingsRequest.Update.MinBookingWindowMonths"
+                                 max="@GeneralSettingsRequest.Update.MaxBookingWindowMonthsLimit"
+                                 step="1"
+                                 inputmode="numeric"
+                                 aria-describedby="settings-booking-window-months-info" />
+                    <ValidationMessage For="() => _model.BookingWindowMonths" class="help is-danger" />
+                </label>
+                <p class="settings-help" id="settings-booking-window-months-info">
+                    <i class="fas fa-circle-info" aria-hidden="true"></i>
+                    <span>How far ahead guests can book on the website, counted from today to the check-in date (12 months = one year). Manual bookings created by an administrator are not limited.</span>
+                </p>
             </section>
 
             <div class="settings-actions">

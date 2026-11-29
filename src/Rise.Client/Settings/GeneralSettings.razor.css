@@ -64,6 +64,11 @@
     font: inherit;
 }
 
+/* space between the 2 fields of the bookings card */
+.settings-field-spaced {
+    margin-top: var(--space-md);
+}
+
 .settings-help {
     display: flex;
     gap: var(--space-xs);
