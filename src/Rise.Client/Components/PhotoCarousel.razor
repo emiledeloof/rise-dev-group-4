@@ -2,30 +2,34 @@
 
 @if (Photos.Count > 0)
 {
-    @* no arrows, no dots and no swipe when there is only one photo *@
-    <RadzenCarousel class="carousel" @bind-SelectedIndex="_index" Auto="false"
-                    AllowNavigation="@HasSeveralPhotos" AllowPaging="@HasSeveralPhotos" AllowScroll="@HasSeveralPhotos"
-                    PagerOverlay="true" AriaLabel="@Alt" PrevAriaLabel="Previous photo" NextAriaLabel="Next photo"
-                    PagerButtonAriaLabelFormat="Show photo {0}">
-        <Items>
-            @for (var i = 0; i < Photos.Count; i++)
-            {
-                @* copy of i, the lambda below runs after the loop *@
-                var index = i;
-                <RadzenCarouselItem>
-                    @if (Zoomable)
-                    {
-                        @* the photo is a btn so it can also be opened with the keyboard *@
-                        <button type="button" class="carousel-zoom" aria-label="Show photo large" @onclick="() => OpenAsync(index)">
+    @* our own frame around radzen, the scoped css reaches the radzen arrows and dots through it with ::deep *@
+    <div class="carousel">
+        @* no arrows, no dots and no swipe when there is only one photo *@
+        <RadzenCarousel class="carousel-slider" @bind-SelectedIndex="_index" Auto="false"
+                        AllowNavigation="@HasSeveralPhotos" AllowPaging="@HasSeveralPhotos" AllowScroll="@HasSeveralPhotos"
+                        PagerOverlay="true" PrevIcon="chevron_left" NextIcon="chevron_right"
+                        AriaLabel="@Alt" PrevAriaLabel="Previous photo" NextAriaLabel="Next photo"
+                        PagerButtonAriaLabelFormat="Show photo {0}">
+            <Items>
+                @for (var i = 0; i < Photos.Count; i++)
+                {
+                    @* copy of i, the lambda below runs after the loop *@
+                    var index = i;
+                    <RadzenCarouselItem>
+                        @if (Zoomable)
+                        {
+                            @* the photo is a btn so it can also be opened with the keyboard *@
+                            <button type="button" class="carousel-zoom" aria-label="Show photo large" @onclick="() => OpenAsync(index)">
+                                <img class="carousel-photo" src="@Photos[index]" alt="@PhotoAlt(Alt, index, Photos.Count)" loading="lazy" />
+                            </button>
+                        }
+                        else
+                        {
                             <img class="carousel-photo" src="@Photos[index]" alt="@PhotoAlt(Alt, index, Photos.Count)" loading="lazy" />
-                        </button>
-                    }
-                    else
-                    {
-                        <img class="carousel-photo" src="@Photos[index]" alt="@PhotoAlt(Alt, index, Photos.Count)" loading="lazy" />
-                    }
-                </RadzenCarouselItem>
-            }
-        </Items>
-    </RadzenCarousel>
+                        }
+                    </RadzenCarouselItem>
+                }
+            </Items>
+        </RadzenCarousel>
+    </div>
 }

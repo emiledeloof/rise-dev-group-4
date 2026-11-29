@@ -343,3 +343,24 @@ h1, h2, h3 {
     --rz-on-primary-lighter: var(--color-primary-dark); /* text on the tint, eg the selected mode */
     --rz-border-radius: var(--radius);
 }
+
+/* the radzen dialog of the large photos (PhotoLightbox), the whole screen, dark and blurred */
+.rz-dialog.photo-lightbox {
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none;
+    max-height: none;
+    border-radius: 0;
+    box-shadow: none;
+    background: rgba(20, 20, 22, 0.94);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    transform: none;
+}
+
+.rz-dialog.photo-lightbox .rz-dialog-content {
+    height: 100%;
+    padding: 0;
+    overflow: hidden;
+}

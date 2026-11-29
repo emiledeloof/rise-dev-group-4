@@ -11,7 +11,7 @@
     @* swipe or the arrows switch the photo, escape and a click on the backdrop close the dialog *@
     <RadzenCarousel class="lightbox-carousel" @bind-SelectedIndex="_index" Auto="false"
                     AllowNavigation="@(Photos.Count > 1)" AllowPaging="false" AllowScroll="@(Photos.Count > 1)"
-                    AriaLabel="@Alt" PrevAriaLabel="Previous photo" NextAriaLabel="Next photo">
+                    PrevIcon="chevron_left" NextIcon="chevron_right" AriaLabel="@Alt" PrevAriaLabel="Previous photo" NextAriaLabel="Next photo">
         <Items>
             @for (var i = 0; i < Photos.Count; i++)
             {
