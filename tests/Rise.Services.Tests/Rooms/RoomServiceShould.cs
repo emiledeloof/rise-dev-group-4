@@ -1165,4 +1165,67 @@ public class RoomServiceShould
         result.IsSuccess.ShouldBeTrue();
         result.Value.Rooms.ShouldNotBeEmpty();
     }
+
+    private static async Task SetBookingWindowAsync(ApplicationDbContext dbContext, int months)
+    {
+        var settings = await dbContext.GeneralSettings.SingleAsync();
+        settings.ChangeBookingWindowMonths(months);
+        await dbContext.SaveChangesAsync();
+    }
+
+    // a stay of 2 nights that starts the given nb of months from today
+    private static SearchRequest.StayPeriod StayInMonths(int months)
+    {
+        var checkIn = DateOnly.FromDateTime(DateTime.UtcNow).AddMonths(months);
+        return new SearchRequest.StayPeriod { CheckIn = checkIn, CheckOut = checkIn.AddDays(2), Adults = 1 };
+    }
+
+    [Fact]
+    public async Task RefuseAGuestSearchBeyondTheBookingWindow()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(RefuseAGuestSearchBeyondTheBookingWindow));
+        await SetBookingWindowAsync(dbContext, 1);
+        var guest = new FakeSessionContextProvider(new ClaimsPrincipal());
+
+        // act
+        var result = await new RoomService(dbContext, new FakeLanguageProvider(), guest).GetAvailableAsync(StayInMonths(2));
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        result.ValidationErrors.ShouldContain(x => x.ErrorMessage.Contains("1 months in advance"));
+    }
+
+    [Fact]
+    public async Task ReturnRoomsToAGuestSearchingInsideTheBookingWindow()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnRoomsToAGuestSearchingInsideTheBookingWindow));
+        await SetBookingWindowAsync(dbContext, 1);
+        var guest = new FakeSessionContextProvider(new ClaimsPrincipal());
+
+        // act
+        var result = await new RoomService(dbContext, new FakeLanguageProvider(), guest).GetAvailableAsync(StayInMonths(1));
+
+        // assert
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Rooms.ShouldNotBeEmpty();
+    }
+
+    [Fact]
+    public async Task ReturnRoomsToAnAdminSearchingBeyondTheBookingWindow()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnRoomsToAnAdminSearchingBeyondTheBookingWindow));
+        await SetBookingWindowAsync(dbContext, 1);
+        var admin = new FakeSessionContextProvider(new ClaimsPrincipal(
+            new ClaimsIdentity([new Claim(ClaimTypes.Role, AppRoles.Administrator)], "Test")));
+
+        // act
+        var result = await new RoomService(dbContext, new FakeLanguageProvider(), admin).GetAvailableAsync(StayInMonths(2));
+
+        // assert
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Rooms.ShouldNotBeEmpty();
+    }
 }

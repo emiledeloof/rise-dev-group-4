@@ -34,6 +34,7 @@ public class RatePricingService(ApplicationDbContext dbContext) : IRatePricingSe
             .SingleAsync(item => item.Id == GeneralSettings.SingletonId, ctx);
         settings.Update(request.IsVatEnabled, request.VatPercentage);
         settings.ChangeMaxBookingNights(request.MaxBookingNights);
+        settings.ChangeBookingWindowMonths(request.BookingWindowMonths);
         await dbContext.SaveChangesAsync(ctx);
 
         return Result.Success(ToDto(settings));
@@ -152,5 +153,6 @@ public class RatePricingService(ApplicationDbContext dbContext) : IRatePricingSe
         IsVatEnabled = settings.IsVatEnabled,
         VatPercentage = settings.VatPercentage,
         MaxBookingNights = settings.MaxBookingNights,
+        BookingWindowMonths = settings.BookingWindowMonths,
     };
 }

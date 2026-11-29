@@ -40,8 +40,8 @@ public class RoomService(
             .AsNoTracking()
             .SingleAsync(item => item.Id == GeneralSettings.SingletonId, ctx);
 
-        // the guest learns about the limit here and not only when paying, the manual booking of an admin is not limited
-        if (StayLimit.Check(settings, nights, sessionContextProvider?.User) is { } tooLong)
+        // the guest learns about the limits here and not only when paying, the manual booking of an admin is not limited
+        if (StayLimit.Check(settings, checkIn, checkOut, sessionContextProvider?.User) is { } tooLong)
             return tooLong;
 
         var totalCapacity = await ActiveRooms.SumAsync(r => r.RoomType.MaxGuests, ctx);

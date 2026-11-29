@@ -1853,4 +1853,70 @@ public class BookingServiceShould
         // assert
         result.Status.ShouldBe(ResultStatus.Created);
     }
+
+    private static async Task SetBookingWindowAsync(ApplicationDbContext dbContext, int months)
+    {
+        var settings = await dbContext.GeneralSettings.SingleAsync();
+        settings.ChangeBookingWindowMonths(months);
+        await dbContext.SaveChangesAsync();
+    }
+
+    // a stay of 2 nights that starts the given nb of months from today
+    private static BookingRequest.Create RequestInMonths(int months, (int RoomId, int RateId) room)
+    {
+        var request = Request(20, 22, "marie@example.com", room);
+        request.CheckIn = DateOnly.FromDateTime(DateTime.UtcNow).AddMonths(months);
+        request.CheckOut = request.CheckIn.AddDays(2);
+        return request;
+    }
+
+    [Fact]
+    public async Task RefuseAGuestBookingBeyondTheBookingWindow()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(RefuseAGuestBookingBeyondTheBookingWindow));
+        await SetBookingWindowAsync(dbContext, 1);
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+
+        // act
+        var result = await CreateService(dbContext, session: AnonymousSession()).CreateAsync(RequestInMonths(2, single));
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        result.ValidationErrors.ShouldContain(x => x.ErrorMessage.Contains("1 months in advance"));
+        (await dbContext.Bookings.CountAsync()).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task AcceptAGuestBookingOnTheLastDayOfTheBookingWindow()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(AcceptAGuestBookingOnTheLastDayOfTheBookingWindow));
+        await SetBookingWindowAsync(dbContext, 1);
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+
+        // act
+        var result = await CreateService(dbContext, session: AnonymousSession()).CreateAsync(RequestInMonths(1, single));
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Created);
+    }
+
+    [Fact]
+    public async Task AllowAManualBookingBeyondTheBookingWindow()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(AllowAManualBookingBeyondTheBookingWindow));
+        await SetBookingWindowAsync(dbContext, 1);
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = RequestInMonths(2, single);
+        request.Source = "Phone";
+        request.PaymentOption = BookingPaymentOptions.PayOnSite;
+
+        // act
+        var result = await CreateService(dbContext, session: AdminSession()).CreateAsync(request);
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Created);
+    }
 }

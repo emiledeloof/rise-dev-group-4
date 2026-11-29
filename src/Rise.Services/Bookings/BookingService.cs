@@ -152,7 +152,7 @@ public sealed class BookingService(
             .AsNoTracking()
             .SingleAsync(item => item.Id == GeneralSettings.SingletonId, ctx);
 
-        if (StayLimit.Check(settings, request.CheckOut.DayNumber - request.CheckIn.DayNumber, sessionContextProvider?.User) is { } tooLong)
+        if (StayLimit.Check(settings, request.CheckIn, request.CheckOut, sessionContextProvider?.User) is { } tooLong)
         {
             return tooLong;
         }
