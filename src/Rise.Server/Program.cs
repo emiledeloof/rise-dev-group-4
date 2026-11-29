@@ -175,7 +175,7 @@ try
         "script-src 'self' 'wasm-unsafe-eval'", // Blazor WASM needs to compile WebAssembly
         "style-src 'self' 'unsafe-inline'", // inline styles; fonts, Bulma and Font Awesome are self-hosted (no visitor IP sent to a CDN)
         "font-src 'self'", // self-hosted site fonts + Font Awesome webfonts (wwwroot/lib)
-        "img-src 'self' data: https://*.googleusercontent.com", // data: icons in app.css, profile photos of the Google reviews
+        "img-src 'self' data:", // data: icons in app.css; no Google review photos, they would send the visitor IP to Google
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'self'",
