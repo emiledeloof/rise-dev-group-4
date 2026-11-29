@@ -91,4 +91,37 @@ public class GeneralSettingsShould
         act.ShouldThrow<ArgumentException>();
         settings.MaxBookingNights.ShouldBe(14);
     }
+
+    [Fact]
+    public void LetGuestsBookOneYearAheadByDefault()
+    {
+        var settings = new GeneralSettings(false, 0m);
+
+        settings.BookingWindowMonths.ShouldBe(12);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(36)]
+    public void AcceptABookingWindowFromOneToThirtySixMonths(int months)
+    {
+        var settings = new GeneralSettings(false, 0m);
+
+        settings.ChangeBookingWindowMonths(months);
+
+        settings.BookingWindowMonths.ShouldBe(months);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(37)]
+    public void RefuseABookingWindowOutOfRange(int months)
+    {
+        var settings = new GeneralSettings(false, 0m, bookingWindowMonths: 6);
+
+        Action act = () => settings.ChangeBookingWindowMonths(months);
+
+        act.ShouldThrow<ArgumentException>();
+        settings.BookingWindowMonths.ShouldBe(6);
+    }
 }
