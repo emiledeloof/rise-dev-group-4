@@ -68,6 +68,6 @@ public sealed record GoogleAuthorAttribution
     [JsonPropertyName("uri")]
     public string? Uri { get; init; }
 
-    [JsonPropertyName("photoUri")]
-    public string? PhotoUri { get; init; }
+    // ! photoUri is deliberately not read: showing it would send the IP of every visitor to Google and
+    // Google does not allow caching it, the card shows the initial of the author instead (see docs/GDPR.md)
 }

@@ -50,12 +50,12 @@ public class ReviewSyncService(ApplicationDbContext dbContext, IGooglePlacesClie
             if (existing.TryGetValue(review.ExternalId, out var saved))
             {
                 saved.UpdateContent(review.AuthorName, review.Rating, review.Text, review.PublishedAt,
-                    review.AuthorUrl, review.AuthorPhotoUrl, review.LanguageCode);
+                    review.AuthorUrl, review.LanguageCode);
                 continue;
             }
 
             dbContext.Reviews.Add(new Review(ReviewSource.Google, review.AuthorName, review.Rating, review.Text, review.PublishedAt,
-                review.ExternalId, review.AuthorUrl, review.AuthorPhotoUrl, review.LanguageCode));
+                review.ExternalId, review.AuthorUrl, review.LanguageCode));
             added++;
         }
 
@@ -119,14 +119,13 @@ public class ReviewSyncService(ApplicationDbContext dbContext, IGooglePlacesClie
                 text,
                 review.PublishTime.Value.UtcDateTime,
                 HttpsUrlOrNull(review.AuthorAttribution?.Uri),
-                HttpsUrlOrNull(review.AuthorAttribution?.PhotoUri),
                 review.OriginalText?.Text is not null ? review.OriginalText.LanguageCode : review.Text?.LanguageCode));
         }
 
         return result;
     }
 
-    // Google may send a photo url without scheme (//lh3.googleusercontent.com/...), anything else than https is dropped
+    // Google may send a url without scheme (//www.google.com/...), anything else than https is dropped
     private static string? HttpsUrlOrNull(string? url)
     {
         if (string.IsNullOrWhiteSpace(url))
@@ -149,6 +148,5 @@ public class ReviewSyncService(ApplicationDbContext dbContext, IGooglePlacesClie
         string Text,
         DateTime PublishedAt,
         string? AuthorUrl,
-        string? AuthorPhotoUrl,
         string? LanguageCode);
 }

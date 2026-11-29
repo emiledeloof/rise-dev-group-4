@@ -45,11 +45,6 @@ public class Review : Entity
     /// </summary>
     public string? AuthorUrl { get; private set; }
 
-    /// <summary>
-    /// profile photo of the author at the source
-    /// </summary>
-    public string? AuthorPhotoUrl { get; private set; }
-
     private int _rating;
 
     /// <summary>
@@ -113,28 +108,27 @@ public class Review : Entity
     /// creates a published review
     /// </summary>
     public Review(ReviewSource source, string authorName, int rating, string text, DateTime publishedAt,
-        string? externalId = null, string? authorUrl = null, string? authorPhotoUrl = null, string? languageCode = null)
+        string? externalId = null, string? authorUrl = null, string? languageCode = null)
     {
         if (source != ReviewSource.Direct)
             Guard.Against.NullOrWhiteSpace(externalId, nameof(externalId), "A review from an external source needs its external id.");
 
         Source = source;
         ExternalId = externalId is null ? null : Guard.Against.StringTooLong(externalId.Trim(), ExternalIdMaxLength, nameof(externalId));
-        UpdateContent(authorName, rating, text, publishedAt, authorUrl, authorPhotoUrl, languageCode);
+        UpdateContent(authorName, rating, text, publishedAt, authorUrl, languageCode);
     }
 
     /// <summary>
     /// takes the latest version of the review from its source, eg when the author edited it on Google
     /// </summary>
     public void UpdateContent(string authorName, int rating, string text, DateTime publishedAt,
-        string? authorUrl, string? authorPhotoUrl, string? languageCode)
+        string? authorUrl, string? languageCode)
     {
         AuthorName = authorName;
         Rating = rating;
         Text = text;
         PublishedAt = publishedAt;
         AuthorUrl = HttpsUrlOrNull(authorUrl, nameof(authorUrl));
-        AuthorPhotoUrl = HttpsUrlOrNull(authorPhotoUrl, nameof(authorPhotoUrl));
         LanguageCode = string.IsNullOrWhiteSpace(languageCode)
             ? null
             : Guard.Against.StringTooLong(languageCode.Trim(), LanguageCodeMaxLength, nameof(languageCode));
@@ -150,7 +144,7 @@ public class Review : Entity
     /// </summary>
     public void Unpublish() => IsPublished = false;
 
-    // ! the urls come from an external source and end up in an href or src, so only absolute https urls, never eg javascript:
+    // ! the url comes from an external source and ends up in an href, so only absolute https urls, never eg javascript:
     private static string? HttpsUrlOrNull(string? url, string parameterName)
     {
         if (string.IsNullOrWhiteSpace(url))

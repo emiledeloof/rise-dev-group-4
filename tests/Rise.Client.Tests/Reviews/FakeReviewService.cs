@@ -52,13 +52,12 @@ public class FakeReviewService : IReviewService
     /// shortcut to build a review, only the fields a test cares about
     /// </summary>
     public static ReviewDto.Summary Review(int id, int rating = 5, ReviewDto.Origin source = ReviewDto.Origin.Direct,
-        string? authorUrl = null, string? photoUrl = null) => new()
+        string? authorUrl = null) => new()
         {
             Id = id,
             Source = source,
             AuthorName = $"Guest {id}",
             AuthorUrl = authorUrl,
-            AuthorPhotoUrl = photoUrl,
             Rating = rating,
             Text = $"Review text {id}.",
             LanguageCode = "en",

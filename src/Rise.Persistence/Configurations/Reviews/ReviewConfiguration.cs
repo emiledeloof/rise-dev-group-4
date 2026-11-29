@@ -16,7 +16,6 @@ internal class ReviewConfiguration : EntityConfiguration<Review>
         builder.Property(x => x.ExternalId).HasMaxLength(Review.ExternalIdMaxLength);
         builder.Property(x => x.AuthorName).IsRequired().HasMaxLength(Review.AuthorNameMaxLength);
         builder.Property(x => x.AuthorUrl).HasMaxLength(Review.UrlMaxLength);
-        builder.Property(x => x.AuthorPhotoUrl).HasMaxLength(Review.UrlMaxLength);
         builder.Property(x => x.Text).IsRequired().HasMaxLength(Review.TextMaxLength);
         builder.Property(x => x.LanguageCode).HasMaxLength(Review.LanguageCodeMaxLength);
         // ! no database default, ef would skip a false value on insert and the default would publish the review

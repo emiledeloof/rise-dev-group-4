@@ -9,8 +9,8 @@ public class ReviewShould
 {
     private static readonly DateTime PublishedAt = new(2026, 6, 1, 10, 0, 0, DateTimeKind.Utc);
 
-    private static Review Google(string? authorUrl = "https://www.google.com/maps/contrib/1", string? photoUrl = "https://lh3.googleusercontent.com/a/1") =>
-        new(ReviewSource.Google, "Anna", 5, "Lovely stay.", PublishedAt, "places/abc/reviews/1", authorUrl, photoUrl, "en");
+    private static Review Google(string? authorUrl = "https://www.google.com/maps/contrib/1") =>
+        new(ReviewSource.Google, "Anna", 5, "Lovely stay.", PublishedAt, "places/abc/reviews/1", authorUrl, "en");
 
     [Fact]
     public void BePublishedWhenCreated()
@@ -87,10 +87,9 @@ public class ReviewShould
     [Fact]
     public void KeepNoUrlWhenTheSourceHasNone()
     {
-        var review = Google(authorUrl: " ", photoUrl: null);
+        var review = Google(authorUrl: " ");
 
         review.AuthorUrl.ShouldBeNull();
-        review.AuthorPhotoUrl.ShouldBeNull();
     }
 
     [Fact]
@@ -99,7 +98,7 @@ public class ReviewShould
         var review = Google();
         var editedAt = PublishedAt.AddDays(3);
 
-        review.UpdateContent("Anna B.", 4, "Still lovely.", editedAt, null, null, "it");
+        review.UpdateContent("Anna B.", 4, "Still lovely.", editedAt, null, "it");
 
         review.AuthorName.ShouldBe("Anna B.");
         review.Rating.ShouldBe(4);

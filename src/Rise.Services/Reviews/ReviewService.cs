@@ -33,7 +33,6 @@ public class ReviewService(ApplicationDbContext dbContext) : IReviewService
                 Source = r.Source == ReviewSource.Google ? ReviewDto.Origin.Google : ReviewDto.Origin.Direct,
                 AuthorName = r.AuthorName,
                 AuthorUrl = r.AuthorUrl,
-                AuthorPhotoUrl = r.AuthorPhotoUrl,
                 Rating = r.Rating,
                 Text = r.Text,
                 LanguageCode = r.LanguageCode,

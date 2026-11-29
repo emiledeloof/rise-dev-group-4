@@ -126,13 +126,12 @@ public class ReviewServiceShould(PostgresFixture database) : IAsyncLifetime
     public async Task SendTheAttributionOfAGoogleReview()
     {
         await ArrangeAsync(new Review(ReviewSource.Google, "Giulia", 4, "Bello.", Today, "places/abc/reviews/1",
-            "https://www.google.com/maps/contrib/1", "https://lh3.googleusercontent.com/a/1", "it"));
+            "https://www.google.com/maps/contrib/1", "it"));
 
         var review = (await ListAsync()).Reviews.Single();
 
         review.Source.ShouldBe(ReviewDto.Origin.Google);
         review.AuthorUrl.ShouldBe("https://www.google.com/maps/contrib/1");
-        review.AuthorPhotoUrl.ShouldBe("https://lh3.googleusercontent.com/a/1");
         review.LanguageCode.ShouldBe("it");
         review.Rating.ShouldBe(4);
     }

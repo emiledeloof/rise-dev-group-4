@@ -29,9 +29,6 @@ public static class ReviewDto
         // profile of the author at the source, Google asks to link the name to it
         public string? AuthorUrl { get; set; }
 
-        // profile photo of the author, the card shows the initial when there is none
-        public string? AuthorPhotoUrl { get; set; }
-
         // 1 to 5 stars
         public required int Rating { get; set; }
 

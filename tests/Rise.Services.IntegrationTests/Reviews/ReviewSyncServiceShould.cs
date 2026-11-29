@@ -22,7 +22,7 @@ public class ReviewSyncServiceShould(PostgresFixture database) : IAsyncLifetime
     }
 
     private static GoogleReview GoogleReview(string id, string text = "Lovely stay.", int rating = 5, string author = "Anna",
-        string? photoUri = "https://lh3.googleusercontent.com/a/1") => new()
+        string? authorUri = "https://www.google.com/maps/contrib/1") => new()
         {
             Name = $"places/abc/reviews/{id}",
             Rating = rating,
@@ -30,8 +30,7 @@ public class ReviewSyncServiceShould(PostgresFixture database) : IAsyncLifetime
             AuthorAttribution = new GoogleAuthorAttribution
             {
                 DisplayName = author,
-                Uri = "https://www.google.com/maps/contrib/1",
-                PhotoUri = photoUri,
+                Uri = authorUri,
             },
             PublishTime = PublishTime,
         };
@@ -146,19 +145,19 @@ public class ReviewSyncServiceShould(PostgresFixture database) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task CompleteAPhotoUrlWithoutScheme()
+    public async Task CompleteAnAuthorUrlWithoutScheme()
     {
-        await SyncAsync(Details(GoogleReview("1", photoUri: "//lh3.googleusercontent.com/a/1")));
+        await SyncAsync(Details(GoogleReview("1", authorUri: "//www.google.com/maps/contrib/1")));
 
-        (await SavedReviewsAsync()).Single().AuthorPhotoUrl.ShouldBe("https://lh3.googleusercontent.com/a/1");
+        (await SavedReviewsAsync()).Single().AuthorUrl.ShouldBe("https://www.google.com/maps/contrib/1");
     }
 
     [Fact]
     public async Task DropAUrlThatIsNotHttps()
     {
-        await SyncAsync(Details(GoogleReview("1", photoUri: "javascript:alert(1)")));
+        await SyncAsync(Details(GoogleReview("1", authorUri: "javascript:alert(1)")));
 
-        (await SavedReviewsAsync()).Single().AuthorPhotoUrl.ShouldBeNull();
+        (await SavedReviewsAsync()).Single().AuthorUrl.ShouldBeNull();
     }
 
     [Fact]
