@@ -4,8 +4,17 @@ public static class GeneralSettingsRequest
 {
     public class Update
     {
+        // same limits as the domain, shared cannot reference domain so they are repeated here
+        public const int MinBookingNights = 1;
+        public const int MaxBookingNightsLimit = 365;
+
         public bool IsVatEnabled { get; set; }
         public decimal VatPercentage { get; set; }
+
+        /// <summary>
+        /// longest stay a guest can book on the website, manual bookings of an admin are not limited
+        /// </summary>
+        public int MaxBookingNights { get; set; } = 30;
 
         public class Validator : AbstractValidator<Update>
         {
@@ -16,6 +25,10 @@ public static class GeneralSettingsRequest
                     .WithMessage("VAT percentage must be between 0 and 100%.")
                     .PrecisionScale(5, 2, true)
                     .WithMessage("VAT percentage can have at most 2 decimal places.");
+
+                RuleFor(settings => settings.MaxBookingNights)
+                    .InclusiveBetween(MinBookingNights, MaxBookingNightsLimit)
+                    .WithMessage($"Maximum booking length must be between {MinBookingNights} and {MaxBookingNightsLimit} nights.");
             }
         }
     }
