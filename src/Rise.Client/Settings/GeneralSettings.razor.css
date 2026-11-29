@@ -1,0 +1,90 @@
+/* ---------- heading ---------- */
+.settings-heading {
+    margin-bottom: var(--space-md);
+}
+
+.settings-heading .title {
+    margin-bottom: var(--space-xs);
+}
+
+.settings-intro,
+.settings-help {
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+}
+
+/* ---------- cards, mobile first: full width and stacked ---------- */
+.settings-card {
+    margin-bottom: var(--space-md);
+    padding: var(--space-md);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+}
+
+.settings-card h2 {
+    margin-bottom: var(--space-md);
+    font-family: var(--font-title);
+    font-size: 1.25rem;
+}
+
+.settings-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-md);
+    min-height: 44px;
+    margin-bottom: var(--space-sm);
+    color: var(--color-text);
+    font-size: 0.875rem;
+}
+
+.settings-field {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: var(--space-xs);
+    margin-bottom: var(--space-sm);
+}
+
+.settings-field > span:first-child {
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.settings-field ::deep input {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    font: inherit;
+}
+
+.settings-help {
+    display: flex;
+    gap: var(--space-xs);
+    align-items: baseline;
+    margin: 0;
+}
+
+.settings-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+}
+
+/* ---------- tablets and up: a narrower column, the number field does not need the full width ---------- */
+@media (min-width: 768px) {
+    .settings-card,
+    .settings-actions {
+        max-width: 40rem;
+    }
+
+    .settings-field ::deep input {
+        max-width: 12rem;
+    }
+}
