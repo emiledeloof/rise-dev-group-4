@@ -9,13 +9,17 @@ using Rise.Services.Pricing;
 using Rise.Shared.Amenities;
 using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
+using Rise.Services.Identity;
 
 namespace Rise.Services.Rooms;
 
 /// <summary>
 /// room features, reads the rooms and bookings from the db
 /// </summary>
-public class RoomService(ApplicationDbContext dbContext, ILanguageProvider languageProvider) : IRoomService
+public class RoomService(
+    ApplicationDbContext dbContext,
+    ILanguageProvider languageProvider,
+    ISessionContextProvider? sessionContextProvider = null) : IRoomService
 {
     // starting point of every query, the rooms that are not deleted and whose type is open for sale, read only
     // ! every guest page goes through here, so closing a type hides its rooms from the search, the detail and the home page at once
@@ -35,6 +39,10 @@ public class RoomService(ApplicationDbContext dbContext, ILanguageProvider langu
         var settings = await dbContext.GeneralSettings
             .AsNoTracking()
             .SingleAsync(item => item.Id == GeneralSettings.SingletonId, ctx);
+
+        // the guest learns about the limit here and not only when paying, the manual booking of an admin is not limited
+        if (StayLimit.Check(settings, nights, sessionContextProvider?.User) is { } tooLong)
+            return tooLong;
 
         var totalCapacity = await ActiveRooms.SumAsync(r => r.RoomType.MaxGuests, ctx);
         var totalRooms = await ActiveRooms.CountAsync(ctx);

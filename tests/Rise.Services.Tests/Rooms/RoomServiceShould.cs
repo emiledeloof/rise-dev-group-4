@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Ardalis.Result;
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Bookings;
@@ -5,8 +6,10 @@ using Rise.Domain.Guests;
 using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
 using Rise.Persistence;
+using Rise.Services.Identity;
 using Rise.Services.Rooms;
 using Rise.Services.Tests.Fakers;
+using Rise.Shared.Identity;
 using Rise.Shared.Rooms;
 using Rise.Shared.Search;
 
@@ -1121,5 +1124,45 @@ public class RoomServiceShould
 
         // assert
         result.Value.AlternativePeriods.ShouldBeEmpty();
+    }
+
+    private static async Task LimitStaysToAsync(ApplicationDbContext dbContext, int maxBookingNights)
+    {
+        var settings = await dbContext.GeneralSettings.SingleAsync();
+        settings.ChangeMaxBookingNights(maxBookingNights);
+        await dbContext.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task RefuseAGuestSearchLongerThanTheMaxBookingLength()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(RefuseAGuestSearchLongerThanTheMaxBookingLength));
+        await LimitStaysToAsync(dbContext, 2);
+        var guest = new FakeSessionContextProvider(new ClaimsPrincipal());
+
+        // act
+        var result = await new RoomService(dbContext, new FakeLanguageProvider(), guest).GetAvailableAsync(Stay(20, 23));
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        result.ValidationErrors.ShouldContain(x => x.ErrorMessage.Contains("2 nights"));
+    }
+
+    [Fact]
+    public async Task ReturnRoomsToAnAdminSearchingLongerThanTheMaxBookingLength()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnRoomsToAnAdminSearchingLongerThanTheMaxBookingLength));
+        await LimitStaysToAsync(dbContext, 2);
+        var admin = new FakeSessionContextProvider(new ClaimsPrincipal(
+            new ClaimsIdentity([new Claim(ClaimTypes.Role, AppRoles.Administrator)], "Test")));
+
+        // act
+        var result = await new RoomService(dbContext, new FakeLanguageProvider(), admin).GetAvailableAsync(Stay(20, 23));
+
+        // assert
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Rooms.ShouldNotBeEmpty();
     }
 }

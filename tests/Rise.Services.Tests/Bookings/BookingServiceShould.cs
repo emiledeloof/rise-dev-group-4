@@ -1796,4 +1796,61 @@ public class BookingServiceShould
         result.IsSuccess.ShouldBeTrue();
         result.Value.Remarks.ShouldBe("Baby cot needed");
     }
+
+    private static async Task LimitStaysToAsync(ApplicationDbContext dbContext, int maxBookingNights)
+    {
+        var settings = await dbContext.GeneralSettings.SingleAsync();
+        settings.ChangeMaxBookingNights(maxBookingNights);
+        await dbContext.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task RefuseAGuestBookingLongerThanTheMaxBookingLength()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(RefuseAGuestBookingLongerThanTheMaxBookingLength));
+        await LimitStaysToAsync(dbContext, 2);
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+
+        // act
+        var result = await CreateService(dbContext, session: AnonymousSession()).CreateAsync(Request(20, 23, "marie@example.com", single));
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        result.ValidationErrors.ShouldContain(x => x.ErrorMessage.Contains("2 nights"));
+        (await dbContext.Bookings.CountAsync()).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task AcceptAGuestBookingOfExactlyTheMaxBookingLength()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(AcceptAGuestBookingOfExactlyTheMaxBookingLength));
+        await LimitStaysToAsync(dbContext, 3);
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+
+        // act
+        var result = await CreateService(dbContext, session: AnonymousSession()).CreateAsync(Request(20, 23, "marie@example.com", single));
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Created);
+    }
+
+    [Fact]
+    public async Task AllowAManualBookingLongerThanTheMaxBookingLength()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(AllowAManualBookingLongerThanTheMaxBookingLength));
+        await LimitStaysToAsync(dbContext, 2);
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = Request(20, 23, "marie@example.com", single);
+        request.Source = "Phone";
+        request.PaymentOption = BookingPaymentOptions.PayOnSite;
+
+        // act
+        var result = await CreateService(dbContext, session: AdminSession()).CreateAsync(request);
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Created);
+    }
 }

@@ -148,6 +148,15 @@ public sealed class BookingService(
             return Result.Invalid(new ValidationError("Please choose a valid payment option."));
         }
 
+        var settings = await dbContext.GeneralSettings
+            .AsNoTracking()
+            .SingleAsync(item => item.Id == GeneralSettings.SingletonId, ctx);
+
+        if (StayLimit.Check(settings, request.CheckOut.DayNumber - request.CheckIn.DayNumber, sessionContextProvider?.User) is { } tooLong)
+        {
+            return tooLong;
+        }
+
         var roomIds = request.Rooms.Select(x => x.RoomId).ToList();
 
         var rooms = await dbContext.Rooms
@@ -250,9 +259,6 @@ public sealed class BookingService(
         }
 
         var guest = await UpsertGuestAsync(request.Guest, ctx);
-        var settings = await dbContext.GeneralSettings
-            .AsNoTracking()
-            .SingleAsync(item => item.Id == GeneralSettings.SingletonId, ctx);
 
         var bookingNumber = await GenerateBookingNumberAsync(ctx);
         // the site language of the guest, from the Accept-Language header the client sends
