@@ -58,4 +58,37 @@ public class GeneralSettingsShould
         settings.IsVatEnabled.ShouldBeTrue();
         settings.VatPercentage.ShouldBe(22m);
     }
+
+    [Fact]
+    public void LimitStaysToThirtyNightsByDefault()
+    {
+        var settings = new GeneralSettings(false, 0m);
+
+        settings.MaxBookingNights.ShouldBe(GeneralSettings.DefaultMaxBookingNights);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(365)]
+    public void AcceptAMaxBookingLengthFromOneToAYear(int maxBookingNights)
+    {
+        var settings = new GeneralSettings(false, 0m);
+
+        settings.ChangeMaxBookingNights(maxBookingNights);
+
+        settings.MaxBookingNights.ShouldBe(maxBookingNights);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(366)]
+    public void RefuseAMaxBookingLengthOutOfRange(int maxBookingNights)
+    {
+        var settings = new GeneralSettings(false, 0m, 14);
+
+        Action act = () => settings.ChangeMaxBookingNights(maxBookingNights);
+
+        act.ShouldThrow<ArgumentException>();
+        settings.MaxBookingNights.ShouldBe(14);
+    }
 }
