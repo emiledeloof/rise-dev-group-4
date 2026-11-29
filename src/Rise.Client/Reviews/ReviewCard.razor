@@ -13,15 +13,8 @@
     <blockquote class="review-text" lang="@Review.LanguageCode">@Review.Text</blockquote>
 
     <footer class="review-author">
-        @if (Review.AuthorPhotoUrl is not null)
-        {
-            @* no-referrer, Google photos refuse some referrers, decorative because the name is next to it *@
-            <img class="review-avatar" src="@Review.AuthorPhotoUrl" alt="" loading="lazy" referrerpolicy="no-referrer" />
-        }
-        else
-        {
-            <span class="review-avatar review-avatar-initial" aria-hidden="true">@Initial</span>
-        }
+        @* always the initial and never the Google profile photo, loading it would send the visitor IP to Google (see docs/GDPR.md) *@
+        <span class="review-avatar review-avatar-initial" aria-hidden="true">@Initial</span>
 
         <div class="review-author-text">
             @* Google asks to link the name to the profile of the author *@

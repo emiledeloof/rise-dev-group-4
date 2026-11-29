@@ -54,7 +54,7 @@ public class ReviewCardShould : BunitContext
     }
 
     [Fact]
-    public void ShowTheInitialWhenTheAuthorHasNoPhoto()
+    public void ShowTheInitialOfTheAuthor()
     {
         var cut = Render<ReviewCard>(p => p.Add(x => x.Review, FakeReviewService.Review(1)));
 
@@ -62,13 +62,13 @@ public class ReviewCardShould : BunitContext
     }
 
     [Fact]
-    public void ShowThePhotoOfTheAuthor()
+    public void LoadNoImageFromGoogle()
     {
-        var review = FakeReviewService.Review(1, photoUrl: "https://lh3.googleusercontent.com/a/1");
+        // ! a Google profile photo would send the IP of every visitor to Google, see docs/GDPR.md
+        var review = FakeReviewService.Review(1, source: ReviewDto.Origin.Google, authorUrl: "https://www.google.com/maps/contrib/1");
 
         var cut = Render<ReviewCard>(p => p.Add(x => x.Review, review));
 
-        cut.Find("img.review-avatar").GetAttribute("src").ShouldBe("https://lh3.googleusercontent.com/a/1");
-        cut.FindAll(".review-avatar-initial").ShouldBeEmpty();
+        cut.FindAll("img").ShouldBeEmpty();
     }
 }
