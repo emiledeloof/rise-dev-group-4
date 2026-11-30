@@ -80,11 +80,11 @@ try
     builder.Services.AddHttpClient("SecureApi", opt => opt.BaseAddress = backendUrl)
         .AddHttpMessageHandler<CookieHandler>();
 
-    // the room search is public, no auth cookie needed
+    // the room search is public, the auth cookie is sent so admins skip the stay limits in a manual booking
     builder.Services.AddHttpClient<IRoomService, RoomService>(client =>
     {
         client.BaseAddress = backendUrl;
-    });
+    }).AddHttpMessageHandler<CookieHandler>();
 
     // booking creation, checkout, confirmation are public; the admin list needs the auth cookie — CookieHandler is ignored on anonymous endpoints
     builder.Services.AddHttpClient<IBookingService, BookingService>(client =>
