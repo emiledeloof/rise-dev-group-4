@@ -1,8 +1,4 @@
 @inherits LocalizedComponentBase
-@implements IDisposable
-@using Rise.Client.Bookings
-@inject NavigationManager Navigation
-@inject IServiceProvider ServiceProvider
 
 <nav class="navbar site-navbar" role="navigation" aria-label="main navigation" @onkeydown="CloseOnEscape">
     <!-- LEFT: Brand Name and the burger btn shown on small screens -->
@@ -50,45 +46,3 @@
         </div>
     </div>
 </nav>
-
-@code {
-    // id shared by the burger btn (aria-controls) and the menu it opens
-    private const string MenuId = "site-menu";
-
-    // only used on small screens, on desktop bulma always shows the menu
-    private bool _isMenuOpen;
-
-    protected override async Task OnInitializedAsync()
-    {
-        await LoadTextAsync();
-        // * a click on a link changes the url, the menu closes so the guest sees the new page
-        Navigation.LocationChanged += CloseOnNavigation;
-    }
-
-    private void ToggleMenu() => _isMenuOpen = !_isMenuOpen;
-
-    private void CloseOnEscape(KeyboardEventArgs args)
-    {
-        if (args.Key == "Escape")
-            _isMenuOpen = false;
-    }
-
-    private void CloseOnNavigation(object? sender, LocationChangedEventArgs args)
-    {
-        if (!_isMenuOpen)
-            return;
-
-        _isMenuOpen = false;
-        InvokeAsync(StateHasChanged);
-    }
-
-    private void EndSimulationIfActive()
-    {
-        ServiceProvider.GetService<BookingDraft>()?.EndSimulation();
-    }
-
-    public void Dispose()
-    {
-        Navigation.LocationChanged -= CloseOnNavigation;
-    }
-}

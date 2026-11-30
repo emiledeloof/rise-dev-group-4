@@ -11,6 +11,8 @@
     <link rel="stylesheet" href="lib/fonts/fonts.css" />
     <link rel="stylesheet" href="lib/bulma/css/bulma.min.css" />
     <link rel="stylesheet" href="lib/fontawesome/css/all.min.css" />
+    <!-- radzen comes with its nuget package, the base theme only styles rz-* classes -->
+    <link rel="stylesheet" href="_content/Radzen.Blazor/css/standard-base.css" />
     <link rel="stylesheet" href="css/app.css" />
     <!-- shared theme, must stay after app.css to override bulma -->
     <link rel="stylesheet" href="css/theme.css" />
@@ -42,6 +44,7 @@
         <a href="" class="reload">Reload</a>
         <a class="dismiss">🗙</a>
     </div>
+    <script src="_content/Radzen.Blazor/Radzen.Blazor.js"></script>
     <script src="_framework/blazor.webassembly.js"></script>
     <script src="service-worker-register.js"></script>
 </body>

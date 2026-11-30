@@ -1,5 +1,4 @@
 @inherits LocalizedComponentBase
-@implements IDisposable
 @* site footer, styled after the ba mockup, styles in Footer.razor.css *@
 <footer class="site-footer">
     <div class="site-footer-left">
@@ -22,22 +21,3 @@
         </div>
     </div>
 </footer>
-
-@code {
-    protected override async Task OnInitializedAsync()
-    {
-        TextProvider.LanguageChanged += OnLanguageChanged;
-        await LoadTextAsync();
-    }
-
-    private async void OnLanguageChanged(object? sender, EventArgs e)
-    {
-        await LoadTextAsync();
-        await InvokeAsync(StateHasChanged);
-    }
-
-    public void Dispose()
-    {
-        TextProvider.LanguageChanged -= OnLanguageChanged;
-    }
-}
