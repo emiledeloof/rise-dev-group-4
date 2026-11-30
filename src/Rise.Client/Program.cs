@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
+using Radzen;
 using Rise.Client;
 using Rise.Client.Billing;
 using Rise.Client.Common;
@@ -181,6 +182,9 @@ try
     {
         client.BaseAddress = backendUrl;
     }).AddHttpMessageHandler<CookieHandler>();
+
+    // radzen html editor for the email templates, its dialogs need the radzen services
+    builder.Services.AddRadzenComponents();
 
     await builder.Build().RunAsync();
 }

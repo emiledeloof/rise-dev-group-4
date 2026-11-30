@@ -332,3 +332,14 @@ h1, h2, h3 {
         content: "";
     }
 }
+
+/* radzen components (email template editor) read their colours from these variables */
+:root {
+    --rz-primary: var(--color-primary);
+    --rz-primary-light: var(--color-primary);
+    --rz-primary-dark: var(--color-primary-dark);
+    --rz-primary-darker: var(--color-primary-dark);
+    --rz-primary-lighter: var(--color-primary-tint);
+    --rz-on-primary-lighter: var(--color-primary-dark); /* text on the tint, eg the selected mode */
+    --rz-border-radius: var(--radius);
+}
