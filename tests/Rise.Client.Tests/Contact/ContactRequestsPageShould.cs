@@ -22,18 +22,51 @@ public class ContactRequestsPageShould : BunitContext
     }
 
     [Fact]
-    public void ListContactRequestsWithSenderDetails()
+    public void ListContactRequestsWithUnreadBadgeAndSenderDetails()
     {
         var cut = Render<ContactRequests>();
 
         var cards = cut.FindAll(".contact-request-card");
         cards.Count.ShouldBe(2);
+        cards[0].ClassList.ShouldContain("is-unread");
+        cards[0].QuerySelector(".contact-request-new")!.TextContent.ShouldBe("New");
         cards[0].QuerySelector(".contact-request-subject")!.TextContent.ShouldBe("Late arrival possibility");
         cards[0].QuerySelector(".contact-request-name")!.TextContent.ShouldBe("Claire Laurent");
         cards[0].QuerySelector(".contact-request-email")!.TextContent.ShouldBe("claire@example.com");
         cards[0].QuerySelector(".contact-request-phone")!.TextContent.ShouldBe("+33 6 45 78 90 12");
         cards[0].QuerySelector(".contact-request-message")!.TextContent.ShouldBe("Can we check in around 21:30?");
+        cards[0].QuerySelector(".contact-mark-read").ShouldNotBeNull();
+
+        cards[1].ClassList.ShouldNotContain("is-unread");
+        cards[1].QuerySelector(".contact-request-new").ShouldBeNull();
+        cards[1].QuerySelector(".contact-request-read")!.TextContent.ShouldBe("Read");
+        cards[1].QuerySelector(".contact-mark-read").ShouldBeNull();
         cards[1].QuerySelector(".contact-request-phone").ShouldBeNull();
+    }
+
+    [Fact]
+    public void MarkUnreadRequestAsReadAndRefreshList()
+    {
+        var cut = Render<ContactRequests>();
+
+        cut.Find(".contact-mark-read").Click();
+
+        _service.MarkedRead.ShouldBe([1]);
+        cut.FindAll(".contact-request-new").ShouldBeEmpty();
+        cut.FindAll(".contact-mark-read").ShouldBeEmpty();
+        cut.FindAll(".contact-request-read").Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public void ShowErrorWhenMarkingAsReadFails()
+    {
+        _service.MarkReadAnswer = Result.Error("Failed to mark read.");
+        var cut = Render<ContactRequests>();
+
+        cut.Find(".contact-mark-read").Click();
+
+        cut.Find(".notification.is-danger").TextContent.ShouldBe("Failed to mark read.");
+        cut.FindAll(".contact-request-new").Count.ShouldBe(1);
     }
 
     [Fact]
@@ -66,7 +99,7 @@ public class ContactRequestsPageShould : BunitContext
 
         cut.FindAll(".contact-delete")[0].Click();
 
-        cut.Find(".contact-admin-confirm").TextContent.ShouldBe("Delete this request?");
+        cut.Find(".contact-admin-confirm").TextContent.ShouldBe("Permanently delete this request?");
         _service.Deleted.ShouldBeEmpty();
 
         cut.Find(".contact-delete-cancel").Click();

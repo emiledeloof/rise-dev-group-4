@@ -84,6 +84,7 @@ public class EndpointAccessShould
             ["content update"] = Configured<ContentEndpoints.UpdatePage>(Substitute.For<IContentService>()),
             ["content reset"] = Configured<ContentEndpoints.ResetPage>(Substitute.For<IContentService>()),
             ["contact request list"] = Configured<ContactEndpoints.Index>(Substitute.For<IContactAdminService>()),
+            ["contact request mark read"] = Configured<ContactEndpoints.MarkAsRead>(Substitute.For<IContactAdminService>()),
             ["contact request delete"] = Configured<ContactEndpoints.Delete>(Substitute.For<IContactAdminService>()),
         };
 
