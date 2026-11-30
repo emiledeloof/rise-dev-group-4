@@ -1,0 +1,130 @@
+@inherits LocalizedComponentBase
+
+<section id="location" class="location-section" aria-labelledby="location-heading">
+    <div class="location-inner">
+        <div class="location-heading">
+            <span class="eyebrow">@Text["LocationEyebrow"]</span>
+            <h2 id="location-heading">@Text["LocationTitle"]</h2>
+            <p>@Text["LocationSubtitle"]</p>
+        </div>
+
+        <div class="location-overview">
+            <div class="location-map-frame">
+                <iframe class="location-map"
+                        src="@GoogleMapsEmbedUrl"
+                        title="@Text["LocationMapTitle"]"
+                        loading="lazy"
+                        referrerpolicy="no-referrer-when-downgrade"
+                        allowfullscreen></iframe>
+            </div>
+
+            <aside class="location-info-card">
+                <span class="location-info-label">@Text["LocationAddressLabel"]</span>
+                <h3>Stazzu La Vigna di Maria</h3>
+                <p class="location-address">@AddressLine</p>
+                <p class="location-car-tip">
+                    <i class="fas fa-car" aria-hidden="true"></i>
+                    <span>@Text["LocationCarTip"]</span>
+                </p>
+
+                <a class="button is-primary location-directions-link"
+                   href="@GoogleMapsDirectionsUrl"
+                   target="_blank"
+                   rel="noopener noreferrer">
+                    <i class="fas fa-diamond-turn-right" aria-hidden="true"></i>
+                    <span>@Text["LocationDirectionsCta"]</span>
+                </a>
+            </aside>
+        </div>
+
+        <div class="location-nearby">
+            <div class="location-nearby-header">
+                <h3>@Text["LocationNearbyTitle"]</h3>
+                <p>@Text["LocationNearbySubtitle"]</p>
+            </div>
+
+            <div class="location-nearby-grid">
+                <article class="location-nearby-card">
+                    <div class="location-nearby-title">
+                        <span class="location-nearby-icon" aria-hidden="true">
+                            <i class="fas fa-plane"></i>
+                        </span>
+                        <h4>@Text["LocationCategoryAirports"]</h4>
+                    </div>
+                    <ul class="location-nearby-list">
+                        <li>
+                            <strong>@Text["LocationOlbiaAirport"]</strong>
+                            <span>@Text["LocationOlbiaAirportDist"]</span>
+                        </li>
+                        <li>
+                            <strong>@Text["LocationAlgheroAirport"]</strong>
+                            <span>@Text["LocationAlgheroAirportDist"]</span>
+                        </li>
+                        <li>
+                            <strong>@Text["LocationSantaTeresaPort"]</strong>
+                            <span>@Text["LocationSantaTeresaPortDist"]</span>
+                        </li>
+                        <li>
+                            <strong>@Text["LocationOlbiaPort"]</strong>
+                            <span>@Text["LocationOlbiaPortDist"]</span>
+                        </li>
+                    </ul>
+                </article>
+
+                <article class="location-nearby-card">
+                    <div class="location-nearby-title">
+                        <span class="location-nearby-icon" aria-hidden="true">
+                            <i class="fas fa-umbrella-beach"></i>
+                        </span>
+                        <h4>@Text["LocationCategorySea"]</h4>
+                    </div>
+                    <ul class="location-nearby-list">
+                        <li>
+                            <strong>@Text["LocationVignolaBeach"]</strong>
+                            <span>@Text["LocationVignolaBeachDist"]</span>
+                        </li>
+                        <li>
+                            <strong>@Text["LocationRenaMajore"]</strong>
+                            <span>@Text["LocationRenaMajoreDist"]</span>
+                        </li>
+                        <li>
+                            <strong>@Text["LocationCalaPischina"]</strong>
+                            <span>@Text["LocationCalaPischinaDist"]</span>
+                        </li>
+                        <li>
+                            <strong>@Text["LocationCostaParadiso"]</strong>
+                            <span>@Text["LocationCostaParadisoDist"]</span>
+                        </li>
+                    </ul>
+                </article>
+
+                <article class="location-nearby-card">
+                    <div class="location-nearby-title">
+                        <span class="location-nearby-icon" aria-hidden="true">
+                            <i class="fas fa-landmark"></i>
+                        </span>
+                        <h4>@Text["LocationCategoryTowns"]</h4>
+                    </div>
+                    <ul class="location-nearby-list">
+                        <li>
+                            <strong>@Text["LocationLuogosanto"]</strong>
+                            <span>@Text["LocationLuogosantoDist"]</span>
+                        </li>
+                        <li>
+                            <strong>@Text["LocationAglientu"]</strong>
+                            <span>@Text["LocationAglientuDist"]</span>
+                        </li>
+                        <li>
+                            <strong>@Text["LocationTempio"]</strong>
+                            <span>@Text["LocationTempioDist"]</span>
+                        </li>
+                        <li>
+                            <strong>@Text["LocationSantaTeresa"]</strong>
+                            <span>@Text["LocationSantaTeresaDist"]</span>
+                        </li>
+                    </ul>
+                </article>
+            </div>
+        </div>
+    </div>
+</section>
