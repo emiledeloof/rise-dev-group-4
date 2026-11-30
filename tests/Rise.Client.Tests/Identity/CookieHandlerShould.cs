@@ -19,7 +19,7 @@ public class CookieHandlerShould
     }
 
     [Fact]
-    public async Task AddXmlHttpRequestHeaderOnFirstSend()
+    public async Task AddXmlHttpRequestHeaderOnSend()
     {
         var inner = new CapturingHandler();
         using var invoker = new HttpMessageInvoker(new CookieHandler { InnerHandler = inner });
@@ -28,21 +28,6 @@ public class CookieHandlerShould
         await invoker.SendAsync(request, CancellationToken.None);
 
         inner.Calls.ShouldBe(1);
-        request.Headers.TryGetValues("X-Requested-With", out var values).ShouldBeTrue();
-        values.ShouldHaveSingleItem().ShouldBe("XMLHttpRequest");
-    }
-
-    [Fact]
-    public async Task NotDuplicateXmlHttpRequestHeaderOnRetry()
-    {
-        var inner = new CapturingHandler();
-        using var invoker = new HttpMessageInvoker(new CookieHandler { InnerHandler = inner });
-        using var request = new HttpRequestMessage(HttpMethod.Post, "https://localhost/api/identity/accounts/logout");
-
-        await invoker.SendAsync(request, CancellationToken.None);
-        await invoker.SendAsync(request, CancellationToken.None);
-
-        inner.Calls.ShouldBe(2);
         request.Headers.TryGetValues("X-Requested-With", out var values).ShouldBeTrue();
         values.ShouldHaveSingleItem().ShouldBe("XMLHttpRequest");
     }

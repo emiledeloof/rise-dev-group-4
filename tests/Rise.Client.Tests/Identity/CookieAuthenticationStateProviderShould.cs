@@ -58,15 +58,28 @@ public class CookieAuthenticationStateProviderShould
     }
 
     [Fact]
-    public async Task ReturnServerUnauthorizedErrorsOnUnauthorizedLoginWithBody()
+    public async Task ReturnInvalidCredentialsWhenUnauthorizedLoginReturnsFailed()
     {
         var (provider, _) = CreateProvider(_ =>
-            JsonResponse(HttpStatusCode.Unauthorized, new { status = ResultStatus.Unauthorized, errors = new[] { "LockedOut" } }));
+            JsonResponse(HttpStatusCode.Unauthorized, new { status = ResultStatus.Unauthorized, errors = new[] { "Failed" } }));
 
         var result = await provider.LoginAsync("admin@example.com", "wrong");
 
         result.Status.ShouldBe(ResultStatus.Unauthorized);
-        result.Errors.ShouldContain("LockedOut");
+        result.Errors.ShouldContain("Invalid email and/or password.");
+        result.Errors.ShouldNotContain("Failed");
+    }
+
+    [Fact]
+    public async Task ReturnLockoutMessageWhenUnauthorizedLoginReturnsLockedOut()
+    {
+        var (provider, _) = CreateProvider(_ =>
+            JsonResponse(HttpStatusCode.Unauthorized, new { status = ResultStatus.Unauthorized, errors = new[] { "Lockedout" } }));
+
+        var result = await provider.LoginAsync("admin@example.com", "wrong");
+
+        result.Status.ShouldBe(ResultStatus.Unauthorized);
+        result.Errors.ShouldContain("Your account is temporarily locked. Please try again later.");
     }
 
     [Fact]
@@ -187,5 +200,35 @@ public class CookieAuthenticationStateProviderShould
         });
 
         result.IsSuccess.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ReturnTrueInCheckAuthenticatedAsyncWhenUserIsAuthenticated()
+    {
+        var info = new AccountResponse.Info
+        {
+            Email = "admin@example.com",
+            IsEmailConfirmed = true,
+            Claims = new Dictionary<string, string>(),
+            Roles = ["Administrator"],
+        };
+
+        var (provider, _) = CreateProvider(_ =>
+            JsonResponse(HttpStatusCode.OK, new { value = info, status = ResultStatus.Ok }));
+
+        var isAuthenticated = await provider.CheckAuthenticatedAsync();
+
+        isAuthenticated.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ReturnFalseInCheckAuthenticatedAsyncWhenInfoReturnsUnauthorized()
+    {
+        var (provider, _) = CreateProvider(_ =>
+            JsonResponse(HttpStatusCode.Unauthorized, new { status = ResultStatus.Unauthorized }));
+
+        var isAuthenticated = await provider.CheckAuthenticatedAsync();
+
+        isAuthenticated.ShouldBeFalse();
     }
 }
