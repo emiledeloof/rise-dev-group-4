@@ -12,8 +12,8 @@ using Rise.Persistence;
 namespace Rise.Persistence.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261129122648_AddBookingWindowMonths")]
-    partial class AddBookingWindowMonths
+    [Migration("20261130173642_AddBookingLimits")]
+    partial class AddBookingLimits
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
