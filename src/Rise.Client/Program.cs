@@ -7,6 +7,7 @@ using Rise.Client.Common;
 using Rise.Client.Content;
 using Rise.Client.Amenities;
 using Rise.Client.Bookings;
+using Rise.Client.Contact;
 using Rise.Client.Guests;
 using Rise.Client.Identity;
 using Rise.Client.Invoice;
@@ -15,6 +16,7 @@ using Rise.Shared.Invoice;
 using Rise.Client.Rooms;
 using Rise.Shared.Billing;
 using Rise.Shared.Bookings;
+using Rise.Shared.Contact;
 using Rise.Shared.Content;
 using Rise.Shared.Guests;
 using Rise.Shared.Rooms;
@@ -172,6 +174,11 @@ try
     }).AddHttpMessageHandler<CookieHandler>();
 
     builder.Services.AddHttpClient<Rise.Shared.Email.IEmailTemplateService, Rise.Client.Email.EmailTemplateService>(client =>
+    {
+        client.BaseAddress = backendUrl;
+    }).AddHttpMessageHandler<CookieHandler>();
+
+    builder.Services.AddHttpClient<IContactAdminService, ContactAdminService>(client =>
     {
         client.BaseAddress = backendUrl;
     }).AddHttpMessageHandler<CookieHandler>();
