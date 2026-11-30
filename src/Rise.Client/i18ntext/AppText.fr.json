@@ -315,7 +315,5 @@
   "StartNewSimulation": "Démarrer une nouvelle simulation",
   "EndSimulation": "Terminer la simulation",
   "MobileNavigation": "Navigation mobile",
-  "NavHome": "Accueil",
-  "NavBook": "Réserver",
-  "NavEstate": "Domaine"
+  "NavBook": "Réserver"
 }

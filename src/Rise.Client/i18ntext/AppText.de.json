@@ -308,7 +308,5 @@
   "StartNewSimulation": "Neue Simulation starten",
   "EndSimulation": "Simulation beenden",
   "MobileNavigation": "Mobile Navigation",
-  "NavHome": "Start",
-  "NavBook": "Buchen",
-  "NavEstate": "Anwesen"
+  "NavBook": "Buchen"
 }

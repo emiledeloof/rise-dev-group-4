@@ -308,7 +308,5 @@
   "StartNewSimulation": "Rozpocznij nową symulację",
   "EndSimulation": "Zakończ symulację",
   "MobileNavigation": "Nawigacja mobilna",
-  "NavHome": "Start",
-  "NavBook": "Rezerwuj",
-  "NavEstate": "Posiadłość"
+  "NavBook": "Rezerwuj"
 }

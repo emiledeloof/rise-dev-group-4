@@ -308,7 +308,5 @@
   "StartNewSimulation": "Nieuwe simulatie starten",
   "EndSimulation": "Simulatie beëindigen",
   "MobileNavigation": "Mobiele navigatie",
-  "NavHome": "Home",
-  "NavBook": "Boeken",
-  "NavEstate": "Domein"
+  "NavBook": "Boeken"
 }

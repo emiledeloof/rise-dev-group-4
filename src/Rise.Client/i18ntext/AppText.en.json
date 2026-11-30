@@ -318,7 +318,5 @@
   "StartNewSimulation": "Start new simulation",
   "EndSimulation": "End simulation",
   "MobileNavigation": "Mobile navigation",
-  "NavHome": "Home",
-  "NavBook": "Book",
-  "NavEstate": "Estate"
+  "NavBook": "Book"
 }
