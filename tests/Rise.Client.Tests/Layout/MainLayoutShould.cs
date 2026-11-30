@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Rise.Client.Components;
 using Shouldly;
 
 namespace Rise.Client.Layout;

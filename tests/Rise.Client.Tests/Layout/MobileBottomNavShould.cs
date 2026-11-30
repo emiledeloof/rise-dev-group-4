@@ -10,7 +10,7 @@ namespace Rise.Client.Layout;
 public class MobileBottomNavShould : BunitContext
 {
     [Fact]
-    public void RenderAccessibleBottomNavigationWithFiveGuestRoutes()
+    public void RenderAccessibleBottomNavigationMatchingTopMenuRoutes()
     {
         var cut = Render<MobileBottomNav>();
 
@@ -19,7 +19,7 @@ public class MobileBottomNavShould : BunitContext
 
         cut.FindAll("nav.mobile-bottom-nav a")
             .Select(a => a.GetAttribute("href"))
-            .ShouldBe(["", "rooms", "search", "estate", "contact"]);
+            .ShouldBe(["rooms", "estate", "search", "reviews", "contact"]);
     }
 
     [Fact]
@@ -28,13 +28,15 @@ public class MobileBottomNavShould : BunitContext
         var cut = Render<MobileBottomNav>();
         var navigation = Services.GetRequiredService<NavigationManager>();
 
-        cut.Find("a[href='']").ClassList.ShouldContain("active");
-
         navigation.NavigateTo("rooms");
         cut.WaitForAssertion(() =>
+            cut.Find("a[href='rooms']").ClassList.ShouldContain("active"));
+
+        navigation.NavigateTo("reviews");
+        cut.WaitForAssertion(() =>
         {
-            cut.Find("a[href='rooms']").ClassList.ShouldContain("active");
-            cut.Find("a[href='']").ClassList.ShouldNotContain("active");
+            cut.Find("a[href='reviews']").ClassList.ShouldContain("active");
+            cut.Find("a[href='rooms']").ClassList.ShouldNotContain("active");
         });
 
         navigation.NavigateTo("contact");
