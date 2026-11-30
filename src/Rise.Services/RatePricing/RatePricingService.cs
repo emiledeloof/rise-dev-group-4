@@ -27,7 +27,9 @@ public class RatePricingService(ApplicationDbContext dbContext) : IRatePricingSe
         GeneralSettingsRequest.Update request,
         CancellationToken ctx = default)
     {
-        if (await VatRateGuard.EnsureManagedAsync(dbContext, request.VatPercentage, nameof(request.VatPercentage), ctx) is { } invalidVat)
+        // * a disabled VAT can keep a rate that was deleted since, its dropdown is locked on the page
+        if (request.IsVatEnabled &&
+            await VatRateGuard.EnsureManagedAsync(dbContext, request.VatPercentage, nameof(request.VatPercentage), ctx) is { } invalidVat)
             return invalidVat;
 
         var settings = await dbContext.GeneralSettings
