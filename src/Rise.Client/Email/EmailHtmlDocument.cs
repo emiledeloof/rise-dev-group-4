@@ -8,7 +8,7 @@ namespace Rise.Client.Email;
 /// </summary>
 public static partial class EmailHtmlDocument
 {
-    [GeneratedRegex(@"<body[^>]*>(?<content>.*)</body>", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    [GeneratedRegex(@"<body\b[^>]*>(?<content>.*)</body\s*>", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
     private static partial Regex BodyRegex();
 
     /// <summary>

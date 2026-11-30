@@ -25,6 +25,13 @@ public class EmailHtmlDocumentShould
     }
 
     [Fact]
+    public void IgnoreTagsThatOnlyStartWithBody()
+    {
+        EmailHtmlDocument.GetBody("<body-wrapper><p>Hi</p></body-wrapper>")
+            .ShouldBe("<body-wrapper><p>Hi</p></body-wrapper>");
+    }
+
+    [Fact]
     public void TreatFragmentWithoutBodyAsBody()
     {
         EmailHtmlDocument.GetBody("<p>Hello</p>").ShouldBe("<p>Hello</p>");
