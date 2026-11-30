@@ -306,5 +306,9 @@
   "RoomVat": "IVA camere",
   "SimulationNoBookingSaved": "Nessuna prenotazione viene creata o salvata.",
   "StartNewSimulation": "Avvia nuova simulazione",
-  "EndSimulation": "Termina simulazione"
+  "EndSimulation": "Termina simulazione",
+  "MobileNavigation": "Navigazione mobile",
+  "NavHome": "Home",
+  "NavBook": "Prenota",
+  "NavEstate": "Tenuta"
 }

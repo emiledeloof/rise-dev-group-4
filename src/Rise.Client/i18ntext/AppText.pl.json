@@ -306,5 +306,9 @@
   "RoomVat": "VAT za pokoje",
   "SimulationNoBookingSaved": "Żadna rezerwacja nie jest tworzona ani zapisywana.",
   "StartNewSimulation": "Rozpocznij nową symulację",
-  "EndSimulation": "Zakończ symulację"
+  "EndSimulation": "Zakończ symulację",
+  "MobileNavigation": "Nawigacja mobilna",
+  "NavHome": "Start",
+  "NavBook": "Rezerwuj",
+  "NavEstate": "Posiadłość"
 }

@@ -1,3 +1,5 @@
+@inherits LocalizedComponentBase
+@implements IDisposable
 @* site footer, styled after the ba mockup, styles in Footer.razor.css *@
 <footer class="site-footer">
     <div class="site-footer-left">
@@ -6,25 +8,36 @@
     </div>
 
     <div class="site-footer-right">
-        <a href="#">Facebook</a>
-        <a href="#">Instagram</a>
-        <a href="#">TikTok</a>
+        <div class="site-footer-socials">
+            <a href="#">Facebook</a>
+            <a href="#">Instagram</a>
+            <a href="#">TikTok</a>
+        </div>
         <LanguageSelector FooterStyle="true" />
-        @* discreet entry point for the admin, there is no login link in the navbar *@
-        <span class="site-footer-cin">CIN: <strong>IT090036C2000U5607</strong></span>
-        @* ! goes to /admin, not /login, a logged in admin lands on the dashboard, the others are sent to the login page first *@
-        <a href="/admin" class="site-footer-admin" title="@Text["Admin"]">@Text["Admin"]</a>
+        <div class="site-footer-meta">
+            @* discreet entry point for the admin, there is no login link in the navbar *@
+            <span class="site-footer-cin">CIN: <strong>IT090036C2000U5607</strong></span>
+            @* ! goes to /admin, not /login, a logged in admin lands on the dashboard, the others are sent to the login page first *@
+            <a href="/admin" class="site-footer-admin" title="@Text["Admin"]">@Text["Admin"]</a>
+        </div>
     </div>
 </footer>
 
 @code {
-    [Inject]
-    private Toolbelt.Blazor.I18nText.I18nText I18nText { get; set; } = null!;
-
-    private AppText Text { get; set; } = new();
-
     protected override async Task OnInitializedAsync()
     {
-        Text = await I18nText.GetTextTableAsync<AppText>(this);
+        TextProvider.LanguageChanged += OnLanguageChanged;
+        await LoadTextAsync();
+    }
+
+    private async void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        await LoadTextAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        TextProvider.LanguageChanged -= OnLanguageChanged;
     }
 }

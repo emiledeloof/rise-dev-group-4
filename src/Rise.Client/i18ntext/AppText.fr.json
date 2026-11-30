@@ -313,5 +313,9 @@
   "RoomVat": "TVA chambres",
   "SimulationNoBookingSaved": "Aucune réservation n'est créée ni enregistrée.",
   "StartNewSimulation": "Démarrer une nouvelle simulation",
-  "EndSimulation": "Terminer la simulation"
+  "EndSimulation": "Terminer la simulation",
+  "MobileNavigation": "Navigation mobile",
+  "NavHome": "Accueil",
+  "NavBook": "Réserver",
+  "NavEstate": "Domaine"
 }

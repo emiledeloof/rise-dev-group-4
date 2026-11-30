@@ -306,5 +306,9 @@
   "RoomVat": "Zimmer-MwSt.",
   "SimulationNoBookingSaved": "Es wird keine Buchung erstellt oder gespeichert.",
   "StartNewSimulation": "Neue Simulation starten",
-  "EndSimulation": "Simulation beenden"
+  "EndSimulation": "Simulation beenden",
+  "MobileNavigation": "Mobile Navigation",
+  "NavHome": "Start",
+  "NavBook": "Buchen",
+  "NavEstate": "Anwesen"
 }

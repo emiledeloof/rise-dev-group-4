@@ -316,5 +316,9 @@
   "RoomVat": "Room VAT",
   "SimulationNoBookingSaved": "No booking is created or saved.",
   "StartNewSimulation": "Start new simulation",
-  "EndSimulation": "End simulation"
+  "EndSimulation": "End simulation",
+  "MobileNavigation": "Mobile navigation",
+  "NavHome": "Home",
+  "NavBook": "Book",
+  "NavEstate": "Estate"
 }

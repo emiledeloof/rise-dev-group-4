@@ -306,5 +306,9 @@
   "RoomVat": "Btw kamers",
   "SimulationNoBookingSaved": "Er wordt geen boeking aangemaakt of opgeslagen.",
   "StartNewSimulation": "Nieuwe simulatie starten",
-  "EndSimulation": "Simulatie beëindigen"
+  "EndSimulation": "Simulatie beëindigen",
+  "MobileNavigation": "Mobiele navigatie",
+  "NavHome": "Home",
+  "NavBook": "Boeken",
+  "NavEstate": "Domein"
 }
