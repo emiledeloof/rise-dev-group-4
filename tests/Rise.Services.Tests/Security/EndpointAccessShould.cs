@@ -14,6 +14,7 @@ using Rise.Shared.Rates;
 using Rise.Shared.RefundPolicies;
 using Rise.Shared.Rooms;
 using Rise.Shared.RoomTypes;
+using Rise.Shared.Settings;
 using Rise.Shared.VatRates;
 using BillingEndpoints = Rise.Server.Endpoints.Billing;
 using BookingsEndpoints = Rise.Server.Endpoints.Bookings;
@@ -26,6 +27,7 @@ using RatesEndpoints = Rise.Server.Endpoints.Rates;
 using RefundPoliciesEndpoints = Rise.Server.Endpoints.RefundPolicies;
 using RoomsEndpoints = Rise.Server.Endpoints.Rooms;
 using RoomTypesEndpoints = Rise.Server.Endpoints.RoomTypes;
+using SettingsEndpoints = Rise.Server.Endpoints.Settings;
 using VatRatesEndpoints = Rise.Server.Endpoints.VatRates;
 
 namespace Rise.Services.Tests.Security;
@@ -81,6 +83,7 @@ public class EndpointAccessShould
             ["content pages"] = Configured<ContentEndpoints.Pages>(Substitute.For<IContentService>()),
             ["content update"] = Configured<ContentEndpoints.UpdatePage>(Substitute.For<IContentService>()),
             ["content reset"] = Configured<ContentEndpoints.ResetPage>(Substitute.For<IContentService>()),
+            ["site settings update cin"] = Configured<SettingsEndpoints.UpdateCin>(Substitute.For<ISiteSettingsAdminService>()),
         };
 
         foreach (var (name, definition) in adminEndpoints)
@@ -110,6 +113,7 @@ public class EndpointAccessShould
             ["booking of a guest"] = Configured<BookingsEndpoints.GuestDetail>(Substitute.For<IBookingService>()),
             ["cancel by a guest"] = Configured<BookingsEndpoints.GuestCancel>(Substitute.For<IBookingService>()),
             ["content get page"] = Configured<ContentEndpoints.GetPage>(Substitute.For<IContentService>()),
+            ["site settings read"] = Configured<SettingsEndpoints.GetSiteSettings>(Substitute.For<ISiteSettingsService>()),
         };
 
         foreach (var (name, definition) in publicEndpoints)
