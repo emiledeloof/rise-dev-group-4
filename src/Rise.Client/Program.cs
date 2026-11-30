@@ -86,8 +86,14 @@ try
         client.BaseAddress = backendUrl;
     });
 
-    // booking creation, checkout, confirmation are public; the admin list needs the auth cookie — CookieHandler is ignored on anonymous endpoints
+    // booking creation, checkout, confirmation and guest lookup are public, no auth cookie needed
     builder.Services.AddHttpClient<IBookingService, BookingService>(client =>
+    {
+        client.BaseAddress = backendUrl;
+    });
+
+    // admin booking overview, calendar, detail, cancellation and refunds need the admin role, so send the auth cookie along
+    builder.Services.AddHttpClient<IBookingAdminService, BookingAdminService>(client =>
     {
         client.BaseAddress = backendUrl;
     }).AddHttpMessageHandler<CookieHandler>();

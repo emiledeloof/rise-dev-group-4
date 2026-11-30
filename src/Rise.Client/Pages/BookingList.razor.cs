@@ -50,7 +50,7 @@ public partial class BookingList
         _ => $"No {FilterLabel(_statusFilter).ToLowerInvariant()} bookings.",
     };
 
-    [Inject] public required IBookingService BookingService { get; set; }
+    [Inject] public required IBookingAdminService BookingAdminService { get; set; }
     [Inject] public required NavigationManager Navigation { get; set; }
     [Inject] private IServiceProvider ServiceProvider { get; set; } = default!;
 
@@ -105,7 +105,7 @@ public partial class BookingList
             Status = _statusFilter,
         };
 
-        var result = await BookingService.GetIndexAsync(request);
+        var result = await BookingAdminService.GetIndexAsync(request);
 
         // the filter stays usable while loading, an older answer must not replace a newer one
         if (version != _loadVersion)
