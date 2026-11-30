@@ -12,6 +12,13 @@ namespace Rise.Services.Email;
 public class EmailOptions : IValidatableObject
 {
     public const string SectionName = "Email";
+    public const string DefaultAdminNotificationEmail = "stazzulavignadimaria@gmail.com";
+
+    /// <summary>
+    /// Email address where contact-request notifications are delivered.
+    /// </summary>
+    [EmailAddress]
+    public string AdminNotificationEmail { get; init; } = DefaultAdminNotificationEmail;
 
     /// <summary>
     /// SMTP server hostname. Leave empty to disable email sending (a no-op service is used instead).
