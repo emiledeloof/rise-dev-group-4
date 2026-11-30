@@ -5,6 +5,7 @@ using NSubstitute;
 using Rise.Services.Payments;
 using Rise.Shared.Billing;
 using Rise.Shared.Bookings;
+using Rise.Shared.Contact;
 using Rise.Shared.Content;
 using Rise.Shared.Guests;
 using Rise.Shared.Identity;
@@ -17,6 +18,7 @@ using Rise.Shared.RoomTypes;
 using Rise.Shared.VatRates;
 using BillingEndpoints = Rise.Server.Endpoints.Billing;
 using BookingsEndpoints = Rise.Server.Endpoints.Bookings;
+using ContactEndpoints = Rise.Server.Endpoints.Contact;
 using ContentEndpoints = Rise.Server.Endpoints.Content;
 using GuestsEndpoints = Rise.Server.Endpoints.Guests;
 using InvoicesEndpoints = Rise.Server.Endpoints.Invoice;
@@ -81,6 +83,8 @@ public class EndpointAccessShould
             ["content pages"] = Configured<ContentEndpoints.Pages>(Substitute.For<IContentService>()),
             ["content update"] = Configured<ContentEndpoints.UpdatePage>(Substitute.For<IContentService>()),
             ["content reset"] = Configured<ContentEndpoints.ResetPage>(Substitute.For<IContentService>()),
+            ["contact request list"] = Configured<ContactEndpoints.Index>(Substitute.For<IContactAdminService>()),
+            ["contact request delete"] = Configured<ContactEndpoints.Delete>(Substitute.For<IContactAdminService>()),
         };
 
         foreach (var (name, definition) in adminEndpoints)
