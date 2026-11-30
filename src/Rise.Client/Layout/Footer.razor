@@ -1,3 +1,5 @@
+@inherits LocalizedComponentBase
+@using Rise.Shared.Settings
 @* site footer, styled after the ba mockup, styles in Footer.razor.css *@
 <footer class="site-footer">
     <div class="site-footer-left">
@@ -11,20 +13,33 @@
         <a href="#">TikTok</a>
         <LanguageSelector FooterStyle="true" />
         @* discreet entry point for the admin, there is no login link in the navbar *@
-        <span class="site-footer-cin">CIN: <strong>IT090036C2000U5607</strong></span>
+        <span class="site-footer-cin">CIN: <strong>@_cin</strong></span>
         @* ! goes to /admin, not /login, a logged in admin lands on the dashboard, the others are sent to the login page first *@
         <a href="/admin" class="site-footer-admin" title="@Text["Admin"]">@Text["Admin"]</a>
     </div>
 </footer>
 
 @code {
-    [Inject]
-    private Toolbelt.Blazor.I18nText.I18nText I18nText { get; set; } = null!;
+    private const string DefaultCin = "IT090036C2000U5607";
 
-    private AppText Text { get; set; } = new();
+    [Inject]
+    private ISiteSettingsService SiteSettingsService { get; set; } = null!;
+
+    private string _cin = DefaultCin;
 
     protected override async Task OnInitializedAsync()
     {
-        Text = await I18nText.GetTextTableAsync<AppText>(this);
+        await LoadTextAsync();
+
+        try
+        {
+            var result = await SiteSettingsService.GetAsync();
+            if (result.IsSuccess && !string.IsNullOrWhiteSpace(result.Value.Cin))
+                _cin = result.Value.Cin;
+        }
+        catch
+        {
+            // Keep the default CIN fallback if the settings endpoint cannot be reached.
+        }
     }
 }

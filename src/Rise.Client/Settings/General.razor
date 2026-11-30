@@ -1,0 +1,52 @@
+@page "/admin/settings/general"
+@layout AdminLayout
+@attribute [Authorize(Policy = AppPolicies.AdministratorsOnly)]
+@using Rise.Shared.Identity
+@using Rise.Shared.Settings
+
+<PageTitle>General settings</PageTitle>
+<UnsavedChangesGuard @ref="_guard" IsDirty="IsDirty" />
+
+<div class="page">
+    <div class="settings-heading">
+        <div>
+            <h1 class="title">General settings</h1>
+            <p class="settings-intro">Configure accommodation details shown across the guest website.</p>
+        </div>
+    </div>
+
+    @if (!_loaded)
+    {
+        <p><em>Loading...</em></p>
+    }
+    else
+    {
+        @if (_message is not null)
+        {
+            <p class="notification @(_messageIsError ? "is-danger" : "is-success") is-light" role="status">@_message</p>
+        }
+
+        <section class="box settings-panel" aria-labelledby="general-settings-form-heading">
+            <h2 id="general-settings-form-heading">Accommodation identification</h2>
+
+            <EditForm Model="_formModel" OnValidSubmit="SaveAsync">
+                <FluentValidationValidator />
+
+                <label class="settings-field">
+                    <span class="is-required">CIN</span>
+                    <InputText @bind-Value="_formModel.Cin"
+                               id="settings-cin"
+                               maxlength="@SiteSettingsRequest.UpdateCin.MaxCinLength"
+                               placeholder="e.g. IT090036C2000U5607" />
+                    <ValidationMessage For="() => _formModel.Cin" class="help is-danger" />
+                </label>
+
+                <p class="settings-help">The CIN (Codice Identificativo Nazionale) is displayed in the public footer of the guest website.</p>
+
+                <div class="settings-form-actions">
+                    <Button Type="submit" IsLoading="_isSaving" Class="settings-save">Save</Button>
+                </div>
+            </EditForm>
+        </section>
+    }
+</div>
