@@ -78,6 +78,7 @@
                 </button>
                 @if (!IsCollapsed("settings"))
                 {
+                    <NavLink href="/admin/settings/general">General</NavLink>
                     <NavLink href="/admin/settings/vat-rates">VAT rates</NavLink>
                 }
             </nav>
@@ -106,6 +107,8 @@
         @Body
     </main>
 </div>
+@* hosts the dialogs of radzen components, eg the link dialog of the html editor *@
+<RadzenComponents />
 
 @code {
     // id shared by the burger btn (aria-controls) and the menu it opens
