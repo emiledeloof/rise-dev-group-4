@@ -42,6 +42,7 @@ public static class ServiceCollectionExtensions
     {
         services.AddScoped<IBillingService, BillingService>();
         services.AddScoped<IBookingService, BookingService>();
+        services.AddScoped<IBookingAdminService, BookingAdminService>();
         services.AddScoped<IContentService, ContentService>();
         services.AddScoped<IGuestService, GuestService>();
         services.AddScoped<IInvoiceService, InvoiceService>();
