@@ -14,6 +14,7 @@ namespace Rise.Client.Identity;
 public class CookieAuthenticationStateProvider(IHttpClientFactory httpClientFactory) : AuthenticationStateProvider, IAccountManager
 {
     private const string InvalidCredentialsMessage = "Invalid email and/or password.";
+    private const string AccountLockedOutMessage = "Your account is temporarily locked. Please try again later.";
     private const string UnexpectedLoginErrorMessage = "An unexpected error occurred while signing in. Please try again.";
     private const string ChangePasswordErrorMessage = "Could not change the password, please try again.";
 
@@ -21,11 +22,6 @@ public class CookieAuthenticationStateProvider(IHttpClientFactory httpClientFact
     /// Special auth client configured with cookie credentials.
     /// </summary>
     private readonly HttpClient httpClient = httpClientFactory.CreateClient("SecureApi");
-
-    /// <summary>
-    /// Authentication state.
-    /// </summary>
-    private bool authenticated;
 
     /// <summary>
     /// Default principal for anonymous (not authenticated) users.
@@ -50,7 +46,7 @@ public class CookieAuthenticationStateProvider(IHttpClientFactory httpClientFact
 
             var result = await ResultReader.ReadAsync(response);
 
-            if (response.IsSuccessStatusCode && result.IsSuccess)
+            if (result.IsSuccess)
             {
                 NotifyAuthenticationStateChanged(GetAuthenticationStateAsync());
                 return result;
@@ -58,9 +54,8 @@ public class CookieAuthenticationStateProvider(IHttpClientFactory httpClientFact
 
             if (response.StatusCode == HttpStatusCode.Unauthorized)
             {
-                return result.Status == ResultStatus.Unauthorized && result.Errors.Any()
-                    ? result
-                    : Result.Unauthorized(InvalidCredentialsMessage);
+                var isLockedOut = result.Errors.Any(e => string.Equals(e, "Lockedout", StringComparison.OrdinalIgnoreCase));
+                return Result.Unauthorized(isLockedOut ? AccountLockedOutMessage : InvalidCredentialsMessage);
             }
 
             return result;
@@ -82,7 +77,6 @@ public class CookieAuthenticationStateProvider(IHttpClientFactory httpClientFact
     /// <returns>The authentication state asynchronous request.</returns>
     public override async Task<AuthenticationState> GetAuthenticationStateAsync()
     {
-        authenticated = false;
         // default to not authenticated
         var user = unauthenticated;
 
@@ -112,7 +106,6 @@ public class CookieAuthenticationStateProvider(IHttpClientFactory httpClientFact
 
                 var identity = new ClaimsIdentity(claims, nameof(CookieAuthenticationStateProvider));
                 user = new ClaimsPrincipal(identity);
-                authenticated = true;
             }
         }
         catch (Exception ex)
@@ -139,15 +132,14 @@ public class CookieAuthenticationStateProvider(IHttpClientFactory httpClientFact
         }
         finally
         {
-            authenticated = false;
             NotifyAuthenticationStateChanged(GetAuthenticationStateAsync());
         }
     }
 
     public async Task<bool> CheckAuthenticatedAsync()
     {
-        await GetAuthenticationStateAsync();
-        return authenticated;
+        var state = await GetAuthenticationStateAsync();
+        return state.User.Identity?.IsAuthenticated == true;
     }
 
     public async Task<Result> ChangePasswordAsync(AccountRequest.ChangePassword request)

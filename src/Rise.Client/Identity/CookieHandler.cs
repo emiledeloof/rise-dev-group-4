@@ -20,12 +20,7 @@ public class CookieHandler : DelegatingHandler
     {
         // Include cookies for same-origin/credentialed API requests.
         request.SetBrowserRequestCredentials(BrowserRequestCredentials.Include);
-
-        // Guard against duplicate header values when a request is retried.
-        if (!request.Headers.Contains(RequestedWithHeader))
-        {
-            request.Headers.TryAddWithoutValidation(RequestedWithHeader, XmlHttpRequestValue);
-        }
+        request.Headers.Add(RequestedWithHeader, XmlHttpRequestValue);
 
         return base.SendAsync(request, cancellationToken);
     }
