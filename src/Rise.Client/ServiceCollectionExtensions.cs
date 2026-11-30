@@ -85,8 +85,8 @@ public static class ServiceCollectionExtensions
         services.AddHttpClient("SecureApi")
             .AddHttpMessageHandler<CookieHandler>();
 
-        // Public endpoints (no authentication cookies required)
-        services.AddHttpClient<IRoomService, RoomService>();
+        // The room search is public; CookieHandler attaches the auth cookie so admins skip stay limits in manual bookings
+        services.AddHttpClient<IRoomService, RoomService>().AddHttpMessageHandler<CookieHandler>();
 
         // Authenticated / admin endpoints (CookieHandler attaches browser credentials and CSRF header)
         services.AddHttpClient<IAmenityService, AmenityService>().AddHttpMessageHandler<CookieHandler>();

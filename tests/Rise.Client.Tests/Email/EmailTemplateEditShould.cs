@@ -3,6 +3,7 @@ using Bunit;
 using System.Security.Claims;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
+using Radzen;
 using Rise.Client.Email;
 using Rise.Shared.Email;
 using Rise.Shared.Identity;
@@ -20,6 +21,7 @@ public class EmailTemplateEditShould : BunitContext
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton(_templateService);
+        Services.AddRadzenComponents();
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator)
             .SetClaims(new Claim(ClaimTypes.Email, "admin@example.com"));
         JSInterop.Mode = JSRuntimeMode.Loose;
@@ -51,6 +53,7 @@ public class EmailTemplateEditShould : BunitContext
         cut.Find(".title").TextContent.ShouldContain("Booking Confirmation");
         cut.Find(".edit-subtitle").TextContent.ShouldContain("Confirmation email description");
         cut.Find("#subject").GetAttribute("value").ShouldBe("Booking Confirmation – {BookingNumber}");
+        SwitchMode(cut, "HTML");
         cut.Find("#body").GetAttribute("value").ShouldBe("Hello {GuestName}, booking {BookingNumber} is confirmed.");
 
         cut.Find(".placeholders-box").ShouldNotBeNull();
@@ -80,6 +83,7 @@ public class EmailTemplateEditShould : BunitContext
         var cut = Render<EmailTemplateEdit>(parameters => parameters.Add(p => p.Key, "BookingConfirmation"));
 
         cut.Find("#subject").Change("New Subject – {BookingNumber}");
+        SwitchMode(cut, "HTML");
         cut.Find("#body").Change("New Body with {GuestName}");
 
         cut.Find("form").Submit();
@@ -132,7 +136,13 @@ public class EmailTemplateEditShould : BunitContext
         cut.Find(".copied-badge").TextContent.ShouldBe("Copied!");
     }
 
-    private IRenderedComponent<EmailTemplateEdit> RenderWithTemplate()
+    private static void SwitchMode(IRenderedComponent<EmailTemplateEdit> cut, string mode)
+    {
+        cut.FindAll(".mode-switch .rz-button").First(b => b.TextContent.Contains(mode)).Click();
+    }
+
+    private IRenderedComponent<EmailTemplateEdit> RenderWithTemplate(string body = "Body",
+        List<EmailPlaceholderDto>? placeholders = null)
     {
         var template = new EmailTemplateDto
         {
@@ -140,8 +150,8 @@ public class EmailTemplateEditShould : BunitContext
             Key = "BookingConfirmation",
             Name = "Booking Confirmation",
             Subject = "Subject",
-            Body = "Body",
-            Placeholders = []
+            Body = body,
+            Placeholders = placeholders ?? []
         };
         _templateService.GetByKeyAsync("BookingConfirmation", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(Result<EmailTemplateDto>.Success(template)));
@@ -201,6 +211,42 @@ public class EmailTemplateEditShould : BunitContext
 
         cut.Find("#subject").Change("Changed subject");
 
+        cut.Find(".send-test-btn").HasAttribute("disabled").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void StartInEditMode()
+    {
+        var cut = RenderWithTemplate();
+
+        cut.FindAll(".body-editor").Count.ShouldBe(1);
+        cut.FindAll("#body").ShouldBeEmpty();
+        cut.FindAll(".body-preview").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowPlaceholderExamplesInPreview()
+    {
+        var cut = RenderWithTemplate("<body><p>Dear {GuestName}</p></body>",
+            [new() { Tag = "{GuestName}", Description = "Guest full name", Example = "Jane Doe" }]);
+
+        SwitchMode(cut, "Preview");
+
+        var preview = cut.Find("iframe.body-preview");
+        preview.GetAttribute("srcdoc").ShouldBe("<body><p>Dear Jane Doe</p></body>");
+        preview.HasAttribute("sandbox").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void KeepEditsWhenSwitchingModes()
+    {
+        var cut = RenderWithTemplate("<body><p>Old</p></body>");
+
+        SwitchMode(cut, "HTML");
+        cut.Find("#body").Change("<body><p>New</p></body>");
+        SwitchMode(cut, "Preview");
+
+        cut.Find("iframe.body-preview").GetAttribute("srcdoc").ShouldBe("<body><p>New</p></body>");
         cut.Find(".send-test-btn").HasAttribute("disabled").ShouldBeTrue();
     }
 }

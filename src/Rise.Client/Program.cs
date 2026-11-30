@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
+using Radzen;
 using Rise.Client;
 
 try
@@ -22,6 +23,9 @@ try
     builder.Services
         .AddClientServices()
         .AddApiClients(backendUrl);
+
+    // radzen html editor for the email templates, its dialogs need the radzen services
+    builder.Services.AddRadzenComponents();
 
     await builder.Build().RunAsync();
 }
