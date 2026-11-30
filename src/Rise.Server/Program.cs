@@ -174,6 +174,7 @@ try
         "style-src 'self' 'unsafe-inline'", // inline styles; fonts, Bulma and Font Awesome are self-hosted (no visitor IP sent to a CDN)
         "font-src 'self'", // self-hosted site fonts + Font Awesome webfonts (wwwroot/lib)
         "img-src 'self' data:", // data: icons in app.css
+        "frame-src 'self' https://maps.google.com https://www.google.com", // Google Maps embed on /contact
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'self'",
