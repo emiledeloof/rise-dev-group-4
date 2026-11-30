@@ -1,7 +1,152 @@
 @page "/contact"
+@inherits LocalizedComponentBase
+@using Rise.Shared.Contact
 
-<PageTitle>Contact</PageTitle>
+<PageTitle>@Text["ContactPageTitle"]</PageTitle>
 
-<PlaceholderPage Eyebrow="Contact"
-                 Title="Get in touch"
-                 Message="Contact details and an enquiry form will be available here soon." />
+<section class="contact-header">
+    <div class="contact-inner">
+        <span class="eyebrow">@Text["ContactEyebrow"]</span>
+        <h1>@Text["ContactHeroTitle"]</h1>
+        <p>@Text["ContactHeroSubtitle"]</p>
+    </div>
+</section>
+
+<section class="contact-section">
+    <div class="contact-inner contact-grid">
+        <div class="contact-card contact-form-card">
+            <h2>@Text["ContactFormTitle"]</h2>
+
+            @if (_submitted)
+            {
+                <div class="contact-success" role="status">
+                    <div class="contact-success-icon" aria-hidden="true">
+                        <i class="fas fa-check"></i>
+                    </div>
+                    <h3>@Text["ContactSuccessTitle"]</h3>
+                    <p>@Text["ContactSuccessMessage"]</p>
+                    <Button Variant="ButtonVariant.Secondary" OnClick="ResetForm" Class="contact-another">
+                        @Text["ContactSendAnother"]
+                    </Button>
+                </div>
+            }
+            else
+            {
+                <p class="form-required-hint">@Text["RequiredFieldsHint"]</p>
+
+                <EditForm Model="_model" OnValidSubmit="SubmitAsync" OnInvalidSubmit="ShowErrorSummary">
+                    <FluentValidationValidator />
+
+                    <div class="field">
+                        <label class="label is-required" for="contact-name">@Text["Name"]</label>
+                        <div class="control">
+                            <InputText @bind-Value="_model.Name"
+                                       id="contact-name"
+                                       name="name"
+                                       autocomplete="name"
+                                       maxlength="@ContactFormRequest.Create.MaxNameLength"
+                                       class="input"
+                                       placeholder="@Text["ContactPlaceholderName"]" />
+                        </div>
+                        <ValidationMessage For="() => _model.Name" class="help is-danger" />
+                    </div>
+
+                    <div class="contact-row">
+                        <div class="field">
+                            <label class="label is-required" for="contact-email">@Text["EmailAddress"]</label>
+                            <div class="control">
+                                <InputText @bind-Value="_model.Email"
+                                           id="contact-email"
+                                           name="email"
+                                           type="email"
+                                           autocomplete="email"
+                                           maxlength="@ContactFormRequest.Create.MaxEmailLength"
+                                           class="input"
+                                           placeholder="@Text["PlaceholderEmail"]" />
+                            </div>
+                            <ValidationMessage For="() => _model.Email" class="help is-danger" />
+                        </div>
+
+                        <div class="field">
+                            <label class="label" for="contact-phone">@Text["PhoneNumber"] (@Text["Optional"])</label>
+                            <div class="control">
+                                <InputText @bind-Value="_model.PhoneNumber"
+                                           id="contact-phone"
+                                           name="tel"
+                                           type="tel"
+                                           autocomplete="tel"
+                                           maxlength="@ContactFormRequest.Create.MaxPhoneLength"
+                                           class="input"
+                                           placeholder="@Text["PlaceholderPhone"]" />
+                            </div>
+                            <ValidationMessage For="() => _model.PhoneNumber" class="help is-danger" />
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <label class="label is-required" for="contact-subject">@Text["ContactSubject"]</label>
+                        <div class="control">
+                            <InputText @bind-Value="_model.Subject"
+                                       id="contact-subject"
+                                       maxlength="@ContactFormRequest.Create.MaxSubjectLength"
+                                       class="input"
+                                       placeholder="@Text["ContactPlaceholderSubject"]" />
+                        </div>
+                        <ValidationMessage For="() => _model.Subject" class="help is-danger" />
+                    </div>
+
+                    <div class="field">
+                        <label class="label is-required" for="contact-message">@Text["ContactMessage"]</label>
+                        <div class="control">
+                            <InputTextArea @bind-Value="_model.Message"
+                                           id="contact-message"
+                                           rows="5"
+                                           maxlength="@ContactFormRequest.Create.MaxMessageLength"
+                                           class="textarea"
+                                           placeholder="@Text["ContactPlaceholderMessage"]" />
+                        </div>
+                        <ValidationMessage For="() => _model.Message" class="help is-danger" />
+                    </div>
+
+                    @if (_isErrorSummaryVisible && context.GetValidationMessages().Any())
+                    {
+                        <div class="notification is-danger is-light form-error-summary" role="alert">
+                            <p class="has-text-weight-semibold">@Text["PleaseCorrectFields"]</p>
+                            <ValidationSummary />
+                        </div>
+                    }
+
+                    @if (_submitError is not null)
+                    {
+                        <div class="notification is-danger is-light contact-api-error" role="alert">
+                            @_submitError
+                        </div>
+                    }
+
+                    <div class="contact-actions">
+                        <Button Type="submit" IsLoading="_isSubmitting" Class="contact-submit">
+                            @(_isSubmitting ? Text["ContactSending"] : Text["ContactSendMessage"])
+                        </Button>
+                    </div>
+                </EditForm>
+            }
+        </div>
+
+        <aside class="contact-card contact-info-card">
+            <h2>@Text["ContactDirectTitle"]</h2>
+            <p class="contact-info-intro">@Text["ContactDirectIntro"]</p>
+
+            <div class="contact-detail">
+                <span class="contact-detail-icon" aria-hidden="true">
+                    <i class="fas fa-envelope"></i>
+                </span>
+                <div>
+                    <span class="contact-detail-label">@Text["Email"]</span>
+                    <a href="mailto:stazzulavignadimaria@gmail.com" class="contact-email-link">
+                        stazzulavignadimaria@gmail.com
+                    </a>
+                </div>
+            </div>
+        </aside>
+    </div>
+</section>
