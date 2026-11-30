@@ -9,7 +9,7 @@
     <div class="contact-admin-heading">
         <div>
             <h1 class="title">Contact requests</h1>
-            <p class="contact-admin-intro">Review incoming enquiries from the website and remove requests that have been handled.</p>
+            <p class="contact-admin-intro">Review incoming enquiries from the website, mark handled messages as read, or permanently delete them.</p>
         </div>
     </div>
 
@@ -35,10 +35,17 @@
             <div class="contact-request-list">
                 @foreach (var request in _requests)
                 {
-                    <article @key="request.Id" class="box contact-request-card">
+                    var isUnread = request.ReadAt is null;
+                    <article @key="request.Id" class="box contact-request-card @(isUnread ? "is-unread" : null)">
                         <header class="contact-request-header">
                             <div>
-                                <h2 class="contact-request-subject">@request.Subject</h2>
+                                <div class="contact-request-title-row">
+                                    @if (isUnread)
+                                    {
+                                        <span class="tag is-primary is-light contact-request-new">New</span>
+                                    }
+                                    <h2 class="contact-request-subject">@request.Subject</h2>
+                                </div>
                                 <p class="contact-request-meta">
                                     <span class="contact-request-name">@request.Name</span>
                                     <span aria-hidden="true">·</span>
@@ -50,9 +57,15 @@
                                     }
                                 </p>
                             </div>
-                            <time class="contact-request-date" datetime="@request.CreatedAt.ToString("O")">
-                                @request.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
-                            </time>
+                            <div class="contact-request-status">
+                                <time class="contact-request-date" datetime="@request.CreatedAt.ToString("O")">
+                                    @request.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                                </time>
+                                @if (!isUnread)
+                                {
+                                    <span class="contact-request-read">Read</span>
+                                }
+                            </div>
                         </header>
 
                         <p class="contact-request-message">@request.Message</p>
@@ -60,7 +73,7 @@
                         <footer class="contact-request-actions">
                             @if (_confirmDeleteId == request.Id)
                             {
-                                <span class="contact-admin-confirm">Delete this request?</span>
+                                <span class="contact-admin-confirm">Permanently delete this request?</span>
                                 <Button Variant="ButtonVariant.Danger"
                                         IsLoading="_isDeleting"
                                         OnClick="() => DeleteAsync(request)"
@@ -71,6 +84,13 @@
                             }
                             else
                             {
+                                @if (isUnread)
+                                {
+                                    <Button Variant="ButtonVariant.Secondary"
+                                            IsLoading="_markingReadId == request.Id"
+                                            OnClick="() => MarkAsReadAsync(request)"
+                                            Class="contact-mark-read">Mark as read</Button>
+                                }
                                 <Button Variant="ButtonVariant.Danger"
                                         OnClick="() => AskDelete(request)"
                                         Class="contact-delete">Delete</Button>

@@ -4,7 +4,7 @@ using Rise.Shared.Contact;
 namespace Rise.Client.Contact;
 
 /// <summary>
-/// Admin page displaying incoming guest contact requests with inline delete confirmation.
+/// Admin page displaying incoming guest contact requests with read status and permanent deletion.
 /// </summary>
 public partial class ContactRequests : ComponentBase
 {
@@ -14,6 +14,7 @@ public partial class ContactRequests : ComponentBase
     private string? _message;
     private bool _messageIsError;
 
+    private int? _markingReadId;
     private int? _confirmDeleteId;
     private bool _isDeleting;
 
@@ -34,6 +35,29 @@ public partial class ContactRequests : ComponentBase
         }
 
         _requests = result.Value.ContactRequests;
+    }
+
+    private async Task MarkAsReadAsync(ContactRequestDto.Index request)
+    {
+        _message = null;
+        _markingReadId = request.Id;
+
+        try
+        {
+            var result = await ContactAdminService.MarkAsReadAsync(request.Id);
+
+            if (!result.IsSuccess)
+            {
+                ShowMessage(FirstError(result, "The contact request could not be marked as read."), isError: true);
+                return;
+            }
+
+            await LoadAsync();
+        }
+        finally
+        {
+            _markingReadId = null;
+        }
     }
 
     private void AskDelete(ContactRequestDto.Index request)

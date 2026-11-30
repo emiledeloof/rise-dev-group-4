@@ -38,6 +38,10 @@
     background: var(--color-surface);
 }
 
+.contact-request-card.is-unread {
+    border-left: 3px solid var(--color-primary);
+}
+
 .contact-request-header {
     display: flex;
     flex-wrap: wrap;
@@ -47,11 +51,37 @@
     margin-bottom: var(--space-sm);
 }
 
+.contact-request-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+    align-items: center;
+    margin-bottom: var(--space-xs);
+}
+
 .contact-request-subject {
-    margin: 0 0 var(--space-xs);
+    margin: 0;
     font-family: var(--font-title);
     font-size: 1.2rem;
     color: var(--color-text);
+}
+
+.contact-request-card.is-unread .contact-request-subject {
+    font-weight: 700;
+}
+
+.contact-request-status {
+    display: flex;
+    gap: var(--space-xs);
+    align-items: center;
+}
+
+.contact-request-read {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
 }
 
 .contact-request-meta {

@@ -16,6 +16,12 @@ public class ContactAdminService(HttpClient httpClient) : IContactAdminService
         return await ResultReader.ReadAsync<ContactAdminResponse.Index>(response, ctx);
     }
 
+    public async Task<Result> MarkAsReadAsync(int contactRequestId, CancellationToken ctx = default)
+    {
+        var response = await httpClient.PutAsync($"{Url}/{contactRequestId}/read", null, ctx);
+        return await ResultReader.ReadAsync(response, ctx);
+    }
+
     public async Task<Result> DeleteAsync(int contactRequestId, CancellationToken ctx = default)
     {
         var response = await httpClient.DeleteAsync($"{Url}/{contactRequestId}", ctx);
