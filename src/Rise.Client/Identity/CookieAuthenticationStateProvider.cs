@@ -2,142 +2,165 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Components.Authorization;
+using Rise.Client.Common;
 using Rise.Shared.Identity.Accounts;
 
-namespace Rise.Client.Identity
+namespace Rise.Client.Identity;
+
+/// <summary>
+/// Handles authentication state for cookie-based auth.
+/// </summary>
+/// <param name="httpClientFactory">Factory to retrieve the authenticated API client.</param>
+public class CookieAuthenticationStateProvider(IHttpClientFactory httpClientFactory) : AuthenticationStateProvider, IAccountManager
 {
+    private const string InvalidCredentialsMessage = "Invalid email and/or password.";
+    private const string UnexpectedLoginErrorMessage = "An unexpected error occurred while signing in. Please try again.";
+    private const string ChangePasswordErrorMessage = "Could not change the password, please try again.";
+
     /// <summary>
-    /// Handles state for cookie-based auth.
+    /// Special auth client configured with cookie credentials.
+    /// </summary>
+    private readonly HttpClient httpClient = httpClientFactory.CreateClient("SecureApi");
+
+    /// <summary>
+    /// Authentication state.
+    /// </summary>
+    private bool authenticated;
+
+    /// <summary>
+    /// Default principal for anonymous (not authenticated) users.
+    /// </summary>
+    private readonly ClaimsPrincipal unauthenticated = new(new ClaimsIdentity());
+
+    /// <summary>
+    /// User login.
+    /// </summary>
+    /// <param name="email">The user's email address.</param>
+    /// <param name="password">The user's password.</param>
+    /// <returns>The <see cref="Result"/> of the login request.</returns>
+    public async Task<Result> LoginAsync(string email, string password)
+    {
+        try
+        {
+            using var response = await httpClient.PostAsJsonAsync("/api/identity/accounts/login", new AccountRequest.Login
+            {
+                Email = email,
+                Password = password,
+            });
+
+            var result = await ResultReader.ReadAsync(response);
+
+            if (response.IsSuccessStatusCode && result.IsSuccess)
+            {
+                NotifyAuthenticationStateChanged(GetAuthenticationStateAsync());
+                return result;
+            }
+
+            if (response.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                return result.Status == ResultStatus.Unauthorized && result.Errors.Any()
+                    ? result
+                    : Result.Unauthorized(InvalidCredentialsMessage);
+            }
+
+            return result;
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Could not log in user.");
+            return Result.Error(UnexpectedLoginErrorMessage);
+        }
+    }
+
+    /// <summary>
+    /// Get authentication state.
     /// </summary>
     /// <remarks>
-    /// Create a new instance of the auth provider.
+    /// Called by Blazor anytime an authentication-based decision needs to be made, then cached
+    /// until the changed state notification is raised.
     /// </remarks>
-    /// <param name="httpClientFactory">Factory to retrieve auth client.</param>
-    public class CookieAuthenticationStateProvider(IHttpClientFactory httpClientFactory) : AuthenticationStateProvider, IAccountManager
+    /// <returns>The authentication state asynchronous request.</returns>
+    public override async Task<AuthenticationState> GetAuthenticationStateAsync()
     {
-        /// <summary>
-        /// Special auth client.
-        /// </summary>
-        private readonly HttpClient httpClient = httpClientFactory.CreateClient("SecureApi");
+        authenticated = false;
+        // default to not authenticated
+        var user = unauthenticated;
 
-        /// <summary>
-        /// Authentication state.
-        /// </summary>
-        private bool authenticated = false;
-
-        /// <summary>
-        /// Default principal for anonymous (not authenticated) users.
-        /// </summary>
-        private readonly ClaimsPrincipal unauthenticated = new(new ClaimsIdentity());
-
-        /// <summary>
-        /// User login.
-        /// </summary>
-        /// <param name="email">The user's email address.</param>
-        /// <param name="password">The user's password.</param>
-        /// <returns>The result of the login request serialized to a <see cref="FormResult"/>.</returns>
-        public async Task<Result> LoginAsync(string email, string password)
+        try
         {
-            try
+            using var response = await httpClient.GetAsync("/api/identity/accounts/info");
+            if (response.StatusCode == HttpStatusCode.Unauthorized)
             {
-                var response = await httpClient.PostAsJsonAsync("/api/identity/accounts/login", new AccountRequest.Login
-                {
-                    Email = email,
-                    Password = password,
-                });
-
-                var result = await response.Content.ReadFromJsonAsync<Result>();
-                if (response.IsSuccessStatusCode)
-                {
-                    NotifyAuthenticationStateChanged(GetAuthenticationStateAsync());
-                }
-
-                return result!;
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex, "Could not login user.");
+                return new AuthenticationState(user);
             }
 
-            return Result.Error("Invalid email and/or password.");
+            var result = await ResultReader.ReadAsync<AccountResponse.Info>(response);
+            if (result.IsSuccess && result.Value is { } info)
+            {
+                var claims = new List<Claim>
+                {
+                    new(ClaimTypes.Name, info.Email),
+                    new(ClaimTypes.Email, info.Email),
+                };
+
+                claims.AddRange(
+                    info.Claims
+                        .Where(c => c.Key is not (ClaimTypes.Name or ClaimTypes.Email or ClaimTypes.Role))
+                        .Select(c => new Claim(c.Key, c.Value)));
+
+                claims.AddRange(info.Roles.Select(r => new Claim(ClaimTypes.Role, r)));
+
+                var identity = new ClaimsIdentity(claims, nameof(CookieAuthenticationStateProvider));
+                user = new ClaimsPrincipal(identity);
+                authenticated = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Could not retrieve authentication state.");
         }
 
-        /// <summary>
-        /// Get authentication state.
-        /// </summary>
-        /// <remarks>
-        /// Called by Blazor anytime and authentication-based decision needs to be made, then cached
-        /// until the changed state notification is raised.
-        /// </remarks>
-        /// <returns>The authentication state asynchronous request.</returns>
-        public override async Task<AuthenticationState> GetAuthenticationStateAsync()
+        return new AuthenticationState(user);
+    }
+
+    public async Task LogoutAsync()
+    {
+        try
+        {
+            using var response = await httpClient.PostAsync("/api/identity/accounts/logout", null);
+            if (!response.IsSuccessStatusCode)
+            {
+                Log.Warning("Logout request failed with HTTP status {StatusCode}.", (int)response.StatusCode);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Could not log out user.");
+        }
+        finally
         {
             authenticated = false;
-            // default to not authenticated
-            var user = unauthenticated;
-
-            try
-            {
-                var result = await httpClient.GetFromJsonAsync<Result<AccountResponse.Info>>("/api/identity/accounts/info");
-
-                if (result!.IsSuccess)
-                {
-                    var claims = new List<Claim>
-                    {
-                        new(ClaimTypes.Name, result.Value.Email),
-                        new(ClaimTypes.Email, result.Value.Email)
-                    };
-
-                    claims.AddRange(
-                        result.Value.Claims
-                            .Where(c => c.Key is not (ClaimTypes.Name or ClaimTypes.Email or ClaimTypes.Role))
-                            .Select(c => new Claim(c.Key, c.Value))
-                    );
-
-                    claims.AddRange(result.Value.Roles.Select(r => new Claim(ClaimTypes.Role, r)));
-
-                    var identity = new ClaimsIdentity(claims, nameof(CookieAuthenticationStateProvider));
-                    user = new ClaimsPrincipal(identity);
-                    authenticated = true;
-                }
-            }
-            catch (HttpRequestException ex) when (ex.StatusCode != HttpStatusCode.Unauthorized)
-            {
-                Log.Error(ex, "Could not GetAuthenticationStateAsync.");
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex, "Could not GetAuthenticationStateAsync.");
-            }
-
-            return new AuthenticationState(user);
-        }
-
-        public async Task LogoutAsync()
-        {
-            await httpClient.PostAsync("/api/identity/accounts/logout", null);
             NotifyAuthenticationStateChanged(GetAuthenticationStateAsync());
         }
+    }
 
-        public async Task<bool> CheckAuthenticatedAsync()
+    public async Task<bool> CheckAuthenticatedAsync()
+    {
+        await GetAuthenticationStateAsync();
+        return authenticated;
+    }
+
+    public async Task<Result> ChangePasswordAsync(AccountRequest.ChangePassword request)
+    {
+        try
         {
-            await GetAuthenticationStateAsync();
-            return authenticated;
+            using var response = await httpClient.PostAsJsonAsync("/api/identity/accounts/change-password", request);
+            return await ResultReader.ReadAsync(response);
         }
-
-        public async Task<Result> ChangePasswordAsync(AccountRequest.ChangePassword request)
+        catch (Exception ex)
         {
-            try
-            {
-                var response = await httpClient.PostAsJsonAsync("/api/identity/accounts/change-password", request);
-                return (await response.Content.ReadFromJsonAsync<Result>())!;
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex, "Could not change password.");
-            }
-
-            return Result.Error("Could not change the password, please try again.");
+            Log.Error(ex, "Could not change password.");
+            return Result.Error(ChangePasswordErrorMessage);
         }
     }
 }
