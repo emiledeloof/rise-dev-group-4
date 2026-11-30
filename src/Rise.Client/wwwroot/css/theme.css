@@ -285,6 +285,22 @@ h1, h2, h3 {
     font-size: 0.875rem;
 }
 
+/* ---------- filter bar ---------- */
+
+/* shared row of filters above an admin list, stacked on phones and 3 columns from tablet size */
+.filter-bar {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+@media (min-width: 641px) {
+    .filter-bar {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
 /* less padding on phones */
 @media (max-width: 768px) {
     .page {

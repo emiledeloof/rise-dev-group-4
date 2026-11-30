@@ -24,7 +24,7 @@
     }
     else
     {
-        <FilterBar>
+        <div class="filter-bar">
             <SelectField Label="Room type">
                 <select @bind="_selectedRoomName" @bind:after="ApplyFiltersAsync">
                     <option value="">All rooms</option>
@@ -54,7 +54,7 @@
                     }
                 </select>
             </SelectField>
-        </FilterBar>
+        </div>
         
         <div class="box rate-list">
             @if (_generalSettings is not null)
