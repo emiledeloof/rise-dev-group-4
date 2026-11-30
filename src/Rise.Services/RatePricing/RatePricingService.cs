@@ -27,12 +27,16 @@ public class RatePricingService(ApplicationDbContext dbContext) : IRatePricingSe
         GeneralSettingsRequest.Update request,
         CancellationToken ctx = default)
     {
-        if (await VatRateGuard.EnsureManagedAsync(dbContext, request.VatPercentage, nameof(request.VatPercentage), ctx) is { } invalidVat)
+        // * a disabled VAT can keep a rate that was deleted since, its dropdown is locked on the page
+        if (request.IsVatEnabled &&
+            await VatRateGuard.EnsureManagedAsync(dbContext, request.VatPercentage, nameof(request.VatPercentage), ctx) is { } invalidVat)
             return invalidVat;
 
         var settings = await dbContext.GeneralSettings
             .SingleAsync(item => item.Id == GeneralSettings.SingletonId, ctx);
         settings.Update(request.IsVatEnabled, request.VatPercentage);
+        settings.ChangeMaxBookingNights(request.MaxBookingNights);
+        settings.ChangeBookingWindowMonths(request.BookingWindowMonths);
         await dbContext.SaveChangesAsync(ctx);
 
         return Result.Success(ToDto(settings));
@@ -150,5 +154,7 @@ public class RatePricingService(ApplicationDbContext dbContext) : IRatePricingSe
     {
         IsVatEnabled = settings.IsVatEnabled,
         VatPercentage = settings.VatPercentage,
+        MaxBookingNights = settings.MaxBookingNights,
+        BookingWindowMonths = settings.BookingWindowMonths,
     };
 }

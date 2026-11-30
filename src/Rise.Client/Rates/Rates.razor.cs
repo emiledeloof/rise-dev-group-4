@@ -194,6 +194,9 @@ public partial class Rates : ComponentBase
             {
                 IsVatEnabled = result.Value.IsVatEnabled,
                 VatPercentage = result.Value.VatPercentage,
+                // ! edited on the general settings page, sent back unchanged so saving the VAT here keeps them
+                MaxBookingNights = result.Value.MaxBookingNights,
+                BookingWindowMonths = result.Value.BookingWindowMonths,
             };
         }
         catch (HttpRequestException ex)
@@ -228,6 +231,8 @@ public partial class Rates : ComponentBase
         {
             IsVatEnabled = _generalSettings!.IsVatEnabled,
             VatPercentage = VatRateOptions.Match(_vatRates, _generalSettings.VatPercentage),
+            MaxBookingNights = _generalSettings.MaxBookingNights,
+            BookingWindowMonths = _generalSettings.BookingWindowMonths,
         };
         _isSettingsOpen = true;
     }
