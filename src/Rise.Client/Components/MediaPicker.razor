@@ -28,22 +28,31 @@
         }
     </div>
 
+    @* * one column of btns of the same size, centered next to the image, under it on phones *@
     <div class="media-picker-side">
-        <span class="media-picker-hint">JPG, PNG or WebP, up to 10 MB.</span>
         <div class="media-picker-actions">
             @* the label opens the same file input as the preview, a real btn for who does not think of tapping the image *@
             <label for="@InputId" class="button is-primary media-picker-upload @(_isUploading ? "is-loading" : null)">
-                <i class="fas fa-upload mr-2" aria-hidden="true"></i>Upload image
+                <i class="fas fa-upload" aria-hidden="true"></i>
+                <span>Upload image</span>
             </label>
             <Button Variant="ButtonVariant.Secondary" OnClick="OpenAsync" Class="media-picker-choose"
-                    aria-label="@($"Choose {Label} from the library")">Choose from library</Button>
+                    aria-label="@($"Choose {Label} from the library")">
+                <i class="fas fa-images" aria-hidden="true"></i>
+                <span>Choose from library</span>
+            </Button>
             @if (AllowClear && HasValue)
             {
                 <Button Variant="ButtonVariant.Secondary" OnClick="ClearAsync" Class="media-picker-clear"
-                        aria-label="@($"{ClearText} for {Label}")">@ClearText</Button>
+                        aria-label="@($"{ClearText} for {Label}")">
+                    <i class="fas fa-rotate-left" aria-hidden="true"></i>
+                    <span>@ClearText</span>
+                </Button>
             }
             @ChildContent
         </div>
+
+        <span class="media-picker-hint">JPG, PNG or WebP, up to 10 MB.</span>
 
         @if (_uploadError is not null)
         {

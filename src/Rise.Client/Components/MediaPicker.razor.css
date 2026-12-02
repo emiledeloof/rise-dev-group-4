@@ -1,15 +1,17 @@
-/* mobile first, the image on top and the btns under it, side by side from tablets on */
+/*
+  * mobile first, the image on top and a full width column of btns under it,
+  from tablets on the image on the left and the btns in a column centered on its right
+*/
 .media-picker {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-sm);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-md);
 }
 
 @media (min-width: 641px) {
     .media-picker {
-        flex-direction: row;
+        grid-template-columns: 12rem minmax(0, 1fr);
         align-items: center;
-        gap: var(--space-md);
     }
 }
 
@@ -41,12 +43,6 @@
 
 .media-picker-preview.is-busy {
     opacity: 0.7;
-}
-
-@media (min-width: 641px) {
-    .media-picker-preview {
-        width: 12rem;
-    }
 }
 
 .media-picker-preview img {
@@ -93,29 +89,60 @@
     pointer-events: none;
 }
 
+/* the btns and the hint, a block of the same width centered in the space right of the image */
 .media-picker-side {
     display: flex;
     flex-direction: column;
     gap: var(--space-sm);
+    width: 100%;
     min-width: 0;
+}
+
+@media (min-width: 641px) {
+    .media-picker-side {
+        justify-self: center;
+        max-width: 17rem;
+        text-align: center;
+    }
+}
+
+/* ! every btn the same width and height, so the column looks like one block */
+.media-picker-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-sm);
+    width: 100%;
+}
+
+.media-picker-actions ::deep .button {
+    width: 100%;
+    height: auto;
+    min-height: 2.5rem;
+    white-space: normal;
+    gap: var(--space-sm);
+    justify-content: center;
+    margin: 0;
+}
+
+.media-picker-actions ::deep .button .fas {
+    width: 1rem;
+    text-align: center;
 }
 
 .media-picker-hint {
     color: var(--color-text-muted);
-    font-size: 0.8rem;
-}
-
-.media-picker-actions,
-.media-picker-dialog-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-sm);
+    font-size: 0.75rem;
 }
 
 .media-picker-error {
     margin: 0;
 }
 
+.media-picker-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+}
 .media-picker-panel {
     padding: var(--space-md);
 }
