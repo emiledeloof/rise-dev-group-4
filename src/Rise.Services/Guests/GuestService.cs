@@ -206,8 +206,13 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
 
             // a bill still open or a payment of a cancelled booking must keep the guest 10 years, like a settled bill,
             // a settled bill already has its copy, the one of the bill that was issued
-            if (!booking.IsDeleted && !booking.IsSettled && booking.NeedsGuestForBilling)
-                booking.KeepGuestForBilling();
+            var keepForBilling = booking.IsSettled || (!booking.IsDeleted && booking.NeedsGuestForBilling);
+            if (keepForBilling && !booking.IsSettled)
+                booking.KeepGuestForBilling(); // ! only fills an empty copy, what was typed for the booking stays
+
+            // what was typed for the booking is personal data too: the phone always goes (it is not on a bill),
+            // the name and address only stay where the bill must be kept (art. 17(3)(b))
+            booking.ForgetBooker(keepForBilling);
         }
 
         guest.Anonymize(DateTime.UtcNow);

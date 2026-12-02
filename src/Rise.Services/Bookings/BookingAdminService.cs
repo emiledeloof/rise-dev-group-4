@@ -59,9 +59,10 @@ public sealed class BookingAdminService(
                 b.BookingNumber,
                 b.CheckIn,
                 b.CheckOut,
-                GuestName = b.Guest.Name,
+                // who booked this one, same rule as Booking.ContactName, written out so EF can translate it
+                GuestName = b.Guest.AnonymizedAt == null && b.BilledName != null ? b.BilledName : b.Guest.Name,
                 GuestEmail = b.Guest.Email,
-                GuestPhone = b.Guest.Phone,
+                GuestPhone = b.Guest.AnonymizedAt == null && b.ContactPhone != null ? b.ContactPhone : b.Guest.Phone,
                 Rooms = b.Rooms
                     .Where(r => !r.IsDeleted)
                     .OrderBy(r => r.Room.RoomNumber)
@@ -168,12 +169,13 @@ public sealed class BookingAdminService(
             Guest = new BookingDto.AdminGuestDto
             {
                 Id = booking.Guest.Id,
-                Name = booking.Guest.Name,
+                // who booked this one, as typed for it, the guest itself is never changed by the anonymous form
+                Name = booking.ContactName,
                 Email = booking.Guest.Email,
-                Phone = booking.Guest.Phone,
-                AddressLine1 = booking.Guest.Address.AddressLine1,
-                AddressLine2 = booking.Guest.Address.AddressLine2,
-                Country = booking.Guest.Address.Country,
+                Phone = booking.ContactPhoneOrGuest,
+                AddressLine1 = booking.ContactAddress.AddressLine1,
+                AddressLine2 = booking.ContactAddress.AddressLine2,
+                Country = booking.ContactAddress.Country,
             },
             Rooms = rooms,
             Payments = payments
@@ -299,7 +301,7 @@ public sealed class BookingAdminService(
         {
             var email = new RefundDecisionEmail
             {
-                GuestName = booking.Guest.Name,
+                GuestName = booking.ContactName,
                 GuestEmail = booking.Guest.Email,
                 BookingNumber = booking.BookingNumber,
                 Language = booking.Language,
@@ -579,8 +581,8 @@ public sealed class BookingAdminService(
                 ? query.OrderByDescending(b => b.CheckOut)
                 : query.OrderBy(b => b.CheckOut),
             "GuestName" => request.OrderDescending
-                ? query.OrderByDescending(b => b.Guest.Name)
-                : query.OrderBy(b => b.Guest.Name),
+                ? query.OrderByDescending(b => b.Guest.AnonymizedAt == null && b.BilledName != null ? b.BilledName : b.Guest.Name)
+                : query.OrderBy(b => b.Guest.AnonymizedAt == null && b.BilledName != null ? b.BilledName : b.Guest.Name),
             _ => query.OrderByDescending(b => b.Id), // default: newest first
         };
 
@@ -594,7 +596,7 @@ public sealed class BookingAdminService(
                 b.BookingNumber,
                 b.CheckIn,
                 b.CheckOut,
-                GuestName = b.Guest.Name,
+                GuestName = b.Guest.AnonymizedAt == null && b.BilledName != null ? b.BilledName : b.Guest.Name,
                 Rooms = b.Rooms
                     .Where(r => !r.IsDeleted)
                     .Select(r => new
@@ -679,7 +681,7 @@ public sealed class BookingAdminService(
                 RoomId = br.Room.Id,
                 br.Booking.Id,
                 br.Booking.BookingNumber,
-                GuestName = br.Booking.Guest.Name,
+                GuestName = br.Booking.Guest.AnonymizedAt == null && br.Booking.BilledName != null ? br.Booking.BilledName : br.Booking.Guest.Name,
                 br.Booking.CheckIn,
                 br.Booking.CheckOut,
                 br.Booking.Adults,

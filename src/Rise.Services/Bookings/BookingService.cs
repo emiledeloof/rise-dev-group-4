@@ -269,6 +269,8 @@ public sealed class BookingService(
         // the site language of the guest, from the Accept-Language header the client sends
         var booking = new Booking(bookingNumber, guest, request.CheckIn, request.CheckOut, request.Adults, languageProvider.Language, request.Source, paymentOption);
         booking.SetRemarks(request.Remarks);
+        // what was typed is kept on this booking, the guest found by the email stays as it is (see GetOrCreateGuestAsync)
+        booking.RecordBooker(BookerName(request.Guest), request.Guest.PhoneNumber, BookerAddress(request.Guest));
 
         var netPricePerNightByRoomId = new Dictionary<int, decimal>(selections.Count);
         foreach (var (room, rate, customNetPricePerNight) in selections)
@@ -445,10 +447,13 @@ public sealed class BookingService(
             return guest;
         }
 
-        var name = $"{request.FirstName.Trim()} {request.LastName.Trim()}";
-        var address = new GuestAddress(request.AddressLine1, request.AddressLine2, request.Country);
-        return new Guest(name, email, request.PhoneNumber.Trim(), address);
+        return new Guest(BookerName(request), email, request.PhoneNumber.Trim(), BookerAddress(request));
     }
+
+    private static string BookerName(GuestRequest.Create request) => $"{request.FirstName.Trim()} {request.LastName.Trim()}";
+
+    private static GuestAddress BookerAddress(GuestRequest.Create request)
+        => new(request.AddressLine1, request.AddressLine2, request.Country);
 
     /// <summary>
     /// Loads the booking for the guest who opened the link from the confirmation, by the access token in the link.

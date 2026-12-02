@@ -216,6 +216,42 @@ public class BookingServiceShould
         guest.Address.AddressLine2.ShouldBeNull();
         guest.Address.Country.ShouldBe("Belgium");
         guest.Bookings.Count.ShouldBe(2);
+
+        // what Marie typed is kept on her booking, for its bill and to reach her
+        var booking = await dbContext.Bookings.SingleAsync(x => x.Id == result.Value.BookingId);
+        booking.BilledName.ShouldBe("Marie Peeters");
+        booking.ContactPhone.ShouldBe("+32 499 99 99 99");
+        booking.BilledAddressLine1.ShouldBe("Stationsstraat 5");
+        booking.BilledAddressLine2.ShouldBe("Bus 1");
+        booking.BilledCountry.ShouldBe("Belgium");
+    }
+
+    /// <summary>
+    /// the admin sees who booked each booking: what was typed for it, or the guest for a booking made before
+    /// </summary>
+    [Fact]
+    public async Task ShowWhoBookedEachBookingToTheAdmin()
+    {
+        // arrange, the seeded booking of Jan was made before the booker was kept on the booking
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(ShowWhoBookedEachBookingToTheAdmin));
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var service = CreateService(dbContext);
+        var created = await service.CreateAsync(Request(20, 23, ExistingEmail, single));
+        var older = await dbContext.Bookings.SingleAsync(x => x.Id != created.Value.BookingId);
+
+        // act
+        var admin = CreateAdminService(dbContext);
+        var marie = await admin.GetDetailAsync(created.Value.BookingId);
+        var jan = await admin.GetDetailAsync(older.Id);
+
+        // assert, same guest and email, but each booking shows its own booker
+        marie.Value.Guest.Name.ShouldBe("Marie Peeters");
+        marie.Value.Guest.Phone.ShouldBe("+32 499 99 99 99");
+        marie.Value.Guest.AddressLine1.ShouldBe("Stationsstraat 5");
+        marie.Value.Guest.Email.ShouldBe(ExistingEmail);
+        jan.Value.Guest.Name.ShouldBe("Jan Janssens");
+        jan.Value.Guest.Phone.ShouldBe("+32 470 12 34 56");
+        jan.Value.Guest.AddressLine1.ShouldBe("Koningstraat 12");
     }
 
     [Fact]
