@@ -50,6 +50,7 @@ public class EndpointAccessShould
             ["booking list"] = Configured<BookingsEndpoints.Index>(Substitute.For<IBookingService>()),
             // ! same url as the public guest create, only the get is for the admin
             ["guest list"] = Configured<GuestsEndpoints.Index>(Substitute.For<IGuestService>()),
+            ["guest on site payment"] = Configured<GuestsEndpoints.SetOnSitePayment>(Substitute.For<IGuestService>()),
             ["booking detail"] = Configured<BookingsEndpoints.Detail>(Substitute.For<IBookingService>()),
             ["booking summary"] = Configured<BookingsEndpoints.Summary>(Substitute.For<IBookingService>()),
             ["booking cancel"] = Configured<BookingsEndpoints.Cancel>(Substitute.For<IBookingService>()),
@@ -99,6 +100,7 @@ public class EndpointAccessShould
             ["room detail"] = Configured<RoomsEndpoints.Detail>(Substitute.For<IRoomService>()),
             ["room search"] = Configured<RoomsEndpoints.Available>(Substitute.For<IRoomService>()),
             ["guest create"] = Configured<GuestsEndpoints.Create>(Substitute.For<IGuestService>()),
+            ["on site payment eligibility"] = Configured<GuestsEndpoints.OnSitePaymentEligibility>(Substitute.For<IGuestService>()),
             ["booking create"] = Configured<BookingsEndpoints.Create>(Substitute.For<IBookingService>()),
             ["checkout session create"] = Configured<BookingsEndpoints.CreateCheckoutSession>(Substitute.For<IBookingService>()),
             ["booking after payment"] = Configured<BookingsEndpoints.DetailByCheckoutSession>(Substitute.For<IBookingService>()),

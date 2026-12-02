@@ -26,6 +26,7 @@ public class AllEndpointsShould
         typeof(RoomsEndpoints.Available),
         typeof(ExtraServicesEndpoints.Available),
         typeof(GuestsEndpoints.Create),
+        typeof(GuestsEndpoints.OnSitePaymentEligibility),
         typeof(BookingsEndpoints.Create),
         typeof(BookingsEndpoints.CreateCheckoutSession),
         typeof(BookingsEndpoints.DetailByCheckoutSession),

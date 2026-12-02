@@ -69,5 +69,8 @@ public static class GuestDto
 
         /// <summary>true when a booking that still has a room covers today, the guest is at the estate now</summary>
         public bool IsStaying { get; init; }
+
+        /// <summary>true when the admin allowed this guest to pay on site at checkout</summary>
+        public bool CanPayOnSite { get; set; }
     }
 }
