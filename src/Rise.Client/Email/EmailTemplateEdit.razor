@@ -2,6 +2,7 @@
 @layout AdminLayout
 @attribute [Authorize(Policy = AppPolicies.AdministratorsOnly)]
 @using Rise.Client.Components
+@using Rise.Shared.Common
 @using Rise.Shared.Email
 @using Rise.Shared.Identity
 
@@ -10,13 +11,33 @@
 
 <div class="page email-template-edit-page">
     <div class="edit-header">
-        <a class="back-link" href="/admin/email-templates">
-            <i class="fas fa-arrow-left" aria-hidden="true"></i> Back to templates
-        </a>
-        <h1 class="title">Edit template: @(_template?.Name ?? Key)</h1>
-        @if (!string.IsNullOrWhiteSpace(_template?.Description))
+        <div>
+            <a class="back-link" href="/admin/email-templates">
+                <i class="fas fa-arrow-left" aria-hidden="true"></i> Back to templates
+            </a>
+            <h1 class="title">Edit template: @(_template?.Name ?? Key)</h1>
+            @if (!string.IsNullOrWhiteSpace(_template?.Description))
+            {
+                <p class="edit-subtitle">@_template.Description</p>
+            }
+        </div>
+
+        @if (_template is not null)
         {
-            <p class="edit-subtitle">@_template.Description</p>
+            @* same switcher as the Content Manager, locked while there are unsaved changes so no edit gets lost *@
+            <div class="cm-lang-switcher" role="group" aria-label="Language switcher">
+                @foreach (var lang in Languages.Supported)
+                {
+                    <button type="button"
+                            class="cm-lang-btn @(_selectedLanguage == lang ? "is-active" : null)"
+                            title="@(IsDirty ? "Save your changes first" : Languages.Names[lang])"
+                            aria-pressed="@(_selectedLanguage == lang ? "true" : "false")"
+                            disabled="@(IsDirty || _loading)"
+                            @onclick="() => SelectLanguageAsync(lang)">
+                        @lang.ToUpperInvariant()
+                    </button>
+                }
+            </div>
         }
     </div>
 
@@ -34,6 +55,15 @@
         {
             <div class="notification is-success is-light">
                 <i class="fas fa-check-circle mr-2" aria-hidden="true"></i> @_successMessage
+            </div>
+        }
+
+        @if (_template.IsFallback)
+        {
+            <div class="notification is-info is-light">
+                <i class="fas fa-language mr-2" aria-hidden="true"></i>
+                No @Languages.Names[_selectedLanguage] version yet, guests booking in @Languages.Names[_selectedLanguage] get the English one shown below.
+                Saving creates the @Languages.Names[_selectedLanguage] version.
             </div>
         }
 
