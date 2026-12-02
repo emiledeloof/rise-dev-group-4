@@ -390,5 +390,22 @@
   "LocationMapConsentText": "Het laden van de ingesloten kaart maakt verbinding met Google Maps en deelt uw IP-adres met Google.",
   "LocationShowMapCta": "Kaart tonen",
   "MobileNavigation": "Mobiele navigatie",
-  "NavBook": "Boeken"
+  "NavBook": "Boeken",
+  "YourReview": "Uw review",
+  "ThankYouForYourReview": "Bedankt om uw verblijf te delen",
+  "StarsOutOf": "{0} van {1} sterren",
+  "ReviewPublished": "Uw review staat op onze website.",
+  "ReviewAwaitingApproval": "We lezen uw review persoonlijk voor hij op onze website verschijnt.",
+  "AfterYourStay": "Na uw verblijf",
+  "ShareYourExperience": "Deel uw ervaring",
+  "ShareYourExperienceHint": "We hopen dat u genoten hebt van uw verblijf. Uw indrukken helpen ons en toekomstige gasten.",
+  "YourRating": "Uw beoordeling",
+  "YourReviewPlaceholder": "Wat maakte uw verblijf onvergetelijk?",
+  "ShownName": "Naam bij uw review",
+  "ShownNameHint": "Uw voornaam volstaat.",
+  "ReviewConsent": "Ik ga akkoord dat mijn review en de naam hierboven op deze website verschijnen.",
+  "SendReview": "Review versturen",
+  "ReviewAfterYourStay": "Vanaf {0}, na uw verblijf, kunt u hier uw ervaring delen.",
+  "ReviewNotPossible": "Voor dit verblijf kan geen review meer geschreven worden. Misschien is er al een.",
+  "ReviewError": "Uw review kon niet verstuurd worden. Probeer het opnieuw."
 }
