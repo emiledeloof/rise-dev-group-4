@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Radzen;
 using Rise.Client.Components;
 using Shouldly;
 
@@ -12,6 +13,9 @@ public class MainLayoutShould : BunitContext
     public MainLayoutShould()
     {
         ComponentFactories.AddStub<LanguageSelector>();
+        // the layout hosts the radzen dialogs
+        Services.AddRadzenComponents();
+        JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
     [Fact]
