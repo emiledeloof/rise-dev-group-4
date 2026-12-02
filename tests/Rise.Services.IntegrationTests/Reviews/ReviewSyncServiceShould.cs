@@ -210,14 +210,60 @@ public class ReviewSyncServiceShould(PostgresFixture database) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task RemoveADeletedReviewForRealOnceGoogleNoLongerSendsIt()
+    public async Task KeepADeletedReviewDeletedWhenGoogleLeavesItOutForAWhile()
     {
         await SyncAsync(Details(GoogleReview("1"), GoogleReview("2")));
         await DeleteAsAdminAsync("places/abc/reviews/1");
 
+        // * Google sends at most 5 reviews, a missing review may come back later
+        await SyncAsync(Details(GoogleReview("2")));
+        await SyncAsync(Details(GoogleReview("1"), GoogleReview("2")));
+
+        var deleted = (await SavedReviewsAsync()).Single(r => r.ExternalId == "places/abc/reviews/1");
+        deleted.IsDeleted.ShouldBeTrue();
+        deleted.IsPublished.ShouldBeFalse();
+        deleted.IsRedacted.ShouldBeTrue();
+    }
+
+    private async Task HideAsAdminAsync(string externalId)
+    {
+        await using var dbContext = database.CreateDbContext(useTriggers: true);
+        var review = await dbContext.Reviews.SingleAsync(r => r.ExternalId == externalId);
+        (await new Rise.Services.Reviews.ReviewService(dbContext).UnpublishAsync(review.Id)).IsSuccess.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task RedactAHiddenReviewGoogleLeavesOut()
+    {
+        await SyncAsync(Details(GoogleReview("1"), GoogleReview("2")));
+        await HideAsAdminAsync("places/abc/reviews/1");
+
         await SyncAsync(Details(GoogleReview("2")));
 
-        (await SavedReviewsAsync()).Select(r => r.ExternalId).ShouldBe(["places/abc/reviews/2"]);
+        var hidden = (await SavedReviewsAsync()).Single(r => r.ExternalId == "places/abc/reviews/1");
+        hidden.IsDeleted.ShouldBeFalse();
+        hidden.IsPublished.ShouldBeFalse();
+        // ! no Google text stays in the db while Google does not send the review
+        hidden.IsRedacted.ShouldBeTrue();
+        hidden.AuthorUrl.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task KeepAHiddenReviewHiddenWhenItReappears()
+    {
+        await SyncAsync(Details(GoogleReview("1"), GoogleReview("2")));
+        await HideAsAdminAsync("places/abc/reviews/1");
+        await SyncAsync(Details(GoogleReview("2")));
+
+        await SyncAsync(Details(GoogleReview("1", text: "Back on Google."), GoogleReview("2")));
+
+        var saved = await SavedReviewsAsync();
+        saved.Count.ShouldBe(2);
+        var hidden = saved.Single(r => r.ExternalId == "places/abc/reviews/1");
+        hidden.IsPublished.ShouldBeFalse();
+        hidden.IsRedacted.ShouldBeFalse();
+        hidden.Text.ShouldBe("Back on Google.");
+        hidden.AuthorName.ShouldBe("Anna");
     }
 
     [Fact]

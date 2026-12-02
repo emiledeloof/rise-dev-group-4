@@ -212,6 +212,20 @@ public class ReviewServiceShould(PostgresFixture database) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task LeaveTheRedactedHiddenReviewsOutOfTheAdminList()
+    {
+        // what the sync keeps of a hidden review Google left out
+        var redacted = Google("Gone", 1, "1");
+        redacted.Redact();
+        await ArrangeAsync(redacted, Direct("Kept", 2));
+
+        var response = await AdminListAsync();
+
+        response.Reviews.Select(r => r.AuthorName).ShouldBe(["Kept"]);
+        response.TotalCount.ShouldBe(1);
+    }
+
+    [Fact]
     public async Task HideAReviewFromTheGuests()
     {
         var review = Direct("Anna", 1);
