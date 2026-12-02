@@ -1502,6 +1502,27 @@ public class BookingServiceShould
         (await dbContext.Bookings.CountAsync()).ShouldBe(1);
     }
 
+    [Theory]
+    [InlineData(true, ResultStatus.Created)]
+    [InlineData(false, ResultStatus.Forbidden)]
+    public async Task LetOnlyAnAllowedGuestPayOnSite(bool canPayOnSite, ResultStatus expected)
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync($"{nameof(LetOnlyAnAllowedGuestPayOnSite)}_{canPayOnSite}");
+        dbContext.Guests.Single(g => g.Email == ExistingEmail).CanPayOnSite = canPayOnSite;
+        await dbContext.SaveChangesAsync();
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = Request(20, 23, ExistingEmail, single);
+        request.Source = null;
+        request.PaymentOption = BookingPaymentOptions.PayOnSite;
+
+        // act
+        var result = await CreateService(dbContext, session: AnonymousSession()).CreateAsync(request);
+
+        // assert
+        result.Status.ShouldBe(expected);
+    }
+
     [Fact]
     public async Task CreateBookingWithValidPromotionCodeAndDeductFromTotal()
     {

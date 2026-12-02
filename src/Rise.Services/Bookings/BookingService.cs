@@ -14,6 +14,7 @@ using Rise.Services.Email;
 using Rise.Services.Identity;
 using Rise.Services.Payments;
 using Rise.Services.Pricing;
+using Rise.Services.Guests;
 using Rise.Shared.Bookings;
 using Rise.Shared.Common;
 using Rise.Shared.Email;
@@ -124,11 +125,18 @@ public sealed class BookingService(
     {
         var isAdmin = sessionContextProvider?.User?.IsInRole(AppRoles.Administrator) == true;
 
+        // a guest may pick Stripe, or pay on site when the admin allowed their email, the rest is for manual bookings
+        var isPayOnSite = string.Equals(request.PaymentOption, BookingPaymentOptions.PayOnSite, StringComparison.Ordinal);
         var isManualBookingRequest = !string.IsNullOrWhiteSpace(request.Source)
-            || !string.Equals(request.PaymentOption, BookingPaymentOptions.Stripe, StringComparison.Ordinal);
+            || !(isPayOnSite || string.Equals(request.PaymentOption, BookingPaymentOptions.Stripe, StringComparison.Ordinal));
         if (isManualBookingRequest && !isAdmin)
         {
             return Result.Forbidden("Only administrators can create manual bookings.");
+        }
+
+        if (isPayOnSite && !isAdmin && !await GuestService.IsOnSitePaymentEligibleAsync(dbContext, request.Guest.Email, ctx))
+        {
+            return Result.Forbidden("Paying on site is not available for this e-mail address.");
         }
 
         var hasPriceOverride = request.Rooms.Any(x => x.CustomNetPricePerNight.HasValue);
