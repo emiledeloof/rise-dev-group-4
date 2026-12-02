@@ -54,4 +54,22 @@ public class FakeGuestService : IGuestService
         ErasedGuestIds.Add(guestId);
         return Task.FromResult(DeleteAnswer);
     }
+
+    /// <summary>the on-site payment changes the page asked for, in order</summary>
+    public List<GuestRequest.SetOnSitePayment> OnSitePaymentRequests { get; } = [];
+
+    public Result OnSitePaymentAnswer { get; set; } = Result.Success();
+
+    public Task<Result> SetOnSitePaymentAsync(GuestRequest.SetOnSitePayment request, CancellationToken ctx = default)
+    {
+        OnSitePaymentRequests.Add(request);
+        return Task.FromResult(OnSitePaymentAnswer);
+    }
+
+    /// <summary>the eligibility answer, false unless a test says otherwise</summary>
+    public bool IsOnSiteEligible { get; set; }
+
+    public Task<Result<GuestResponse.OnSitePaymentEligibility>> GetOnSitePaymentEligibilityAsync(
+        GuestRequest.OnSitePaymentEligibility request, CancellationToken ctx = default)
+        => Task.FromResult(Result.Success(new GuestResponse.OnSitePaymentEligibility { IsEligible = IsOnSiteEligible }));
 }

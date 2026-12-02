@@ -1,0 +1,142 @@
+/* large photo styles, scoped to PhotoLightbox.razor, the dialog around it is styled in theme.css (.photo-lightbox) */
+
+/* the whole dialog, counter and close btn on top, the photos below */
+.lightbox {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    color: #fff;
+    animation: lightbox-fade 0.3s ease-out;
+}
+
+@keyframes lightbox-fade {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+/* counter on the left, close btn on the right */
+.lightbox-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    padding: var(--space-sm) var(--space-md);
+}
+
+.lightbox-counter {
+    font-family: var(--font-title);
+    font-size: 1.15rem;
+    letter-spacing: 0.08em;
+}
+
+/* same frosted glass as the slider arrows, 44px so they are easy to tap on phones */
+.lightbox-close,
+.lightbox ::deep .rz-carousel-prev,
+.lightbox ::deep .rz-carousel-next {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    min-width: 0;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(10px) saturate(1.6);
+    -webkit-backdrop-filter: blur(10px) saturate(1.6);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 14px rgba(0, 0, 0, 0.3);
+    color: #fff;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+}
+
+.lightbox-close:hover,
+.lightbox ::deep .rz-carousel-prev:hover,
+.lightbox ::deep .rz-carousel-next:hover {
+    background: rgba(255, 255, 255, 0.26);
+}
+
+.lightbox-close:focus-visible,
+.lightbox ::deep .rz-carousel-prev:focus-visible,
+.lightbox ::deep .rz-carousel-next:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
+/* the chevrons in white, radzen would turn the next one around */
+.lightbox ::deep .rz-carousel-prev .rzi,
+.lightbox ::deep .rz-carousel-next .rzi {
+    color: #fff !important;
+    font-size: 1.5rem;
+    transform: none;
+}
+
+/* the photos take the rest of the dialog, no background of their own */
+.lightbox ::deep .lightbox-carousel {
+    flex: 1;
+    min-height: 0;
+    background: none;
+    --rz-carousel-border-radius: 0;
+}
+
+/* room at the bottom for the arrows on phones */
+.lightbox ::deep .rz-carousel-item {
+    padding: 0 var(--space-sm) calc(2.75rem + var(--space-lg));
+}
+
+/* fitted to the screen, never cropped */
+.lightbox-photo {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+
+/* arrows at the bottom on phones so they do not cover the photo */
+.lightbox ::deep .rz-carousel-prev,
+.lightbox ::deep .rz-carousel-next {
+    top: auto;
+    bottom: var(--space-md);
+    transform: none;
+}
+
+.lightbox ::deep .rz-carousel-prev {
+    inset-inline-start: var(--space-md);
+}
+
+.lightbox ::deep .rz-carousel-next {
+    inset-inline-end: var(--space-md);
+}
+
+/* bigger screens get more room around the photo and the arrows in the middle of the sides */
+@media (min-width: 768px) {
+    .lightbox-bar {
+        padding: var(--space-md) var(--space-lg);
+    }
+
+    .lightbox ::deep .rz-carousel-item {
+        padding: 0 calc(var(--space-lg) + 3rem) var(--space-lg);
+    }
+
+    .lightbox ::deep .rz-carousel-prev,
+    .lightbox ::deep .rz-carousel-next {
+        top: 50%;
+        bottom: auto;
+        transform: translateY(-50%);
+    }
+
+    .lightbox ::deep .rz-carousel-prev {
+        inset-inline-start: var(--space-lg);
+    }
+
+    .lightbox ::deep .rz-carousel-next {
+        inset-inline-end: var(--space-lg);
+    }
+}

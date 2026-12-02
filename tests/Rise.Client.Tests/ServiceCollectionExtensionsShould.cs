@@ -6,6 +6,7 @@ using Rise.Client.Common;
 using Rise.Client.Content;
 using Rise.Client.Identity;
 using Rise.Shared.Bookings;
+using Rise.Shared.Contact;
 using Rise.Shared.Content;
 using Rise.Shared.Email;
 using Rise.Shared.Reviews;
@@ -86,6 +87,7 @@ public class ServiceCollectionExtensionsShould
         scope.ServiceProvider.GetRequiredService<IRoomService>().ShouldNotBeNull();
         scope.ServiceProvider.GetRequiredService<IBookingService>().ShouldNotBeNull();
         scope.ServiceProvider.GetRequiredService<IBookingAdminService>().ShouldNotBeNull();
+        scope.ServiceProvider.GetRequiredService<IContactService>().ShouldNotBeNull();
         scope.ServiceProvider.GetRequiredService<IReviewService>().ShouldNotBeNull();
         scope.ServiceProvider.GetRequiredService<ISiteSettingsService>().ShouldNotBeNull();
         scope.ServiceProvider.GetRequiredService<ISiteSettingsAdminService>().ShouldNotBeNull();

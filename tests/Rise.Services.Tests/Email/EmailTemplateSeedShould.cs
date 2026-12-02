@@ -27,7 +27,7 @@ public class EmailTemplateSeedShould
 
         // assert
         var templates = await dbContext.EmailTemplates.AsNoTracking().ToListAsync();
-        templates.Select(x => x.Key).ShouldBe([EmailTemplateKeys.BookingConfirmation, EmailTemplateKeys.RefundDecision, EmailTemplateKeys.BookingCancellation], ignoreOrder: true);
+        templates.Select(x => x.Key).ShouldBe([EmailTemplateKeys.BookingConfirmation, EmailTemplateKeys.BookingConfirmationPayOnSite, EmailTemplateKeys.RefundDecision, EmailTemplateKeys.BookingCancellation], ignoreOrder: true);
         var confirmation = templates.Single(x => x.Key == EmailTemplateKeys.BookingConfirmation);
         confirmation.TranslationIn("en").Subject.ShouldBe("Edited");
         // the languages it didn't have yet are added

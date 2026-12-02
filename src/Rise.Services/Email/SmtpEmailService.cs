@@ -30,7 +30,7 @@ public sealed class SmtpEmailService : IEmailService, IEmailSender
     public async Task SendBookingConfirmationAsync(BookingConfirmationEmail email, CancellationToken ct = default)
     {
         await SendTemplateAsync(
-            EmailTemplateKeys.BookingConfirmation,
+            email.IsPayOnSite ? EmailTemplateKeys.BookingConfirmationPayOnSite : EmailTemplateKeys.BookingConfirmation,
             email.Language,
             email.GuestName,
             email.GuestEmail,

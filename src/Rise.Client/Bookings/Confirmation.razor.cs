@@ -21,6 +21,15 @@ public partial class Confirmation : LocalizedComponentBase, IDisposable
     public string? SessionId { get; set; }
 
     /// <summary>
+    /// link token of a pay on site booking, eg /booking/confirmation?booking=0123..., null after Stripe
+    /// </summary>
+    [Parameter]
+    [SupplyParameterFromQuery(Name = "booking")]
+    public string? BookingToken { get; set; }
+
+    [Inject] public required NavigationManager Navigation { get; set; }
+
+    /// <summary>
     /// wait between two checks of the payment, tests set it to zero
     /// </summary>
     [Parameter] public TimeSpan PollInterval { get; set; } = TimeSpan.FromSeconds(1);
@@ -40,6 +49,10 @@ public partial class Confirmation : LocalizedComponentBase, IDisposable
     private decimal Total => Math.Max(0m, (booking?.Rooms.Sum(x => x.Total) ?? 0) + (booking?.Extras.Sum(x => x.Total) ?? 0) - (booking?.PromotionDiscount ?? 0m));
     private bool IsPaid => booking?.IsPaid == true;
 
+    // paid online, or booked to pay during the stay, both are confirmed bookings
+    private bool IsPayOnSite => booking?.IsPayOnSite == true;
+    private bool IsConfirmed => IsPaid || IsPayOnSite;
+
     // the server only sends a VAT-exclusive amount when VAT applied at booking time, so then the prices include VAT
     private bool IncludesVat => booking?.Rooms.Any(x => x.TotalExclVat is not null) == true;
     private int numberOfNights => booking is null
@@ -53,6 +66,13 @@ public partial class Confirmation : LocalizedComponentBase, IDisposable
     protected override async Task OnInitializedAsync()
     {
         await LoadTextAsync();
+
+        // a pay on site booking, no Stripe session, the overview put the email in the history state
+        if (!string.IsNullOrWhiteSpace(BookingToken))
+        {
+            await LoadOnSiteBookingAsync(BookingToken);
+            return;
+        }
 
         if (string.IsNullOrWhiteSpace(SessionId))
         {
@@ -77,6 +97,23 @@ public partial class Confirmation : LocalizedComponentBase, IDisposable
         {
             // the guest left the page
         }
+    }
+
+    // without the email, eg the page opened in another tab, the booking page of the link asks for it
+    private async Task LoadOnSiteBookingAsync(string token)
+    {
+        if (string.IsNullOrWhiteSpace(Navigation.HistoryEntryState))
+        {
+            Navigation.NavigateTo($"/booking/details/{token}");
+            return;
+        }
+
+        var result = await BookingService.GetConfirmationAsync(
+            new BookingRequest.GuestDetail { Token = token, Email = Navigation.HistoryEntryState }, _cts.Token);
+        if (result.IsSuccess)
+            booking = result.Value;
+        else
+            errorMessage = "We could not load your booking details.";
     }
 
     // asks again until the webhook marked the payment as paid, keeps the last booking when a check fails

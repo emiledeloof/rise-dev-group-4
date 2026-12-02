@@ -14,6 +14,7 @@ using Rise.Services.Email;
 using Rise.Services.Identity;
 using Rise.Services.Payments;
 using Rise.Services.Pricing;
+using Rise.Services.Guests;
 using Rise.Shared.Bookings;
 using Rise.Shared.Common;
 using Rise.Shared.Guests;
@@ -33,7 +34,8 @@ public sealed class BookingService(
     IConfiguration configuration,
     ILanguageProvider languageProvider,
     ISessionContextProvider? sessionContextProvider = null,
-    BookingCancellationMailer? cancellationMailer = null) : IBookingService
+    BookingCancellationMailer? cancellationMailer = null,
+    BookingConfirmationMailer? confirmationMailer = null) : IBookingService
 {
 
     public async Task<Result<BookingResponse.CheckoutSession>> CreateCheckoutSessionAsync(
@@ -120,11 +122,18 @@ public sealed class BookingService(
     {
         var isAdmin = sessionContextProvider?.User?.IsInRole(AppRoles.Administrator) == true;
 
+        // a guest may pick Stripe, or pay on site when the admin allowed their email, the rest is for manual bookings
+        var isPayOnSite = string.Equals(request.PaymentOption, BookingPaymentOptions.PayOnSite, StringComparison.Ordinal);
         var isManualBookingRequest = !string.IsNullOrWhiteSpace(request.Source)
-            || !string.Equals(request.PaymentOption, BookingPaymentOptions.Stripe, StringComparison.Ordinal);
+            || !(isPayOnSite || string.Equals(request.PaymentOption, BookingPaymentOptions.Stripe, StringComparison.Ordinal));
         if (isManualBookingRequest && !isAdmin)
         {
             return Result.Forbidden("Only administrators can create manual bookings.");
+        }
+
+        if (isPayOnSite && !isAdmin && !await GuestService.IsOnSitePaymentEligibleAsync(dbContext, request.Guest.Email, ctx))
+        {
+            return Result.Forbidden("Paying on site is not available for this e-mail address.");
         }
 
         var hasPriceOverride = request.Rooms.Any(x => x.CustomNetPricePerNight.HasValue);
@@ -355,11 +364,17 @@ public sealed class BookingService(
         dbContext.Bookings.Add(booking);
         await dbContext.SaveChangesAsync(ctx);
 
+        // pay on site through the public flow (also when an admin is logged in) gets the confirmation now,
+        // a Stripe booking gets it from the webhook, a manual booking (Source set) none, like before
+        if (isPayOnSite && string.IsNullOrWhiteSpace(request.Source) && confirmationMailer is not null)
+            await confirmationMailer.SendAsync(booking);
+
         return Result.Created(new BookingResponse.Create
         {
             BookingId = booking.Id,
             BookingNumber = booking.BookingNumber,
             TotalAmount = booking.AmountDue,
+            AccessToken = isPayOnSite ? booking.AccessToken : null,
         });
     }
 
@@ -600,6 +615,16 @@ public sealed class BookingService(
         return Result.Success(ToDetailDto(booking));
     }
 
+    /// <summary>
+    /// The confirmation page of a pay on site booking, token and email must match like <see cref="GetGuestDetailAsync"/>,
+    /// a wrong email and an unknown token give the same NotFound.
+    /// </summary>
+    public async Task<Result<BookingDto.Detail>> GetConfirmationAsync(BookingRequest.GuestDetail request, CancellationToken ctx = default)
+    {
+        var booking = await GuestBooking(request).AsNoTracking().SingleOrDefaultAsync(ctx);
+        return booking is null ? Result.NotFound() : Result.Success(ToDetailDto(booking));
+    }
+
     private static BookingDto.Detail ToDetailDto(Booking booking)
     {
         var nights = booking.CheckOut.DayNumber - booking.CheckIn.DayNumber;
@@ -629,6 +654,7 @@ public sealed class BookingService(
                 };
             }).ToList(),
             IsPaid = booking.Payments.Any(x => x.PaidAt is not null),
+            IsPayOnSite = booking.PaymentOption == BookingPaymentOption.PayOnSite,
             Extras = ToExtraDtos(booking),
             PromotionCode = booking.AppliedPromotionCode,
             PromotionDiscount = booking.PromotionDiscount,

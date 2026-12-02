@@ -4,6 +4,7 @@ using FastEndpoints;
 using NSubstitute;
 using Rise.Shared.Identity;
 using BookingsEndpoints = Rise.Server.Endpoints.Bookings;
+using ContactEndpoints = Rise.Server.Endpoints.Contact;
 using ContentEndpoints = Rise.Server.Endpoints.Content;
 using ExtraServicesEndpoints = Rise.Server.Endpoints.ExtraServices;
 using GuestsEndpoints = Rise.Server.Endpoints.Guests;
@@ -30,13 +31,16 @@ public class AllEndpointsShould
         typeof(ReviewsEndpoints.List),
         typeof(ExtraServicesEndpoints.Available),
         typeof(GuestsEndpoints.Create),
+        typeof(GuestsEndpoints.OnSitePaymentEligibility),
         typeof(BookingsEndpoints.Create),
         typeof(BookingsEndpoints.CreateCheckoutSession),
         typeof(BookingsEndpoints.DetailByCheckoutSession),
         typeof(BookingsEndpoints.GuestDetail),
+        typeof(BookingsEndpoints.Confirmation),
         typeof(BookingsEndpoints.GuestCancel),
         typeof(PromotionCodesEndpoints.Validate),
         typeof(ContentEndpoints.GetPage),
+        typeof(ContactEndpoints.Create),
         typeof(SettingsEndpoints.GetSiteSettings),
         typeof(PaymentsEndpoints.StripeWebhook),
         typeof(IdentityEndpoints.Login),
