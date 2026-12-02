@@ -98,4 +98,15 @@ public class FakeBookingService : IBookingService
         var answer = DetailAnswers.Count > 1 ? DetailAnswers.Dequeue() : DetailAnswers.Peek();
         return Task.FromResult(answer);
     }
+
+    /// <summary>
+    /// every token and email the confirmation page asked with
+    /// </summary>
+    public List<BookingRequest.GuestDetail> ConfirmationRequests { get; } = [];
+
+    public Task<Result<BookingDto.Detail>> GetConfirmationAsync(BookingRequest.GuestDetail request, CancellationToken ctx = default)
+    {
+        ConfirmationRequests.Add(request);
+        return Task.FromResult(DetailAnswers.Peek());
+    }
 }

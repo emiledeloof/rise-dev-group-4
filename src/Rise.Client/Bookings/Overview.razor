@@ -7,15 +7,7 @@
 
 <PageTitle>@Text["BookingOverview"]</PageTitle>
 
-@if (_onSiteBookingNumber is not null)
-{
-    <div class="page">
-        <p class="notification is-success is-light overview-on-site-confirmed" role="status">
-            @string.Format(Text["BookingConfirmedPayOnSite"], _onSiteBookingNumber)
-        </p>
-    </div>
-}
-else if (Draft.IsReadyForOverview)
+@if (Draft.IsReadyForOverview)
 {
     <div class="page">
         <SimulationBanner />

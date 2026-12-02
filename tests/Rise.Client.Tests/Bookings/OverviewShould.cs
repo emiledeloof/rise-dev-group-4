@@ -136,16 +136,23 @@ public class OverviewShould : BunitContext
     {
         // arrange
         Services.AddSingleton<IGuestService>(new FakeGuestService { IsOnSiteEligible = true });
+        _bookingService.CreateAnswer = Result.Created(new BookingResponse.Create
+        {
+            BookingId = 1,
+            BookingNumber = "20261012-SVM-000042",
+            AccessToken = "0123456789abcdef0123456789abcdef",
+        });
         var cut = RenderWith(TestDrafts.WithRooms(withGuest: true));
 
         // act
         cut.Find(".overview-pay-on-site input").Change(true);
         cut.Find(".pay-btn").Click();
 
-        // assert, saved with pay on site, no Stripe checkout, the page confirms the booking
+        // assert, saved with pay on site, no Stripe checkout, the normal confirmation page with the email out of the url
         _bookingService.CreateRequests.Single().PaymentOption.ShouldBe(BookingPaymentOptions.PayOnSite);
         _bookingService.CheckoutRequests.ShouldBeEmpty();
-        cut.Find(".overview-on-site-confirmed").TextContent.ShouldContain("20261012-SVM-000042");
+        Navigation.Uri.ShouldEndWith("/booking/confirmation?booking=0123456789abcdef0123456789abcdef");
+        Navigation.HistoryEntryState.ShouldBe("marie@example.com");
     }
 
     [Fact]

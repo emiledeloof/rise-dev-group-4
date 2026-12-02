@@ -77,7 +77,7 @@
   "PayOnSite": "Pay on site",
   "PayOnSiteHint": "Pay during your stay instead of online",
   "ConfirmBooking": "Confirm booking",
-  "BookingConfirmedPayOnSite": "Your booking {0} is confirmed. You pay during your stay.",
+  "PayDuringYourStay": "You pay during your stay.",
   "ChooseOtherRooms": "Choose other rooms",
   "BookingConfirmation": "Booking Confirmation",
   "StayConfirmed": "Thank you, your stay is confirmed",

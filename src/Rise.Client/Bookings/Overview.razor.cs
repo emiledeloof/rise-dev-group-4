@@ -55,7 +55,7 @@ public partial class Overview : LocalizedComponentBase
 
     // id of the booking once it is saved, set when only the checkout failed so a retry doesn't save it twice
     private int? _createdBookingId;
-    private string? _createdBookingNumber;
+    private string? _createdAccessToken;
 
     private string _promoCodeInput = string.Empty;
     private bool _isValidatingPromo;
@@ -71,9 +71,6 @@ public partial class Overview : LocalizedComponentBase
 
     // true when the admin allowed the email of the guest to pay on site, then the guest gets the switch
     private bool _canPayOnSite;
-
-    // booking nb once a guest booked with pay on site, the page then shows the confirmation instead of the summary
-    private string? _onSiteBookingNumber;
 
     private void SetPayOnSite(bool payOnSite)
         => Draft.SetPaymentOption(payOnSite ? BookingPaymentOptions.PayOnSite : BookingPaymentOptions.Stripe);
@@ -205,7 +202,7 @@ public partial class Overview : LocalizedComponentBase
                 }
 
                 _createdBookingId = result.Value.BookingId;
-                _createdBookingNumber = result.Value.BookingNumber;
+                _createdAccessToken = result.Value.AccessToken;
             }
 
             if (Draft.IsManualBooking && Draft.PaymentOption != BookingPaymentOptions.Stripe)
@@ -216,11 +213,13 @@ public partial class Overview : LocalizedComponentBase
                 return;
             }
 
-            // the guest pays during the stay, no Stripe
-            if (Draft.PaymentOption == BookingPaymentOptions.PayOnSite)
+            // the guest pays during the stay, no Stripe, same confirmation page with the link token
+            // ! the email goes in the history state, not in the url, the page needs it to load the booking
+            if (Draft.PaymentOption == BookingPaymentOptions.PayOnSite && _createdAccessToken is { } token)
             {
-                _onSiteBookingNumber = _createdBookingNumber;
+                var email = Draft.Guest!.Email;
                 Draft.Clear();
+                Navigation.NavigateTo($"/booking/confirmation?booking={token}", new NavigationOptions { HistoryEntryState = email });
                 return;
             }
 
