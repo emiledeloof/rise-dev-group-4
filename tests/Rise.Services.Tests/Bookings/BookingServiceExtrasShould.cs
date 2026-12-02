@@ -47,6 +47,8 @@ public class BookingServiceExtrasShould(PostgresFixture database) : IAsyncLifeti
         dbContext.Rooms.Add(room);
         dbContext.ExtraServices.AddRange(breakfast, wine, spa, tour);
         await dbContext.SaveChangesAsync();
+        // the service must load what it needs itself, a missing Include would go unnoticed otherwise
+        dbContext.ChangeTracker.Clear();
 
         var stripe = Substitute.For<IStripePaymentGateway>();
         stripe.CreateCheckoutSessionAsync(Arg.Any<StripeCheckoutSessionRequest>(), Arg.Any<CancellationToken>())

@@ -67,6 +67,8 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         dbContext.Guests.Add(guest);
         dbContext.Bookings.Add(booking);
         await dbContext.SaveChangesAsync();
+        // the service must load what it needs itself, a missing Include would go unnoticed otherwise
+        dbContext.ChangeTracker.Clear();
 
         return dbContext;
     }
@@ -185,11 +187,14 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         // arrange, the seeded booking was made in German
         await using var dbContext = await CreateSeededDbContextAsync();
         var guest = await dbContext.Guests.SingleAsync();
-        var single = await dbContext.Rooms.Include(x => x.RoomType).ThenInclude(x => x.Rates).SingleAsync(x => x.RoomType.Name == "Single Room");
+        var single = await dbContext.Rooms
+            .Include(x => x.RoomType).ThenInclude(x => x.Rates).ThenInclude(x => x.RefundPolicy)
+            .SingleAsync(x => x.RoomType.Name == "Single Room");
         var booking = new Booking("20261001-SVM-000099", guest, new DateOnly(2026, 11, 10), new DateOnly(2026, 11, 12), 1, "de");
         booking.AddRoom(single, single.RoomType.Rates.First());
         dbContext.Bookings.Add(booking);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         // act
         var result = await CreateAdminService(dbContext).GetDetailAsync(booking.Id);
@@ -549,6 +554,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         var dbContext = await CreateSeededDbContextAsync(booking => CancelAll(booking, "Guest asked to cancel by phone"));
         var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
         await CreateService(dbContext).CreateAsync(Request(20, 22, "marie@example.com", single));
+        dbContext.ChangeTracker.Clear();
         return dbContext;
     }
 
