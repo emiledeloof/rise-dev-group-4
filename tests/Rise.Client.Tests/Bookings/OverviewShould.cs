@@ -116,7 +116,7 @@ public class OverviewShould : BunitContext
 
         // assert
         cut.Find(".overview-rooms .overview-edit").GetAttribute("href")
-            .ShouldBe($"/search/results?checkIn={TestDrafts.CheckIn:yyyy-MM-dd}&checkOut={TestDrafts.CheckOut:yyyy-MM-dd}&adults={TestDrafts.Adults}");
+            .ShouldBe($"/search/results?checkIn={TestDrafts.CheckIn:yyyy-MM-dd}&checkOut={TestDrafts.CheckOut:yyyy-MM-dd}&adults={TestDrafts.Adults}&rooms=1");
     }
 
     [Fact]

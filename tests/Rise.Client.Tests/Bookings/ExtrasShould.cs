@@ -212,6 +212,6 @@ public class ExtrasShould : BunitContext
         // assert
         var back = cut.Find(".extras-back-btn");
         back.TextContent.Trim().ShouldBe("Back to available rooms");
-        back.GetAttribute("href").ShouldBe($"/search/results?checkIn={TestDrafts.CheckIn:yyyy-MM-dd}&checkOut={TestDrafts.CheckOut:yyyy-MM-dd}&adults={TestDrafts.Adults}");
+        back.GetAttribute("href").ShouldBe($"/search/results?checkIn={TestDrafts.CheckIn:yyyy-MM-dd}&checkOut={TestDrafts.CheckOut:yyyy-MM-dd}&adults={TestDrafts.Adults}&rooms=1");
     }
 }
