@@ -217,10 +217,28 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
         }
 
         guest.Anonymize(DateTime.UtcNow);
-        await dbContext.SaveChangesAsync(ctx);
+
+        // the reviews of the stays carry the name the guest chose and their own words, they go for good
+        // ! ExecuteDelete skips the soft delete trigger, so no row keeps the text, it runs in the same transaction as the erasure
+        var reviewCount = 0;
+        if (dbContext.Database.IsRelational())
+        {
+            await using var transaction = await dbContext.Database.BeginTransactionAsync(ctx);
+            reviewCount = await dbContext.Reviews
+                .Where(r => r.Booking != null && r.Booking.Guest.Id == guestId)
+                .ExecuteDeleteAsync(ctx);
+            await dbContext.SaveChangesAsync(ctx);
+            await transaction.CommitAsync(ctx);
+        }
+        else
+        {
+            // * the in memory provider of the unit tests has no transactions and no ExecuteDelete, the postgres tests cover the reviews
+            await dbContext.SaveChangesAsync(ctx);
+        }
 
         // the id only, the log must not keep what was just erased
-        Log.Information("Personal data of guest {GuestId} erased, {PromotionCodeCount} promotion code(s) closed.", guest.Id, promotionCodes.Count);
+        Log.Information("Personal data of guest {GuestId} erased, {PromotionCodeCount} promotion code(s) closed, {ReviewCount} review(s) deleted.",
+            guest.Id, promotionCodes.Count, reviewCount);
         return Result.Success();
     }
 }
