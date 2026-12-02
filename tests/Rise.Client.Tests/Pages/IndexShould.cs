@@ -1,7 +1,9 @@
 ﻿using Ardalis.Result;
 using Radzen;
 using Rise.Client.Components;
+using Rise.Client.Reviews;
 using Rise.Client.Search;
+using Rise.Shared.Reviews;
 using Rise.Shared.Rooms;
 using Shouldly;
 using Xunit.Abstractions;
@@ -16,11 +18,13 @@ public class IndexShould : BunitContext
 {
     // fake api, the page gets it instead of the real RoomService
     private readonly FakeRoomService _roomService = new();
+    private readonly FakeReviewService _reviewService = new();
 
     public IndexShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IRoomService>(_roomService);
+        Services.AddSingleton<IReviewService>(_reviewService);
         // the photo carousel is a radzen component, it opens the large photos in a radzen dialog
         Services.AddRadzenComponents();
         JSInterop.Mode = JSRuntimeMode.Loose;
@@ -214,5 +218,84 @@ public class IndexShould : BunitContext
 
         // Assert
         cut.FindAll(".room-card .carousel-zoom").ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// the review cards show the reviews of the api, no static ones anymore
+    /// </summary>
+    [Fact]
+    public void ShowTheReviewsFromTheApi()
+    {
+        // Act
+        var cut = Render<Index>();
+
+        // Assert
+        cut.FindAll(".review-card .review-author-name").Select(x => x.TextContent)
+            .ShouldBe(["Guest 1", "Guest 2", "Guest 3"]);
+        cut.FindAll(".review-card.is-compact").Count.ShouldBe(3);
+    }
+
+    /// <summary>
+    /// the page asks the api for the 3 newest reviews, one row of cards
+    /// </summary>
+    [Fact]
+    public void AskForTheThreeNewestReviews()
+    {
+        // Act
+        Render<Index>();
+
+        // Assert
+        var request = _reviewService.Requests.Single();
+        request.Skip.ShouldBe(0);
+        request.Take.ShouldBe(3);
+    }
+
+    /// <summary>
+    /// no published reviews, a msg instead of the cards and no link to an empty page
+    /// </summary>
+    [Fact]
+    public void ShowAnEmptyStateWhenThereAreNoReviews()
+    {
+        // Arrange
+        _reviewService.AllReviews = [];
+
+        // Act
+        var cut = Render<Index>();
+
+        // Assert
+        cut.FindAll(".review-card").ShouldBeEmpty();
+        cut.Find(".reviews-empty").TextContent.ShouldBe("No guest reviews have been published yet.");
+        cut.FindAll(".review-all").ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// the api failed, an error msg that is not the empty state, the rest of the page still shows
+    /// </summary>
+    [Fact]
+    public void ShowAMessageWhenTheReviewsCannotBeLoaded()
+    {
+        // Arrange
+        _reviewService.Error = "The server answered 500.";
+
+        // Act
+        var cut = Render<Index>();
+
+        // Assert
+        cut.FindAll(".review-card").ShouldBeEmpty();
+        cut.Find(".reviews-empty").TextContent.ShouldBe("Our guest reviews could not be loaded right now.");
+        cut.FindAll(".room-card").Count.ShouldBe(3);
+    }
+
+    /// <summary>
+    /// the link under the cards leads to the reviews page of the site
+    /// </summary>
+    [Fact]
+    public void LinkToTheReviewsPage()
+    {
+        // Act
+        var cut = Render<Index>();
+
+        // Assert
+        cut.Find(".review-all").GetAttribute("href").ShouldBe("reviews");
     }
 }

@@ -24,7 +24,7 @@ public partial class BookingMatrix
     private double _popupX;
     private double _popupY;
 
-    [Inject] public required IBookingService BookingService { get; set; }
+    [Inject] public required IBookingAdminService BookingAdminService { get; set; }
 
     private IEnumerable<DateOnly> Days =>
         Enumerable.Range(0, WindowDays).Select(i => _windowStart.AddDays(i));
@@ -51,7 +51,7 @@ public partial class BookingMatrix
         _matrix = null;
         _errorMessage = null;
 
-        var result = await BookingService.GetMatrixAsync(new BookingRequest.Matrix
+        var result = await BookingAdminService.GetMatrixAsync(new BookingRequest.Matrix
         {
             WindowStart = _windowStart,
             WindowDays = WindowDays,

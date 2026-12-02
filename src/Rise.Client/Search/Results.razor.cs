@@ -130,7 +130,11 @@ public partial class Results : LocalizedComponentBase
         // the call failed, show a msg and an empty list instead of crashing
         if (!result.IsSuccess)
         {
-            _errorMessage = "Sorry, we could not load the rooms. Please try again later.";
+            // eg the stay is longer than the max booking length, the server says why
+            _errorMessage = result.Status == ResultStatus.Invalid
+                ? result.ValidationErrors.Select(x => x.ErrorMessage).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))
+                  ?? "Sorry, we could not load the rooms. Please try again later."
+                : "Sorry, we could not load the rooms. Please try again later.";
             _rooms = [];
             _alternativePeriods = [];
             return;

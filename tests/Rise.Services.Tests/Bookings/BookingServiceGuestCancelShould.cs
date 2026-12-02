@@ -60,7 +60,7 @@ public class BookingServiceGuestCancelShould
         var dbContext = CreateContext(databaseName);
         var rooms = await dbContext.BookingRooms.AsNoTracking().Include(x => x.Room).ThenInclude(x => x.RoomType).ToListAsync();
         var emailSender = Substitute.For<IEmailSender>();
-        var service = new BookingService(dbContext, Substitute.For<IStripePaymentGateway>(), Substitute.For<IConfiguration>(), new FakeLanguageProvider(), Substitute.For<IEmailService>(),
+        var service = new BookingService(dbContext, Substitute.For<IStripePaymentGateway>(), Substitute.For<IConfiguration>(), new FakeLanguageProvider(),
             cancellationMailer: new BookingCancellationMailer(dbContext, emailSender));
 
         return new Seed(
@@ -141,7 +141,8 @@ public class BookingServiceGuestCancelShould
 
         // assert
         var booking = await SavedBookingAsync(name);
-        var room = (await seed.Service.GetDetailAsync(booking.Id)).Value.Rooms.Single(x => x.BookingRoomId == seed.FlexibleId);
+        var adminService = new BookingAdminService(seed.DbContext, Substitute.For<IEmailService>());
+        var room = (await adminService.GetDetailAsync(booking.Id)).Value.Rooms.Single(x => x.BookingRoomId == seed.FlexibleId);
         room.RefundAmount.ShouldBe(recommended);
         room.Cancellation.ShouldNotBeNull().RefundAmount.ShouldBeNull();
     }

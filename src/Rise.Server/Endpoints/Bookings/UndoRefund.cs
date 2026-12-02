@@ -6,7 +6,7 @@ namespace Rise.Server.Endpoints.Bookings;
 /// <summary>
 /// Undoes a refund payment recorded by mistake, the refund of the room is open again.
 /// </summary>
-public sealed class UndoRefund(IBookingService bookingService)
+public sealed class UndoRefund(IBookingAdminService bookingAdminService)
     : Endpoint<BookingRequest.UndoRefund, Result<BookingResponse.Refund>>
 {
     public override void Configure()
@@ -19,6 +19,6 @@ public sealed class UndoRefund(IBookingService bookingService)
         BookingRequest.UndoRefund req,
         CancellationToken ctx)
     {
-        return bookingService.UndoRefundAsync(req, ctx);
+        return bookingAdminService.UndoRefundAsync(req, ctx);
     }
 }
