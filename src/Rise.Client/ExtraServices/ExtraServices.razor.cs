@@ -20,7 +20,6 @@ public partial class ExtraServices : ComponentBase
     private ExtraServiceRequest.Form? _formModel;
     private string? _formError;
     private bool _isSaving;
-    private readonly HashSet<int> _pendingActivations = [];
     private IReadOnlyList<VatRateDto.Index> _vatRates = [];
 
     [Inject] public required IExtraServiceService ExtraServiceService { get; set; }
@@ -129,14 +128,8 @@ public partial class ExtraServices : ComponentBase
         }
     }
 
-    private async Task SetServiceActiveAsync(ExtraServiceDto.Index service, ChangeEventArgs args)
+    private async Task SetServiceActiveAsync(ExtraServiceDto.Index service, bool targetActive)
     {
-        if (args.Value is not bool targetActive || targetActive == service.IsActive)
-            return;
-
-        if (!_pendingActivations.Add(service.Id))
-            return;
-
         try
         {
             var result = targetActive
@@ -154,10 +147,6 @@ public partial class ExtraServices : ComponentBase
         catch (Exception)
         {
             Toasts.Error("Could not update the extra service status. Please try again.");
-        }
-        finally
-        {
-            _pendingActivations.Remove(service.Id);
         }
     }
 

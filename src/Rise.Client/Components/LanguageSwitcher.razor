@@ -1,0 +1,15 @@
+@using Rise.Shared.Common
+@* one btn per language of the content that is edited, the active one is filled *@
+<div class="language-switcher" role="group" aria-label="Language switcher">
+    @foreach (var language in Languages.Supported)
+    {
+        <button type="button"
+                class="language-switcher-btn @(Selected == language ? "is-active" : null)"
+                title="@(Disabled && DisabledTitle is not null ? DisabledTitle : Languages.Names[language])"
+                aria-pressed="@(Selected == language ? "true" : "false")"
+                disabled="@Disabled"
+                @onclick="() => OnSelect.InvokeAsync(language)">
+            @language.ToUpperInvariant()
+        </button>
+    }
+</div>

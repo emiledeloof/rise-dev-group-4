@@ -33,6 +33,11 @@ public class Guest : Entity
     /// </summary>
     public GuestAddress Address { get; private set; } = default!;
 
+    /// <summary>
+    /// set by the admin on the guest list, the guest may then choose to pay on site at checkout instead of with Stripe
+    /// </summary>
+    public bool CanPayOnSite { get; set; }
+
     private readonly List<Booking> _bookings = [];
     public IReadOnlyList<Booking> Bookings => _bookings.AsReadOnly();
 

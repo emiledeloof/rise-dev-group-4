@@ -25,7 +25,7 @@ public class PoliciesPageShould : BunitContext
 
     // the Delete button of a row, the 2nd button next to Edit
     private static AngleSharp.Dom.IElement DeleteButton(IRenderedComponent<Policies> cut, int row)
-        => cut.FindAll(".policy-table tbody tr")[row].QuerySelectorAll(".policy-actions button")[1];
+        => cut.FindAll(".policy-table tbody tr")[row].QuerySelectorAll(".admin-actions button")[1];
 
     [Fact]
     public void ListThePoliciesWithTheirRulesAndUsage()
@@ -48,7 +48,7 @@ public class PoliciesPageShould : BunitContext
 
         var cut = Render<Policies>();
 
-        cut.Find(".policy-muted").TextContent.ShouldContain("No policies yet");
+        cut.Find(".admin-muted").TextContent.ShouldContain("No policies yet");
         cut.FindAll(".policy-table").ShouldBeEmpty();
     }
 
@@ -81,7 +81,7 @@ public class PoliciesPageShould : BunitContext
         var cut = Render<Policies>();
         DeleteButton(cut, 1).Click();
 
-        cut.FindAll(".policy-table tbody tr")[1].QuerySelector(".policy-actions button")!.Click();
+        cut.FindAll(".policy-table tbody tr")[1].QuerySelector(".admin-actions button")!.Click();
 
         _service.DeleteRequests.ShouldBe([2]);
         _toasts.Items.ShouldHaveSingleItem().Message.ShouldContain("Policy 'Strict' was deleted.");
@@ -98,7 +98,7 @@ public class PoliciesPageShould : BunitContext
         var cut = Render<Policies>();
         DeleteButton(cut, 1).Click();
 
-        cut.FindAll(".policy-table tbody tr")[1].QuerySelector(".policy-actions button")!.Click();
+        cut.FindAll(".policy-table tbody tr")[1].QuerySelector(".admin-actions button")!.Click();
 
         var toast = _toasts.Items.ShouldHaveSingleItem();
         toast.Kind.ShouldBe(FeedbackKind.Error);
@@ -170,7 +170,7 @@ public class PoliciesPageShould : BunitContext
     public void EditAPolicyPrefilledWithItsRules()
     {
         var cut = Render<Policies>();
-        cut.FindAll(".policy-table tbody tr")[1].QuerySelector(".policy-actions button")!.Click();
+        cut.FindAll(".policy-table tbody tr")[1].QuerySelector(".admin-actions button")!.Click();
 
         cut.Find("#policy-name").GetAttribute("value").ShouldBe("Strict");
         cut.Find("#policy-full-refund-days").GetAttribute("value").ShouldBe("14");

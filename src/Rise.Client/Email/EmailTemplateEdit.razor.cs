@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.JSInterop;
 using Rise.Client.Common;
 using Rise.Client.Components;
+using Rise.Shared.Common;
 using Rise.Shared.Email;
 using Rise.Shared.Identity;
 
@@ -20,6 +21,7 @@ public partial class EmailTemplateEdit : ComponentBase, IDisposable
     [Inject] public required ToastService Toasts { get; set; }
 
     private EmailTemplateDto? _template;
+    private string _selectedLanguage = Languages.Default;
     private EmailTemplateRequest.Edit _model = new();
     private string? _initialSubject;
     private string? _initialBody;
@@ -37,6 +39,19 @@ public partial class EmailTemplateEdit : ComponentBase, IDisposable
     private bool _sendingTest;
     private string? _testError;
 
+    private enum EditorMode { Edit, Html, Preview }
+
+    private EditorMode _mode = EditorMode.Edit;
+
+    // the visual editor only gets the body, the head and body styles of the template stay as they are
+    private string BodyContent => EmailHtmlDocument.GetBody(_model.Body);
+
+    private void SetBodyContent(string body) => _model.Body = EmailHtmlDocument.SetBody(_model.Body, body);
+
+    private string PreviewHtml =>
+        (_template?.Placeholders ?? []).Aggregate(_model.Body ?? string.Empty,
+            (html, placeholder) => html.Replace(placeholder.Tag, placeholder.Example));
+
     private bool IsDirty =>
         _template is not null &&
         (_model.Subject != _initialSubject || _model.Body != _initialBody);
@@ -51,7 +66,7 @@ public partial class EmailTemplateEdit : ComponentBase, IDisposable
         _loading = true;
         _loadError = null;
 
-        var result = await TemplateService.GetByKeyAsync(Key);
+        var result = await TemplateService.GetByKeyAsync(Key, _selectedLanguage);
         if (result.IsSuccess && result.Value is not null)
         {
             _template = result.Value;
@@ -60,6 +75,7 @@ public partial class EmailTemplateEdit : ComponentBase, IDisposable
             _model = new EmailTemplateRequest.Edit
             {
                 Id = _template.Id,
+                Language = _selectedLanguage,
                 Subject = _template.Subject,
                 Body = _template.Body
             };
@@ -70,6 +86,17 @@ public partial class EmailTemplateEdit : ComponentBase, IDisposable
         }
 
         _loading = false;
+    }
+
+    private async Task SelectLanguageAsync(string language)
+    {
+        // the buttons are disabled while dirty, the check keeps an edit from being thrown away anyway
+        if (language == _selectedLanguage || IsDirty)
+            return;
+
+        _selectedLanguage = language;
+        _saveError = null;
+        await LoadTemplateAsync();
     }
 
     private async Task HandleSubmit()
@@ -87,6 +114,7 @@ public partial class EmailTemplateEdit : ComponentBase, IDisposable
             {
                 _template.Subject = _model.Subject;
                 _template.Body = _model.Body;
+                _template.IsFallback = false;
             }
         }
         else
@@ -113,6 +141,7 @@ public partial class EmailTemplateEdit : ComponentBase, IDisposable
         _testModel = new EmailTemplateRequest.SendTest
         {
             Key = Key,
+            Language = _selectedLanguage,
             BookingNumber = _testBookingNumber ?? string.Empty,
             RecipientEmail = _testRecipient ?? string.Empty
         };

@@ -17,8 +17,6 @@ public partial class PromotionCodes : ComponentBase
     private PromotionCodeRequest.Form? _formModel;
     private string? _errorMessage;
     private bool _isSaving;
-    private readonly HashSet<int> _pendingStatusChanges = [];
-    private int _switchVersion;
 
     protected override async Task OnInitializedAsync()
     {
@@ -128,18 +126,12 @@ public partial class PromotionCodes : ComponentBase
         }
     }
 
-    private bool IsSwitchDisabled(int id)
-        => _pendingStatusChanges.Contains(id) || (_formModel is PromotionCodeRequest.Edit edit && edit.Id == id);
+    // the switch of the row open in the form is locked, the form has its own active checkbox
+    private bool IsBeingEdited(int id)
+        => _formModel is PromotionCodeRequest.Edit edit && edit.Id == id;
 
-    private async Task SetPromotionCodeActiveAsync(PromotionCodeDto.Index promo, ChangeEventArgs args)
+    private async Task SetPromotionCodeActiveAsync(PromotionCodeDto.Index promo, bool targetActive)
     {
-        var targetActive = args.Value is bool b && b;
-        if (promo.IsActive == targetActive)
-            return;
-
-        if (!_pendingStatusChanges.Add(promo.Id))
-            return;
-
         _errorMessage = null;
 
         try
@@ -150,7 +142,6 @@ public partial class PromotionCodes : ComponentBase
 
             if (!result.IsSuccess)
             {
-                _switchVersion++;
                 Toasts.Error(result.FirstError("The promotion code status could not be changed."));
                 return;
             }
@@ -167,12 +158,7 @@ public partial class PromotionCodes : ComponentBase
         }
         catch (Exception)
         {
-            _switchVersion++;
             Toasts.Error("An unexpected error occurred while updating the promotion code.");
-        }
-        finally
-        {
-            _pendingStatusChanges.Remove(promo.Id);
         }
     }
 }

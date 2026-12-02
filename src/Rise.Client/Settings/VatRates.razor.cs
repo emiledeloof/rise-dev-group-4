@@ -21,8 +21,6 @@ public partial class VatRates : ComponentBase
     private string? _formError;
     private bool _isSaving;
 
-    // rate that asks "delete this rate?", only 1 at a time
-    private int? _confirmDeleteId;
     private bool _isDeleting;
 
     private UnsavedChangesGuard _guard = default!;
@@ -69,7 +67,6 @@ public partial class VatRates : ComponentBase
         if (!await _guard.ConfirmDiscardAsync())
             return;
 
-        _confirmDeleteId = null;
         _formError = null;
         _formModel = form;
         _formSnapshot = Snapshot(form);
@@ -123,13 +120,6 @@ public partial class VatRates : ComponentBase
         }
     }
 
-    private void AskDelete(VatRateDto.Index rate)
-    {
-        _confirmDeleteId = rate.Id;
-    }
-
-    private void CancelDelete() => _confirmDeleteId = null;
-
     private async Task DeleteAsync(VatRateDto.Index rate)
     {
         _isDeleting = true;
@@ -137,7 +127,6 @@ public partial class VatRates : ComponentBase
         try
         {
             var result = await VatRateService.DeleteAsync(rate.Id);
-            _confirmDeleteId = null;
 
             // eg still used by an extra service, the server names what uses it
             if (!result.IsSuccess)

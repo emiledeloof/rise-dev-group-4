@@ -1,6 +1,10 @@
 using Rise.Client.Common;
+using Rise.Client.Contact;
 using Rise.Client.I18nText;
+using Rise.Client.Settings;
 using Rise.Client.VatRates;
+using Rise.Shared.Contact;
+using Rise.Shared.Settings;
 using Rise.Shared.VatRates;
 using System.Reflection;
 using System.Text.Json;
@@ -14,6 +18,11 @@ public abstract class BunitContext : global::Bunit.BunitContext
         Services.AddSingleton<IAppTextProvider, TestAppTextProvider>();
         // the admin pages with a VAT select load the rates, a test registers its own fake to change them
         Services.AddSingleton<IVatRateService>(new FakeVatRateService());
+        Services.AddSingleton<IContactAdminService>(new FakeContactAdminService());
+        Services.AddSingleton<IContactService>(new FakeContactService());
+        var siteSettings = new FakeSiteSettingsService();
+        Services.AddSingleton<ISiteSettingsService>(siteSettings);
+        Services.AddSingleton<ISiteSettingsAdminService>(siteSettings);
     }
 }
 

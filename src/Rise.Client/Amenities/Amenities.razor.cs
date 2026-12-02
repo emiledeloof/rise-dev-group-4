@@ -8,7 +8,7 @@ using Rise.Shared.Common;
 namespace Rise.Client.Amenities;
 
 /// <summary>
-/// admin page to create, edit, activate and deactivate the amenities
+/// admin page to create, edit, activate, deactivate and delete the amenities
 /// </summary>
 public partial class Amenities : ComponentBase
 {
@@ -21,12 +21,6 @@ public partial class Amenities : ComponentBase
     private string? _formSnapshot;
     private string? _formError;
     private bool _isSaving;
-
-    // amenities whose switch waits for the server, a second click is ignored meanwhile
-    private readonly HashSet<int> _pendingStatusChanges = [];
-
-    // raised when the server refuses a change, the switches render again with the saved state
-    private int _switchVersion;
 
     private UnsavedChangesGuard _guard = default!;
 
@@ -138,33 +132,38 @@ public partial class Amenities : ComponentBase
         }
     }
 
-    private async Task SetActiveAsync(AmenityDto.Admin amenity, ChangeEventArgs args)
+    private async Task SetActiveAsync(AmenityDto.Admin amenity, bool isActive)
     {
-        if (args.Value is not bool isActive || isActive == amenity.IsActive || !_pendingStatusChanges.Add(amenity.Id))
-            return;
+        var result = isActive
+            ? await AmenityService.ActivateAsync(amenity.Id)
+            : await AmenityService.DeactivateAsync(amenity.Id);
 
-        try
-        {
-            var result = isActive
-                ? await AmenityService.ActivateAsync(amenity.Id)
-                : await AmenityService.DeactivateAsync(amenity.Id);
+        var success = isActive
+            ? $"'{EnglishName(amenity)}' is shown to guests again."
+            : $"'{EnglishName(amenity)}' is hidden from guests. It stays ticked on its room types.";
 
-            var success = isActive
-                ? $"'{EnglishName(amenity)}' is shown to guests again."
-                : $"'{EnglishName(amenity)}' is hidden from guests. It stays ticked on its room types.";
-
-            if (!Toasts.FromResult(result, success, "The amenity could not be changed."))
-            {
-                _switchVersion++;
-                return;
-            }
-
+        // * the ToggleSwitch goes back by itself when the change is refused
+        if (Toasts.FromResult(result, success, "The amenity could not be changed."))
             await LoadAsync();
-        }
-        finally
-        {
-            _pendingStatusChanges.Remove(amenity.Id);
-        }
+    }
+
+    // first click on delete, unsaved changes in the form are confirmed first
+    private async Task<bool> AskDeleteAsync()
+    {
+        if (!await _guard.ConfirmDiscardAsync())
+            return false;
+
+        CloseForm();
+        return true;
+    }
+
+    private async Task DeleteAsync(AmenityDto.Admin amenity)
+    {
+        var result = await AmenityService.DeleteAsync(amenity.Id);
+
+        // for example still offered by a room type
+        if (Toasts.FromResult(result, $"Amenity '{EnglishName(amenity)}' deleted.", "The amenity could not be deleted."))
+            await LoadAsync();
     }
 
     private static string EnglishName(AmenityDto.Admin amenity)

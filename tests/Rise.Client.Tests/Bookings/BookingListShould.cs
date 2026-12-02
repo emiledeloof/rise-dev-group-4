@@ -14,12 +14,12 @@ namespace Rise.Client.Bookings;
 /// </summary>
 public class BookingListShould : BunitContext
 {
-    private readonly FakeBookingService _bookingService = new();
+    private readonly FakeBookingAdminService _bookingService = new();
 
     public BookingListShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
-        Services.AddSingleton<IBookingService>(_bookingService);
+        Services.AddSingleton<IBookingAdminService>(_bookingService);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 

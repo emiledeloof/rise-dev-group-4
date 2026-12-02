@@ -3,6 +3,7 @@ namespace Rise.Shared.Email;
 public static class EmailTemplateKeys
 {
     public const string BookingConfirmation = "BookingConfirmation";
+    public const string BookingConfirmationPayOnSite = "BookingConfirmationPayOnSite";
     public const string RefundDecision = "RefundDecision";
     public const string BookingCancellation = "BookingCancellation";
 }

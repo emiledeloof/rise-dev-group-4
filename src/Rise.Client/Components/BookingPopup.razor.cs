@@ -9,7 +9,7 @@ public partial class BookingPopup
     [Parameter] public double X { get; set; }
     [Parameter] public double Y { get; set; }
 
-    [Inject] public required IBookingService BookingService { get; set; }
+    [Inject] public required IBookingAdminService BookingAdminService { get; set; }
 
     private BookingDto.Summary? _detail;
     private bool _loading;
@@ -35,7 +35,7 @@ public partial class BookingPopup
         _detail = null;
         _errorMessage = null;
 
-        var result = await BookingService.GetSummaryAsync(targetId);
+        var result = await BookingAdminService.GetSummaryAsync(targetId);
 
         if (BookingId != targetId) return;
 

@@ -23,69 +23,52 @@
         @* stays on the page, a toast would be gone before the admin sees the empty table *@
         <InlineAlert Message="@(_loadFailed ? "The room types could not be loaded." : null)" />
 
-        <div class="box room-type-list">
+        <div class="box admin-list">
             @* ! no empty state after a failed load, the list is not really empty *@
             @if (_roomTypes.Count == 0 && !_loadFailed)
             {
-                <p class="room-type-muted">No room types yet.</p>
+                <p class="admin-muted">No room types yet.</p>
             }
             else
             {
-                <div class="room-type-table-scroll">
-                    <table class="room-type-table">
-                        <thead>
-                        <tr>
-                            <th scope="col">Name</th>
-                            <th scope="col">Description</th>
-                            <th scope="col">Guests</th>
-                            <th scope="col">Rooms</th>
-                            <th scope="col">For sale</th>
-                            <th scope="col"><span class="is-sr-only">Actions</span></th>
+                @* shared admin table of theme.css, one card per room type on phones *@
+                <table class="admin-table room-type-table">
+                    <thead>
+                    <tr>
+                        <th scope="col">Name</th>
+                        <th scope="col">Description</th>
+                        <th scope="col">Guests</th>
+                        <th scope="col">Rooms</th>
+                        <th scope="col">For sale</th>
+                        <th scope="col"><span class="is-sr-only">Actions</span></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var roomType in _roomTypes)
+                    {
+                        <tr @key="roomType.Id" class="@(roomType.IsActive ? null : "is-inactive")">
+                            <td class="admin-cell-title">@roomType.Name</td>
+                            <td class="room-type-description" data-label="Description">@(roomType.Description ?? "—")</td>
+                            <td class="room-type-guests" data-label="Guests">@roomType.MaxGuests</td>
+                            <td data-label="Rooms">@(roomType.RoomNumbers.Count == 0 ? "—" : string.Join(", ", roomType.RoomNumbers))</td>
+                            <td class="room-type-status" data-label="For sale">
+                                <div class="admin-status">
+                                    <ToggleSwitch Checked="@roomType.IsActive"
+                                                  CheckedChanged="isActive => SetActiveAsync(roomType, isActive)"
+                                                  Label="@(roomType.IsActive ? $"Close {roomType.Name} for sale" : $"Open {roomType.Name} for sale")" />
+                                    <span>@(roomType.IsActive ? "Open" : "Closed")</span>
+                                </div>
+                            </td>
+                            <td class="admin-cell-actions">
+                                <RowActions Name="@roomType.Name"
+                                            OnEdit="() => OpenEditFormAsync(roomType)"
+                                            OnAskDelete="AskDeleteAsync"
+                                            OnDelete="() => DeleteAsync(roomType)" />
+                            </td>
                         </tr>
-                        </thead>
-                        <tbody>
-                        @foreach (var roomType in _roomTypes)
-                        {
-                            <tr @key="roomType.Id" class="@(roomType.IsActive ? "" : "is-inactive")">
-                                <td class="room-type-name">@roomType.Name</td>
-                                <td class="room-type-description">@(roomType.Description ?? "—")</td>
-                                <td class="room-type-guests">@roomType.MaxGuests</td>
-                                <td class="room-type-rooms">@(roomType.RoomNumbers.Count == 0 ? "—" : string.Join(", ", roomType.RoomNumbers))</td>
-                                <td class="room-type-status">
-                                    @* global switch of theme.css, the @key renders it again when the server refuses the change *@
-                                    <label class="rate-switch">
-                                        <input @key="(roomType.Id, _switchVersion)"
-                                               type="checkbox"
-                                               role="switch"
-                                               aria-label="@(roomType.IsActive ? $"Close {roomType.Name} for sale" : $"Open {roomType.Name} for sale")"
-                                               checked="@roomType.IsActive"
-                                               disabled="@_pendingStatusChanges.Contains(roomType.Id)"
-                                               @onchange="args => SetActiveAsync(roomType, args)" />
-                                        <span aria-hidden="true"></span>
-                                    </label>
-                                    <span class="room-type-status-label">@(roomType.IsActive ? "Open" : "Closed")</span>
-                                </td>
-                                @* ! the flex sits on an inner div, a flex td is no table cell anymore and leaves the row height *@
-                                <td>
-                                    <div class="room-type-actions">
-                                        @* ! second click needed to delete, no browser dialog *@
-                                        @if (_pendingDeleteId == roomType.Id)
-                                        {
-                                            <Button Variant="ButtonVariant.Danger" OnClick="() => DeleteAsync(roomType)">Confirm delete</Button>
-                                            <Button Variant="ButtonVariant.Secondary" OnClick="CancelDelete">Cancel</Button>
-                                        }
-                                        else
-                                        {
-                                            <Button Variant="ButtonVariant.Secondary" OnClick="() => OpenEditFormAsync(roomType)" Class="room-type-edit">Edit</Button>
-                                            <Button Variant="ButtonVariant.Danger" OnClick="() => AskDeleteAsync(roomType)">Delete</Button>
-                                        }
-                                    </div>
-                                </td>
-                            </tr>
-                        }
-                        </tbody>
-                    </table>
-                </div>
+                    }
+                    </tbody>
+                </table>
             }
         </div>
 

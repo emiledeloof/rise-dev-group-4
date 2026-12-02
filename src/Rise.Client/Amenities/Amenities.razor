@@ -27,32 +27,34 @@
         @* stays on the page, a toast would be gone before the admin sees the empty table *@
         <InlineAlert Message="@(_loadFailed ? "The amenities could not be loaded." : null)" />
 
-        <div class="box amenity-list">
+        <div class="box admin-list">
             @* ! no empty state after a failed load, the list is not really empty *@
             @if (_amenities.Count == 0 && !_loadFailed)
             {
-                <p class="amenity-muted">No amenities yet.</p>
+                <p class="admin-muted">No amenities yet.</p>
             }
             else
             {
-                @* a table from tablets on, one card per amenity on phones, see the css *@
-                <table class="amenity-table">
+                @* shared admin table of theme.css, one card per amenity on phones *@
+                <table class="admin-table amenity-table">
                     <thead>
                     <tr>
                         <th scope="col">Name</th>
                         <th scope="col">Translations</th>
                         <th scope="col">Room types</th>
-                        <th scope="col">Active</th>
+                        <th scope="col">Status</th>
                         <th scope="col"><span class="is-sr-only">Actions</span></th>
                     </tr>
                     </thead>
                     <tbody>
                     @foreach (var amenity in _amenities)
                     {
-                        <tr @key="amenity.Id" class="amenity-row @(amenity.IsActive ? "" : "is-inactive")">
-                            <td class="amenity-name">
-                                <span class="amenity-icon" aria-hidden="true"><i class="fas @amenity.Icon"></i></span>
-                                <span>@EnglishName(amenity)</span>
+                        <tr @key="amenity.Id" class="@(amenity.IsActive ? null : "is-inactive")">
+                            <td class="admin-cell-title">
+                                <span class="amenity-name">
+                                    <span class="amenity-icon" aria-hidden="true"><i class="fas @amenity.Icon"></i></span>
+                                    <span>@EnglishName(amenity)</span>
+                                </span>
                             </td>
                             <td class="amenity-translations" data-label="Translations">
                                 @TranslatedCount(amenity) / @Languages.Supported.Count
@@ -60,21 +62,22 @@
                             <td class="amenity-room-types" data-label="Room types">
                                 @(amenity.RoomTypeNames.Count == 0 ? "—" : string.Join(", ", amenity.RoomTypeNames))
                             </td>
-                            <td class="amenity-status" data-label="Active">
-                                @* same switch as on the rates page, the @key renders it again when the server refuses the change *@
-                                <label class="amenity-switch">
-                                    <input @key="(amenity.Id, _switchVersion)"
-                                           type="checkbox"
-                                           role="switch"
-                                           aria-label="@(amenity.IsActive ? $"Deactivate {EnglishName(amenity)}" : $"Activate {EnglishName(amenity)}")"
-                                           checked="@amenity.IsActive"
-                                           disabled="@_pendingStatusChanges.Contains(amenity.Id)"
-                                           @onchange="args => SetActiveAsync(amenity, args)" />
-                                    <span aria-hidden="true"></span>
-                                </label>
+                            <td data-label="Status">
+                                <div class="admin-status">
+                                    <ToggleSwitch Checked="@amenity.IsActive"
+                                                  CheckedChanged="isActive => SetActiveAsync(amenity, isActive)"
+                                                  Label="@(amenity.IsActive ? $"Deactivate {EnglishName(amenity)}" : $"Activate {EnglishName(amenity)}")" />
+                                    <span>@(amenity.IsActive ? "Active" : "Inactive")</span>
+                                </div>
                             </td>
-                            <td class="amenity-actions">
-                                <Button Variant="ButtonVariant.Secondary" OnClick="() => OpenEditFormAsync(amenity)">Edit</Button>
+                            <td class="admin-cell-actions">
+                                @* an amenity a room type offers can't be deleted, the server refuses it too *@
+                                <RowActions Name="@EnglishName(amenity)"
+                                            OnEdit="() => OpenEditFormAsync(amenity)"
+                                            OnAskDelete="AskDeleteAsync"
+                                            OnDelete="() => DeleteAsync(amenity)"
+                                            IsDeleteDisabled="amenity.RoomTypeNames.Count > 0"
+                                            DeleteDisabledTitle="@(amenity.RoomTypeNames.Count > 0 ? "Offered by a room type, untick it there first" : null)" />
                             </td>
                         </tr>
                     }

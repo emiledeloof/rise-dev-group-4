@@ -23,38 +23,37 @@
     {
         <InlineAlert Message="@_loadError" />
 
-        <div class="box room-list">
+        <div class="box admin-list">
             @* ! no empty state after a failed load, the list is not really empty *@
             @if (_rooms.Count == 0)
             {
                 @if (_loadError is null)
                 {
-                    <p class="room-muted">No rooms yet.</p>
+                    <p class="admin-muted">No rooms yet.</p>
                 }
             }
             else
             {
-                <div class="room-table-scroll">
-                    <table class="room-table">
-                        <thead>
-                        <tr>
-                            <th scope="col">Room number</th>
-                            <th scope="col">Room type</th>
-                            <th scope="col">Max guests</th>
+                @* shared admin table of theme.css, one card per room on phones *@
+                <table class="admin-table room-table">
+                    <thead>
+                    <tr>
+                        <th scope="col">Room number</th>
+                        <th scope="col">Room type</th>
+                        <th scope="col">Max guests</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var room in _rooms)
+                    {
+                        <tr @key="room.Id" class="@RowClass(room)">
+                            <td class="admin-cell-title">@room.RoomNumber</td>
+                            <td data-label="Room type">@(room.RoomTypeName ?? "—")</td>
+                            <td data-label="Max guests">@room.MaxGuests</td>
                         </tr>
-                        </thead>
-                        <tbody>
-                        @foreach (var room in _rooms)
-                        {
-                            <tr @key="room.Id" class="@RowClass(room)">
-                                <td>@room.RoomNumber</td>
-                                <td>@(room.RoomTypeName ?? "—")</td>
-                                <td>@room.MaxGuests</td>
-                            </tr>
-                        }
-                        </tbody>
-                    </table>
-                </div>
+                    }
+                    </tbody>
+                </table>
             }
         </div>
 

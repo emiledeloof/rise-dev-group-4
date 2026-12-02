@@ -1,4 +1,4 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
 @* page frame shared by all pages, header on top, content, footer at the bottom *@
 <div class="site-layout">
     <header>
@@ -9,4 +9,8 @@
     </main>
     <Footer/>
     <ToastHost />
+    <MobileBottomNav/>
 </div>
+@* hosts the radzen dialogs, eg the large photos of PhotoCarousel *@
+<RadzenComponents />
+

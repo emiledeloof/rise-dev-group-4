@@ -26,16 +26,16 @@
         @* stays on the page, a toast would be gone before the admin sees the empty table *@
         <InlineAlert Message="@(_loadFailed ? "The VAT rates could not be loaded." : null)" />
 
-        <div class="box vat-list">
+        <div class="box admin-list">
             @* ! no empty state after a failed load, the list is not really empty *@
             @if (_rates.Count == 0 && !_loadFailed)
             {
-                <p class="vat-muted">No VAT rates yet.</p>
+                <p class="admin-muted">No VAT rates yet.</p>
             }
             else
             {
-                @* a table from tablets on, one card per rate on phones, see the css *@
-                <table class="vat-table">
+                @* shared admin table of theme.css, one card per rate on phones *@
+                <table class="admin-table vat-table">
                     <thead>
                     <tr>
                         <th scope="col">Rate</th>
@@ -46,23 +46,14 @@
                     <tbody>
                     @foreach (var rate in _rates)
                     {
-                        <tr @key="rate.Id" class="vat-row">
-                            <td class="vat-percentage">@Format.Percent(rate.Percentage)</td>
+                        <tr @key="rate.Id">
+                            <td class="admin-cell-title vat-percentage">@Format.Percent(rate.Percentage)</td>
                             <td class="vat-name" data-label="Name">@rate.Name</td>
-                            <td class="vat-actions">
-                                <div class="vat-actions-inner">
-                                @if (_confirmDeleteId == rate.Id)
-                                {
-                                    <span class="vat-confirm">Delete this rate?</span>
-                                    <Button Variant="ButtonVariant.Danger" IsLoading="_isDeleting" OnClick="() => DeleteAsync(rate)" Class="vat-delete-confirm">Delete</Button>
-                                    <Button Variant="ButtonVariant.Secondary" OnClick="CancelDelete" Class="vat-delete-cancel">Keep</Button>
-                                }
-                                else
-                                {
-                                    <Button Variant="ButtonVariant.Secondary" OnClick="() => OpenEditFormAsync(rate)" Class="vat-edit">Edit</Button>
-                                    <Button Variant="ButtonVariant.Danger" OnClick="() => AskDelete(rate)" Class="vat-delete">Delete</Button>
-                                }
-                                </div>
+                            <td class="admin-cell-actions">
+                                <RowActions Name="@Format.Percent(rate.Percentage)"
+                                            OnEdit="() => OpenEditFormAsync(rate)"
+                                            OnDelete="() => DeleteAsync(rate)"
+                                            IsBusy="_isDeleting" />
                             </td>
                         </tr>
                     }

@@ -122,7 +122,7 @@ public class PromotionCodesPageShould : BunitContext
     {
         var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
 
-        cut.Find(".promotion-codes-empty").TextContent.ShouldBe("No promotion codes yet.");
+        cut.Find(".admin-muted").TextContent.ShouldBe("No promotion codes yet.");
     }
 
     [Fact]
@@ -238,7 +238,7 @@ public class PromotionCodesPageShould : BunitContext
         var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
 
         // Click edit button on the row
-        cut.Find(".promotion-code-edit-btn").Click();
+        cut.FindButton("Edit").Click();
 
         // Check dialog opened with prefilled values
         var dialog = cut.Find(".admin-dialog .promotion-code-form");
@@ -279,7 +279,7 @@ public class PromotionCodesPageShould : BunitContext
         var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
 
         // Click edit
-        cut.Find(".promotion-code-edit-btn").Click();
+        cut.FindButton("Edit").Click();
 
         // Change Code and Value
         cut.Find("#promotion-code").Change("MODIFIED");
@@ -341,7 +341,7 @@ public class PromotionCodesPageShould : BunitContext
 
         var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
 
-        cut.Find(".promotion-code-switch input").Change(true);
+        cut.Find(".toggle-switch input").Change(true);
 
         _promotionCodeService.Received(1).ActivateAsync(1, Arg.Any<CancellationToken>());
         _toasts.Items.ShouldHaveSingleItem().Message.ShouldContain("Promotion code 'WINTER26' activated.");
@@ -373,7 +373,7 @@ public class PromotionCodesPageShould : BunitContext
 
         var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
 
-        cut.Find(".promotion-code-switch input").Change(false);
+        cut.Find(".toggle-switch input").Change(false);
 
         _promotionCodeService.Received(1).DeactivateAsync(1, Arg.Any<CancellationToken>());
         _toasts.Items.ShouldHaveSingleItem().Message.ShouldContain("Promotion code 'SUMMER26' deactivated.");
@@ -405,12 +405,12 @@ public class PromotionCodesPageShould : BunitContext
 
         var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
 
-        cut.Find(".promotion-code-switch input").Change(true);
+        cut.Find(".toggle-switch input").Change(true);
 
         var toast = _toasts.Items.ShouldHaveSingleItem();
         toast.Kind.ShouldBe(FeedbackKind.Error);
         toast.Message.ShouldContain("Promotion code with ID '1' was not found.");
-        cut.Find(".promotion-code-switch input").HasAttribute("checked").ShouldBeFalse();
+        cut.Find(".toggle-switch input").HasAttribute("checked").ShouldBeFalse();
     }
 
     [Fact]
@@ -437,7 +437,7 @@ public class PromotionCodesPageShould : BunitContext
         var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
 
         // 1. Table list has a toggle switch (role="switch")
-        var listSwitch = cut.Find(".promotion-code-switch input[role='switch']");
+        var listSwitch = cut.Find(".toggle-switch input[role='switch']");
         listSwitch.ShouldNotBeNull();
         listSwitch.HasAttribute("checked").ShouldBeTrue();
 
@@ -451,7 +451,7 @@ public class PromotionCodesPageShould : BunitContext
         cut.FindAll(".promotion-code-actions button").First(b => b.TextContent.Trim() == "Cancel").Click();
 
         // 3. Open Edit Form -> has a standard checkbox without role="switch"
-        cut.Find(".promotion-code-edit-btn").Click();
+        cut.FindButton("Edit").Click();
         var editCheckbox = cut.Find(".promotion-code-form #promotion-code-active");
         editCheckbox.GetAttribute("type").ShouldBe("checkbox");
         editCheckbox.HasAttribute("role").ShouldBeFalse();
@@ -484,10 +484,10 @@ public class PromotionCodesPageShould : BunitContext
         var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
 
         // Open edit form
-        cut.Find(".promotion-code-edit-btn").Click();
+        cut.FindButton("Edit").Click();
 
         // Switch is disabled while row is being edited
-        var switchInput = cut.Find(".promotion-code-switch input");
+        var switchInput = cut.Find(".toggle-switch input");
         switchInput.HasAttribute("disabled").ShouldBeTrue();
 
         // Checkbox in form starts checked

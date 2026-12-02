@@ -17,8 +17,6 @@ public partial class Policies : ComponentBase
     private string? _formError;
     private bool _isSaving;
 
-    // policy waiting for the 2nd click on delete
-    private int? _pendingDeleteId;
     private bool _isDeleting;
 
     [Inject] public required IRefundPolicyService RefundPolicyService { get; set; }
@@ -42,7 +40,6 @@ public partial class Policies : ComponentBase
 
     private void OpenCreateForm()
     {
-        _pendingDeleteId = null;
         _formError = null;
         // * the client rules by default, 100% up to 30 days, 50% up to 7 days
         _formModel = new RefundPolicyRequest.Create();
@@ -50,7 +47,6 @@ public partial class Policies : ComponentBase
 
     private void OpenEditForm(RefundPolicyDto.Index policy)
     {
-        _pendingDeleteId = null;
         _formError = null;
         _formModel = new RefundPolicyRequest.Edit
         {
@@ -106,13 +102,12 @@ public partial class Policies : ComponentBase
         }
     }
 
-    private void AskDelete(RefundPolicyDto.Index policy)
+    // the form closes, it would be confusing next to the confirm btns
+    private Task<bool> AskDeleteAsync()
     {
         CloseForm();
-        _pendingDeleteId = policy.Id;
+        return Task.FromResult(true);
     }
-
-    private void CancelDelete() => _pendingDeleteId = null;
 
     private async Task DeleteAsync(RefundPolicyDto.Index policy)
     {
@@ -121,7 +116,6 @@ public partial class Policies : ComponentBase
         try
         {
             var result = await RefundPolicyService.DeleteAsync(policy.Id);
-            _pendingDeleteId = null;
 
             // ! eg Conflict when a rate started using it since the page was loaded
             if (!result.IsSuccess)

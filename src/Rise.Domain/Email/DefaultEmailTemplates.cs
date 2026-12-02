@@ -5,8 +5,9 @@ namespace Rise.Domain.Email;
 
 /// <summary>
 /// Default email template contents and constants for domain and persistence seeding.
+/// English is here, the other languages are in the DefaultEmailTemplates.{Language}.cs files.
 /// </summary>
-public static class DefaultEmailTemplates
+public static partial class DefaultEmailTemplates
 {
     public const string BookingConfirmationKey = "BookingConfirmation";
     public const string BookingConfirmationName = "Booking Confirmation";
@@ -38,6 +39,37 @@ public static class DefaultEmailTemplates
   <p>Kind regards,<br/><strong>The Rise Hotel Team</strong></p>
 </body>
 </html>";
+    public const string BookingConfirmationPayOnSiteKey = "BookingConfirmationPayOnSite";
+    public const string BookingConfirmationPayOnSiteName = "Booking Confirmation – Pay on Site";
+    public const string BookingConfirmationPayOnSiteSubject = "Booking Confirmation – {BookingNumber}";
+    public const string BookingConfirmationPayOnSiteDescription = "Sent automatically to guests who book online and pay during their stay.";
+
+    public const string BookingConfirmationPayOnSiteBody = @"<!DOCTYPE html>
+<html lang=""en"">
+<head><meta charset=""UTF-8""></head>
+<body style=""font-family: sans-serif; color: #333;"">
+  <h2 style=""color: #2c5f8a;"">Booking Confirmed – {BookingNumber}</h2>
+  <p>Dear {GuestName},</p>
+  <p>Thank you for your booking. Your reservation is confirmed, you pay the total amount during your stay. Here are your booking details:</p>
+
+  <table style=""border-collapse: collapse; margin-bottom: 1rem;"">
+    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Check-in</th><td style=""padding: 6px 0;"">{CheckIn}</td></tr>
+    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Check-out</th><td style=""padding: 6px 0;"">{CheckOut}</td></tr>
+    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Nights</th><td style=""padding: 6px 0;"">{Nights}</td></tr>
+    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Adults</th><td style=""padding: 6px 0;"">{Adults}</td></tr>
+    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Amount to pay on site</th><td style=""padding: 6px 0;"">{TotalAmount}</td></tr>
+  </table>
+
+  <h3>Room Details</h3>
+  {RoomsTable}
+
+  {BookingLink}
+
+  <p style=""margin-top: 1.5rem;"">We look forward to welcoming you!</p>
+  <p>Kind regards,<br/><strong>The Rise Hotel Team</strong></p>
+</body>
+</html>";
+
     public const string RefundDecisionKey = "RefundDecision";
     public const string RefundDecisionName = "Refund Decision";
     public const string RefundDecisionSubject = "Your cancellation – {BookingNumber}";
@@ -93,12 +125,43 @@ public static class DefaultEmailTemplates
 </html>";
 
     /// <summary>
-    /// Every template of the app, new ones are added here so the seeder picks them up.
+    /// Every template of the app in every language, new ones are added here so the seeder picks them up.
     /// </summary>
     public static IReadOnlyList<EmailTemplate> All() =>
     [
-        new(BookingConfirmationKey, BookingConfirmationName, BookingConfirmationSubject, BookingConfirmationBody, BookingConfirmationDescription),
-        new(RefundDecisionKey, RefundDecisionName, RefundDecisionSubject, RefundDecisionBody, RefundDecisionDescription),
-        new(BookingCancellationKey, BookingCancellationName, BookingCancellationSubject, BookingCancellationBody, BookingCancellationDescription),
+        Template(BookingConfirmationKey, BookingConfirmationName, BookingConfirmationSubject, BookingConfirmationBody, BookingConfirmationDescription,
+            ("nl", BookingConfirmationSubjectNl, BookingConfirmationBodyNl),
+            ("fr", BookingConfirmationSubjectFr, BookingConfirmationBodyFr),
+            ("de", BookingConfirmationSubjectDe, BookingConfirmationBodyDe),
+            ("it", BookingConfirmationSubjectIt, BookingConfirmationBodyIt),
+            ("pl", BookingConfirmationSubjectPl, BookingConfirmationBodyPl)),
+        Template(BookingConfirmationPayOnSiteKey, BookingConfirmationPayOnSiteName, BookingConfirmationPayOnSiteSubject, BookingConfirmationPayOnSiteBody, BookingConfirmationPayOnSiteDescription,
+            ("nl", BookingConfirmationPayOnSiteSubjectNl, BookingConfirmationPayOnSiteBodyNl),
+            ("fr", BookingConfirmationPayOnSiteSubjectFr, BookingConfirmationPayOnSiteBodyFr),
+            ("de", BookingConfirmationPayOnSiteSubjectDe, BookingConfirmationPayOnSiteBodyDe),
+            ("it", BookingConfirmationPayOnSiteSubjectIt, BookingConfirmationPayOnSiteBodyIt),
+            ("pl", BookingConfirmationPayOnSiteSubjectPl, BookingConfirmationPayOnSiteBodyPl)),
+        Template(RefundDecisionKey, RefundDecisionName, RefundDecisionSubject, RefundDecisionBody, RefundDecisionDescription,
+            ("nl", RefundDecisionSubjectNl, RefundDecisionBodyNl),
+            ("fr", RefundDecisionSubjectFr, RefundDecisionBodyFr),
+            ("de", RefundDecisionSubjectDe, RefundDecisionBodyDe),
+            ("it", RefundDecisionSubjectIt, RefundDecisionBodyIt),
+            ("pl", RefundDecisionSubjectPl, RefundDecisionBodyPl)),
+        Template(BookingCancellationKey, BookingCancellationName, BookingCancellationSubject, BookingCancellationBody, BookingCancellationDescription,
+            ("nl", BookingCancellationSubjectNl, BookingCancellationBodyNl),
+            ("fr", BookingCancellationSubjectFr, BookingCancellationBodyFr),
+            ("de", BookingCancellationSubjectDe, BookingCancellationBodyDe),
+            ("it", BookingCancellationSubjectIt, BookingCancellationBodyIt),
+            ("pl", BookingCancellationSubjectPl, BookingCancellationBodyPl)),
     ];
+
+    private static EmailTemplate Template(
+        string key, string name, string subject, string body, string description,
+        params (string Language, string Subject, string Body)[] translations)
+    {
+        var template = new EmailTemplate(key, name, subject, body, description);
+        foreach (var translation in translations)
+            template.SetTranslation(translation.Language, translation.Subject, translation.Body);
+        return template;
+    }
 }
