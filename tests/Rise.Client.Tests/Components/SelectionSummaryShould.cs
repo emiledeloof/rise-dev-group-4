@@ -157,4 +157,40 @@ public class SelectionSummaryShould : BunitContext
         // assert
         continued.ShouldBeTrue();
     }
+
+    /// <summary>
+    /// 3 adults and 1 double room, the summary says why and the guest can't continue
+    /// </summary>
+    [Fact]
+    public void DisableContinueWhenTheRoomsAreTooSmall()
+    {
+        // arrange and act
+        var cut = Render<SelectionSummary>(p => p
+            .Add(x => x.Rooms, [new SelectedRoom("Double Room", "Non-refundable", 327m)])
+            .Add(x => x.Nights, 3)
+            .Add(x => x.Guests, 3)
+            .Add(x => x.Capacity, 2));
+
+        // assert
+        cut.Find(".selection-summary-warning").TextContent.ShouldBe("These rooms fit 2 guests, you are 3. Add a room to continue.");
+        cut.Find("button").HasAttribute("disabled").ShouldBeTrue();
+    }
+
+    /// <summary>
+    /// rooms with a bed for everyone, no warning and continue works
+    /// </summary>
+    [Fact]
+    public void EnableContinueWhenTheRoomsFitTheGroup()
+    {
+        // arrange and act
+        var cut = Render<SelectionSummary>(p => p
+            .Add(x => x.Rooms, [new SelectedRoom("Double Room", "Non-refundable", 327m), new SelectedRoom("Double Room", "Non-refundable", 327m)])
+            .Add(x => x.Nights, 3)
+            .Add(x => x.Guests, 3)
+            .Add(x => x.Capacity, 4));
+
+        // assert
+        cut.FindAll(".selection-summary-warning").ShouldBeEmpty();
+        cut.Find("button").HasAttribute("disabled").ShouldBeFalse();
+    }
 }

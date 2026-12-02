@@ -239,6 +239,7 @@
   "Select": "Auswählen",
   "OneRoomAvailable": "1 Zimmer verfügbar",
   "RoomsAvailable": "{0} Zimmer verfügbar",
+  "RoomsTooSmall": "Diese Zimmer bieten Platz für {0} Gäste, Sie sind {1}. Fügen Sie ein Zimmer hinzu, um fortzufahren.",
   "AddOneRoom": "Zimmer hinzufügen",
   "RemoveOneRoom": "Zimmer entfernen",
   "Remove": "Entfernen",

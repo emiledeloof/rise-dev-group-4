@@ -118,7 +118,22 @@ public class OverviewShould : BunitContext
 
         // assert
         cut.Find(".overview-rooms .overview-edit").GetAttribute("href")
-            .ShouldBe($"/search/results?checkIn={TestDrafts.CheckIn:yyyy-MM-dd}&checkOut={TestDrafts.CheckOut:yyyy-MM-dd}&adults={TestDrafts.Adults}");
+            .ShouldBe($"/search/results?checkIn={TestDrafts.CheckIn:yyyy-MM-dd}&checkOut={TestDrafts.CheckOut:yyyy-MM-dd}&adults={TestDrafts.Adults}&rooms=1");
+    }
+
+    [Fact]
+    public void KeepTheNumberOfRoomsInTheRoomsEditLink()
+    {
+        // arrange, a group of 3 in 2 double rooms
+        var draft = new BookingDraft();
+        draft.SetRooms(TestDrafts.CheckIn, TestDrafts.CheckOut, 3, [TestDrafts.DoubleRoom, TestDrafts.DoubleRoom with { RoomId = 2 }]);
+        draft.SetGuest(TestDrafts.Guest);
+
+        // act
+        var cut = RenderWith(draft);
+
+        // assert, back on the results the search still asks for 2 rooms
+        cut.Find(".overview-rooms .overview-edit").GetAttribute("href").ShouldEndWith("&adults=3&rooms=2");
     }
 
     [Fact]

@@ -246,6 +246,7 @@
   "Select": "Sélectionner",
   "OneRoomAvailable": "1 chambre disponible",
   "RoomsAvailable": "{0} chambres disponibles",
+  "RoomsTooSmall": "Ces chambres accueillent {0} personnes, vous êtes {1}. Ajoutez une chambre pour continuer.",
   "AddOneRoom": "Ajouter une chambre",
   "RemoveOneRoom": "Retirer une chambre",
   "Remove": "Retirer",
