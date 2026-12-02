@@ -118,16 +118,10 @@
                                 </td>
                                 @* same switch as the extra services, the guest may then pick pay on site at checkout *@
                                 <td data-label="Pay on site">
-                                    <label class="rate-switch">
-                                        <input type="checkbox"
-                                               role="switch"
-                                               class="guest-on-site"
-                                               aria-label="@($"Allow {guest.Name} to pay on site")"
-                                               checked="@guest.CanPayOnSite"
-                                               disabled="@_pendingOnSite.Contains(guest.Id)"
-                                               @onchange="args => SetOnSitePaymentAsync(guest, args)" />
-                                        <span aria-hidden="true"></span>
-                                    </label>
+                                    <ToggleSwitch Checked="@guest.CanPayOnSite"
+                                                  CheckedChanged="v => SetOnSitePaymentAsync(guest, v)"
+                                                  Label="@($"Allow {guest.Name} to pay on site")"
+                                                  Class="guest-on-site" />
                                 </td>
                                 @* GDPR art. 17, only once the guest has no stay now or later, the server checks it again *@
                                 <td class="guest-actions">

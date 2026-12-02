@@ -75,8 +75,8 @@ public partial class Overview : LocalizedComponentBase
     // booking nb once a guest booked with pay on site, the page then shows the confirmation instead of the summary
     private string? _onSiteBookingNumber;
 
-    private void SetPayOnSite(ChangeEventArgs e)
-        => Draft.SetPaymentOption(e.Value is true ? BookingPaymentOptions.PayOnSite : BookingPaymentOptions.Stripe);
+    private void SetPayOnSite(bool payOnSite)
+        => Draft.SetPaymentOption(payOnSite ? BookingPaymentOptions.PayOnSite : BookingPaymentOptions.Stripe);
 
     private void SelectPaymentOption(string paymentOption)
     {

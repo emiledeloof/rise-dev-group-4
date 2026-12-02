@@ -384,20 +384,17 @@ else if (Draft.IsReadyForOverview)
                     else if (_canPayOnSite)
                     {
                         @* same switch as the admin pages, only for a guest the admin allowed to pay on site *@
-                        <label class="rate-settings-toggle overview-pay-on-site">
-                            <span class="overview-payment-option-text">
+                        @* ! a div, the switch brings its own label and labels cannot be nested *@
+                        <div class="overview-payment-option overview-pay-on-site">
+                            <label class="overview-payment-option-text" for="overview-pay-on-site">
                                 <span class="overview-payment-option-title">@Text["PayOnSite"]</span>
                                 <span class="overview-muted">@Text["PayOnSiteHint"]</span>
-                            </span>
-                            <span class="rate-switch">
-                                <input type="checkbox"
-                                       role="switch"
-                                       aria-label="@Text["PayOnSite"]"
-                                       checked="@(Draft.PaymentOption == BookingPaymentOptions.PayOnSite)"
-                                       @onchange="SetPayOnSite" />
-                                <span aria-hidden="true"></span>
-                            </span>
-                        </label>
+                            </label>
+                            <ToggleSwitch Checked="@(Draft.PaymentOption == BookingPaymentOptions.PayOnSite)"
+                                          CheckedChanged="SetPayOnSite"
+                                          Label="@Text["PayOnSite"]"
+                                          id="overview-pay-on-site" />
+                        </div>
                     }
 
                     <Button IsFullWidth="true" IsLoading="_isPaying" OnClick="PayAsync" Class="pay-btn">@SubmitButtonLabel</Button>
