@@ -94,7 +94,7 @@ public class VatRatesPageShould : BunitContext
     {
         var cut = Render<VatRates>();
 
-        cut.FindAll(".vat-edit")[1].Click();
+        cut.FindButtons("Edit")[1].Click();
         cut.Find("#vat-percentage").GetAttribute("value").ShouldBe("10");
         cut.Find("#vat-name").Change("Ridotta");
         cut.Find(".vat-panel form").Submit();
@@ -110,9 +110,9 @@ public class VatRatesPageShould : BunitContext
     {
         var cut = Render<VatRates>();
 
-        cut.FindAll(".vat-delete")[3].Click();
+        cut.FindButtons("Delete")[3].Click();
 
-        cut.Find(".vat-confirm").TextContent.ShouldBe("Delete this rate?");
+        cut.FindAll(".vat-table tbody tr")[3].FindButton("Confirm delete").ShouldNotBeNull();
         _vatRateService.Deleted.ShouldBeEmpty();
     }
 
@@ -121,8 +121,8 @@ public class VatRatesPageShould : BunitContext
     {
         var cut = Render<VatRates>();
 
-        cut.FindAll(".vat-delete")[3].Click();
-        cut.Find(".vat-delete-confirm").Click();
+        cut.FindButtons("Delete")[3].Click();
+        cut.FindButton("Confirm delete").Click();
 
         _vatRateService.Deleted.ShouldBe([4]);
         cut.Find(".notification.is-success").TextContent.ShouldBe("VAT rate of 4 % deleted.");
@@ -134,8 +134,8 @@ public class VatRatesPageShould : BunitContext
         _vatRateService.DeleteAnswer = Result.Conflict("The VAT rate of 10% is still used by Breakfast. Pick an other rate there first.");
         var cut = Render<VatRates>();
 
-        cut.FindAll(".vat-delete")[1].Click();
-        cut.Find(".vat-delete-confirm").Click();
+        cut.FindButtons("Delete")[1].Click();
+        cut.FindButton("Confirm delete").Click();
 
         cut.Find(".notification.is-danger").TextContent.ShouldContain("still used by Breakfast");
         cut.FindAll(".vat-table tbody tr").Count.ShouldBe(5);
