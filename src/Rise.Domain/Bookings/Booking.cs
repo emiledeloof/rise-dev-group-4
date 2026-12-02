@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Rise.Domain.Guests;
 using Rise.Domain.Promotions;
 using Rise.Domain.Rooms;
@@ -165,12 +166,28 @@ public class Booking : Entity
     // what the admin screens and e-mails show for who booked: what was typed for this booking, else the guest
     // (a booking made before it was kept on the booking). ! once the guest is erased they show the erased guest:
     // the copy kept for the bill may only be used for the bill (GDPR art. 17(3)(b), kept for that purpose only)
+    //
+    // * the rule for the name and the phone is written once, as an expression: a query runs it in SQL (sort, list,
+    //   matrix, through QueryRule.Inline in the services) and ContactName/ContactPhoneOrGuest run the compiled copy,
+    //   so the screens, the sort and the e-mails can never disagree on who booked
+
+    /// <summary>name of the person who booked, as an expression so a query can sort and project on it in SQL</summary>
+    public static readonly Expression<Func<Booking, string>> ContactNameExpression =
+        b => b.Guest.AnonymizedAt == null && b.BilledName != null ? b.BilledName : b.Guest.Name;
+
+    /// <summary>phone of the person who booked, as an expression so a query can project it in SQL</summary>
+    public static readonly Expression<Func<Booking, string>> ContactPhoneExpression =
+        b => b.Guest.AnonymizedAt == null && b.ContactPhone != null ? b.ContactPhone : b.Guest.Phone;
+
+    // ! declared after the expressions, static fields are set in the order they are written
+    private static readonly Func<Booking, string> ContactNameOf = ContactNameExpression.Compile();
+    private static readonly Func<Booking, string> ContactPhoneOf = ContactPhoneExpression.Compile();
 
     /// <summary>name of the person who booked, for the admin screens and e-mails</summary>
-    public string ContactName => Guest.IsAnonymized ? Guest.Name : BilledName ?? Guest.Name;
+    public string ContactName => ContactNameOf(this);
 
     /// <summary>phone of the person who booked, for the admin screens</summary>
-    public string ContactPhoneOrGuest => Guest.IsAnonymized ? Guest.Phone : ContactPhone ?? Guest.Phone;
+    public string ContactPhoneOrGuest => ContactPhoneOf(this);
 
     /// <summary>address of the person who booked, for the admin screens</summary>
     public GuestAddress ContactAddress => Guest.IsAnonymized || BilledAddressLine1 is null || BilledCountry is null
