@@ -108,6 +108,8 @@
                     <span>@Format.Amount(Total)</span>
                 </p>
                 <Button IsFullWidth="true" OnClick="Continue">@Text["Continue"]</Button>
+                @* back to the results of the same stay, to pick other rooms or rates *@
+                <Button Variant="ButtonVariant.Secondary" IsFullWidth="true" Href="@RoomsUrl" Class="extras-back-btn">@Text["BackToAvailableRooms"]</Button>
             </aside>
         </div>
     }
