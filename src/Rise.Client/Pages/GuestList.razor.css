@@ -292,3 +292,8 @@
         padding: var(--space-lg);
     }
 }
+
+/* print sits apart from the search, on its own line on a phone */
+.guest-search ::deep .guest-print {
+    margin-left: auto;
+}
