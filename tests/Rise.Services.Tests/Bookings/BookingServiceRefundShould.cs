@@ -23,7 +23,7 @@ public class BookingServiceRefundShould
 {
     private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);
 
-    private sealed record Seed(BookingService Service, int BookingId, int FirstId, int SecondId);
+    private sealed record Seed(BookingAdminService Service, int BookingId, int FirstId, int SecondId);
 
     /// <summary>
     /// cancels room 301 with the given refund and room 302 with refund 0 when asked
@@ -57,7 +57,7 @@ public class BookingServiceRefundShould
 
         var dbContext = CreateContext(databaseName);
         var rooms = await dbContext.BookingRooms.AsNoTracking().Include(x => x.Room).ToListAsync();
-        var service = new BookingService(dbContext, Substitute.For<IStripePaymentGateway>(), Substitute.For<IConfiguration>(), new FakeLanguageProvider(), Substitute.For<IEmailService>());
+        var service = new BookingAdminService(dbContext, Substitute.For<IEmailService>());
 
         return new Seed(
             service,

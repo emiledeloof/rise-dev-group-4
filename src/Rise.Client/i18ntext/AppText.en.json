@@ -107,7 +107,6 @@
   "Language_IT": "Italiano",
   "Language": "Language",
   "ManorFarmTitle": "A manor farm among two small vineyards",
-  "FiveOutOfFiveStars": "5 out of 5 stars",
   "For": "for",
   "Selected": "Selected",
   "SelectCombination": "Select combination",
@@ -328,5 +327,14 @@
   "RoomVat": "Room VAT",
   "SimulationNoBookingSaved": "No booking is created or saved.",
   "StartNewSimulation": "Start new simulation",
-  "EndSimulation": "End simulation"
+  "EndSimulation": "End simulation",
+  "ReadAllReviews": "Read all reviews",
+  "NoReviewsYet": "No guest reviews have been published yet.",
+  "ReviewsCouldNotBeLoaded": "Our guest reviews could not be loaded right now.",
+  "RoomsCouldNotBeLoaded": "Our rooms could not be loaded right now.",
+  "StarsOutOfFive": "{0} out of 5 stars",
+  "LoadMoreReviews": "Load more reviews",
+  "ReviewsOnGoogle": "{0} reviews on Google",
+  "ReviewOnGoogleMaps": "Review on Google Maps",
+  "ReviewsNewestFirst": "Newest reviews first"
 }

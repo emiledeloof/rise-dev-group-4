@@ -107,7 +107,6 @@
   "Language_IT": "Italiano",
   "Language": "Taal",
   "ManorFarmTitle": "Een landgoed tussen drie kleine wijngaarden",
-  "FiveOutOfFiveStars": "5 van 5 sterren",
   "For": "voor",
   "Selected": "Geselecteerd",
   "SelectCombination": "Combinatie selecteren",
@@ -318,5 +317,15 @@
   "RoomVat": "Btw kamers",
   "SimulationNoBookingSaved": "Er wordt geen boeking aangemaakt of opgeslagen.",
   "StartNewSimulation": "Nieuwe simulatie starten",
-  "EndSimulation": "Simulatie beëindigen"
+  "EndSimulation": "Simulatie beëindigen",
+  "ResetDates": "Datums wissen",
+  "ReadAllReviews": "Lees alle beoordelingen",
+  "NoReviewsYet": "Er zijn nog geen gastbeoordelingen gepubliceerd.",
+  "ReviewsCouldNotBeLoaded": "De beoordelingen van onze gasten konden nu niet worden geladen.",
+  "RoomsCouldNotBeLoaded": "Onze kamers konden nu niet worden geladen.",
+  "StarsOutOfFive": "{0} van 5 sterren",
+  "LoadMoreReviews": "Meer beoordelingen laden",
+  "ReviewsOnGoogle": "{0} beoordelingen op Google",
+  "ReviewOnGoogleMaps": "Beoordeling op Google Maps",
+  "ReviewsNewestFirst": "Nieuwste beoordelingen eerst"
 }

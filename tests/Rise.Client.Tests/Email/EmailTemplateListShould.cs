@@ -68,6 +68,6 @@ public class EmailTemplateListShould : BunitContext
 
         var cut = Render<EmailTemplateList>();
 
-        cut.Find(".template-muted").TextContent.ShouldContain("No email templates available.");
+        cut.Find(".admin-muted").TextContent.ShouldContain("No email templates available.");
     }
 }

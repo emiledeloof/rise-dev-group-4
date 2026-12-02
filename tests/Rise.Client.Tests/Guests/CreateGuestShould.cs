@@ -88,7 +88,7 @@ public class CreateGuestShould : BunitContext
         cut.Find(".booking-step.is-current").TextContent.ShouldContain("Details and payment");
         var links = cut.FindAll(".booking-step.is-done a").Select(link => link.GetAttribute("href")).ToList();
         links.Count.ShouldBe(2);
-        links[0].ShouldStartWith($"/search/results?checkIn={TestDrafts.CheckIn:yyyy-MM-dd}");
+        links[0].ShouldEndWith($"&adults={TestDrafts.Adults}&rooms=1");
         links[1].ShouldBe("/booking/extras");
     }
 

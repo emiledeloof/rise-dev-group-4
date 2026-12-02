@@ -107,7 +107,6 @@
   "Language_IT": "Italiano",
   "Language": "Sprache",
   "ManorFarmTitle": "Ein Gutshof zwischen drei kleinen Weinbergen",
-  "FiveOutOfFiveStars": "5 von 5 Sternen",
   "For": "für",
   "Selected": "Ausgewählt",
   "SelectCombination": "Kombination auswählen",
@@ -318,5 +317,14 @@
   "RoomVat": "Zimmer-MwSt.",
   "SimulationNoBookingSaved": "Es wird keine Buchung erstellt oder gespeichert.",
   "StartNewSimulation": "Neue Simulation starten",
-  "EndSimulation": "Simulation beenden"
+  "EndSimulation": "Simulation beenden",
+  "ReadAllReviews": "Alle Bewertungen lesen",
+  "NoReviewsYet": "Es wurden noch keine Gästebewertungen veröffentlicht.",
+  "ReviewsCouldNotBeLoaded": "Die Bewertungen unserer Gäste konnten gerade nicht geladen werden.",
+  "RoomsCouldNotBeLoaded": "Unsere Zimmer konnten gerade nicht geladen werden.",
+  "StarsOutOfFive": "{0} von 5 Sternen",
+  "LoadMoreReviews": "Weitere Bewertungen laden",
+  "ReviewsOnGoogle": "{0} Bewertungen auf Google",
+  "ReviewOnGoogleMaps": "Bewertung auf Google Maps",
+  "ReviewsNewestFirst": "Neueste Bewertungen zuerst"
 }
