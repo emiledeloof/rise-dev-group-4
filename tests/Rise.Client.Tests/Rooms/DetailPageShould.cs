@@ -1,5 +1,6 @@
 using Ardalis.Result;
 using Microsoft.AspNetCore.Components;
+using Radzen;
 using Rise.Client.Common;
 using Rise.Client.Search;
 using Rise.Shared.Amenities;
@@ -25,6 +26,9 @@ public class DetailPageShould : BunitContext
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IRoomService>(_roomService);
+        // the photo carousel is a radzen component, it opens the large photos in a radzen dialog
+        Services.AddRadzenComponents();
+        JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
     // bunit fake NavigationManager, its Uri is the current page

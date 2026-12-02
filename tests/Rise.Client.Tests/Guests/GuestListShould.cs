@@ -38,6 +38,31 @@ public class GuestListShould : BunitContext
     }
 
     [Fact]
+    public void SaveThePayOnSiteSwitchOfAGuest()
+    {
+        var cut = Render<GuestList>();
+
+        cut.FindAll(".guest-on-site input")[1].Change(true);
+
+        var request = _guestService.OnSitePaymentRequests.ShouldHaveSingleItem();
+        request.GuestId.ShouldBe(2);
+        request.CanPayOnSite.ShouldBeTrue();
+        cut.FindAll(".guest-on-site input")[1].HasAttribute("checked").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void KeepTheSwitchOffWhenSavingFails()
+    {
+        _guestService.OnSitePaymentAnswer = Result.Error();
+        var cut = Render<GuestList>();
+
+        cut.FindAll(".guest-on-site input")[1].Change(true);
+
+        cut.FindAll(".guest-on-site input")[1].HasAttribute("checked").ShouldBeFalse();
+        cut.Find(".guest-on-site-error").TextContent.ShouldContain("Bob Maes");
+    }
+
+    [Fact]
     public void LinkTheEmailAndPhoneSoTheAdminCanContactTheGuest()
     {
         var cut = Render<GuestList>();
@@ -105,6 +130,29 @@ public class GuestListShould : BunitContext
 
         _guestService.LastRequest!.SearchTerm.ShouldBe("bob");
         _guestService.LastRequest.Skip.ShouldBe(0);
+    }
+
+    [Fact]
+    public void LinkThePrintButtonToThePdfOfTheSearch()
+    {
+        var cut = Render<GuestList>();
+
+        cut.Find("#guest-search").Change("bob & co");
+        cut.Find("form.guest-search").Submit();
+
+        cut.Find(".guest-print").GetAttribute("href").ShouldBe("/api/guests/pdf?searchTerm=bob%20%26%20co");
+    }
+
+    [Fact]
+    public void DisableThePrintButtonWhenThereIsNoGuest()
+    {
+        _guestService.IndexAnswer = Result.Success(new GuestResponse.Index { Guests = [], TotalCount = 0 });
+
+        var cut = Render<GuestList>();
+
+        var print = cut.Find(".guest-print");
+        print.HasAttribute("href").ShouldBeFalse();
+        print.GetAttribute("aria-disabled").ShouldBe("true");
     }
 
     [Fact]

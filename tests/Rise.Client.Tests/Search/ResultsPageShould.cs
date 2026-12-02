@@ -610,4 +610,37 @@ public class ResultsPageShould : BunitContext
         // assert
         cut.FindAll(".room-card-count").ShouldBeEmpty();
     }
+
+    /// <summary>
+    /// 3 adults with 1 double room can't continue, a 2nd room makes it possible
+    /// </summary>
+    [Fact]
+    public void AskForAnOtherRoomWhenThePickedRoomsAreTooSmall()
+    {
+        // arrange, 2 free double rooms and a group of 3
+        GiveTheDoubleTypeTwoRooms();
+        Navigation.NavigateTo($"search/results?checkIn={Today.AddDays(2):yyyy-MM-dd}&checkOut={Today.AddDays(5):yyyy-MM-dd}&adults=3&rooms=2");
+        var cut = Render<Results>();
+
+        // act, only 1 double room picked
+        while (cut.FindAll(".selection-summary-room").Count > 0)
+            cut.Find("[aria-label='Remove a room']").Click();
+        cut.Find(".select-btn").Click();
+
+        // assert, warning, disabled btn and nothing in the draft even if continue is forced
+        cut.Find(".selection-summary-warning").TextContent.ShouldContain("fit 2 guests, you are 3");
+        cut.Find(".selection-summary button").HasAttribute("disabled").ShouldBeTrue();
+        cut.Find(".selection-summary button").Click();
+        _draft.HasRooms.ShouldBeFalse();
+        Navigation.Uri.ShouldContain("/search/results");
+
+        // act, a 2nd double room
+        cut.Find("[aria-label='Add a room']").Click();
+
+        // assert, 4 beds for 3 guests, continue works
+        cut.FindAll(".selection-summary-warning").ShouldBeEmpty();
+        cut.Find(".selection-summary button").Click();
+        _draft.Rooms.Count.ShouldBe(2);
+        Navigation.Uri.ShouldEndWith("/booking/extras");
+    }
 }

@@ -187,7 +187,7 @@ public class ReviewSyncServiceShould(PostgresFixture database) : IAsyncLifetime
     // with the trigger of the server, the delete of a Google review is a soft delete like in production
     private async Task DeleteAsAdminAsync(string externalId)
     {
-        await using var dbContext = database.CreateDbContext(useTriggers: true);
+        await using var dbContext = database.CreateDbContext(softDelete: true);
         var review = await dbContext.Reviews.SingleAsync(r => r.ExternalId == externalId);
         (await new Rise.Services.Reviews.ReviewService(dbContext).DeleteAsync(review.Id)).IsSuccess.ShouldBeTrue();
     }
@@ -227,7 +227,7 @@ public class ReviewSyncServiceShould(PostgresFixture database) : IAsyncLifetime
 
     private async Task HideAsAdminAsync(string externalId)
     {
-        await using var dbContext = database.CreateDbContext(useTriggers: true);
+        await using var dbContext = database.CreateDbContext(softDelete: true);
         var review = await dbContext.Reviews.SingleAsync(r => r.ExternalId == externalId);
         (await new Rise.Services.Reviews.ReviewService(dbContext).UnpublishAsync(review.Id)).IsSuccess.ShouldBeTrue();
     }

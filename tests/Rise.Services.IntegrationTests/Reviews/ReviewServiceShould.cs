@@ -156,7 +156,7 @@ public class ReviewServiceShould(PostgresFixture database) : IAsyncLifetime
     // with the trigger of the server, a delete is a soft delete like in production
     private async Task<Result> ActAsync(Func<ReviewService, Task<Result>> act)
     {
-        await using var dbContext = database.CreateDbContext(useTriggers: true);
+        await using var dbContext = database.CreateDbContext(softDelete: true);
         return await act(new ReviewService(dbContext));
     }
 

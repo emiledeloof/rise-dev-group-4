@@ -1,0 +1,144 @@
+@inherits LocalizedComponentBase
+
+<section id="location" class="location-section" aria-labelledby="location-heading">
+    <div class="location-inner">
+        <div class="location-heading">
+            <span class="eyebrow">@Text["LocationEyebrow"]</span>
+            <h2 id="location-heading">@Text["LocationTitle"]</h2>
+            <p>@Text["LocationSubtitle"]</p>
+        </div>
+
+        <div class="location-overview">
+            <div class="location-map-frame">
+                @if (_showMap)
+                {
+                    <iframe class="location-map"
+                            src="@GoogleMapsEmbedUrl"
+                            title="@Text["LocationMapTitle"]"
+                            loading="lazy"
+                            referrerpolicy="no-referrer-when-downgrade"
+                            allowfullscreen></iframe>
+                }
+                else
+                {
+                    <div class="location-map-placeholder">
+                        <span class="location-map-placeholder-icon" aria-hidden="true">
+                            <i class="fas fa-map-location-dot"></i>
+                        </span>
+                        <h3>@Text["LocationMapConsentTitle"]</h3>
+                        <p>@Text["LocationMapConsentText"]</p>
+                        <button type="button" class="button is-primary location-show-map-btn" @onclick="ShowMap">
+                            <i class="fas fa-map" aria-hidden="true"></i>
+                            <span>@Text["LocationShowMapCta"]</span>
+                        </button>
+                    </div>
+                }
+            </div>
+
+            <aside class="location-info-card">
+                <span class="location-info-label">@Text["LocationAddressLabel"]</span>
+                <h3>Stazzu La Vigna di Maria</h3>
+                <p class="location-address">@AddressLine</p>
+                <p class="location-car-tip">
+                    <i class="fas fa-car" aria-hidden="true"></i>
+                    <span>@Text["LocationCarTip"]</span>
+                </p>
+
+                <a class="button is-primary location-directions-link"
+                   href="@GoogleMapsDirectionsUrl"
+                   target="_blank"
+                   rel="noopener noreferrer nofollow">
+                    <i class="fas fa-diamond-turn-right" aria-hidden="true"></i>
+                    <span>@Text["LocationDirectionsCta"]</span>
+                </a>
+            </aside>
+        </div>
+
+        <div class="location-nearby">
+            <div class="location-nearby-header">
+                <h3>@Text["LocationNearbyTitle"]</h3>
+                <p>@Text["LocationNearbySubtitle"]</p>
+            </div>
+
+            <div class="location-nearby-grid">
+                <article class="location-nearby-card">
+                    <div class="location-nearby-title">
+                        <span class="location-nearby-icon" aria-hidden="true">
+                            <i class="fas fa-plane"></i>
+                        </span>
+                        <h4>@Text["LocationCategoryAirports"]</h4>
+                    </div>
+                    <ul class="location-nearby-list">
+                        @foreach (var place in AirportsAndPorts)
+                        {
+                            <li>
+                                <a class="location-nearby-link"
+                                   href="@place.RouteUrl"
+                                   target="_blank"
+                                   rel="noopener noreferrer nofollow">
+                                    <span class="location-nearby-link-text">
+                                        <strong>@Text[place.NameKey]</strong>
+                                        <span>@Text[place.DistanceKey]</span>
+                                    </span>
+                                    <i class="fas fa-diamond-turn-right location-nearby-route-icon" aria-hidden="true"></i>
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                </article>
+
+                <article class="location-nearby-card">
+                    <div class="location-nearby-title">
+                        <span class="location-nearby-icon" aria-hidden="true">
+                            <i class="fas fa-umbrella-beach"></i>
+                        </span>
+                        <h4>@Text["LocationCategorySea"]</h4>
+                    </div>
+                    <ul class="location-nearby-list">
+                        @foreach (var place in SeaAndBeaches)
+                        {
+                            <li>
+                                <a class="location-nearby-link"
+                                   href="@place.RouteUrl"
+                                   target="_blank"
+                                   rel="noopener noreferrer nofollow">
+                                    <span class="location-nearby-link-text">
+                                        <strong>@Text[place.NameKey]</strong>
+                                        <span>@Text[place.DistanceKey]</span>
+                                    </span>
+                                    <i class="fas fa-diamond-turn-right location-nearby-route-icon" aria-hidden="true"></i>
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                </article>
+
+                <article class="location-nearby-card">
+                    <div class="location-nearby-title">
+                        <span class="location-nearby-icon" aria-hidden="true">
+                            <i class="fas fa-landmark"></i>
+                        </span>
+                        <h4>@Text["LocationCategoryTowns"]</h4>
+                    </div>
+                    <ul class="location-nearby-list">
+                        @foreach (var place in NearbyTowns)
+                        {
+                            <li>
+                                <a class="location-nearby-link"
+                                   href="@place.RouteUrl"
+                                   target="_blank"
+                                   rel="noopener noreferrer nofollow">
+                                    <span class="location-nearby-link-text">
+                                        <strong>@Text[place.NameKey]</strong>
+                                        <span>@Text[place.DistanceKey]</span>
+                                    </span>
+                                    <i class="fas fa-diamond-turn-right location-nearby-route-icon" aria-hidden="true"></i>
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                </article>
+            </div>
+        </div>
+    </div>
+</section>

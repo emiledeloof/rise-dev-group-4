@@ -22,7 +22,8 @@ public static class ResultReader
         try
         {
             var result = await response.Content.ReadFromJsonAsync<TResult>(cancellationToken: ctx);
-            var statusMatches = result is not null && (result.Status == ResultStatus.Ok) == response.IsSuccessStatusCode;
+            var isSuccess = result is not null && IsSuccessStatus(result.Status);
+            var statusMatches = result is not null && isSuccess == response.IsSuccessStatusCode;
             return statusMatches ? result : null;
         }
         catch (System.Text.Json.JsonException)
@@ -30,6 +31,9 @@ public static class ResultReader
             return null;
         }
     }
+
+    private static bool IsSuccessStatus(ResultStatus status)
+        => status is ResultStatus.Ok or ResultStatus.Created or ResultStatus.NoContent;
 
     private static Result Failed(HttpResponseMessage response)
     {

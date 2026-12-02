@@ -6,4 +6,5 @@ namespace Rise.Shared.Settings;
 public class SiteSettingsDto
 {
     public string Cin { get; set; } = string.Empty;
+    public string? ContactEmail { get; set; }
 }

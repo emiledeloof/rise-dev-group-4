@@ -85,7 +85,9 @@
     .site-menu.is-active {
         /* edge to edge, the bar has a side padding */
         margin-inline: calc(-1 * var(--space-md));
-        padding: var(--space-sm) 0 var(--space-md);
+        max-height: calc(100dvh - 4rem);
+        overflow-y: auto;
+        padding: var(--space-sm) 0 calc(var(--mobile-bottom-nav-height) + env(safe-area-inset-bottom) + var(--space-md));
         background-color: var(--color-bg);
         border-top: 1px solid var(--color-gold);
         box-shadow: 0 12px 24px rgba(43, 43, 43, 0.08);

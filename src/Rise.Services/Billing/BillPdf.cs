@@ -11,7 +11,7 @@ namespace Rise.Services.Billing;
 public static class BillPdf
 {
     // TODO: add the legal details of the estate, address and vat number, ask the client
-    private const string EstateName = "Stazzu La Vigna di Maria";
+    internal const string EstateName = "Stazzu La Vigna di Maria";
 
     // * free for a small company, set here so the tests do not depend on the startup of the server
     static BillPdf() => QuestPDF.Settings.License = LicenseType.Community;

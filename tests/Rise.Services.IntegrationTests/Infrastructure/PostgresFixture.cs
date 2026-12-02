@@ -38,18 +38,13 @@ public class PostgresFixture : IAsyncLifetime
     }
 
     /// <summary>Creates a new short lived context, use one for arrange, one for act and one for assert.</summary>
-    /// <param name="useTriggers">
-    /// adds the EntityBeforeSaveTrigger of the server, so a remove becomes a soft delete like in production,
-    /// for the tests that check a soft delete
-    /// </param>
-    public ApplicationDbContext CreateDbContext(bool useTriggers = false)
+    /// <param name="softDelete">registers the before save trigger like the server does, so a remove becomes a soft delete</param>
+    public ApplicationDbContext CreateDbContext(bool softDelete = false)
     {
         var builder = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseNpgsql(container.GetConnectionString());
-
-        if (useTriggers)
+        if (softDelete)
             builder.UseTriggers(o => o.AddTrigger<EntityBeforeSaveTrigger>());
-
         return new ApplicationDbContext(builder.Options);
     }
 

@@ -159,6 +159,59 @@ public class AmenitiesPageShould : BunitContext
         cut.FindAll(".amenity-panel").ShouldBeEmpty();
     }
 
+    // clicks the button with the text in the actions cell of the row
+    private static void ClickAction(IRenderedComponent<Amenities> cut, int row, string text)
+        => cut.FindAll("tbody tr")[row].QuerySelectorAll(".admin-cell-actions button").First(b => b.TextContent.Trim() == text).Click();
+
+    [Fact]
+    public void DeleteAnAmenityAfterTheConfirmation()
+    {
+        var cut = Render<Amenities>();
+
+        ClickAction(cut, 0, "Delete");
+        _amenityService.Deleted.ShouldBeEmpty();
+        ClickAction(cut, 0, "Confirm delete");
+
+        _amenityService.Deleted.ShouldBe([1]);
+        cut.Find(".notification.is-success").TextContent.ShouldContain("Amenity 'Bathtub' deleted.");
+    }
+
+    [Fact]
+    public void KeepTheAmenityWhenTheDeleteIsCancelled()
+    {
+        var cut = Render<Amenities>();
+
+        ClickAction(cut, 0, "Delete");
+        ClickAction(cut, 0, "Cancel");
+
+        _amenityService.Deleted.ShouldBeEmpty();
+        cut.FindAll("tbody tr")[0].QuerySelectorAll(".admin-cell-actions button").Select(b => b.TextContent.Trim()).ShouldBe(["Edit", "Delete"]);
+    }
+
+    [Fact]
+    public void ShowTheMessageWhenARoomTypeStillOffersTheAmenity()
+    {
+        // a room type ticked it after the page loaded, the server refuses
+        _amenityService.DeleteAnswer = Result.Conflict("'Bathtub' is still offered by a room type and cannot be deleted.");
+        var cut = Render<Amenities>();
+
+        ClickAction(cut, 0, "Delete");
+        ClickAction(cut, 0, "Confirm delete");
+
+        cut.Find(".notification.is-danger").TextContent.ShouldBe("'Bathtub' is still offered by a room type and cannot be deleted.");
+    }
+
+    [Fact]
+    public void DisableDeleteForAnAmenityARoomTypeOffers()
+    {
+        var cut = Render<Amenities>();
+
+        var delete = cut.FindAll("tbody tr")[1].QuerySelectorAll(".admin-cell-actions button").First(b => b.TextContent.Trim() == "Delete");
+
+        delete.HasAttribute("disabled").ShouldBeTrue();
+        delete.GetAttribute("title").ShouldBe("Offered by a room type, untick it there first");
+    }
+
     [Fact]
     public void StopALinkOfTheAppWhileTheFormHasChanges()
     {

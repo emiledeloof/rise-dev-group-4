@@ -21,17 +21,21 @@ internal class EmailTemplateConfiguration : EntityConfiguration<EmailTemplate>
             .IsRequired()
             .HasMaxLength(200);
 
-        builder.Property(t => t.Subject)
-            .IsRequired()
-            .HasMaxLength(200);
-
         builder.Property(t => t.Description)
             .IsRequired()
             .HasMaxLength(500);
 
-        // HTML templates easily exceed the 4000-char convention, so store them unbounded.
-        builder.Property(t => t.Body)
-            .IsRequired()
-            .HasColumnType("text");
+        // subject and body live in their own table, one row per language, removed together with the template
+        builder.OwnsMany(t => t.Translations, translation =>
+        {
+            translation.ToTable("EmailTemplateTranslation");
+            translation.WithOwner().HasForeignKey("EmailTemplateId");
+            translation.HasKey("EmailTemplateId", nameof(EmailTemplateTranslation.Language));
+            translation.Property(x => x.Language).HasMaxLength(2);
+            translation.Property(x => x.Subject).IsRequired().HasMaxLength(200);
+            // HTML templates easily exceed the 4000-char convention, so store them unbounded.
+            translation.Property(x => x.Body).IsRequired().HasColumnType("text");
+        });
+        builder.Navigation(t => t.Translations).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

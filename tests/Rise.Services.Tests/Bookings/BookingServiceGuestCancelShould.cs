@@ -61,7 +61,7 @@ public class BookingServiceGuestCancelShould
         var rooms = await dbContext.BookingRooms.AsNoTracking().Include(x => x.Room).ThenInclude(x => x.RoomType).ToListAsync();
         var emailSender = Substitute.For<IEmailSender>();
         var service = new BookingService(dbContext, Substitute.For<IStripePaymentGateway>(), Substitute.For<IConfiguration>(), new FakeLanguageProvider(),
-            cancellationMailer: new BookingCancellationMailer(dbContext, emailSender));
+            cancellationMailer: new BookingCancellationMailer(new StoredEmailTemplateRenderer(dbContext), emailSender));
 
         return new Seed(
             dbContext,

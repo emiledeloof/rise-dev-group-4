@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Rise.Domain.Settings;
 using Rise.Persistence;
 using Rise.Persistence.Triggers;
+using Rise.Services.Email;
 using Rise.Services.Settings;
 using Rise.Shared.Settings;
 
@@ -80,5 +82,32 @@ public class SiteSettingsServiceShould
         var saved = await dbContext.GeneralSettings.SingleAsync();
         saved.Id.ShouldBe(GeneralSettings.SingletonId);
         saved.Cin.ShouldBe("IT090036C2000SEED0");
+    }
+
+    [Fact]
+    public async Task ReturnTrimmedContactEmailWhenConfigured()
+    {
+        await using var dbContext = CreateDbContext(nameof(ReturnTrimmedContactEmailWhenConfigured));
+        var options = Options.Create(new EmailOptions { AdminNotificationEmail = "  owner@custom.example.com  " });
+
+        var result = await new SiteSettingsService(dbContext, options).GetAsync();
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.ContactEmail.ShouldBe("owner@custom.example.com");
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task ReturnNullContactEmailWhenAdminNotificationEmailIsUnset(string? configuredEmail)
+    {
+        await using var dbContext = CreateDbContext($"{nameof(ReturnNullContactEmailWhenAdminNotificationEmailIsUnset)}_{configuredEmail?.Length ?? -1}");
+        var options = Options.Create(new EmailOptions { AdminNotificationEmail = configuredEmail });
+
+        var result = await new SiteSettingsService(dbContext, options).GetAsync();
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.ContactEmail.ShouldBeNull();
     }
 }
