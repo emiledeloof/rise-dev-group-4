@@ -12,7 +12,7 @@
 
     @if (IsOpenValue)
     {
-        <div class="drp-panel" role="dialog" aria-label="Choose your stay dates">
+        <div class="drp-panel" role="dialog" aria-label="@Text["ChooseStayDates"]">
             @* month navigation, going back stops at the current month *@
             <div class="drp-nav">
                 <button type="button" class="drp-nav-btn" disabled="@(!CanGoBack)" aria-label="@Text["PreviousMonth"]" @onclick="PreviousMonth">&lsaquo;</button>
