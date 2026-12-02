@@ -9,6 +9,12 @@ public static partial class GuestRequest
     /// </summary>
     public sealed class Index : QueryRequest.SkipTake
     {
+        /// <summary>longest search, the same for the list, the search box and the printed or exported files</summary>
+        public const int MaxSearchLength = 100;
+
+        /// <summary>the reason given when the search is longer than <see cref="MaxSearchLength"/></summary>
+        public static readonly string SearchTooLongMessage = $"The search cannot exceed {MaxSearchLength} characters.";
+
         /// <summary>
         /// limits of a page, the admin page asks for 10 at a time
         /// </summary>
@@ -19,8 +25,8 @@ public static partial class GuestRequest
                 RuleFor(x => x.Skip).GreaterThanOrEqualTo(0);
                 RuleFor(x => x.Take).InclusiveBetween(1, 100);
                 RuleFor(x => x.SearchTerm)
-                    .MaximumLength(100)
-                    .WithMessage("The search cannot exceed 100 characters.");
+                    .MaximumLength(MaxSearchLength)
+                    .WithMessage(SearchTooLongMessage);
             }
         }
     }

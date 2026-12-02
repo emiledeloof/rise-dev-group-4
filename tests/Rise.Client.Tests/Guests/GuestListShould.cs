@@ -133,7 +133,7 @@ public class GuestListShould : BunitContext
     }
 
     [Fact]
-    public void LinkThePrintButtonToThePdfOfTheSearch()
+    public void LinkThePrintAndExportButtonsToTheFilesOfTheSearch()
     {
         var cut = Render<GuestList>();
 
@@ -141,18 +141,23 @@ public class GuestListShould : BunitContext
         cut.Find("form.guest-search").Submit();
 
         cut.Find(".guest-print").GetAttribute("href").ShouldBe("/api/guests/pdf?searchTerm=bob%20%26%20co");
+        var export = cut.Find(".guest-export");
+        export.GetAttribute("href").ShouldBe("/api/guests/excel?searchTerm=bob%20%26%20co");
+        export.HasAttribute("download").ShouldBeTrue();
     }
 
-    [Fact]
-    public void DisableThePrintButtonWhenThereIsNoGuest()
+    [Theory]
+    [InlineData(".guest-print")]
+    [InlineData(".guest-export")]
+    public void DisableTheFileButtonsWhenThereIsNoGuest(string button)
     {
         _guestService.IndexAnswer = Result.Success(new GuestResponse.Index { Guests = [], TotalCount = 0 });
 
         var cut = Render<GuestList>();
 
-        var print = cut.Find(".guest-print");
-        print.HasAttribute("href").ShouldBeFalse();
-        print.GetAttribute("aria-disabled").ShouldBe("true");
+        var link = cut.Find(button);
+        link.HasAttribute("href").ShouldBeFalse();
+        link.GetAttribute("aria-disabled").ShouldBe("true");
     }
 
     [Fact]

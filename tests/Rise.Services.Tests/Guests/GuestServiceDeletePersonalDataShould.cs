@@ -10,6 +10,7 @@ using Rise.Persistence.Triggers;
 using Rise.Services.Billing;
 using Rise.Services.Guests;
 using Rise.Services.Invoice;
+using Rise.Shared.Common;
 using Rise.Shared.Guests;
 using Shouldly;
 
@@ -20,7 +21,7 @@ namespace Rise.Services.Tests.Guests;
 /// </summary>
 public class GuestServiceDeletePersonalDataShould
 {
-    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);
+    private static readonly DateOnly Today = EstateClock.Today();
 
     private static ApplicationDbContext NewDbContext(string name) => new(
         new DbContextOptionsBuilder<ApplicationDbContext>()

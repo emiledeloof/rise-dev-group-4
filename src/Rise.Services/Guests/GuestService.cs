@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Guests;
 using Rise.Persistence;
+using Rise.Shared.Common;
 using Rise.Shared.Guests;
 using Serilog;
 
@@ -76,7 +77,7 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
     /// </summary>
     public async Task<Result<GuestResponse.Index>> GetIndexAsync(GuestRequest.Index request, CancellationToken ctx = default)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = EstateClock.Today();
         // an erased guest has nothing left to show
         var query = dbContext.Guests.AsNoTracking().Where(g => !g.IsDeleted && g.AnonymizedAt == null);
 
@@ -179,7 +180,8 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
             return Result.NotFound("This guest was not found or is already erased.");
 
         // ! erasing a guest who is here or still coming leaves a booking nobody can contact
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        // the day at the estate, the same day the guest list uses to show a stay now or later
+        var today = EstateClock.Today();
         var hasStayToCome = guest.Bookings.Any(b => !b.IsDeleted
             && b.CheckOut > today
             && b.Rooms.Any(r => !r.IsDeleted && r.CancelledAt == null));
