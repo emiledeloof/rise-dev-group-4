@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.AspNetCore.Components.Web;
-using Microsoft.Extensions.DependencyInjection;
 using Rise.Client.Bookings;
 using Rise.Client.Common;
 
@@ -43,9 +42,7 @@ public partial class NavBar : LocalizedComponentBase, IDisposable
     }
 
     private void EndSimulationIfActive()
-    {
-        ServiceProvider.GetService<BookingDraft>()?.EndSimulation();
-    }
+        => BookingDraft.EndSimulationIfActive(ServiceProvider);
 
     public void Dispose()
     {

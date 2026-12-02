@@ -76,6 +76,11 @@ public static class BookingDto
         public required bool IsPaid { get; set; }
 
         /// <summary>
+        /// True when the guest pays during the stay, the booking is confirmed without a payment.
+        /// </summary>
+        public bool IsPayOnSite { get; set; }
+
+        /// <summary>
         /// The bill lines, eg the extras booked with the rooms, empty when there are none.
         /// </summary>
         public List<ExtraDto> Extras { get; set; } = [];

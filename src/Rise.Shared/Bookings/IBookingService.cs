@@ -25,4 +25,9 @@ public interface IBookingService
     Task<Result<BookingDto.Detail>> GetDetailByCheckoutSessionAsync(
         string checkoutSessionId,
         CancellationToken ctx = default);
+
+    /// <summary>
+    /// The confirmation of a booking without Stripe, eg pay on site, with the same link and email check as <see cref="GetGuestDetailAsync"/>.
+    /// </summary>
+    Task<Result<BookingDto.Detail>> GetConfirmationAsync(BookingRequest.GuestDetail request, CancellationToken ctx = default);
 }

@@ -39,6 +39,7 @@
     --space-md: 1rem;
     --space-lg: 2rem;
     --space-xl: 4rem;
+    --mobile-bottom-nav-height: 4rem;
 }
 
 /* ---------- bulma overrides ---------- */
@@ -224,6 +225,8 @@ h1, h2, h3 {
     display: inline-flex;
     width: 2.2rem;
     height: 1.25rem;
+    /* ! in a flex row next to long text the track got squeezed and the knob slid past its end */
+    flex-shrink: 0;
     cursor: pointer;
 }
 
