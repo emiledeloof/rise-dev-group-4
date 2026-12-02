@@ -38,7 +38,10 @@ public partial class PhoneField : InputBase<string>
     private AppText Text { get; set; } = new();
 
     // chosen country code, "" when the guest picked other and types the code himself
-    private string _dial = "+32";
+    private string _dial = string.Empty;
+
+    // false while the guest has not picked a code nor typed a number, the code then follows the site language
+    private bool _dialChosen;
 
     // the number without the country code, as the guest typed it
     private string _national = string.Empty;
@@ -50,8 +53,24 @@ public partial class PhoneField : InputBase<string>
     protected override async Task OnInitializedAsync()
     {
         Text = await TextProvider.GetTextAsync(this);
-        if (string.IsNullOrWhiteSpace(CurrentValue))
-            _dial = DefaultDial;
+        TextProvider.LanguageChanged += HandleLanguageChanged;
+    }
+
+    // the guest switched the language with the form open, an untouched code follows it (eg +32 to +33 in French)
+    private void HandleLanguageChanged(object? sender, EventArgs e)
+        => _ = InvokeAsync(async () =>
+        {
+            Text = await TextProvider.GetTextAsync(this);
+            StateHasChanged();
+        });
+
+    /// <inheritdoc />
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+            TextProvider.LanguageChanged -= HandleLanguageChanged;
+
+        base.Dispose(disposing);
     }
 
     /// <inheritdoc />
@@ -64,16 +83,23 @@ public partial class PhoneField : InputBase<string>
 
         _lastValue = CurrentValue;
         if (!string.IsNullOrWhiteSpace(CurrentValue))
+        {
             (_dial, _national) = Split(CurrentValue);
+            _dialChosen = true;
+        }
     }
 
     // country code of the site language (eg +33 in French), see DefaultPhonePrefix in the i18n files
     private string DefaultDial =>
         Prefixes.Any(p => p.Dial == Text["DefaultPhonePrefix"]) ? Text["DefaultPhonePrefix"] : "+32";
 
+    // code shown in the dropdown and put before the number
+    private string CurrentDial => _dialChosen ? _dial : DefaultDial;
+
     private void OnDialChanged(ChangeEventArgs e)
     {
         _dial = e.Value?.ToString() ?? string.Empty;
+        _dialChosen = true;
         Write();
     }
 
@@ -83,9 +109,21 @@ public partial class PhoneField : InputBase<string>
 
         // a full number, eg pasted or filled in by the browser, gives its own country code
         if (typed.StartsWith('+'))
+        {
             (_dial, _national) = Split(typed);
+            _dialChosen = true;
+        }
         else
+        {
             _national = typed;
+        }
+
+        // once a number is typed its code stays, even when the language changes after
+        if (_national.Length > 0 && !_dialChosen)
+        {
+            _dial = DefaultDial;
+            _dialChosen = true;
+        }
 
         Write();
     }
@@ -93,7 +131,7 @@ public partial class PhoneField : InputBase<string>
     // puts the code and the number together in the bound value
     private void Write()
     {
-        _lastValue = Combine(_dial, _national);
+        _lastValue = Combine(CurrentDial, _national);
         CurrentValueAsString = _lastValue;
     }
 

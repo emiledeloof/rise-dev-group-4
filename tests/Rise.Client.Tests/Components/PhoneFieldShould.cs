@@ -1,4 +1,7 @@
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
+using Rise.Client.Common;
+using Rise.Client.I18nText;
 using Rise.Shared.Guests;
 using Shouldly;
 using Xunit.Abstractions;
@@ -12,10 +15,12 @@ namespace Rise.Client.Components;
 public class PhoneFieldShould : BunitContext
 {
     private readonly GuestRequest.Create _guest = new();
+    private readonly SwitchingTextProvider _texts = new();
 
     public PhoneFieldShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
+        Services.AddSingleton<IAppTextProvider>(_texts);
     }
 
     // the field inside an EditForm, like on the guest page, bound to the phone of _guest
@@ -105,6 +110,50 @@ public class PhoneFieldShould : BunitContext
     }
 
     [Fact]
+    public void FollowTheNewLanguageWhileNothingIsTyped()
+    {
+        // arrange, the form opens in English
+        var cut = RenderField();
+
+        // act, the guest switches to French
+        _texts.SwitchToFrench();
+
+        // assert
+        cut.WaitForAssertion(() => cut.Find("select").GetAttribute("value").ShouldBe("+33"));
+    }
+
+    [Fact]
+    public void KeepTheCodeOfATypedNumberWhenTheLanguageChanges()
+    {
+        // arrange, a Belgian number typed in English
+        var cut = RenderField();
+        cut.Find("input").Change("0470 12 34 56");
+
+        // act
+        _texts.SwitchToFrench();
+
+        // assert, the number and its code do not change
+        cut.WaitForAssertion(() => _texts.Loads.ShouldBe(2));
+        cut.Find("select").GetAttribute("value").ShouldBe("+32");
+        _guest.PhoneNumber.ShouldBe("+32 470 12 34 56");
+    }
+
+    [Fact]
+    public void KeepAChosenCodeWhenTheLanguageChanges()
+    {
+        // arrange
+        var cut = RenderField();
+        cut.Find("select").Change("+31");
+
+        // act
+        _texts.SwitchToFrench();
+
+        // assert
+        cut.WaitForAssertion(() => _texts.Loads.ShouldBe(2));
+        cut.Find("select").GetAttribute("value").ShouldBe("+31");
+    }
+
+    [Fact]
     public void OfferOtherForACodeNotInTheList()
     {
         // act
@@ -115,5 +164,39 @@ public class PhoneFieldShould : BunitContext
         options[^1].GetAttribute("value").ShouldBe("");
         options[^1].TextContent.ShouldBe("Other (+…)");
         options.Count.ShouldBe(PhoneField.Prefixes.Count + 1);
+    }
+}
+
+/// <summary>
+/// English texts, then French phone code after <see cref="SwitchToFrench"/>, like the language picker of the footer
+/// </summary>
+internal sealed class SwitchingTextProvider : IAppTextProvider
+{
+    private readonly TestAppTextProvider _english = new();
+    private bool _french;
+
+    public event EventHandler? LanguageChanged;
+
+    /// <summary>nb of times a component loaded its texts</summary>
+    public int Loads { get; private set; }
+
+    public void SwitchToFrench()
+    {
+        _french = true;
+        LanguageChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public async Task<AppText> GetTextAsync(ComponentBase component)
+    {
+        Loads++;
+        var text = await _english.GetTextAsync(component);
+        if (_french)
+        {
+            typeof(AppText)
+                .GetField("DefaultPhonePrefix", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!
+                .SetValue(text, "+33");
+        }
+
+        return text;
     }
 }
