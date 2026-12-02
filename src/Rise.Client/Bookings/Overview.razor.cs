@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Rise.Client.Common;
 using Rise.Client.I18nText;
 using Rise.Shared.Bookings;
+using Rise.Shared.Guests;
 using Rise.Shared.Identity;
 using Rise.Shared.PromotionCodes;
 using Rise.Shared.RatePricing;
@@ -54,6 +55,7 @@ public partial class Overview : LocalizedComponentBase
 
     // id of the booking once it is saved, set when only the checkout failed so a retry doesn't save it twice
     private int? _createdBookingId;
+    private string? _createdAccessToken;
 
     private string _promoCodeInput = string.Empty;
     private bool _isValidatingPromo;
@@ -63,9 +65,15 @@ public partial class Overview : LocalizedComponentBase
     private string RoomsUrl =>
         $"/search/results?checkIn={Draft.CheckIn:yyyy-MM-dd}&checkOut={Draft.CheckOut:yyyy-MM-dd}&adults={Draft.Adults}";
 
-    private string SubmitButtonLabel => !Draft.IsManualBooking || Draft.PaymentOption == BookingPaymentOptions.Stripe
+    private string SubmitButtonLabel => Draft.PaymentOption == BookingPaymentOptions.Stripe
         ? Text["PayNow"]
-        : "Create booking";
+        : Draft.IsManualBooking ? "Create booking" : Text["ConfirmBooking"];
+
+    // true when the admin allowed the email of the guest to pay on site, then the guest gets the switch
+    private bool _canPayOnSite;
+
+    private void SetPayOnSite(bool payOnSite)
+        => Draft.SetPaymentOption(payOnSite ? BookingPaymentOptions.PayOnSite : BookingPaymentOptions.Stripe);
 
     private void SelectPaymentOption(string paymentOption)
     {
@@ -96,6 +104,18 @@ public partial class Overview : LocalizedComponentBase
             var authState = await AuthStateTask;
             _isAdmin = authState.User.IsInRole(AppRoles.Administrator);
         }
+
+        if (!Draft.IsManualBooking && !Draft.IsSimulation && Draft.Guest is { } guest
+            && ServiceProvider.GetService<IGuestService>() is { } guestService)
+        {
+            var eligibility = await guestService.GetOnSitePaymentEligibilityAsync(
+                new GuestRequest.OnSitePaymentEligibility { Email = guest.Email });
+            _canPayOnSite = eligibility.IsSuccess && eligibility.Value.IsEligible;
+        }
+
+        // ! the draft can keep pay on site from before the email changed, the server would refuse it anyway
+        if (!Draft.IsManualBooking && !_canPayOnSite)
+            Draft.SetPaymentOption(BookingPaymentOptions.Stripe);
 
         if (_isAdmin && ServiceProvider.GetService<IRatePricingService>() is { } ratePricingService)
         {
@@ -182,6 +202,7 @@ public partial class Overview : LocalizedComponentBase
                 }
 
                 _createdBookingId = result.Value.BookingId;
+                _createdAccessToken = result.Value.AccessToken;
             }
 
             if (Draft.IsManualBooking && Draft.PaymentOption != BookingPaymentOptions.Stripe)
@@ -189,6 +210,16 @@ public partial class Overview : LocalizedComponentBase
                 var bookingId = _createdBookingId.Value;
                 Draft.Clear();
                 Navigation.NavigateTo($"/admin/bookings/{bookingId}");
+                return;
+            }
+
+            // the guest pays during the stay, no Stripe, same confirmation page with the link token
+            // ! the email goes in the history state, not in the url, the page needs it to load the booking
+            if (Draft.PaymentOption == BookingPaymentOptions.PayOnSite && _createdAccessToken is { } token)
+            {
+                var email = Draft.Guest!.Email;
+                Draft.Clear();
+                Navigation.NavigateTo($"/booking/confirmation?booking={token}", new NavigationOptions { HistoryEntryState = email });
                 return;
             }
 

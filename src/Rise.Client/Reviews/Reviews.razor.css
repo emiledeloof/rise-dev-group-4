@@ -1,0 +1,108 @@
+/* reviews page, mobile first: one column, two from tablets, three on big screens */
+
+.reviews-page {
+    max-width: 72rem;
+    margin: 0 auto;
+    padding: var(--space-lg) var(--space-md) var(--space-xl);
+}
+
+.reviews-header {
+    text-align: center;
+    margin-bottom: var(--space-lg);
+}
+
+.reviews-header h1 {
+    margin-bottom: var(--space-md);
+}
+
+.reviews-rating {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-sm);
+}
+
+.reviews-rating-value {
+    font-family: var(--font-title);
+    font-size: 2rem;
+    line-height: 1;
+    color: var(--color-text);
+}
+
+.reviews-rating-stars {
+    display: inline-flex;
+    gap: 0.15em;
+    color: var(--color-border);
+}
+
+.reviews-rating-stars .is-filled {
+    color: var(--color-gold);
+}
+
+.reviews-rating-count {
+    color: var(--color-text-muted);
+    font-size: 0.9rem;
+}
+
+.reviews-sort {
+    margin-bottom: var(--space-md);
+    font-size: 0.8rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+}
+
+.reviews-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--space-md);
+}
+
+.reviews-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-md);
+    margin-top: var(--space-lg);
+}
+
+.reviews-google-link {
+    color: var(--color-primary);
+    font-weight: 500;
+}
+
+.reviews-google-link:hover {
+    color: var(--color-primary-dark);
+    text-decoration: underline;
+}
+
+.reviews-state {
+    max-width: 36rem;
+    margin: 0 auto;
+    text-align: center;
+}
+
+.reviews-state-message {
+    margin-bottom: var(--space-lg);
+    color: var(--color-text-muted);
+    line-height: 1.6;
+    text-align: center;
+}
+
+@media (min-width: 600px) {
+    .reviews-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (min-width: 1024px) {
+    .reviews-page {
+        padding: var(--space-xl) var(--space-lg);
+    }
+
+    .reviews-grid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: var(--space-lg);
+    }
+}

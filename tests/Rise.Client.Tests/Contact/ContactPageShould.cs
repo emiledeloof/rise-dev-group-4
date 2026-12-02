@@ -1,6 +1,8 @@
 using Ardalis.Result;
 using Rise.Client.Pages;
+using Rise.Client.Settings;
 using Rise.Shared.Contact;
+using Rise.Shared.Settings;
 using Shouldly;
 using Xunit.Abstractions;
 
@@ -12,17 +14,20 @@ namespace Rise.Client.Contact;
 public class ContactPageShould : BunitContext
 {
     private readonly FakeContactService _contactService = new();
+    private readonly FakeSiteSettingsService _siteSettingsService = new();
 
     public ContactPageShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IContactService>(_contactService);
+        Services.AddSingleton<ISiteSettingsService>(_siteSettingsService);
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
     [Fact]
-    public void RenderContactFormAndDirectAdminEmailLink()
+    public void RenderContactFormAndConfiguredDirectEmailLink()
     {
+        _siteSettingsService.ContactEmail = "contact@example.com";
         var cut = Render<Pages.Contact>();
 
         cut.Find("#contact-name");
@@ -30,7 +35,36 @@ public class ContactPageShould : BunitContext
         cut.Find("#contact-phone");
         cut.Find("#contact-subject");
         cut.Find("#contact-message");
-        cut.Find("a.contact-email-link").GetAttribute("href").ShouldBe("mailto:stazzulavignadimaria@gmail.com");
+        cut.Find("a.contact-email-link").GetAttribute("href").ShouldBe("mailto:contact@example.com");
+    }
+
+    [Fact]
+    public void HideDirectContactCardWhenContactEmailIsNotConfigured()
+    {
+        _siteSettingsService.ContactEmail = null;
+        var cut = Render<Pages.Contact>();
+
+        cut.FindAll(".contact-info-card").ShouldBeEmpty();
+        cut.Markup.ShouldNotContain("stazzulavignadimaria@gmail.com");
+    }
+
+    [Fact]
+    public void RenderEachRequiredValidationMessageOnceWhenSubmittingEmptyForm()
+    {
+        var cut = Render<Pages.Contact>();
+
+        cut.Find("form").Submit();
+
+        var fieldErrors = cut.FindAll(".help.is-danger")
+            .Select(element => element.TextContent.Trim())
+            .ToList();
+
+        fieldErrors.ShouldBe([
+            "Name is required.",
+            "Email address is required.",
+            "Subject is required.",
+            "Message is required.",
+        ]);
     }
 
     [Fact]

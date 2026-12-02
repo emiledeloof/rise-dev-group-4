@@ -87,9 +87,25 @@ public partial class GuestList
         await LoadPageAsync();
     }
 
+    // ToggleSwitch blocks double clicks while this runs and goes back when CanPayOnSite stays the same
+    private async Task SetOnSitePaymentAsync(GuestDto.Index guest, bool canPayOnSite)
+    {
+        var result = await GuestService.SetOnSitePaymentAsync(new GuestRequest.SetOnSitePayment
+        {
+            GuestId = guest.Id,
+            CanPayOnSite = canPayOnSite,
+        });
+
+        if (result.IsSuccess)
+            guest.CanPayOnSite = canPayOnSite;
+        _onSiteError = result.IsSuccess ? null : $"Pay on site could not be changed for {guest.Name}.";
+    }
+
+    private string? _onSiteError;
+
     [Inject] public required IGuestService GuestService { get; set; }
 
-    [Inject] public required IBookingService BookingService { get; set; }
+    [Inject] public required IBookingAdminService BookingAdminService { get; set; }
 
     // the guest of the open history popup, null when it is closed
     private GuestDto.Index? _selectedGuest;
@@ -105,7 +121,7 @@ public partial class GuestList
         _historyError = null;
 
         // ponytail: no paging in the popup, 100 bookings is more than one guest makes
-        var result = await BookingService.GetIndexAsync(new BookingRequest.Index
+        var result = await BookingAdminService.GetIndexAsync(new BookingRequest.Index
         {
             GuestId = guest.Id,
             Skip = 0,

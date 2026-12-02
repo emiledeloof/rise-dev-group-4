@@ -6,7 +6,7 @@ namespace Rise.Server.Endpoints.Bookings;
 /// <summary>
 /// Returns a paginated list of the bookings for the admin overview, optionally filtered on cancellation.
 /// </summary>
-public class Index(IBookingService bookingService)
+public class Index(IBookingAdminService bookingAdminService)
     : Endpoint<BookingRequest.Index, Result<BookingResponse.Index>>
 {
     public override void Configure()
@@ -16,5 +16,5 @@ public class Index(IBookingService bookingService)
     }
 
     public override Task<Result<BookingResponse.Index>> ExecuteAsync(BookingRequest.Index req, CancellationToken ct)
-        => bookingService.GetIndexAsync(req, ct);
+        => bookingAdminService.GetIndexAsync(req, ct);
 }

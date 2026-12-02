@@ -41,9 +41,14 @@ public class ContactService(
 
     private async Task TrySendAdminNotificationAsync(ContactRequest entity, CancellationToken ctx)
     {
-        var recipient = string.IsNullOrWhiteSpace(emailOptions.Value.AdminNotificationEmail)
-            ? EmailOptions.DefaultAdminNotificationEmail
-            : emailOptions.Value.AdminNotificationEmail.Trim();
+        var recipient = emailOptions.Value.AdminNotificationEmail?.Trim();
+        if (string.IsNullOrWhiteSpace(recipient))
+        {
+            Log.Information(
+                "AdminNotificationEmail is not configured; skipping email notification for contact request {ContactRequestId}",
+                entity.Id);
+            return;
+        }
 
         var subject = $"New contact request: {entity.Subject}"
             .Replace('\r', ' ')

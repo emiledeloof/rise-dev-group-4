@@ -12,13 +12,12 @@ namespace Rise.Services.Email;
 public class EmailOptions : IValidatableObject
 {
     public const string SectionName = "Email";
-    public const string DefaultAdminNotificationEmail = "stazzulavignadimaria@gmail.com";
 
     /// <summary>
-    /// Email address where contact-request notifications are delivered.
+    /// Email address where contact-request notifications are delivered and displayed on the contact page.
+    /// Leave empty to skip sending admin notification emails and hide the direct-email card.
     /// </summary>
-    [EmailAddress]
-    public string AdminNotificationEmail { get; init; } = DefaultAdminNotificationEmail;
+    public string? AdminNotificationEmail { get; init; }
 
     /// <summary>
     /// SMTP server hostname. Leave empty to disable email sending (a no-op service is used instead).
@@ -46,7 +45,15 @@ public class EmailOptions : IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        // If SmtpHost is empty/not configured, email is disabled -> everything is valid                                         
+        if (!string.IsNullOrWhiteSpace(AdminNotificationEmail)
+            && !new EmailAddressAttribute().IsValid(AdminNotificationEmail.Trim()))
+        {
+            yield return new ValidationResult(
+                "AdminNotificationEmail is not a valid email address.",
+                [nameof(AdminNotificationEmail)]);
+        }
+
+        // If SmtpHost is empty/not configured, email is disabled -> everything else is valid
         if (string.IsNullOrWhiteSpace(SmtpHost))
             yield break;
 

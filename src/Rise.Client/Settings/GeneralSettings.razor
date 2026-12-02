@@ -1,0 +1,146 @@
+@page "/admin/settings/general"
+@layout AdminLayout
+@attribute [Authorize(Policy = AppPolicies.AdministratorsOnly)]
+@using Rise.Client.VatRates
+@using Rise.Shared.Identity
+@using Rise.Shared.Settings
+@* the settings of the whole site, VAT and booking rules, styles in GeneralSettings.razor.css *@
+
+<PageTitle>General settings</PageTitle>
+<UnsavedChangesGuard IsDirty="IsDirty" />
+
+<div class="page">
+    <div class="settings-heading">
+        <h1 class="title">General settings</h1>
+        <p class="settings-intro">Rules for the whole site. The VAT can also be changed on the rates page.</p>
+    </div>
+
+    @if (_model is null)
+    {
+        @if (_loadError is not null)
+        {
+            <p class="notification is-danger is-light" role="alert">@_loadError</p>
+        }
+        else
+        {
+            <p><em>Loading...</em></p>
+        }
+    }
+    else
+    {
+        @if (_message is not null)
+        {
+            <p class="notification @(_messageIsError ? "is-danger" : "is-success") is-light" role="status">@_message</p>
+        }
+
+        <EditForm Model="_model" OnValidSubmit="SaveAsync">
+            <FluentValidationValidator />
+
+            <section class="settings-card" aria-labelledby="settings-vat-heading">
+                <h2 id="settings-vat-heading">VAT</h2>
+
+                <label class="settings-toggle">
+                    <span>Enable VAT</span>
+                    <span class="rate-switch">
+                        <InputCheckbox @bind-Value="_model.IsVatEnabled"
+                                       id="settings-vat-enabled"
+                                       role="switch"
+                                       aria-label="Enable VAT" />
+                        <span aria-hidden="true"></span>
+                    </span>
+                </label>
+
+                <SelectField Label="VAT rate of the rooms">
+                    <ChildContent>
+                        <InputSelect @bind-Value="_model.VatPercentage"
+                                     id="settings-vat-percentage"
+                                     disabled="@(!_model.IsVatEnabled)">
+                            @if (VatRateOptions.IsRemoved(_vatRates, _model.VatPercentage))
+                            {
+                                <option value="@_model.VatPercentage">@Format.Percent(_model.VatPercentage) (no longer available)</option>
+                            }
+                            @foreach (var rate in _vatRates)
+                            {
+                                <option value="@rate.Percentage">@VatRateOptions.Label(rate)</option>
+                            }
+                        </InputSelect>
+                    </ChildContent>
+                    <Validation>
+                        <ValidationMessage For="() => _model.VatPercentage" class="help is-danger" />
+                    </Validation>
+                </SelectField>
+            </section>
+
+            <section class="settings-card" aria-labelledby="settings-booking-heading">
+                <h2 id="settings-booking-heading">Bookings</h2>
+
+                <label class="settings-field" for="settings-max-booking-nights">
+                    <span class="is-required">Maximum booking length (nights)</span>
+                    <InputNumber @bind-Value="_model.MaxBookingNights"
+                                 id="settings-max-booking-nights"
+                                 min="@GeneralSettingsRequest.Update.MinBookingNights"
+                                 max="@GeneralSettingsRequest.Update.MaxBookingNightsLimit"
+                                 step="1"
+                                 inputmode="numeric"
+                                 aria-describedby="settings-max-booking-nights-info" />
+                    <ValidationMessage For="() => _model.MaxBookingNights" class="help is-danger" />
+                </label>
+                <p class="settings-help" id="settings-max-booking-nights-info">
+                    <i class="fas fa-circle-info" aria-hidden="true"></i>
+                    <span>Applies to guest bookings on the website only. Manual bookings created by an administrator are not limited and can be longer.</span>
+                </p>
+
+                <label class="settings-field settings-field-spaced" for="settings-booking-window-months">
+                    <span class="is-required">Booking window (months)</span>
+                    <InputNumber @bind-Value="_model.BookingWindowMonths"
+                                 id="settings-booking-window-months"
+                                 min="@GeneralSettingsRequest.Update.MinBookingWindowMonths"
+                                 max="@GeneralSettingsRequest.Update.MaxBookingWindowMonthsLimit"
+                                 step="1"
+                                 inputmode="numeric"
+                                 aria-describedby="settings-booking-window-months-info" />
+                    <ValidationMessage For="() => _model.BookingWindowMonths" class="help is-danger" />
+                </label>
+                <p class="settings-help" id="settings-booking-window-months-info">
+                    <i class="fas fa-circle-info" aria-hidden="true"></i>
+                    <span>How far ahead guests can book on the website, counted from today to the check-in date (12 months = one year). Manual bookings created by an administrator are not limited.</span>
+                </p>
+            </section>
+
+            <div class="settings-actions">
+                <Button Type="submit" IsLoading="_isSaving" Class="settings-save">Save settings</Button>
+            </div>
+        </EditForm>
+
+        <section class="settings-card settings-card-spaced" aria-labelledby="settings-cin-heading">
+            <h2 id="settings-cin-heading">Accommodation identification</h2>
+
+            @if (_cinMessage is not null)
+            {
+                <p class="notification @(_cinMessageIsError ? "is-danger" : "is-success") is-light" id="settings-cin-status" role="status">@_cinMessage</p>
+            }
+
+            <EditForm id="cin-settings-form" Model="_cinModel" OnValidSubmit="SaveCinAsync">
+                <FluentValidationValidator />
+
+                <label class="settings-field settings-field-wide" for="settings-cin">
+                    <span class="is-required">CIN</span>
+                    <InputText @bind-Value="_cinModel.Cin"
+                               id="settings-cin"
+                               maxlength="@SiteSettingsRequest.UpdateCin.MaxCinLength"
+                               placeholder="e.g. IT090036C2000U5607"
+                               aria-describedby="settings-cin-info" />
+                    <ValidationMessage For="() => _cinModel.Cin" class="help is-danger" />
+                </label>
+                <p class="settings-help" id="settings-cin-info">
+                    <i class="fas fa-circle-info" aria-hidden="true"></i>
+                    <span>The CIN (Codice Identificativo Nazionale) is displayed in the public footer of the guest website.</span>
+                </p>
+
+                <div class="settings-actions settings-cin-actions">
+                    <Button Type="submit" IsLoading="_isSavingCin" Class="settings-save">Save CIN</Button>
+                </div>
+            </EditForm>
+        </section>
+    }
+</div>

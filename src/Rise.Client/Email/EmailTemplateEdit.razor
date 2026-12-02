@@ -57,10 +57,53 @@
                     </div>
 
                     <div class="edit-field">
-                        <label for="body">Email content (HTML)</label>
-                        <InputTextArea id="body" class="textarea template-editor" rows="18" @bind-Value="_model.Body" />
+                        <div class="body-label-row">
+                            <span id="body-label" class="body-label">Email content</span>
+                            <RadzenSelectBar TValue="EditorMode" @bind-Value="_mode" AriaLabelledBy="body-label" Class="mode-switch">
+                                <Items>
+                                    <RadzenSelectBarItem Text="Edit" Value="EditorMode.Edit" Icon="edit" />
+                                    <RadzenSelectBarItem Text="HTML" Value="EditorMode.Html" Icon="code" />
+                                    <RadzenSelectBarItem Text="Preview" Value="EditorMode.Preview" Icon="visibility" />
+                                </Items>
+                            </RadzenSelectBar>
+                        </div>
+
+                        @switch (_mode)
+                        {
+                            case EditorMode.Edit:
+                                <RadzenHtmlEditor Value="@BodyContent" ValueChanged="SetBodyContent" Input="SetBodyContent"
+                                                  Class="body-editor" aria-labelledby="body-label">
+                                    <RadzenHtmlEditorUndo />
+                                    <RadzenHtmlEditorRedo />
+                                    <RadzenHtmlEditorSeparator />
+                                    <RadzenHtmlEditorFormatBlock />
+                                    <RadzenHtmlEditorBold />
+                                    <RadzenHtmlEditorItalic />
+                                    <RadzenHtmlEditorUnderline />
+                                    <RadzenHtmlEditorColor />
+                                    <RadzenHtmlEditorSeparator />
+                                    <RadzenHtmlEditorAlignLeft />
+                                    <RadzenHtmlEditorAlignCenter />
+                                    <RadzenHtmlEditorAlignRight />
+                                    <RadzenHtmlEditorUnorderedList />
+                                    <RadzenHtmlEditorOrderedList />
+                                    <RadzenHtmlEditorSeparator />
+                                    <RadzenHtmlEditorLink />
+                                    <RadzenHtmlEditorUnlink />
+                                    <RadzenHtmlEditorRemoveFormat />
+                                </RadzenHtmlEditor>
+                                <span class="field-hint">Type placeholders like {GuestName} directly into the text, they are replaced before sending.</span>
+                                break;
+                            case EditorMode.Html:
+                                <InputTextArea id="body" class="textarea template-editor" rows="18" @bind-Value="_model.Body" aria-labelledby="body-label" />
+                                <span class="field-hint">The full HTML document, inline styles are supported.</span>
+                                break;
+                            case EditorMode.Preview:
+                                <iframe class="body-preview" sandbox="" srcdoc="@PreviewHtml" title="Email preview"></iframe>
+                                <span class="field-hint">Placeholders are shown with example values.</span>
+                                break;
+                        }
                         <ValidationMessage For="@(() => _model.Body)" class="help is-danger" />
-                        <span class="field-hint">HTML and inline styles are supported. Placeholders will be replaced automatically before sending.</span>
                     </div>
 
                     <div class="edit-actions">

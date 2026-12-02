@@ -93,6 +93,46 @@
     tab-size: 2;
 }
 
+.body-label-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-xs);
+}
+
+.body-label {
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+/* on phones the switch takes the full width, each mode gets a third */
+@media (max-width: 600px) {
+    .edit-field ::deep .mode-switch {
+        display: flex;
+        width: 100%;
+    }
+
+    .edit-field ::deep .mode-switch > * {
+        flex: 1;
+    }
+}
+
+.edit-field ::deep .body-editor {
+    min-height: 24rem;
+    border-color: var(--color-border);
+    background: var(--color-surface);
+}
+
+.body-preview {
+    width: 100%;
+    min-height: 32rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+}
+
 .field-hint {
     color: var(--color-text-muted);
     font-size: 0.75rem;

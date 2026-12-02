@@ -158,4 +158,9 @@
     .contact-grid {
         grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
     }
+
+    .contact-grid-single {
+        grid-template-columns: minmax(0, 1fr);
+        max-width: 44rem;
+    }
 }

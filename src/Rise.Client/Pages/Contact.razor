@@ -1,5 +1,6 @@
 @page "/contact"
 @inherits LocalizedComponentBase
+@using Rise.Client.Contact
 @using Rise.Shared.Contact
 
 <PageTitle>@Text["ContactPageTitle"]</PageTitle>
@@ -13,7 +14,7 @@
 </section>
 
 <section class="contact-section">
-    <div class="contact-inner contact-grid">
+    <div class="contact-inner contact-grid @(string.IsNullOrWhiteSpace(_contactEmail) ? "contact-grid-single" : null)">
         <div class="contact-card contact-form-card">
             <h2>@Text["ContactFormTitle"]</h2>
 
@@ -132,21 +133,26 @@
             }
         </div>
 
-        <aside class="contact-card contact-info-card">
-            <h2>@Text["ContactDirectTitle"]</h2>
-            <p class="contact-info-intro">@Text["ContactDirectIntro"]</p>
+        @if (!string.IsNullOrWhiteSpace(_contactEmail))
+        {
+            <aside class="contact-card contact-info-card">
+                <h2>@Text["ContactDirectTitle"]</h2>
+                <p class="contact-info-intro">@Text["ContactDirectIntro"]</p>
 
-            <div class="contact-detail">
-                <span class="contact-detail-icon" aria-hidden="true">
-                    <i class="fas fa-envelope"></i>
-                </span>
-                <div>
-                    <span class="contact-detail-label">@Text["Email"]</span>
-                    <a href="mailto:stazzulavignadimaria@gmail.com" class="contact-email-link">
-                        stazzulavignadimaria@gmail.com
-                    </a>
+                <div class="contact-detail">
+                    <span class="contact-detail-icon" aria-hidden="true">
+                        <i class="fas fa-envelope"></i>
+                    </span>
+                    <div>
+                        <span class="contact-detail-label">@Text["Email"]</span>
+                        <a href="mailto:@_contactEmail" class="contact-email-link">
+                            @_contactEmail
+                        </a>
+                    </div>
                 </div>
-            </div>
-        </aside>
+            </aside>
+        }
     </div>
 </section>
+
+<LocationSection />

@@ -75,10 +75,61 @@ public class ManageClosuresShould : BunitContext
         _closureService.LastDeletedId.ShouldBe(42);
     }
 
+    [Fact]
+    public void RenderTheActiveStatusAsSwitch()
+    {
+        var cut = Render<ManageClosures>();
+
+        var toggle = cut.Find(".closure-status .toggle-switch input[role='switch']");
+        toggle.HasAttribute("checked").ShouldBeTrue();
+        toggle.GetAttribute("aria-label").ShouldBe("Deactivate closure of Standard 101");
+        cut.FindAll("button").ShouldNotContain(b => b.TextContent.Trim() == "Deactivate" || b.TextContent.Trim() == "Activate");
+    }
+
+    [Fact]
+    public void DeactivateAnActiveClosure()
+    {
+        var cut = Render<ManageClosures>();
+
+        cut.Find(".closure-status input").Change(false);
+
+        _closureService.LastDeactivatedId.ShouldBe(42);
+        cut.Find(".closure-status input").HasAttribute("checked").ShouldBeFalse();
+        cut.Find(".closure-status").TextContent.ShouldContain("Inactive");
+    }
+
+    [Fact]
+    public void ActivateAnInactiveClosure()
+    {
+        _closureService.IsActive = false;
+        var cut = Render<ManageClosures>();
+
+        cut.Find(".closure-status input").Change(true);
+
+        _closureService.LastActivatedId.ShouldBe(42);
+        cut.Find(".closure-status input").HasAttribute("checked").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void KeepTheSwitchWhenTheServerRefusesTheChange()
+    {
+        _closureService.RefuseStatusChange = true;
+        var cut = Render<ManageClosures>();
+
+        cut.Find(".closure-status input").Change(false);
+
+        cut.Find(".closure-status input").HasAttribute("checked").ShouldBeTrue();
+        cut.Markup.ShouldContain("Closure overlaps a booking.");
+    }
+
     private class FakeRoomClosureService : IRoomClosureService
     {
         public RoomClosureRequest.Create? LastCreate { get; private set; }
         public int? LastDeletedId { get; private set; }
+        public int? LastActivatedId { get; private set; }
+        public int? LastDeactivatedId { get; private set; }
+        public bool IsActive { get; set; } = true;
+        public bool RefuseStatusChange { get; set; }
 
         public Task<Result<IReadOnlyList<RoomClosureDto.Index>>> GetIndexAsync(CancellationToken ctx = default)
         {
@@ -92,7 +143,7 @@ public class ManageClosuresShould : BunitContext
                     From = new DateOnly(2026, 7, 1),
                     To = new DateOnly(2026, 7, 5),
                     Reason = "Renovation",
-                    IsActive = true,
+                    IsActive = IsActive,
                 }
             ];
             return Task.FromResult(Result.Success(list));
@@ -110,8 +161,21 @@ public class ManageClosuresShould : BunitContext
             return Task.FromResult(Result.Success());
         }
 
-        public Task<Result> ActivateAsync(int id, CancellationToken ctx = default) => Task.FromResult(Result.Success());
-        public Task<Result> DeactivateAsync(int id, CancellationToken ctx = default) => Task.FromResult(Result.Success());
+        public Task<Result> ActivateAsync(int id, CancellationToken ctx = default) => SetStatus(id, true);
+        public Task<Result> DeactivateAsync(int id, CancellationToken ctx = default) => SetStatus(id, false);
+
+        private Task<Result> SetStatus(int id, bool isActive)
+        {
+            if (RefuseStatusChange)
+                return Task.FromResult(Result.Conflict("Closure overlaps a booking."));
+
+            if (isActive)
+                LastActivatedId = id;
+            else
+                LastDeactivatedId = id;
+            IsActive = isActive;
+            return Task.FromResult(Result.Success());
+        }
     }
 
     private class FakeRoomAdminService : IRoomAdminService
