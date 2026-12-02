@@ -83,4 +83,31 @@ public class ToastServiceShould
 
         _toasts.Items.ShouldBeEmpty();
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void IgnoreABlankMessage(string? message)
+    {
+        _toasts.Success("1");
+        _toasts.Success("2");
+        _toasts.Success("3");
+
+        _toasts.Error(message!);
+
+        _toasts.Items.Select(toast => toast.Message).ShouldBe(["1", "2", "3"]);
+    }
+
+    [Fact]
+    public void GiveACopyOfTheToasts()
+    {
+        _toasts.Success("Saved.");
+        var items = _toasts.Items;
+
+        _toasts.Dismiss(items[0].Id);
+
+        items.ShouldHaveSingleItem();
+        _toasts.Items.ShouldBeEmpty();
+    }
 }

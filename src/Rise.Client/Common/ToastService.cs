@@ -21,15 +21,28 @@ public class ToastService
 
     private readonly List<Toast> _items = [];
 
+    // auto close of each toast on screen, cancelled when it goes earlier
+    private readonly Dictionary<Guid, CancellationTokenSource> _timers = [];
+
+    // ! the timers end outside the render of a page, eg on another thread in the tests
+    private readonly Lock _lock = new();
+
     /// <summary>
     /// raised when a toast comes or goes, the host renders again
     /// </summary>
     public event Action? Changed;
 
     /// <summary>
-    /// the toasts on screen, oldest first
+    /// a copy of the toasts on screen, oldest first, safe to loop over while a toast closes
     /// </summary>
-    public IReadOnlyList<Toast> Items => _items;
+    public IReadOnlyList<Toast> Items
+    {
+        get
+        {
+            lock (_lock)
+                return _items.ToArray();
+        }
+    }
 
     /// <summary>
     /// how long a success stays on screen
@@ -72,25 +85,64 @@ public class ToastService
     /// </summary>
     public void Dismiss(Guid id)
     {
-        if (_items.RemoveAll(toast => toast.Id == id) > 0)
+        bool removed;
+        lock (_lock)
+        {
+            removed = _items.RemoveAll(toast => toast.Id == id) > 0;
+            StopTimer(id);
+        }
+
+        if (removed)
             Changed?.Invoke();
     }
 
     private void Show(string message, FeedbackKind kind)
     {
-        var toast = new Toast(Guid.NewGuid(), message, kind);
-        _items.Add(toast);
+        // * a blank toast shows nothing but would push a real one out
+        if (string.IsNullOrWhiteSpace(message))
+            return;
 
-        if (_items.Count > MaxVisible)
-            _items.RemoveAt(0);
+        var toast = new Toast(Guid.NewGuid(), message, kind);
+        var timer = new CancellationTokenSource();
+
+        lock (_lock)
+        {
+            _items.Add(toast);
+            _timers[toast.Id] = timer;
+
+            if (_items.Count > MaxVisible)
+            {
+                StopTimer(_items[0].Id);
+                _items.RemoveAt(0);
+            }
+        }
 
         Changed?.Invoke();
-        _ = DismissLaterAsync(toast.Id, kind == FeedbackKind.Error ? ErrorDuration : SuccessDuration);
+        _ = DismissLaterAsync(toast.Id, kind == FeedbackKind.Error ? ErrorDuration : SuccessDuration, timer.Token);
     }
 
-    private async Task DismissLaterAsync(Guid id, TimeSpan delay)
+    private async Task DismissLaterAsync(Guid id, TimeSpan delay, CancellationToken token)
     {
-        await Task.Delay(delay);
+        try
+        {
+            await Task.Delay(delay, token);
+        }
+        catch (OperationCanceledException)
+        {
+            // closed or pushed out before, nothing left to do
+            return;
+        }
+
         Dismiss(id);
+    }
+
+    // call inside the lock
+    private void StopTimer(Guid id)
+    {
+        if (!_timers.Remove(id, out var timer))
+            return;
+
+        timer.Cancel();
+        timer.Dispose();
     }
 }
