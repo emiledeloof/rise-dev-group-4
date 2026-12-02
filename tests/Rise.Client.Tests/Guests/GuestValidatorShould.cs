@@ -29,7 +29,7 @@ public class GuestValidatorShould
     [InlineData("+352 621 123")]
     [InlineData("+44 (0)20 7946 0958")]
     [InlineData("+49-30-1234567")]
-    [InlineData("0470.12.34.56")]
+    [InlineData("+380 44 123 4567")]
     public void AcceptAValidPhoneNumber(string phone)
     {
         PhoneErrorsOf(phone).ShouldBeEmpty();
@@ -37,7 +37,7 @@ public class GuestValidatorShould
 
     [Theory]
     [InlineData("+32 470")]
-    [InlineData("12345")]
+    [InlineData("+3247")]
     public void RejectAPhoneNumberWithTooFewDigits(string phone)
     {
         PhoneErrorsOf(phone).ShouldContain("A phone number has 7 to 15 digits, country code included.");
@@ -57,6 +57,22 @@ public class GuestValidatorShould
     public void RejectLettersOrAPlusInTheMiddle(string phone)
     {
         PhoneErrorsOf(phone).ShouldContain("A phone number can only contain digits, spaces and + - . ( ).");
+    }
+
+    [Theory]
+    [InlineData("0470 12 34 56")]
+    [InlineData("470123456")]
+    public void RejectANumberWithoutItsCountryCode(string phone)
+    {
+        // eg "Other" picked in the form and the number typed without +
+        PhoneErrorsOf(phone).ShouldBe([GuestRequest.Create.Validator.CountryCodeMissing]);
+    }
+
+    [Fact]
+    public void GiveOneMessageAtATime()
+    {
+        // no code and too few digits, the guest first adds the code
+        PhoneErrorsOf("12345").ShouldBe([GuestRequest.Create.Validator.CountryCodeMissing]);
     }
 
     [Fact]

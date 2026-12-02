@@ -85,10 +85,14 @@ public static partial class GuestRequest
                     .NotEmpty().WithMessage("Phone number is required.")
                     .MaximumLength(50).WithMessage("Phone number must not exceed 50 characters.");
 
-                // Phone: digits with the usual separators, an optional + only at the start
+                // Phone: digits with the usual separators, a + only at the start
+                // always with its country code, the form adds it, with "Other" the guest has to type it
                 // 7 to 15 digits with the country code, 15 is the international maximum (E.164)
+                // stops at the 1st broken rule so the guest gets one message at a time
                 RuleFor(x => x.PhoneNumber)
+                    .Cascade(CascadeMode.Stop)
                     .Must(HaveOnlyPhoneCharacters).WithMessage("A phone number can only contain digits, spaces and + - . ( ).")
+                    .Must(StartWithACountryCode).WithMessage(CountryCodeMissing)
                     .Must(HaveAValidNumberOfDigits).WithMessage($"A phone number has {MinPhoneDigits} to {MaxPhoneDigits} digits, country code included.")
                     .When(x => !string.IsNullOrWhiteSpace(x.PhoneNumber));
 
@@ -121,6 +125,12 @@ public static partial class GuestRequest
                 var rest = number.StartsWith('+') ? number[1..] : number;
                 return rest.All(c => char.IsAsciiDigit(c) || c is ' ' or '-' or '.' or '(' or ')');
             }
+
+            /// <summary>shown when the number has no country code, eg "0470 12 34 56" with "Other" in the form</summary>
+            public const string CountryCodeMissing = "Add the country code, starting with +, eg +32 470 12 34 56.";
+
+            private static bool StartWithACountryCode(string phone) =>
+                phone.TrimStart().StartsWith('+');
 
             private static bool HaveAValidNumberOfDigits(string phone)
             {
