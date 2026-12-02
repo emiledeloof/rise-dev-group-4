@@ -1,5 +1,6 @@
 using ClosedXML.Excel;
 using Rise.Services.Bookings;
+using Rise.Shared.Common;
 using Rise.Shared.Guests;
 
 namespace Rise.Services.Guests;
@@ -31,7 +32,8 @@ public static class GuestListExcel
         for (var i = 0; i < Headers.Length; i++)
             sheet.Cell(1, i + 1).Value = Headers[i];
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        // the day at the estate, not the day of the server, so the stay labels match the list page
+        var today = EstateClock.Today();
         var rowNumber = 2;
         foreach (var guest in guests)
         {

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Guests;
 using Rise.Persistence;
+using Rise.Shared.Common;
 using Rise.Shared.Guests;
 using Serilog;
 
@@ -76,7 +77,7 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
     /// </summary>
     public async Task<Result<GuestResponse.Index>> GetIndexAsync(GuestRequest.Index request, CancellationToken ctx = default)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = EstateClock.Today();
         // an erased guest has nothing left to show
         var query = dbContext.Guests.AsNoTracking().Where(g => !g.IsDeleted && g.AnonymizedAt == null);
 

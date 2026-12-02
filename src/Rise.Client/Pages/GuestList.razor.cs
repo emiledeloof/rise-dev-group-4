@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Rise.Shared.Bookings;
+using Rise.Shared.Common;
 using Rise.Shared.Guests;
 
 namespace Rise.Client.Pages;
@@ -25,7 +26,7 @@ public partial class GuestList
     // an older answer must not replace a newer one when the admin searches twice quickly
     private int _loadVersion;
 
-    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.Today);
+    private static readonly DateOnly Today = EstateClock.Today();
 
     // the search the list shows, not what is still being typed
     private string PrintUrl => $"/api/guests/pdf?searchTerm={Uri.EscapeDataString(_searchTerm)}";

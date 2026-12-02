@@ -1,6 +1,7 @@
 using Ardalis.Result;
 using ClosedXML.Excel;
 using Rise.Services.Guests;
+using Rise.Shared.Common;
 using Rise.Shared.Guests;
 using Shouldly;
 
@@ -12,7 +13,7 @@ namespace Rise.Services.Tests.Guests;
 public class GuestListExcelShould
 {
     // the export labels the stay on the real day, so the stays are set around it
-    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);
+    private static readonly DateOnly Today = EstateClock.Today();
 
     private static readonly GuestDto.Index[] Guests =
     [

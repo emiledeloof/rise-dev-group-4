@@ -3,6 +3,7 @@ using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 using Rise.Services.Billing;
+using Rise.Shared.Common;
 using Rise.Shared.Guests;
 
 namespace Rise.Services.Guests;
@@ -24,7 +25,8 @@ public static class GuestListPdf
                 ? "There are no guests to print."
                 : "No guest matches this search, there is nothing to print.");
 
-        var printedOn = DateOnly.FromDateTime(DateTime.UtcNow);
+        // the day at the estate, not the day of the server, so the stay labels match the list page
+        var printedOn = EstateClock.Today();
 
         return Result.Success(Document.Create(document => document.Page(page =>
         {
