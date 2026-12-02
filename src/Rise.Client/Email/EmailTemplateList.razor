@@ -21,42 +21,37 @@
     }
     else if (_templates is null || !_templates.Any())
     {
-        <div class="box template-list">
-            <p class="template-muted">No email templates available.</p>
+        <div class="box admin-list">
+            <p class="admin-muted">No email templates available.</p>
         </div>
     }
     else
     {
-        <div class="box template-list">
-            <div class="template-table-scroll">
-                <table class="template-table">
-                    <thead>
-                        <tr>
-                            <th scope="col">Name</th>
-                            <th scope="col">Description</th>
-                            <th scope="col">Subject</th>
-                            <th scope="col"><span class="is-sr-only">Actions</span></th>
+        <div class="box admin-list">
+            @* shared admin table of theme.css, one card per template on phones *@
+            <table class="admin-table template-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Name</th>
+                        <th scope="col">Description</th>
+                        <th scope="col">Subject</th>
+                        <th scope="col"><span class="is-sr-only">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var template in _templates)
+                    {
+                        <tr @key="template.Id">
+                            <td class="admin-cell-title">@template.Name</td>
+                            <td data-label="Description">@template.Description</td>
+                            <td data-label="Subject">@template.Subject</td>
+                            <td class="admin-cell-actions">
+                                <RowActions Name="@template.Name" EditHref="@($"/admin/email-templates/{template.Key}/edit")" />
+                            </td>
                         </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var template in _templates)
-                        {
-                            <tr @key="template.Id">
-                                <td class="template-name">@template.Name</td>
-                                <td>@template.Description</td>
-                                <td>@template.Subject</td>
-                                <td class="template-actions">
-                                    <Button Variant="ButtonVariant.Secondary"
-                                            Href="@($"/admin/email-templates/{template.Key}/edit")"
-                                            Class="is-small">
-                                        <i class="fas fa-edit mr-1" aria-hidden="true"></i> Edit
-                                    </Button>
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
+                    }
+                </tbody>
+            </table>
         </div>
     }
 </div>

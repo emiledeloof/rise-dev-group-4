@@ -22,7 +22,7 @@ namespace Rise.Services.Tests.Bookings;
 /// </summary>
 public class BookingServiceDecideRefundShould
 {
-    private sealed record Seed(ApplicationDbContext DbContext, BookingService Service, int BookingId, int FirstId, int SecondId, IEmailService EmailService);
+    private sealed record Seed(ApplicationDbContext DbContext, BookingAdminService Service, int BookingId, int FirstId, int SecondId, IEmailService EmailService);
 
     private static async Task<Seed> SeedAsync(string databaseName, decimal paid = 300m, bool cancel = true)
     {
@@ -50,7 +50,7 @@ public class BookingServiceDecideRefundShould
         var dbContext = CreateContext(databaseName);
         var rooms = await dbContext.BookingRooms.AsNoTracking().Include(x => x.Room).ToListAsync();
         var emailService = Substitute.For<IEmailService>();
-        var service = new BookingService(dbContext, Substitute.For<IStripePaymentGateway>(), Substitute.For<IConfiguration>(), new FakeLanguageProvider(), emailService);
+        var service = new BookingAdminService(dbContext, emailService);
 
         return new Seed(
             dbContext,

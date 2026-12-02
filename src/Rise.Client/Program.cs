@@ -14,6 +14,8 @@ using Rise.Client.Invoice;
 using Rise.Shared.Identity;
 using Rise.Shared.Invoice;
 using Rise.Client.Rooms;
+using Rise.Client.Reviews;
+using Rise.Shared.Reviews;
 using Rise.Shared.Billing;
 using Rise.Shared.Bookings;
 using Rise.Shared.Content;
@@ -36,6 +38,8 @@ using Rise.Shared.PromotionCodes;
 using Rise.Shared.Amenities;
 using Rise.Client.VatRates;
 using Rise.Shared.VatRates;
+using Rise.Client.Settings;
+using Rise.Shared.Settings;
 
 try
 {
@@ -87,8 +91,20 @@ try
         client.BaseAddress = backendUrl;
     }).AddHttpMessageHandler<CookieHandler>();
 
-    // booking creation, checkout, confirmation are public; the admin list needs the auth cookie — CookieHandler is ignored on anonymous endpoints
+    // the guest reviews are public, no auth cookie needed
+    builder.Services.AddHttpClient<IReviewService, ReviewService>(client =>
+    {
+        client.BaseAddress = backendUrl;
+    });
+
+    // booking creation, checkout, confirmation and guest lookup are public, no auth cookie needed
     builder.Services.AddHttpClient<IBookingService, BookingService>(client =>
+    {
+        client.BaseAddress = backendUrl;
+    });
+
+    // admin booking overview, calendar, detail, cancellation and refunds need the admin role, so send the auth cookie along
+    builder.Services.AddHttpClient<IBookingAdminService, BookingAdminService>(client =>
     {
         client.BaseAddress = backendUrl;
     }).AddHttpMessageHandler<CookieHandler>();
@@ -156,6 +172,17 @@ try
 
     // the VAT rate endpoints need the admin role, so send the auth cookie along
     builder.Services.AddHttpClient<IVatRateService, VatRateService>(client =>
+    {
+        client.BaseAddress = backendUrl;
+    }).AddHttpMessageHandler<CookieHandler>();
+
+    // site settings read is public (used in guest footer); updating CIN requires the admin role
+    builder.Services.AddHttpClient<ISiteSettingsService, SiteSettingsService>(client =>
+    {
+        client.BaseAddress = backendUrl;
+    });
+
+    builder.Services.AddHttpClient<ISiteSettingsAdminService, SiteSettingsAdminService>(client =>
     {
         client.BaseAddress = backendUrl;
     }).AddHttpMessageHandler<CookieHandler>();
