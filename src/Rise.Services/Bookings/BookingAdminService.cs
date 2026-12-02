@@ -302,6 +302,7 @@ public sealed class BookingAdminService(
                 GuestName = booking.Guest.Name,
                 GuestEmail = booking.Guest.Email,
                 BookingNumber = booking.BookingNumber,
+                Language = booking.Language,
                 CheckIn = booking.CheckIn,
                 CheckOut = booking.CheckOut,
                 CancelledAt = cancelledAt,

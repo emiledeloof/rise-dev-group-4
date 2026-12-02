@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Rise.Domain.Common;
 using Rise.Persistence;
 using Rise.Shared.Email;
 
@@ -22,21 +23,25 @@ public class EmailTemplateService(
         var templates = await dbContext.EmailTemplates
             .AsNoTracking()
             .OrderBy(t => t.Name)
-            .Select(t => new EmailTemplateSummaryDto
-            {
-                Id = t.Id,
-                Key = t.Key,
-                Name = t.Name,
-                Description = t.Description,
-                Subject = t.Subject
-            })
             .ToListAsync(ct);
 
-        return Result.Success<IEnumerable<EmailTemplateSummaryDto>>(templates);
+        // the list shows the English subject, every template has it
+        return Result.Success<IEnumerable<EmailTemplateSummaryDto>>(templates.Select(t => new EmailTemplateSummaryDto
+        {
+            Id = t.Id,
+            Key = t.Key,
+            Name = t.Name,
+            Description = t.Description,
+            Subject = t.TranslationIn(Language.Default).Subject
+        }).ToList());
     }
 
-    public async Task<Result<EmailTemplateDto>> GetByKeyAsync(string key, CancellationToken ct = default)
+    public async Task<Result<EmailTemplateDto>> GetByKeyAsync(string key, string language, CancellationToken ct = default)
     {
+        var code = language?.Trim().ToLowerInvariant();
+        if (code is null || !Language.Supported.Contains(code))
+            return Result.Invalid(new ValidationError(nameof(language), $"Unsupported language '{language}'."));
+
         var template = await dbContext.EmailTemplates
             .AsNoTracking()
             .FirstOrDefaultAsync(t => t.Key == key, ct);
@@ -52,13 +57,18 @@ public class EmailTemplateService(
             _ => new List<EmailPlaceholderDto>()
         };
 
+        // a language without its own version shows the English one, saving it creates the version
+        var translation = template.TranslationIn(code);
+
         var dto = new EmailTemplateDto
         {
             Id = template.Id,
             Key = template.Key,
             Name = template.Name,
-            Subject = template.Subject,
-            Body = template.Body,
+            Language = code,
+            IsFallback = translation.Language != code,
+            Subject = translation.Subject,
+            Body = translation.Body,
             Description = template.Description,
             Placeholders = placeholders
         };
@@ -74,7 +84,7 @@ public class EmailTemplateService(
         if (template is null)
             return Result.NotFound($"Email template with id {request.Id} was not found.");
 
-        template.Update(request.Subject, request.Body);
+        template.SetTranslation(request.Language, request.Subject, request.Body);
         await dbContext.SaveChangesAsync(ct);
 
         return Result.Success();
@@ -121,7 +131,7 @@ public class EmailTemplateService(
             timeout.CancelAfter(TestEmailTimeout);
 
             var filled = values.Build(booking);
-            var email = await renderer.RenderAsync(request.Key, filled.Subject, filled.Body, timeout.Token);
+            var email = await renderer.RenderAsync(request.Key, request.Language, filled.Subject, filled.Body, timeout.Token);
 
             // ! to the address of the admin, never to the guest of the booking
             await emailSender.SendAsync(
@@ -134,7 +144,8 @@ public class EmailTemplateService(
             return Result.Error("The test email could not be sent, please try again later.");
         }
 
-        Log.Information("Test email of template {TemplateKey} sent with booking {BookingNumber}.", request.Key, booking.BookingNumber);
+        Log.Information("Test email of template {TemplateKey} in {Language} sent with booking {BookingNumber}.",
+            request.Key, request.Language, booking.BookingNumber);
         return Result.Success();
     }
 }

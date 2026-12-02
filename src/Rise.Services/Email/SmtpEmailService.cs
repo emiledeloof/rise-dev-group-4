@@ -31,6 +31,7 @@ public sealed class SmtpEmailService : IEmailService, IEmailSender
     {
         await SendTemplateAsync(
             EmailTemplateKeys.BookingConfirmation,
+            email.Language,
             email.GuestName,
             email.GuestEmail,
             BookingConfirmationEmailContent.SubjectValues(email),
@@ -45,6 +46,7 @@ public sealed class SmtpEmailService : IEmailService, IEmailSender
     {
         await SendTemplateAsync(
             EmailTemplateKeys.RefundDecision,
+            email.Language,
             email.GuestName,
             email.GuestEmail,
             RefundDecisionEmailContent.SubjectValues(email),
@@ -55,17 +57,18 @@ public sealed class SmtpEmailService : IEmailService, IEmailSender
     }
 
     /// <summary>
-    /// Renders the template the admin can edit and sends it to the guest.
+    /// Renders the template the admin can edit, in the language of the booking, and sends it to the guest.
     /// </summary>
     private async Task SendTemplateAsync(
         string templateKey,
+        string language,
         string toName,
         string toAddress,
         IReadOnlyDictionary<string, string> subjectValues,
         IReadOnlyDictionary<string, string> bodyValues,
         CancellationToken ct)
     {
-        var rendered = await _renderer.RenderAsync(templateKey, subjectValues, bodyValues, ct);
+        var rendered = await _renderer.RenderAsync(templateKey, language, subjectValues, bodyValues, ct);
         await SendAsync(toAddress, toName, rendered.Subject, rendered.HtmlBody, ct);
     }
 

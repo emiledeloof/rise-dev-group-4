@@ -83,6 +83,7 @@ public class RefundDecisionEmailContentShould
 
         var rendered = await new StoredEmailTemplateRenderer(db).RenderAsync(
             DefaultEmailTemplates.RefundDecisionKey,
+            "en",
             RefundDecisionEmailContent.SubjectValues(Email(100m)),
             RefundDecisionEmailContent.BodyValues(Email(100m)));
 

@@ -90,7 +90,7 @@ public class EmailTemplateServiceShould
         await using var db = await CreateDbContextAsync(nameof(GetTemplateByKeyWithPlaceholdersAsync));
         var service = CreateService(db);
 
-        var result = await service.GetByKeyAsync(EmailTemplateKeys.BookingConfirmation);
+        var result = await service.GetByKeyAsync(EmailTemplateKeys.BookingConfirmation, "en");
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.ShouldNotBeNull();
@@ -106,7 +106,7 @@ public class EmailTemplateServiceShould
         await using var db = await CreateDbContextAsync(nameof(ReturnNotFoundForUnknownKeyAsync));
         var service = CreateService(db);
 
-        var result = await service.GetByKeyAsync("NonExistentKey");
+        var result = await service.GetByKeyAsync("NonExistentKey", "en");
 
         result.IsSuccess.ShouldBeFalse();
         result.Status.ShouldBe(Ardalis.Result.ResultStatus.NotFound);
@@ -130,8 +130,58 @@ public class EmailTemplateServiceShould
 
         result.IsSuccess.ShouldBeTrue();
         var updated = await db.EmailTemplates.FirstAsync(t => t.Id == existing.Id);
-        updated.Subject.ShouldBe("Updated Subject – {BookingNumber}");
-        updated.Body.ShouldBe("Updated body for {GuestName}.");
+        updated.TranslationIn("en").Subject.ShouldBe("Updated Subject – {BookingNumber}");
+        updated.TranslationIn("en").Body.ShouldBe("Updated body for {GuestName}.");
+    }
+
+    [Fact]
+    public async Task EditOnlyTheChosenLanguage()
+    {
+        await using var db = await CreateDbContextAsync(nameof(EditOnlyTheChosenLanguage));
+        var service = CreateService(db);
+        var existing = await db.EmailTemplates.FirstAsync();
+        var english = existing.TranslationIn("en").Subject;
+
+        var result = await service.EditAsync(new EmailTemplateRequest.Edit
+        {
+            Id = existing.Id,
+            Language = "fr",
+            Subject = "Confirmation – {BookingNumber}",
+            Body = "<p>Bonjour {GuestName}</p>"
+        });
+
+        result.IsSuccess.ShouldBeTrue();
+        var fr = await service.GetByKeyAsync(existing.Key, "fr");
+        fr.Value.Subject.ShouldBe("Confirmation – {BookingNumber}");
+        fr.Value.IsFallback.ShouldBeFalse();
+        var en = await service.GetByKeyAsync(existing.Key, "en");
+        en.Value.Subject.ShouldBe(english);
+    }
+
+    [Fact]
+    public async Task ReturnTheEnglishVersionForALanguageWithoutOne()
+    {
+        await using var db = await CreateDbContextAsync(nameof(ReturnTheEnglishVersionForALanguageWithoutOne));
+        var service = CreateService(db);
+        var existing = await db.EmailTemplates.FirstAsync();
+
+        var result = await service.GetByKeyAsync(existing.Key, "it");
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Language.ShouldBe("it");
+        result.Value.IsFallback.ShouldBeTrue();
+        result.Value.Subject.ShouldBe(existing.TranslationIn("en").Subject);
+    }
+
+    [Fact]
+    public async Task RejectAnUnsupportedLanguage()
+    {
+        await using var db = await CreateDbContextAsync(nameof(RejectAnUnsupportedLanguage));
+        var service = CreateService(db);
+
+        var result = await service.GetByKeyAsync(EmailTemplateKeys.BookingConfirmation, "es");
+
+        result.Status.ShouldBe(Ardalis.Result.ResultStatus.Invalid);
     }
 
     [Fact]
@@ -143,7 +193,7 @@ public class EmailTemplateServiceShould
         await db.SaveChangesAsync();
         var service = CreateService(db);
 
-        var result = await service.GetByKeyAsync(EmailTemplateKeys.RefundDecision);
+        var result = await service.GetByKeyAsync(EmailTemplateKeys.RefundDecision, "en");
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.Placeholders.Select(p => p.Tag).ShouldBe(RefundDecisionPlaceholders.All.Select(p => p.Tag));
