@@ -31,6 +31,10 @@ public static partial class EmailTemplateRequest
             {
                 RuleFor(x => x.Key)
                     .NotEmpty().WithMessage("Template key is required.");
+                RuleFor(x => x.Language)
+                    .NotEmpty()
+                    .Must(l => Languages.IsSupported(l?.Trim().ToLowerInvariant()))
+                    .WithMessage("Unsupported language.");
             }
         }
     }
