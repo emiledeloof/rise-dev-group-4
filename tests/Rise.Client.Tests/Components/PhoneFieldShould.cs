@@ -186,6 +186,8 @@ internal sealed class SwitchingTextProvider : IAppTextProvider
         LanguageChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    public Task<string> GetCurrentLanguageAsync() => Task.FromResult(_french ? "fr" : "en");
+
     public async Task<AppText> GetTextAsync(ComponentBase component)
     {
         Loads++;
