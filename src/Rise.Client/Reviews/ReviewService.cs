@@ -19,7 +19,7 @@ public class ReviewService(HttpClient httpClient) : IReviewService
     }
 
     /// <summary>
-    /// asks the server for one page of all the reviews, eg /api/admin/reviews?skip=0&amp;take=20&amp;visibility=All
+    /// asks the server for one page of all the reviews, shown and hidden, eg /api/admin/reviews?skip=0&amp;take=20
     /// </summary>
     public async Task<Result<ReviewResponse.AdminList>> GetAdminListAsync(ReviewRequest.AdminList request, CancellationToken ctx = default)
     {

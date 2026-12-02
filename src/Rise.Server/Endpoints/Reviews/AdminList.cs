@@ -14,7 +14,7 @@ public class AdminList(IReviewService reviewService) : Endpoint<ReviewRequest.Ad
     /// </summary>
     public override void Configure()
     {
-        // the page and the filter come in the url eg ?skip=0&take=20&visibility=Hidden
+        // the page comes in the url eg ?skip=0&take=20, shown and hidden reviews in one list
         Get("/api/admin/reviews");
         Policies(AppPolicies.AdministratorsOnly);
     }
