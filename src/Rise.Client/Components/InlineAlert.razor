@@ -3,7 +3,10 @@
 {
     <div class="inline-alert @KindClass" role="@Role">
         <span class="inline-alert-icon" aria-hidden="true"><i class="fas @Icon"></i></span>
-        <p class="inline-alert-message">@Message</p>
+        <div class="inline-alert-body">
+            <p class="inline-alert-message">@Message</p>
+            @ChildContent
+        </div>
         @if (OnClose.HasDelegate)
         {
             <button type="button" class="inline-alert-close" aria-label="Close the message" @onclick="OnClose">

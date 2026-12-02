@@ -10,6 +10,7 @@ namespace Rise.Client.Components;
 /// <code>
 /// &lt;InlineAlert Message="_formError" /&gt;
 /// &lt;InlineAlert Message="Your password has been changed." Kind="FeedbackKind.Success" /&gt;
+/// &lt;InlineAlert Message="Please correct the fields."&gt;&lt;ValidationSummary /&gt;&lt;/InlineAlert&gt;
 /// </code>
 /// </example>
 public partial class InlineAlert
@@ -28,6 +29,11 @@ public partial class InlineAlert
     /// when set a close btn is shown, eg for the toasts
     /// </summary>
     [Parameter] public EventCallback OnClose { get; set; }
+
+    /// <summary>
+    /// shown under the message, eg the ValidationSummary of a form
+    /// </summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
 
     private string KindClass => Kind == FeedbackKind.Success ? "is-success" : "is-error";
 

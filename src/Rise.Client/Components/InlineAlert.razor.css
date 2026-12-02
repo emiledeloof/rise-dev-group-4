@@ -31,8 +31,19 @@
     font-size: 0.8rem;
 }
 
-.inline-alert-message {
+.inline-alert-body {
     flex: 1;
+    min-width: 0;
+}
+
+/* eg the list of a ValidationSummary */
+.inline-alert-body ::deep ul {
+    margin: 0.35rem 0 0 1.1rem;
+    list-style: disc;
+    font-size: 0.9rem;
+}
+
+.inline-alert-message {
     margin: 0;
     padding-top: 0.2rem;
     font-size: 0.95rem;
