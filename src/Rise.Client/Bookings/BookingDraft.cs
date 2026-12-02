@@ -204,6 +204,13 @@ public class BookingDraft
     public bool IsReadyForOverview => HasRooms && (IsSimulation || Guest is not null);
 
     /// <summary>
+    /// results page of the stay of the draft, same dates, guests and nb of rooms as the search
+    /// used by the links back to the rooms on the extras, guest and overview pages
+    /// </summary>
+    public string ResultsUrl =>
+        $"/search/results?checkIn={CheckIn:yyyy-MM-dd}&checkOut={CheckOut:yyyy-MM-dd}&adults={Adults}&rooms={Rooms.Count}";
+
+    /// <summary>
     /// stores the stay and the picked rooms, called by the continue btn of the results page
     /// </summary>
     public void SetRooms(DateOnly checkIn, DateOnly checkOut, int adults, IEnumerable<DraftRoom> rooms)

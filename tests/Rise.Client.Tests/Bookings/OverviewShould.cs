@@ -642,4 +642,39 @@ public class OverviewShould : BunitContext
         cut.Find(".overview-promo-error").TextContent.ShouldContain("no longer valid");
         cut.Find(".overview-total-amount").TextContent.ShouldBe("€270.00");
     }
+
+    /// <summary>
+    /// the guest can go back to the details form, the step before the overview
+    /// </summary>
+    [Fact]
+    public void LinkBackToTheGuestDetails()
+    {
+        // act
+        var cut = RenderWith(TestDrafts.WithRooms(withGuest: true));
+
+        // assert
+        var back = cut.Find(".overview-back-btn");
+        back.TextContent.Trim().ShouldBe("Back to your details");
+        back.GetAttribute("href").ShouldBe("/guests/create");
+    }
+
+    /// <summary>
+    /// a simulation has no guest details step, so going back means the extras
+    /// </summary>
+    [Fact]
+    public void LinkBackToTheExtrasInASimulation()
+    {
+        // arrange
+        var draft = new BookingDraft();
+        draft.StartSimulation();
+        draft.SetRooms(TestDrafts.CheckIn, TestDrafts.CheckOut, TestDrafts.Adults, [TestDrafts.DoubleRoom]);
+
+        // act
+        var cut = RenderWith(draft);
+
+        // assert
+        var back = cut.Find(".overview-back-btn");
+        back.TextContent.Trim().ShouldBe("Back to extras");
+        back.GetAttribute("href").ShouldBe("/booking/extras");
+    }
 }

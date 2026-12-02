@@ -1,0 +1,21 @@
+/* phone field, scoped to PhoneField.razor, the code dropdown and the number on one row */
+
+.phone-field {
+    display: flex;
+    gap: var(--space-sm);
+}
+
+/* just wide enough for "LU +352" */
+.phone-field-prefix {
+    flex: 0 0 auto;
+}
+
+.phone-field-prefix select {
+    min-width: 7.5rem;
+}
+
+/* the number takes the rest of the row */
+.phone-field-number {
+    flex: 1 1 auto;
+    min-width: 0;
+}

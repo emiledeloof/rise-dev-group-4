@@ -61,9 +61,10 @@ public partial class Overview : LocalizedComponentBase
     private bool _isValidatingPromo;
     private string? _promoError;
 
-    // results page with the dates of the draft, the picked rooms are shown again there
-    private string RoomsUrl =>
-        $"/search/results?checkIn={Draft.CheckIn:yyyy-MM-dd}&checkOut={Draft.CheckOut:yyyy-MM-dd}&adults={Draft.Adults}&rooms={Draft.Rooms.Count}";
+    // previous step of the booking, a simulation goes from the extras straight to this page
+    private string BackUrl => Draft.IsSimulation ? "/booking/extras" : "/guests/create";
+
+    private string BackLabel => Draft.IsSimulation ? Text["BackToExtras"] : Text["BackToYourDetails"];
 
     private string SubmitButtonLabel => Draft.PaymentOption == BookingPaymentOptions.Stripe
         ? Text["PayNow"]

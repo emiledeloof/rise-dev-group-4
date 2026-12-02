@@ -84,6 +84,8 @@ body {
     font-family: var(--font-body);
     color: var(--color-text);
     background-color: var(--color-bg);
+    /* radzen's standard-base.css puts a blue and orange blur image on the body, plain cream bg instead */
+    background-image: none;
 }
 
 /* bulma has no title font var so we set it here */
@@ -144,6 +146,13 @@ h1, h2, h3 {
 /* darker border on hover so the user sees it is clickable */
 .button.is-secondary:hover {
     border-color: var(--color-text-muted);
+}
+
+/* a long label wraps in a full width btn instead of going out of it, eg "Zurück zu den verfügbaren Zimmern" on a phone */
+.button.is-fullwidth {
+    height: auto;
+    min-height: 2.5em;
+    white-space: normal;
 }
 
 /* ---------- forms ---------- */
@@ -216,6 +225,41 @@ h1, h2, h3 {
     max-width: 72rem;
     margin: 0 auto;
     padding: var(--space-xl) var(--space-lg);
+}
+
+/* ---------- booking steps ---------- */
+
+/* the 3 steps of the booking as small pills, the current one in olive green, on the extras and guest details pages */
+.booking-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+    margin: 0 0 var(--space-md);
+    padding: 0;
+    list-style: none;
+}
+
+.booking-step {
+    padding: 0.2rem 0.75rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--color-text-muted);
+    background-color: var(--color-bg-alt);
+}
+
+.booking-step.is-done {
+    color: var(--color-primary);
+    background-color: var(--color-primary-tint);
+}
+
+.booking-step.is-done a {
+    color: inherit;
+}
+
+.booking-step.is-current {
+    color: var(--color-surface);
+    background-color: var(--color-primary);
 }
 
 /* ---------- toggle switch, used by Components/ToggleSwitch ---------- */
