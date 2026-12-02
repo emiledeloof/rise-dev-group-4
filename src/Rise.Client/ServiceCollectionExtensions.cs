@@ -3,6 +3,7 @@ using Rise.Client.Amenities;
 using Rise.Client.Billing;
 using Rise.Client.Bookings;
 using Rise.Client.Common;
+using Rise.Client.Contact;
 using Rise.Client.Content;
 using Rise.Client.Email;
 using Rise.Client.ExtraServices;
@@ -21,6 +22,7 @@ using Rise.Client.VatRates;
 using Rise.Shared.Amenities;
 using Rise.Shared.Billing;
 using Rise.Shared.Bookings;
+using Rise.Shared.Contact;
 using Rise.Shared.Content;
 using Rise.Shared.Email;
 using Rise.Shared.ExtraServices;
@@ -94,6 +96,7 @@ public static class ServiceCollectionExtensions
 
         // Public endpoints (no auth cookie required)
         services.AddHttpClient<IBookingService, BookingService>();
+        services.AddHttpClient<IContactService, ContactService>();
         services.AddHttpClient<IReviewService, ReviewService>();
         services.AddHttpClient<ISiteSettingsService, SiteSettingsService>();
 

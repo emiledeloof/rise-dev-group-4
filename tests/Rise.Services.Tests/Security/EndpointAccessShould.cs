@@ -5,6 +5,7 @@ using NSubstitute;
 using Rise.Services.Payments;
 using Rise.Shared.Billing;
 using Rise.Shared.Bookings;
+using Rise.Shared.Contact;
 using Rise.Shared.Content;
 using Rise.Shared.Guests;
 using Rise.Shared.Identity;
@@ -18,6 +19,7 @@ using Rise.Shared.Settings;
 using Rise.Shared.VatRates;
 using BillingEndpoints = Rise.Server.Endpoints.Billing;
 using BookingsEndpoints = Rise.Server.Endpoints.Bookings;
+using ContactEndpoints = Rise.Server.Endpoints.Contact;
 using ContentEndpoints = Rise.Server.Endpoints.Content;
 using GuestsEndpoints = Rise.Server.Endpoints.Guests;
 using InvoicesEndpoints = Rise.Server.Endpoints.Invoice;
@@ -120,6 +122,7 @@ public class EndpointAccessShould
             ["confirmation without stripe"] = Configured<BookingsEndpoints.Confirmation>(Substitute.For<IBookingService>()),
             ["cancel by a guest"] = Configured<BookingsEndpoints.GuestCancel>(Substitute.For<IBookingService>()),
             ["content get page"] = Configured<ContentEndpoints.GetPage>(Substitute.For<IContentService>()),
+            ["contact request create"] = Configured<ContactEndpoints.Create>(Substitute.For<IContactService>()),
             ["site settings read"] = Configured<SettingsEndpoints.GetSiteSettings>(Substitute.For<ISiteSettingsService>()),
         };
 

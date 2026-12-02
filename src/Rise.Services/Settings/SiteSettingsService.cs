@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Rise.Domain.Settings;
 using Rise.Persistence;
+using Rise.Services.Email;
 using Rise.Shared.Settings;
 
 namespace Rise.Services.Settings;
@@ -8,7 +10,9 @@ namespace Rise.Services.Settings;
 /// <summary>
 /// Reads and updates site-wide general settings such as the accommodation CIN.
 /// </summary>
-public class SiteSettingsService(ApplicationDbContext dbContext)
+public class SiteSettingsService(
+    ApplicationDbContext dbContext,
+    IOptions<EmailOptions>? emailOptions = null)
     : ISiteSettingsService, ISiteSettingsAdminService
 {
     public async Task<Result<SiteSettingsDto>> GetAsync(CancellationToken ctx = default)
@@ -20,6 +24,7 @@ public class SiteSettingsService(ApplicationDbContext dbContext)
         return Result.Success(new SiteSettingsDto
         {
             Cin = settings?.Cin ?? GeneralSettings.DefaultCin,
+            ContactEmail = GetConfiguredContactEmail(),
         });
     }
 
@@ -44,6 +49,13 @@ public class SiteSettingsService(ApplicationDbContext dbContext)
         return Result.Success(new SiteSettingsDto
         {
             Cin = settings.Cin,
+            ContactEmail = GetConfiguredContactEmail(),
         });
+    }
+
+    private string? GetConfiguredContactEmail()
+    {
+        var configured = emailOptions?.Value.AdminNotificationEmail?.Trim();
+        return string.IsNullOrWhiteSpace(configured) ? null : configured;
     }
 }
