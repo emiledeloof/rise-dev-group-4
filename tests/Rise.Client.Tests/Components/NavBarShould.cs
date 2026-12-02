@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Components;
 using Rise.Client.Bookings;
 using Shouldly;
 
-namespace Rise.Client.Layout;
+namespace Rise.Client.Components;
 
 /// <summary>
 /// tests for the burger menu of the guest navbar, only shown on small screens by bulma

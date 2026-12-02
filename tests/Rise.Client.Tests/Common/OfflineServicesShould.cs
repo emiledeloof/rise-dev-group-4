@@ -33,9 +33,9 @@ public class OfflineServicesShould
         ["booking of a checkout session"] = async http =>
             await new BookingService(http, null!).GetDetailByCheckoutSessionAsync("cs_test_123"),
         ["booking list"] = async http =>
-            await new BookingService(http, null!).GetIndexAsync(new BookingRequest.Index()),
+            await new BookingAdminService(http).GetIndexAsync(new BookingRequest.Index()),
         ["booking matrix"] = async http =>
-            await new BookingService(http, null!).GetMatrixAsync(new BookingRequest.Matrix()),
+            await new BookingAdminService(http).GetMatrixAsync(new BookingRequest.Matrix()),
         ["invoice list"] = async http =>
             await new InvoiceService(http).GetIndexAsync(new QueryRequest.SkipTake()),
         ["rate list"] = async http =>

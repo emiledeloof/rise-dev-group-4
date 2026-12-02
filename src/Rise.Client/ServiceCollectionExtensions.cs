@@ -13,8 +13,10 @@ using Rise.Client.PromotionCodes;
 using Rise.Client.RatePricing;
 using Rise.Client.Rates;
 using Rise.Client.RefundPolicies;
+using Rise.Client.Reviews;
 using Rise.Client.Rooms;
 using Rise.Client.RoomTypes;
+using Rise.Client.Settings;
 using Rise.Client.VatRates;
 using Rise.Shared.Amenities;
 using Rise.Shared.Billing;
@@ -29,8 +31,10 @@ using Rise.Shared.PromotionCodes;
 using Rise.Shared.RatePricing;
 using Rise.Shared.Rates;
 using Rise.Shared.RefundPolicies;
+using Rise.Shared.Reviews;
 using Rise.Shared.Rooms;
 using Rise.Shared.RoomTypes;
+using Rise.Shared.Settings;
 using Rise.Shared.VatRates;
 using Toolbelt.Blazor.Extensions.DependencyInjection;
 using Toolbelt.Blazor.I18nText;
@@ -88,11 +92,15 @@ public static class ServiceCollectionExtensions
         // The room search is public; CookieHandler attaches the auth cookie so admins skip stay limits in manual bookings
         services.AddHttpClient<IRoomService, RoomService>().AddHttpMessageHandler<CookieHandler>();
 
+        // Public endpoints (no auth cookie required)
+        services.AddHttpClient<IBookingService, BookingService>();
+        services.AddHttpClient<IReviewService, ReviewService>();
+        services.AddHttpClient<ISiteSettingsService, SiteSettingsService>();
+
         // Authenticated / admin endpoints (CookieHandler attaches browser credentials and CSRF header)
         services.AddHttpClient<IAmenityService, AmenityService>().AddHttpMessageHandler<CookieHandler>();
         services.AddHttpClient<IBillingService, BillingService>().AddHttpMessageHandler<CookieHandler>();
-        // Public and admin booking calls currently share IBookingService until split into public/admin clients.
-        services.AddHttpClient<IBookingService, BookingService>().AddHttpMessageHandler<CookieHandler>();
+        services.AddHttpClient<IBookingAdminService, BookingAdminService>().AddHttpMessageHandler<CookieHandler>();
         services.AddHttpClient<IContentService, ContentService>().AddHttpMessageHandler<CookieHandler>();
         services.AddHttpClient<IEmailTemplateService, EmailTemplateService>().AddHttpMessageHandler<CookieHandler>();
         services.AddHttpClient<IExtraServiceService, ExtraServiceService>().AddHttpMessageHandler<CookieHandler>();
@@ -105,6 +113,7 @@ public static class ServiceCollectionExtensions
         services.AddHttpClient<IRoomAdminService, RoomAdminService>().AddHttpMessageHandler<CookieHandler>();
         services.AddHttpClient<IRoomClosureService, RoomClosureService>().AddHttpMessageHandler<CookieHandler>();
         services.AddHttpClient<IRoomTypeService, RoomTypeService>().AddHttpMessageHandler<CookieHandler>();
+        services.AddHttpClient<ISiteSettingsAdminService, SiteSettingsAdminService>().AddHttpMessageHandler<CookieHandler>();
         services.AddHttpClient<IVatRateService, VatRateService>().AddHttpMessageHandler<CookieHandler>();
 
         return services;

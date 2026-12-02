@@ -1,4 +1,4 @@
-﻿using Rise.Shared.Bookings;
+using Rise.Shared.Bookings;
 using Rise.Shared.Identity;
 
 namespace Rise.Server.Endpoints.Bookings;
@@ -6,7 +6,7 @@ namespace Rise.Server.Endpoints.Bookings;
 /// <summary>
 /// Returns everything about one booking for the admin booking detail page, holds private guest data so admins only.
 /// </summary>
-public class Detail(IBookingService bookingService)
+public class Detail(IBookingAdminService bookingAdminService)
     : EndpointWithoutRequest<Result<BookingDto.AdminDetail>>
 {
     public override void Configure()
@@ -18,7 +18,7 @@ public class Detail(IBookingService bookingService)
     public override Task<Result<BookingDto.AdminDetail>> ExecuteAsync(CancellationToken ct)
     {
         var bookingId = Route<int>("bookingId");
-        return bookingService.GetDetailAsync(bookingId, ct);
+        return bookingAdminService.GetDetailAsync(bookingId, ct);
     }
 }
 public sealed class DetailByCheckoutSession(IBookingService bookingService)

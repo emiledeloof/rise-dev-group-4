@@ -9,7 +9,7 @@ namespace Rise.Server.Endpoints.Bookings;
 /// with only the sheets and the statuses ticked by the admin (?includeGrid=…, see the request)
 /// the dates are checked by <see cref="BookingRequest.MatrixExport.Validator"/> before this runs
 /// </summary>
-public sealed class MatrixExcel(IBookingService bookingService) : Endpoint<BookingRequest.MatrixExport>
+public sealed class MatrixExcel(IBookingAdminService bookingAdminService) : Endpoint<BookingRequest.MatrixExport>
 {
     public override void Configure()
     {
@@ -20,7 +20,7 @@ public sealed class MatrixExcel(IBookingService bookingService) : Endpoint<Booki
     public override async Task HandleAsync(BookingRequest.MatrixExport req, CancellationToken ct)
     {
         // the same matrix as the page, so the file and the screen never disagree
-        var result = await bookingService.GetMatrixAsync(new BookingRequest.Matrix
+        var result = await bookingAdminService.GetMatrixAsync(new BookingRequest.Matrix
         {
             WindowStart = req.From,
             WindowDays = req.Days,

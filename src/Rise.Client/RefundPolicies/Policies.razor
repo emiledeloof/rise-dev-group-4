@@ -20,14 +20,15 @@
     }
     else
     {
-        <div class="box policy-list">
+        <div class="box admin-list">
             @if (_policies.Count == 0 && !_loadFailed)
             {
-                <p class="policy-muted">No policies yet. Create one to make a rate refundable.</p>
+                <p class="admin-muted">No policies yet. Create one to make a rate refundable.</p>
             }
             else
             {
-                <table class="policy-table">
+                @* shared admin table of theme.css, one card per policy on phones *@
+                <table class="admin-table policy-table">
                     <thead>
                     <tr>
                         <th scope="col">Name</th>
@@ -41,28 +42,19 @@
                     @foreach (var policy in _policies)
                     {
                         <tr @key="policy.Id">
-                            <td class="policy-name" data-label="Name"><strong>@policy.Name</strong></td>
+                            <td class="admin-cell-title">@policy.Name</td>
                             <td data-label="Full refund">100% up to @policy.FullRefundDays days before arrival</td>
                             <td data-label="Partial refund">@policy.PartialRefundPercent% up to @policy.PartialRefundDays days before arrival</td>
                             <td data-label="Used by">@FormatUsage(policy.RateCount)</td>
-                            <td class="policy-actions">
-                                @if (_pendingDeleteId == policy.Id)
-                                {
-                                    @* ! second click needed to delete, no browser dialog *@
-                                    <Button Variant="ButtonVariant.Danger" OnClick="() => DeleteAsync(policy)" IsDisabled="_isDeleting">Confirm delete</Button>
-                                    <Button Variant="ButtonVariant.Secondary" OnClick="CancelDelete">Cancel</Button>
-                                }
-                                else
-                                {
-                                    <Button Variant="ButtonVariant.Secondary" OnClick="() => OpenEditForm(policy)">Edit</Button>
-                                    @* a policy in use can't be deleted, the server refuses it too *@
-                                    <Button Variant="ButtonVariant.Danger"
-                                            OnClick="() => AskDelete(policy)"
-                                            IsDisabled="policy.RateCount > 0"
-                                            title="@(policy.RateCount > 0 ? "Used by a rate, pick another policy on those rates first" : null)">
-                                        Delete
-                                    </Button>
-                                }
+                            <td class="admin-cell-actions">
+                                @* a policy in use can't be deleted, the server refuses it too *@
+                                <RowActions Name="@policy.Name"
+                                            OnEdit="() => OpenEditForm(policy)"
+                                            OnAskDelete="AskDeleteAsync"
+                                            OnDelete="() => DeleteAsync(policy)"
+                                            IsBusy="_isDeleting"
+                                            IsDeleteDisabled="policy.RateCount > 0"
+                                            DeleteDisabledTitle="@(policy.RateCount > 0 ? "Used by a rate, pick another policy on those rates first" : null)" />
                             </td>
                         </tr>
                     }
