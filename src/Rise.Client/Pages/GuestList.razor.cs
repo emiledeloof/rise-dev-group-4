@@ -27,14 +27,8 @@ public partial class GuestList
 
     private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.Today);
 
-    // the latest booking can still be ahead or going on, then it is no last stay yet
-    private static string StayLabel(GuestDto.Index guest)
-    {
-        if (guest.LastCheckIn > Today)
-            return "Upcoming stay";
-
-        return guest.LastCheckOut > Today ? "Current stay" : "Last stay";
-    }
+    // the search the list shows, not what is still being typed
+    private string PrintUrl => $"/api/guests/pdf?searchTerm={Uri.EscapeDataString(_searchTerm)}";
 
     private int TotalPages => _totalCount == 0 ? 1 : (int)Math.Ceiling(_totalCount / (double)PageSize);
 
