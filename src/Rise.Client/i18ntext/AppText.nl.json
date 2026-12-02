@@ -236,6 +236,7 @@
   "Select": "Selecteren",
   "OneRoomAvailable": "1 kamer beschikbaar",
   "RoomsAvailable": "{0} kamers beschikbaar",
+  "RoomsTooSmall": "Deze kamers bieden plaats aan {0} gasten, u bent met {1}. Voeg een kamer toe om verder te gaan.",
   "AddOneRoom": "Kamer toevoegen",
   "RemoveOneRoom": "Kamer verwijderen",
   "Remove": "Verwijderen",
