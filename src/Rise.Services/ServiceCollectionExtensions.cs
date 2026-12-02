@@ -4,6 +4,7 @@ using Rise.Persistence;
 
 using Rise.Services.Billing;
 using Rise.Services.Bookings;
+using Rise.Services.Contact;
 using Rise.Services.Content;
 using Rise.Services.ExtraServices;
 using Rise.Services.Email;
@@ -14,6 +15,7 @@ using Rise.Services.Rates;
 using Rise.Services.RefundPolicies;
 using Rise.Shared.Billing;
 using Rise.Shared.Bookings;
+using Rise.Shared.Contact;
 using Rise.Shared.Content;
 using Rise.Shared.Email;
 using Rise.Shared.ExtraServices;
@@ -33,6 +35,11 @@ using Rise.Services.Amenities;
 using Rise.Services.VatRates;
 using Rise.Shared.VatRates;
 using Rise.Shared.Amenities;
+using Rise.Services.Settings;
+using Rise.Shared.Settings;
+using Rise.Services.Reviews;
+using Rise.Services.Reviews.Google;
+using Rise.Shared.Reviews;
 
 namespace Rise.Services;
 
@@ -42,6 +49,9 @@ public static class ServiceCollectionExtensions
     {
         services.AddScoped<IBillingService, BillingService>();
         services.AddScoped<IBookingService, BookingService>();
+        services.AddScoped<IContactAdminService, ContactAdminService>();
+        services.AddScoped<IContactService, ContactService>();
+        services.AddScoped<IBookingAdminService, BookingAdminService>();
         services.AddScoped<IContentService, ContentService>();
         services.AddScoped<IGuestService, GuestService>();
         services.AddScoped<IInvoiceService, InvoiceService>();
@@ -78,10 +88,27 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRoomClosureService, RoomClosureService>();
         services.AddScoped<IAmenityService, AmenityService>();
         services.AddScoped<IVatRateService, VatRateService>();
+        services.AddScoped<ISiteSettingsService, SiteSettingsService>();
+        services.AddScoped<ISiteSettingsAdminService, SiteSettingsService>();
+        services.AddScoped<IReviewService, ReviewService>();
+
+        // Google reviews: the PlaceId and the secret ApiKey come from the configuration, without them the sync stays off
+        services
+            .AddOptions<GooglePlacesOptions>()
+            .BindConfiguration(GooglePlacesOptions.SectionName);
+        services.AddHttpClient<IGooglePlacesClient, GooglePlacesClient>(client =>
+        {
+            client.BaseAddress = new Uri(GooglePlacesClient.BaseAddress);
+            client.Timeout = TimeSpan.FromSeconds(15);
+        });
+        services.AddScoped<IReviewSyncService, ReviewSyncService>();
         services.AddScoped<Rise.Shared.Email.IEmailTemplateService, Rise.Services.Email.EmailTemplateService>();
         services.AddScoped<BookingCancellationMailer>();
+        services.AddScoped<BookingConfirmationMailer>();
         // one per email template, the test email of a template needs its values
         services.AddSingleton<IBookingEmailValues, BookingConfirmationTestValues>();
+        services.AddSingleton<IBookingEmailValues>(sp => new BookingConfirmationTestValues(
+            sp.GetRequiredService<IConfiguration>(), EmailTemplateKeys.BookingConfirmationPayOnSite));
         services.AddSingleton<IBookingEmailValues, RefundDecisionTestValues>();
         services.AddSingleton<IBookingEmailValues, BookingCancellationTestValues>();
         services.AddTransient<DbSeeder>();

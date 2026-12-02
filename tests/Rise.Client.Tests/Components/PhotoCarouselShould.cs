@@ -1,3 +1,4 @@
+using Radzen;
 using Shouldly;
 using Xunit.Abstractions;
 
@@ -10,12 +11,13 @@ namespace Rise.Client.Components;
 public class PhotoCarouselShould : BunitContext
 {
     /// <summary>
-    /// sets up the xunit logger like the other client tests
+    /// sets up the xunit logger like the other client tests, and the radzen services of the carousel
     /// </summary>
     public PhotoCarouselShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
-        // the lightbox takes the focus when it opens
+        Services.AddRadzenComponents();
+        // the radzen carousel scrolls to the photo with js
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
@@ -32,9 +34,9 @@ public class PhotoCarouselShould : BunitContext
             .Add(x => x.Alt, "Deluxe Room")
             .Add(x => x.Zoomable, true));
 
-    // src of the photo on screen
-    private static string CurrentPhoto(IRenderedComponent<PhotoCarousel> cut) =>
-        cut.Find(".carousel-photo").GetAttribute("src")!;
+    // the photo on screen, radzen makes the other slides inert
+    private static AngleSharp.Dom.IElement CurrentPhoto(IRenderedComponent<PhotoCarousel> cut) =>
+        cut.Find(".rz-carousel-item:not([inert]) .carousel-photo");
 
     /// <summary>
     /// the 1st photo is shown first, with its position in the alt text
@@ -46,8 +48,8 @@ public class PhotoCarouselShould : BunitContext
         var cut = RenderCarousel("a.jpg", "b.jpg", "c.jpg");
 
         // assert
-        CurrentPhoto(cut).ShouldBe("a.jpg");
-        cut.Find(".carousel-photo").GetAttribute("alt").ShouldBe("Deluxe Room, photo 1 of 3");
+        CurrentPhoto(cut).GetAttribute("src").ShouldBe("a.jpg");
+        CurrentPhoto(cut).GetAttribute("alt").ShouldBe("Deluxe Room, photo 1 of 3");
     }
 
     /// <summary>
@@ -60,10 +62,10 @@ public class PhotoCarouselShould : BunitContext
         var cut = RenderCarousel("a.jpg", "b.jpg", "c.jpg");
 
         // act
-        cut.Find(".carousel-next").Click();
+        cut.Find(".rz-carousel-next").Click();
 
         // assert
-        CurrentPhoto(cut).ShouldBe("b.jpg");
+        CurrentPhoto(cut).GetAttribute("src").ShouldBe("b.jpg");
     }
 
     /// <summary>
@@ -76,11 +78,11 @@ public class PhotoCarouselShould : BunitContext
         var cut = RenderCarousel("a.jpg", "b.jpg");
 
         // act
-        cut.Find(".carousel-next").Click();
-        cut.Find(".carousel-next").Click();
+        cut.Find(".rz-carousel-next").Click();
+        cut.Find(".rz-carousel-next").Click();
 
         // assert
-        CurrentPhoto(cut).ShouldBe("a.jpg");
+        CurrentPhoto(cut).GetAttribute("src").ShouldBe("a.jpg");
     }
 
     /// <summary>
@@ -93,10 +95,10 @@ public class PhotoCarouselShould : BunitContext
         var cut = RenderCarousel("a.jpg", "b.jpg", "c.jpg");
 
         // act
-        cut.Find(".carousel-prev").Click();
+        cut.Find(".rz-carousel-prev").Click();
 
         // assert
-        CurrentPhoto(cut).ShouldBe("c.jpg");
+        CurrentPhoto(cut).GetAttribute("src").ShouldBe("c.jpg");
     }
 
     /// <summary>
@@ -109,12 +111,28 @@ public class PhotoCarouselShould : BunitContext
         var cut = RenderCarousel("a.jpg", "b.jpg", "c.jpg");
 
         // act
-        cut.Find(".carousel-next").Click();
+        cut.Find(".rz-carousel-next").Click();
 
         // assert
-        var dots = cut.FindAll(".carousel-dot");
+        var dots = cut.FindAll(".rz-carousel-pager-button");
         dots.Count.ShouldBe(3);
-        dots[1].ClassList.ShouldContain("is-active");
+        dots[1].ClassList.ShouldContain("rz-state-active");
+    }
+
+    /// <summary>
+    /// a click on a dot shows its photo
+    /// </summary>
+    [Fact]
+    public void ShowThePhotoOfTheClickedDot()
+    {
+        // arrange
+        var cut = RenderCarousel("a.jpg", "b.jpg", "c.jpg");
+
+        // act
+        cut.FindAll(".rz-carousel-pager-button")[2].Click();
+
+        // assert
+        CurrentPhoto(cut).GetAttribute("src").ShouldBe("c.jpg");
     }
 
     /// <summary>
@@ -127,8 +145,8 @@ public class PhotoCarouselShould : BunitContext
         var cut = RenderCarousel("a.jpg");
 
         // assert
-        cut.FindAll(".carousel-btn").ShouldBeEmpty();
-        cut.FindAll(".carousel-dot").ShouldBeEmpty();
+        cut.FindAll(".rz-carousel-prev, .rz-carousel-next").ShouldBeEmpty();
+        cut.FindAll(".rz-carousel-pager-button").ShouldBeEmpty();
     }
 
     /// <summary>
@@ -145,168 +163,59 @@ public class PhotoCarouselShould : BunitContext
     }
 
     /// <summary>
-    /// the home cards have no detail mode, the photo is not a btn
+    /// the home cards have no large photos, the photo is not a btn
     /// </summary>
     [Fact]
-    public void NotOpenTheLightboxWhenNotZoomable()
+    public void NotOpenThePhotoLargeWhenNotZoomable()
     {
         // arrange and act
         var cut = RenderCarousel("a.jpg", "b.jpg");
 
         // assert
         cut.FindAll(".carousel-zoom").ShouldBeEmpty();
-        cut.FindAll(".lightbox").ShouldBeEmpty();
     }
 
     /// <summary>
-    /// a click on the photo opens the photo on screen large, fitted to the screen
+    /// a click on the photo opens the photos large in a dialog, starting on the clicked one
     /// </summary>
     [Fact]
-    public void OpenTheLightboxOnTheCurrentPhoto()
+    public void OpenTheLightboxOnTheClickedPhoto()
     {
         // arrange
+        Type? openedDialog = null;
+        IDictionary<string, object?>? parameters = null;
+        Services.GetRequiredService<DialogService>().OnOpen += (_, type, p, _) =>
+        {
+            openedDialog = type;
+            parameters = p;
+        };
         var cut = RenderZoomableCarousel("a.jpg", "b.jpg", "c.jpg");
-        cut.Find(".carousel-next").Click();
+        cut.Find(".rz-carousel-next").Click();
 
         // act
-        cut.Find(".carousel-zoom").Click();
+        cut.Find(".rz-carousel-item:not([inert]) .carousel-zoom").Click();
 
         // assert
-        cut.Find(".lightbox-photo").GetAttribute("src").ShouldBe("b.jpg");
-        cut.Find(".lightbox-counter").TextContent.ShouldBe("2 / 3");
-        cut.Find(".lightbox-stage").ClassList.ShouldNotContain("is-original");
+        openedDialog.ShouldBe(typeof(PhotoLightbox));
+        parameters!["StartIndex"].ShouldBe(1);
+        parameters["Alt"].ShouldBe("Deluxe Room");
     }
 
     /// <summary>
-    /// the size btn switches between the original size and fitted to the screen
+    /// after the dialog the slider shows the photo that was large last
     /// </summary>
     [Fact]
-    public void SwitchToTheOriginalSize()
+    public void ShowThePhotoOfTheLightboxAfterClosingIt()
     {
         // arrange
-        var cut = RenderZoomableCarousel("a.jpg", "b.jpg");
-        cut.Find(".carousel-zoom").Click();
-
-        // act
-        cut.Find(".lightbox-size").Click();
-
-        // assert
-        cut.Find(".lightbox-stage").ClassList.ShouldContain("is-original");
-
-        // act again
-        cut.Find(".lightbox-size").Click();
-
-        // assert again
-        cut.Find(".lightbox-stage").ClassList.ShouldNotContain("is-original");
-    }
-
-    /// <summary>
-    /// the arrows in the lightbox switch the photo, also in the slider behind it
-    /// </summary>
-    [Fact]
-    public void ShowTheNextPhotoInTheLightbox()
-    {
-        // arrange
+        var dialogService = Services.GetRequiredService<DialogService>();
         var cut = RenderZoomableCarousel("a.jpg", "b.jpg", "c.jpg");
         cut.Find(".carousel-zoom").Click();
 
-        // act
-        cut.Find(".lightbox-next").Click();
+        // act, the lightbox was on the 3rd photo
+        cut.InvokeAsync(() => dialogService.Close(2));
 
         // assert
-        cut.Find(".lightbox-photo").GetAttribute("src").ShouldBe("b.jpg");
-        CurrentPhoto(cut).ShouldBe("b.jpg");
-    }
-
-    /// <summary>
-    /// the arrow keys switch the photo too
-    /// </summary>
-    [Fact]
-    public void SwitchThePhotoWithTheArrowKeys()
-    {
-        // arrange
-        var cut = RenderZoomableCarousel("a.jpg", "b.jpg", "c.jpg");
-        cut.Find(".carousel-zoom").Click();
-
-        // act
-        cut.Find(".lightbox").KeyDown(Key.Left);
-
-        // assert
-        cut.Find(".lightbox-photo").GetAttribute("src").ShouldBe("c.jpg");
-    }
-
-    /// <summary>
-    /// a zoomed photo does not keep the zoom for the next photo, it is fitted to the screen again
-    /// </summary>
-    [Fact]
-    public void FitTheNextPhotoToTheScreen()
-    {
-        // arrange
-        var cut = RenderZoomableCarousel("a.jpg", "b.jpg", "c.jpg");
-        cut.Find(".carousel-zoom").Click();
-        cut.Find(".lightbox-size").Click();
-
-        // act
-        cut.Find(".lightbox-next").Click();
-
-        // assert
-        cut.Find(".lightbox-photo").GetAttribute("src").ShouldBe("b.jpg");
-        cut.Find(".lightbox-stage").ClassList.ShouldNotContain("is-original");
-    }
-
-    /// <summary>
-    /// switching the photo with an arrow key also ends the zoom
-    /// </summary>
-    [Fact]
-    public void FitThePhotoToTheScreenAfterAnArrowKey()
-    {
-        // arrange
-        var cut = RenderZoomableCarousel("a.jpg", "b.jpg", "c.jpg");
-        cut.Find(".carousel-zoom").Click();
-        cut.Find(".lightbox-size").Click();
-
-        // act
-        cut.Find(".lightbox").KeyDown(Key.Left);
-
-        // assert
-        cut.Find(".lightbox-photo").GetAttribute("src").ShouldBe("c.jpg");
-        cut.Find(".lightbox-stage").ClassList.ShouldNotContain("is-original");
-    }
-
-    /// <summary>
-    /// the close btn goes back to the slider
-    /// </summary>
-    [Fact]
-    public void CloseTheLightboxWithTheCloseButton()
-    {
-        // arrange
-        var cut = RenderZoomableCarousel("a.jpg", "b.jpg");
-        cut.Find(".carousel-zoom").Click();
-
-        // act
-        cut.Find(".lightbox-close").Click();
-
-        // assert
-        cut.FindAll(".lightbox").ShouldBeEmpty();
-    }
-
-    /// <summary>
-    /// escape closes the lightbox, the next open is fitted to the screen again
-    /// </summary>
-    [Fact]
-    public void CloseTheLightboxWithEscape()
-    {
-        // arrange
-        var cut = RenderZoomableCarousel("a.jpg", "b.jpg");
-        cut.Find(".carousel-zoom").Click();
-        cut.Find(".lightbox-size").Click();
-
-        // act
-        cut.Find(".lightbox").KeyDown(Key.Escape);
-
-        // assert
-        cut.FindAll(".lightbox").ShouldBeEmpty();
-        cut.Find(".carousel-zoom").Click();
-        cut.Find(".lightbox-stage").ClassList.ShouldNotContain("is-original");
+        CurrentPhoto(cut).GetAttribute("src").ShouldBe("c.jpg");
     }
 }

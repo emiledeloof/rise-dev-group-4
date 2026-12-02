@@ -1,0 +1,26 @@
+@if (FooterStyle)
+{
+    <nav class="site-footer-languages" aria-label="@Text["Language"]">
+        @foreach (var language in SupportedLanguages)
+        {
+            <button type="button"
+                    class="site-footer-language @(CurrentLanguage == language.Code ? "is-current" : null)"
+                    aria-current="@(CurrentLanguage == language.Code ? "true" : null)"
+                    @onclick="() => ChangeLanguage(language.Code)">
+                @language.Code.ToUpperInvariant()
+            </button>
+        }
+    </nav>
+}
+else
+{
+    <label class="site-language-selector">
+        <span class="sr-only">@Text["Language"]</span>
+        <select value="@CurrentLanguage" @onchange="ChangeLanguage" aria-label="@Text["Language"]">
+            @foreach (var language in SupportedLanguages)
+            {
+                <option value="@language.Code">@language.Code.ToUpperInvariant()</option>
+            }
+        </select>
+    </label>
+}

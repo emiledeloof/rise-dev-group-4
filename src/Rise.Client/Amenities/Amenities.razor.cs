@@ -7,7 +7,7 @@ using Rise.Shared.Common;
 namespace Rise.Client.Amenities;
 
 /// <summary>
-/// admin page to create, edit, activate and deactivate the amenities
+/// admin page to create, edit, activate, deactivate and delete the amenities
 /// </summary>
 public partial class Amenities : ComponentBase
 {
@@ -24,12 +24,6 @@ public partial class Amenities : ComponentBase
     private string? _formSnapshot;
     private string? _formError;
     private bool _isSaving;
-
-    // amenities whose switch waits for the server, a second click is ignored meanwhile
-    private readonly HashSet<int> _pendingStatusChanges = [];
-
-    // raised when the server refuses a change, the switches render again with the saved state
-    private int _switchVersion;
 
     private UnsavedChangesGuard _guard = default!;
 
@@ -137,33 +131,47 @@ public partial class Amenities : ComponentBase
         }
     }
 
-    private async Task SetActiveAsync(AmenityDto.Admin amenity, ChangeEventArgs args)
+    private async Task SetActiveAsync(AmenityDto.Admin amenity, bool isActive)
     {
-        if (args.Value is not bool isActive || isActive == amenity.IsActive || !_pendingStatusChanges.Add(amenity.Id))
+        var result = isActive
+            ? await AmenityService.ActivateAsync(amenity.Id)
+            : await AmenityService.DeactivateAsync(amenity.Id);
+
+        if (!result.IsSuccess)
+        {
+            ShowMessage(FirstError(result, "The amenity could not be changed."), isError: true);
             return;
-
-        try
-        {
-            var result = isActive
-                ? await AmenityService.ActivateAsync(amenity.Id)
-                : await AmenityService.DeactivateAsync(amenity.Id);
-
-            if (!result.IsSuccess)
-            {
-                _switchVersion++;
-                ShowMessage(FirstError(result, "The amenity could not be changed."), isError: true);
-                return;
-            }
-
-            ShowMessage(isActive
-                ? $"'{EnglishName(amenity)}' is shown to guests again."
-                : $"'{EnglishName(amenity)}' is hidden from guests. It stays ticked on its room types.", isError: false);
-            await LoadAsync();
         }
-        finally
+
+        ShowMessage(isActive
+            ? $"'{EnglishName(amenity)}' is shown to guests again."
+            : $"'{EnglishName(amenity)}' is hidden from guests. It stays ticked on its room types.", isError: false);
+        await LoadAsync();
+    }
+
+    // first click on delete, unsaved changes in the form are confirmed first
+    private async Task<bool> AskDeleteAsync()
+    {
+        if (!await _guard.ConfirmDiscardAsync())
+            return false;
+
+        CloseForm();
+        return true;
+    }
+
+    private async Task DeleteAsync(AmenityDto.Admin amenity)
+    {
+        var result = await AmenityService.DeleteAsync(amenity.Id);
+
+        // for example still offered by a room type
+        if (!result.IsSuccess)
         {
-            _pendingStatusChanges.Remove(amenity.Id);
+            ShowMessage(FirstError(result, "The amenity could not be deleted."), isError: true);
+            return;
         }
+
+        ShowMessage($"Amenity '{EnglishName(amenity)}' deleted.", isError: false);
+        await LoadAsync();
     }
 
     private void ShowMessage(string message, bool isError)

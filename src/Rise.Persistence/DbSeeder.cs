@@ -3,9 +3,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Rise.Domain.Admins;
 using Rise.Domain.Bookings;
+using Rise.Domain.Contact;
 using Rise.Domain.ExtraServices;
 using Rise.Domain.Common;
 using Rise.Domain.Guests;
+using Rise.Domain.Reviews;
 using Rise.Domain.Rooms;
 
 namespace Rise.Persistence;
@@ -41,6 +43,8 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         // demo data for development only
         await GuestsAsync();
         await BookingsAsync();
+        await ContactRequestsAsync();
+        await ReviewsAsync();
     }
 
     // no default: an environment that seeds must supply its own admin credentials
@@ -210,6 +214,27 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         await dbContext.SaveChangesAsync();
     }
 
+    // demo reviews only, a real environment gets its reviews from Google (see ReviewSyncService), never made up ones
+    // * Direct and not Google, so the demo never looks like real Google reviews
+    private async Task ReviewsAsync()
+    {
+        if (dbContext.Reviews.Any())
+            return;
+
+        var today = DateTime.UtcNow.Date; // .Date keeps the utc kind
+        dbContext.Reviews.AddRange(
+            new Review(ReviewSource.Direct, "Anna", 5, "A quiet, beautiful place among the vines. Breakfast on the terrace every morning was a highlight. We will be back.", today.AddDays(-12), languageCode: "en"),
+            new Review(ReviewSource.Direct, "Marc", 5, "Des hôtes chaleureux, un petit-déjeuner superbe et un calme absolu.", today.AddDays(-30), languageCode: "fr"),
+            new Review(ReviewSource.Direct, "Sofia", 4, "Perfect base for exploring the coast. The room was spotless, the road to the estate is a bit narrow.", today.AddDays(-45), languageCode: "en"),
+            new Review(ReviewSource.Direct, "Lukas", 5, "Wunderschönes Anwesen zwischen Granitfelsen, sehr herzliche Gastgeber.", today.AddDays(-70), languageCode: "de"),
+            new Review(ReviewSource.Direct, "Giulia", 5, "Un angolo di pace in Gallura, camere curate e una colazione con prodotti locali.", today.AddDays(-95), languageCode: "it"),
+            new Review(ReviewSource.Direct, "Pieter", 4, "Mooie kamers en een prachtige tuin. Een auto is wel nodig.", today.AddDays(-120), languageCode: "nl"),
+            new Review(ReviewSource.Direct, "Emma", 3, "Lovely setting, but the Wi-Fi was slow in our room.", today.AddDays(-160), languageCode: "en"),
+            new Review(ReviewSource.Direct, "Tomasz", 5, "Cudowne miejsce na odpoczynek, polecam każdemu.", today.AddDays(-200), languageCode: "pl"));
+
+        await dbContext.SaveChangesAsync();
+    }
+
     private async Task BookingsAsync()
     {
         if (dbContext.Bookings.Any())
@@ -323,15 +348,26 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
     }
 
     /// <summary>
-    /// Adds the templates that are not there yet, the ones the admin already edited stay as they are.
+    /// Adds the templates and the languages of them that are not there yet, what the admin already edited stays as it is.
     /// </summary>
     public async Task EmailTemplatesAsync()
     {
-        // per key, a database that was seeded before still gets the templates added later
-        var existingKeys = await dbContext.EmailTemplates.Select(x => x.Key).ToListAsync();
+        // per key and language, a database that was seeded before still gets the templates and translations added later
+        var existing = await dbContext.EmailTemplates.ToListAsync();
 
-        dbContext.EmailTemplates.AddRange(
-            Rise.Domain.Email.DefaultEmailTemplates.All().Where(x => !existingKeys.Contains(x.Key)));
+        foreach (var template in Rise.Domain.Email.DefaultEmailTemplates.All())
+        {
+            var stored = existing.SingleOrDefault(x => x.Key == template.Key);
+            if (stored is null)
+            {
+                dbContext.EmailTemplates.Add(template);
+                continue;
+            }
+
+            foreach (var translation in template.Translations.Where(t => !stored.HasTranslation(t.Language)))
+                stored.SetTranslation(translation.Language, translation.Subject, translation.Body);
+        }
+
         await dbContext.SaveChangesAsync();
     }
 
@@ -363,6 +399,33 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
             return;
 
         dbContext.ContentEntries.AddRange(toAdd);
+        await dbContext.SaveChangesAsync();
+    }
+
+    private async Task ContactRequestsAsync()
+    {
+        if (dbContext.ContactRequests.Any())
+            return;
+
+        dbContext.ContactRequests.AddRange(
+            new ContactRequest(
+                "Claire Laurent",
+                "claire.laurent@example.com",
+                "Late arrival possibility",
+                "Hello, our flight lands in Olbia around 21:30. Would a late check-in be possible in September?",
+                "+33 6 45 78 90 12"),
+            new ContactRequest(
+                "Matteo Conti",
+                "matteo.conti@example.com",
+                "Gluten-free breakfast",
+                "Good morning, one guest in our party is coeliac. Can gluten-free options be arranged for breakfast?"),
+            new ContactRequest(
+                "Emma De Vries",
+                "emma.devries@example.com",
+                "Airport transfer & parking",
+                "Do you offer private parking on the estate for guests arriving with a rental car from Alghero?",
+                "+31 6 12 34 56 78"));
+
         await dbContext.SaveChangesAsync();
     }
 }

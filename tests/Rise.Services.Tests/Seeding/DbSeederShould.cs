@@ -94,7 +94,7 @@ public class DbSeederShould(PostgresFixture database) : IAsyncLifetime
                 .Where(t => t.Key == DefaultEmailTemplates.RefundDecisionKey)
                 .ExecuteDeleteAsync();
             var confirmation = await dbContext.EmailTemplates.SingleAsync(t => t.Key == DefaultEmailTemplates.BookingConfirmationKey);
-            confirmation.Update("Edited subject", "<p>Edited body</p>");
+            confirmation.SetTranslation("en", "Edited subject", "<p>Edited body</p>");
             await dbContext.SaveChangesAsync();
         }
 
@@ -102,8 +102,9 @@ public class DbSeederShould(PostgresFixture database) : IAsyncLifetime
 
         await using var check = database.CreateDbContext();
         (await check.EmailTemplates.SingleAsync(t => t.Key == DefaultEmailTemplates.RefundDecisionKey))
-            .Subject.ShouldBe(DefaultEmailTemplates.RefundDecisionSubject);
-        (await check.EmailTemplates.SingleAsync(t => t.Key == DefaultEmailTemplates.BookingConfirmationKey))
-            .Subject.ShouldBe("Edited subject");
+            .TranslationIn("en").Subject.ShouldBe(DefaultEmailTemplates.RefundDecisionSubject);
+        var seeded = await check.EmailTemplates.SingleAsync(t => t.Key == DefaultEmailTemplates.BookingConfirmationKey);
+        seeded.TranslationIn("en").Subject.ShouldBe("Edited subject");
+        seeded.TranslationIn("nl").Subject.ShouldBe(DefaultEmailTemplates.BookingConfirmationSubjectNl);
     }
 }

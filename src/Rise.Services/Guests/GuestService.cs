@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Guests;
 using Rise.Persistence;
+using Rise.Shared.Common;
 using Rise.Shared.Guests;
 using Serilog;
 
@@ -76,7 +77,7 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
     /// </summary>
     public async Task<Result<GuestResponse.Index>> GetIndexAsync(GuestRequest.Index request, CancellationToken ctx = default)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = EstateClock.Today();
         // an erased guest has nothing left to show
         var query = dbContext.Guests.AsNoTracking().Where(g => !g.IsDeleted && g.AnonymizedAt == null);
 
@@ -98,6 +99,7 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
             g.Name,
             g.Email,
             g.Phone,
+            g.CanPayOnSite,
             Bookings = g.Bookings.Where(b => !b.IsDeleted && b.Rooms.Any(r => !r.IsDeleted && r.CancelledAt == null)),
         });
 
@@ -112,6 +114,7 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
                 LastCheckIn = g.Bookings.Max(b => (DateOnly?)b.CheckIn),
                 LastCheckOut = g.Bookings.OrderByDescending(b => b.CheckIn).Select(b => (DateOnly?)b.CheckOut).FirstOrDefault(),
                 IsStaying = g.Bookings.Any(b => b.CheckIn <= today && b.CheckOut > today),
+                CanPayOnSite = g.CanPayOnSite,
             })
             .OrderByDescending(g => g.IsStaying)
             // ! postgres puts null first when sorting descending, the guests without a stay go last
@@ -130,6 +133,38 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
     }
 
     /// <inheritdoc />
+    public async Task<Result> SetOnSitePaymentAsync(GuestRequest.SetOnSitePayment request, CancellationToken ctx = default)
+    {
+        var guest = await dbContext.Guests
+            .SingleOrDefaultAsync(g => g.Id == request.GuestId && !g.IsDeleted && g.AnonymizedAt == null, ctx);
+        if (guest is null)
+            return Result.NotFound("This guest was not found.");
+
+        guest.CanPayOnSite = request.CanPayOnSite;
+        await dbContext.SaveChangesAsync(ctx);
+
+        Log.Information("On site payment of guest {GuestId} set to {CanPayOnSite}.", guest.Id, guest.CanPayOnSite);
+        return Result.Success();
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<GuestResponse.OnSitePaymentEligibility>> GetOnSitePaymentEligibilityAsync(
+        GuestRequest.OnSitePaymentEligibility request, CancellationToken ctx = default)
+        => Result.Success(new GuestResponse.OnSitePaymentEligibility
+        {
+            IsEligible = await IsOnSitePaymentEligibleAsync(dbContext, request.Email, ctx),
+        });
+
+    /// <summary>
+    /// same exact email match as the booking uses to find the guest, so the booking lands on the guest that was checked
+    /// </summary>
+    public static Task<bool> IsOnSitePaymentEligibleAsync(ApplicationDbContext dbContext, string email, CancellationToken ctx)
+    {
+        var trimmed = email.Trim();
+        return dbContext.Guests.AnyAsync(g => g.Email == trimmed && g.CanPayOnSite && !g.IsDeleted && g.AnonymizedAt == null, ctx);
+    }
+
+    /// <inheritdoc />
     public async Task<Result> DeletePersonalDataAsync(int guestId, CancellationToken ctx = default)
     {
         var guest = await dbContext.Guests
@@ -145,7 +180,8 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
             return Result.NotFound("This guest was not found or is already erased.");
 
         // ! erasing a guest who is here or still coming leaves a booking nobody can contact
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        // the day at the estate, the same day the guest list uses to show a stay now or later
+        var today = EstateClock.Today();
         var hasStayToCome = guest.Bookings.Any(b => !b.IsDeleted
             && b.CheckOut > today
             && b.Rooms.Any(r => !r.IsDeleted && r.CancelledAt == null));

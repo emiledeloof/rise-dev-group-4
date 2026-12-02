@@ -28,7 +28,7 @@ public class BookingServiceDecideRefundShould(PostgresFixture database) : IAsync
 
     public Task DisposeAsync() => Task.CompletedTask;
 
-    private sealed record Seed(ApplicationDbContext DbContext, BookingService Service, int BookingId, int FirstId, int SecondId, IEmailService EmailService);
+    private sealed record Seed(ApplicationDbContext DbContext, BookingAdminService Service, int BookingId, int FirstId, int SecondId, IEmailService EmailService);
 
     private async Task<Seed> SeedAsync(decimal paid = 300m, bool cancel = true)
     {
@@ -56,7 +56,7 @@ public class BookingServiceDecideRefundShould(PostgresFixture database) : IAsync
         var dbContext = database.CreateDbContext();
         var rooms = await dbContext.BookingRooms.AsNoTracking().Include(x => x.Room).ToListAsync();
         var emailService = Substitute.For<IEmailService>();
-        var service = new BookingService(dbContext, Substitute.For<IStripePaymentGateway>(), Substitute.For<IConfiguration>(), new FakeLanguageProvider(), emailService);
+        var service = new BookingAdminService(dbContext, emailService);
 
         return new Seed(
             dbContext,

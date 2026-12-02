@@ -87,6 +87,7 @@ public class BookingConfirmationEmailContentShould(PostgresFixture database) : I
 
         var rendered = await new StoredEmailTemplateRenderer(db).RenderAsync(
             DefaultEmailTemplates.BookingConfirmationKey,
+            "en",
             BookingConfirmationEmailContent.SubjectValues(Email()),
             BookingConfirmationEmailContent.BodyValues(Email()));
 

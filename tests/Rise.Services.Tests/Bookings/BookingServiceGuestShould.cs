@@ -71,7 +71,7 @@ public class BookingServiceGuestShould(PostgresFixture database) : IAsyncLifetim
     private async Task BookAsync(int roomId, int rateId, string email, int checkInDay)
     {
         await using var dbContext = database.CreateDbContext();
-        var service = new BookingService(dbContext, null!, new ConfigurationBuilder().Build(), new FakeLanguageProvider(), null!);
+        var service = new BookingService(dbContext, null!, new ConfigurationBuilder().Build(), new FakeLanguageProvider());
 
         var result = await service.CreateAsync(new BookingRequest.Create
         {

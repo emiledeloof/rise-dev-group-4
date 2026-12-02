@@ -1,6 +1,7 @@
 using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.Common;
 using Rise.Shared.Email;
+using Rise.Services.Email;
 using System.Security.Claims;
 using Rise.Services.Tests.Fakers;
 using Ardalis.Result;
@@ -74,7 +75,10 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         ApplicationDbContext dbContext,
         string language = "en",
         ISessionContextProvider? session = null) =>
-        new(dbContext, Substitute.For<IStripePaymentGateway>(), Substitute.For<IConfiguration>(), new FakeLanguageProvider(language), Substitute.For<IEmailService>(), session);
+        new(dbContext, Substitute.For<IStripePaymentGateway>(), Substitute.For<IConfiguration>(), new FakeLanguageProvider(language), session);
+
+    private static BookingAdminService CreateAdminService(ApplicationDbContext dbContext) =>
+        new(dbContext, Substitute.For<IEmailService>());
 
     private static ISessionContextProvider AdminSession()
         => new FakeSessionContextProvider(new ClaimsPrincipal(
@@ -161,8 +165,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         var configuration = Substitute.For<IConfiguration>();
         configuration["Stripe:SuccessUrl"].Returns("https://localhost/success");
         configuration["Stripe:CancelUrl"].Returns("https://localhost/cancel");
-        dbContext.ChangeTracker.Clear();
-        var service = new BookingService(dbContext, stripe, configuration, new FakeLanguageProvider("nl"), Substitute.For<IEmailService>());
+        var service = new BookingService(dbContext, stripe, configuration, new FakeLanguageProvider("nl"));
         var created = await service.CreateAsync(Request(20, 23, "marie@example.com", single));
 
         // act
@@ -189,7 +192,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         await dbContext.SaveChangesAsync();
 
         // act
-        var result = await CreateService(dbContext).GetDetailAsync(booking.Id);
+        var result = await CreateAdminService(dbContext).GetDetailAsync(booking.Id);
 
         // assert
         result.IsSuccess.ShouldBeTrue();
@@ -415,7 +418,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         var request = new BookingRequest.Index { Skip = 0, Take = 50 };
 
         // act
-        var result = await CreateService(dbContext).GetIndexAsync(request);
+        var result = await CreateAdminService(dbContext).GetIndexAsync(request);
 
         // assert
         result.Status.ShouldBe(ResultStatus.Ok);
@@ -436,7 +439,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         var janId = dbContext.Guests.Single(g => g.Email == ExistingEmail).Id;
 
         // act
-        var result = await CreateService(dbContext).GetIndexAsync(new BookingRequest.Index { Skip = 0, Take = 50, GuestId = janId });
+        var result = await CreateAdminService(dbContext).GetIndexAsync(new BookingRequest.Index { Skip = 0, Take = 50, GuestId = janId });
 
         // assert
         result.Value.TotalCount.ShouldBe(1);
@@ -456,7 +459,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         var request = new BookingRequest.Index { Skip = 0, Take = 50 };
 
         // act
-        var result = await CreateService(dbContext).GetIndexAsync(request);
+        var result = await CreateAdminService(dbContext).GetIndexAsync(request);
 
         // assert
         result.Value.Bookings.Single().Status.ShouldBe("Paid");
@@ -475,7 +478,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         var request = new BookingRequest.Index { Skip = 0, Take = 50 };
 
         // act
-        var result = await CreateService(dbContext).GetIndexAsync(request);
+        var result = await CreateAdminService(dbContext).GetIndexAsync(request);
 
         // assert
         result.Value.Bookings.Single().Status.ShouldBe("Pending");
@@ -489,7 +492,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         var request = new BookingRequest.Index { Skip = 0, Take = 50 };
 
         // act
-        var result = await CreateService(dbContext).GetIndexAsync(request);
+        var result = await CreateAdminService(dbContext).GetIndexAsync(request);
 
         // assert
         result.Value.Bookings.Single().Status.ShouldBe("Pending");
@@ -505,7 +508,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
 
         // act — take only 1
         var request = new BookingRequest.Index { Skip = 0, Take = 1 };
-        var result = await CreateService(dbContext).GetIndexAsync(request);
+        var result = await CreateAdminService(dbContext).GetIndexAsync(request);
 
         // assert
         result.Value.TotalCount.ShouldBe(2);
@@ -520,7 +523,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         var request = new BookingRequest.Index { Skip = 0, Take = 50 };
 
         // act
-        var result = await CreateService(dbContext).GetIndexAsync(request);
+        var result = await CreateAdminService(dbContext).GetIndexAsync(request);
 
         // assert — seeded booking has the double room (102)
         result.Value.Bookings.Single().RoomNumbers.ShouldContain("102");
@@ -534,7 +537,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         var request = new BookingRequest.Index { Skip = 0, Take = 50 };
 
         // act
-        var result = await CreateService(dbContext).GetIndexAsync(request);
+        var result = await CreateAdminService(dbContext).GetIndexAsync(request);
 
         // assert
         result.Value.Bookings.Single().TotalAmount.ShouldBe(218m);
@@ -557,7 +560,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         var request = new BookingRequest.Index { Skip = 0, Take = 50, Status = BookingStatusFilters.Cancelled };
 
         // act
-        var result = await CreateService(dbContext).GetIndexAsync(request);
+        var result = await CreateAdminService(dbContext).GetIndexAsync(request);
 
         // assert
         result.Value.Bookings.Single().Status.ShouldBe("Cancelled");
@@ -571,7 +574,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         var request = new BookingRequest.Index { Skip = 0, Take = 50, Status = BookingStatusFilters.NotCancelled };
 
         // act
-        var result = await CreateService(dbContext).GetIndexAsync(request);
+        var result = await CreateAdminService(dbContext).GetIndexAsync(request);
 
         // assert
         result.Value.Bookings.Single().Status.ShouldBe("Pending");
@@ -588,7 +591,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         var request = new BookingRequest.Index { Skip = 0, Take = 50, Status = filter };
 
         // act
-        var result = await CreateService(dbContext).GetIndexAsync(request);
+        var result = await CreateAdminService(dbContext).GetIndexAsync(request);
 
         // assert
         result.Value.TotalCount.ShouldBe(2);
@@ -605,7 +608,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         var request = new BookingRequest.Index { Skip = 0, Take = 50, Status = filter };
 
         // act
-        var result = await CreateService(dbContext).GetIndexAsync(request);
+        var result = await CreateAdminService(dbContext).GetIndexAsync(request);
 
         // assert
         result.Value.TotalCount.ShouldBe(1);
@@ -623,7 +626,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         var request = new BookingRequest.Index { Skip = 0, Take = 50, Status = BookingStatusFilters.Cancelled };
 
         // act
-        var result = await CreateService(dbContext).GetIndexAsync(request);
+        var result = await CreateAdminService(dbContext).GetIndexAsync(request);
 
         // assert
         result.Value.TotalCount.ShouldBe(0);
@@ -711,7 +714,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         var bookingId = (await dbContext.Bookings.SingleAsync()).Id;
 
         // act
-        var result = await CreateService(dbContext).GetDetailAsync(bookingId);
+        var result = await CreateAdminService(dbContext).GetDetailAsync(bookingId);
 
         // assert
         result.Status.ShouldBe(ResultStatus.Ok);
@@ -749,7 +752,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         var bookingId = (await dbContext.Bookings.SingleAsync()).Id;
 
         // act
-        var result = await CreateService(dbContext).GetDetailAsync(bookingId);
+        var result = await CreateAdminService(dbContext).GetDetailAsync(bookingId);
 
         // assert
         result.Value.Nights.ShouldBe(2);
@@ -774,7 +777,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         var bookingId = (await dbContext.Bookings.SingleAsync()).Id;
 
         // act
-        var result = await CreateService(dbContext).GetSummaryAsync(bookingId);
+        var result = await CreateAdminService(dbContext).GetSummaryAsync(bookingId);
 
         // assert
         result.Status.ShouldBe(ResultStatus.Ok);
@@ -797,7 +800,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         await using var dbContext = await CreateSeededDbContextAsync();
 
         // act
-        var result = await CreateService(dbContext).GetSummaryAsync(9999);
+        var result = await CreateAdminService(dbContext).GetSummaryAsync(9999);
 
         // assert
         result.Status.ShouldBe(ResultStatus.NotFound);
@@ -810,7 +813,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         await using var dbContext = await CreateSeededDbContextAsync();
 
         // act
-        var result = await CreateService(dbContext).GetDetailAsync(9999);
+        var result = await CreateAdminService(dbContext).GetDetailAsync(9999);
 
         // assert
         result.Status.ShouldBe(ResultStatus.NotFound);
@@ -824,7 +827,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         var bookingId = (await dbContext.Bookings.SingleAsync()).Id;
 
         // act
-        var result = await CreateService(dbContext).GetDetailAsync(bookingId);
+        var result = await CreateAdminService(dbContext).GetDetailAsync(bookingId);
 
         // assert
         result.Status.ShouldBe(ResultStatus.NotFound);
@@ -854,7 +857,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         };
 
         // act
-        var result = await CreateService(dbContext).GetMatrixAsync(request);
+        var result = await CreateAdminService(dbContext).GetMatrixAsync(request);
 
         // assert
         result.Status.ShouldBe(ResultStatus.Ok);
@@ -886,7 +889,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         };
 
         // act
-        var result = await CreateService(dbContext).GetMatrixAsync(request);
+        var result = await CreateAdminService(dbContext).GetMatrixAsync(request);
 
         // assert
         result.Status.ShouldBe(ResultStatus.Ok);
@@ -956,7 +959,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         var bookingId = (await dbContext.Bookings.SingleAsync()).Id;
 
         // act
-        var result = await CreateService(dbContext).CancelAsync(await CancelRequestAsync(dbContext, bookingId, 100m));
+        var result = await CreateAdminService(dbContext).CancelAsync(await CancelRequestAsync(dbContext, bookingId, 100m));
 
         // assert
         result.Status.ShouldBe(ResultStatus.Ok);
@@ -976,14 +979,15 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         // arrange
         await using var dbContext = await CreateSeededDbContextAsync(booking => Pay(booking));
         var bookingId = (await dbContext.Bookings.SingleAsync()).Id;
-        var stripe = Substitute.For<IStripePaymentGateway>();
 
         // act
-        dbContext.ChangeTracker.Clear();
-        await new BookingService(dbContext, stripe, Substitute.For<IConfiguration>(), new FakeLanguageProvider(), Substitute.For<IEmailService>()).CancelAsync(await CancelRequestAsync(dbContext, bookingId, 218m));
+        var result = await CreateAdminService(dbContext).CancelAsync(await CancelRequestAsync(dbContext, bookingId, 218m));
 
         // assert, the refund is only recorded, the admin pays it back by hand
-        stripe.ReceivedCalls().ShouldBeEmpty();
+        result.IsSuccess.ShouldBeTrue();
+        typeof(BookingAdminService).GetConstructors()
+            .SelectMany(c => c.GetParameters())
+            .ShouldNotContain(p => p.ParameterType == typeof(IStripePaymentGateway));
     }
 
     [Fact]
@@ -992,7 +996,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         // arrange
         await using var dbContext = await CreateSeededDbContextAsync(booking => Pay(booking));
         var bookingId = (await dbContext.Bookings.SingleAsync()).Id;
-        var service = CreateService(dbContext);
+        var service = CreateAdminService(dbContext);
         await service.CancelAsync(await CancelRequestAsync(dbContext, bookingId, 50m));
 
         // act
@@ -1026,7 +1030,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         var bookingId = (await dbContext.Bookings.SingleAsync()).Id;
 
         // act
-        var result = await CreateService(dbContext).CancelAsync(await CancelRequestAsync(dbContext, bookingId, 20m));
+        var result = await CreateAdminService(dbContext).CancelAsync(await CancelRequestAsync(dbContext, bookingId, 20m));
 
         // assert, the 1st cancellation is kept
         result.Status.ShouldBe(ResultStatus.Conflict);
@@ -1043,7 +1047,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         var bookingId = (await dbContext.Bookings.SingleAsync()).Id;
 
         // act
-        var result = await CreateService(dbContext).CancelAsync(await CancelRequestAsync(dbContext, bookingId, 100.01m));
+        var result = await CreateAdminService(dbContext).CancelAsync(await CancelRequestAsync(dbContext, bookingId, 100.01m));
 
         // assert, nothing saved
         result.Status.ShouldBe(ResultStatus.Invalid);
@@ -1059,7 +1063,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         var bookingId = (await dbContext.Bookings.SingleAsync()).Id;
 
         // act
-        var result = await CreateService(dbContext).CancelAsync(await CancelRequestAsync(dbContext, bookingId, 1m));
+        var result = await CreateAdminService(dbContext).CancelAsync(await CancelRequestAsync(dbContext, bookingId, 1m));
 
         // assert
         result.Status.ShouldBe(ResultStatus.Invalid);
@@ -1074,7 +1078,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         var bookingId = (await dbContext.Bookings.SingleAsync()).Id;
 
         // act
-        var result = await CreateService(dbContext).CancelAsync(await CancelRequestAsync(dbContext, bookingId));
+        var result = await CreateAdminService(dbContext).CancelAsync(await CancelRequestAsync(dbContext, bookingId));
 
         // assert
         result.Status.ShouldBe(ResultStatus.Ok);
@@ -1088,7 +1092,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         await using var dbContext = await CreateSeededDbContextAsync();
 
         // act
-        var result = await CreateService(dbContext).CancelAsync(CancelRequest(9999));
+        var result = await CreateAdminService(dbContext).CancelAsync(CancelRequest(9999));
 
         // assert
         result.Status.ShouldBe(ResultStatus.NotFound);
@@ -1102,7 +1106,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         var bookingId = (await dbContext.Bookings.SingleAsync()).Id;
 
         // act
-        var result = await CreateService(dbContext).CancelAsync(await CancelRequestAsync(dbContext, bookingId));
+        var result = await CreateAdminService(dbContext).CancelAsync(await CancelRequestAsync(dbContext, bookingId));
 
         // assert
         result.Status.ShouldBe(ResultStatus.NotFound);
@@ -1133,7 +1137,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         });
 
         // act
-        var result = await CreateService(dbContext).GetMatrixAsync(new BookingRequest.Matrix
+        var result = await CreateAdminService(dbContext).GetMatrixAsync(new BookingRequest.Matrix
         {
             WindowStart = new DateOnly(2026, 10, 9),
             WindowDays = 7,
@@ -1173,7 +1177,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         var bookingId = await AddFutureBookingAsync(dbContext, daysUntilCheckIn);
 
         // act
-        var result = await CreateService(dbContext).GetDetailAsync(bookingId);
+        var result = await CreateAdminService(dbContext).GetDetailAsync(bookingId);
 
         // assert
         result.Value.PaidAmount.ShouldBe(158m);
@@ -1188,7 +1192,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         var bookingId = await AddFutureBookingAsync(dbContext, 60, paid: 100m);
 
         // act
-        var result = await CreateService(dbContext).GetDetailAsync(bookingId);
+        var result = await CreateAdminService(dbContext).GetDetailAsync(bookingId);
 
         // assert
         result.Value.RefundableAmount.ShouldBe(100m);
@@ -1260,7 +1264,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         var bookingId = (await dbContext.Bookings.SingleAsync()).Id;
 
         // act
-        var result = await CreateService(dbContext).GetDetailAsync(bookingId);
+        var result = await CreateAdminService(dbContext).GetDetailAsync(bookingId);
 
         // assert
         result.Value.Adults.ShouldBe(2);
@@ -1281,7 +1285,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         var bookingId = await AddFutureBookingAsync(dbContext, daysUntilCheckIn);
 
         // act
-        var result = await CreateService(dbContext).GetDetailAsync(bookingId);
+        var result = await CreateAdminService(dbContext).GetDetailAsync(bookingId);
 
         // assert
         var detail = result.Value;
@@ -1303,7 +1307,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
             rateAtBookingTime: rate => rate.MakeNonRefundable());
 
         // act
-        var result = await CreateService(dbContext).GetDetailAsync(bookingId);
+        var result = await CreateAdminService(dbContext).GetDetailAsync(bookingId);
 
         // assert
         var room = result.Value.Rooms.ShouldHaveSingleItem();
@@ -1331,7 +1335,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         await dbContext.SaveChangesAsync();
 
         // act
-        var result = await CreateService(dbContext).GetDetailAsync(bookingId);
+        var result = await CreateAdminService(dbContext).GetDetailAsync(bookingId);
 
         // assert
         var room = result.Value.Rooms.ShouldHaveSingleItem();
@@ -1362,7 +1366,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         await dbContext.SaveChangesAsync();
 
         // act
-        var result = await CreateService(dbContext).GetDetailAsync(bookingId);
+        var result = await CreateAdminService(dbContext).GetDetailAsync(bookingId);
 
         // assert
         result.Status.ShouldBe(ResultStatus.Ok);
@@ -1423,7 +1427,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
 
         // act
         var created = await CreateService(dbContext, session: AdminSession()).CreateAsync(request);
-        var detail = await CreateService(dbContext).GetDetailAsync(created.Value.BookingId);
+        var detail = await CreateAdminService(dbContext).GetDetailAsync(created.Value.BookingId);
 
         // assert
         created.Status.ShouldBe(ResultStatus.Created);
@@ -1448,7 +1452,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         // act
         var created = await CreateService(dbContext, session: AdminSession()).CreateAsync(request);
         var saved = await dbContext.Bookings.SingleAsync(x => x.Id == created.Value.BookingId);
-        var detail = await CreateService(dbContext).GetDetailAsync(created.Value.BookingId);
+        var detail = await CreateAdminService(dbContext).GetDetailAsync(created.Value.BookingId);
 
         // assert
         created.Status.ShouldBe(ResultStatus.Created);
@@ -1492,6 +1496,59 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         // assert
         result.Status.ShouldBe(ResultStatus.Forbidden);
         (await dbContext.Bookings.CountAsync()).ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(true, ResultStatus.Created)]
+    [InlineData(false, ResultStatus.Forbidden)]
+    public async Task LetOnlyAnAllowedGuestPayOnSite(bool canPayOnSite, ResultStatus expected)
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync();
+        dbContext.Guests.Single(g => g.Email == ExistingEmail).CanPayOnSite = canPayOnSite;
+        await dbContext.SaveChangesAsync();
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = Request(20, 23, ExistingEmail, single);
+        request.Source = null;
+        request.PaymentOption = BookingPaymentOptions.PayOnSite;
+
+        // act
+        var result = await CreateService(dbContext, session: AnonymousSession()).CreateAsync(request);
+
+        // assert
+        result.Status.ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ConfirmAPayOnSiteBookingOnlyWithItsTokenAndEmail(bool adminLoggedIn)
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync();
+        dbContext.Guests.Single(g => g.Email == ExistingEmail).CanPayOnSite = true;
+        await dbContext.SaveChangesAsync();
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = Request(20, 23, ExistingEmail, single);
+        request.Source = null;
+        request.PaymentOption = BookingPaymentOptions.PayOnSite;
+        var emailService = Substitute.For<IEmailService>();
+        var service = new BookingService(dbContext, Substitute.For<IStripePaymentGateway>(), Substitute.For<IConfiguration>(),
+            new FakeLanguageProvider("en"), adminLoggedIn ? AdminSession() : AnonymousSession(),
+            confirmationMailer: new BookingConfirmationMailer(emailService, Substitute.For<IConfiguration>()));
+        var token = (await service.CreateAsync(request)).Value.AccessToken!;
+
+        // the guest gets the confirmation right away, no Stripe webhook will send it
+        await emailService.Received(1).SendBookingConfirmationAsync(
+            Arg.Is<BookingConfirmationEmail>(x => x.GuestEmail == ExistingEmail && x.IsPayOnSite), Arg.Any<CancellationToken>());
+
+        // act
+        var confirmed = await service.GetConfirmationAsync(new BookingRequest.GuestDetail { Token = token, Email = ExistingEmail });
+        var wrongEmail = await service.GetConfirmationAsync(new BookingRequest.GuestDetail { Token = token, Email = "someone.else@example.com" });
+
+        // assert
+        confirmed.Value.IsPayOnSite.ShouldBeTrue();
+        wrongEmail.Status.ShouldBe(ResultStatus.NotFound);
     }
 
     [Fact]
@@ -1783,9 +1840,132 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         });
         var existingBooking = await dbContext.Bookings.FirstAsync();
 
-        var result = await CreateService(dbContext).GetDetailAsync(existingBooking.Id);
+        var result = await CreateAdminService(dbContext).GetDetailAsync(existingBooking.Id);
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.Remarks.ShouldBe("Baby cot needed");
+    }
+
+    private static async Task LimitStaysToAsync(ApplicationDbContext dbContext, int maxBookingNights)
+    {
+        var settings = await dbContext.GeneralSettings.SingleAsync();
+        settings.ChangeMaxBookingNights(maxBookingNights);
+        await dbContext.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task RefuseAGuestBookingLongerThanTheMaxBookingLength()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync();
+        await LimitStaysToAsync(dbContext, 2);
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+
+        // act
+        var result = await CreateService(dbContext, session: AnonymousSession()).CreateAsync(Request(20, 23, "marie@example.com", single));
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        result.ValidationErrors.ShouldContain(x => x.ErrorMessage.Contains("2 nights"));
+        (await dbContext.Bookings.CountAsync()).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task AcceptAGuestBookingOfExactlyTheMaxBookingLength()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync();
+        await LimitStaysToAsync(dbContext, 3);
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+
+        // act
+        var result = await CreateService(dbContext, session: AnonymousSession()).CreateAsync(Request(20, 23, "marie@example.com", single));
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Created);
+    }
+
+    [Fact]
+    public async Task AllowAManualBookingLongerThanTheMaxBookingLength()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync();
+        await LimitStaysToAsync(dbContext, 2);
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = Request(20, 23, "marie@example.com", single);
+        request.Source = "Phone";
+        request.PaymentOption = BookingPaymentOptions.PayOnSite;
+
+        // act
+        var result = await CreateService(dbContext, session: AdminSession()).CreateAsync(request);
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Created);
+    }
+
+    private static async Task SetBookingWindowAsync(ApplicationDbContext dbContext, int months)
+    {
+        var settings = await dbContext.GeneralSettings.SingleAsync();
+        settings.ChangeBookingWindowMonths(months);
+        await dbContext.SaveChangesAsync();
+    }
+
+    // a stay of 2 nights that starts the given nb of months from today
+    private static BookingRequest.Create RequestInMonths(int months, (int RoomId, int RateId) room)
+    {
+        var request = Request(20, 22, "marie@example.com", room);
+        request.CheckIn = DateOnly.FromDateTime(DateTime.UtcNow).AddMonths(months);
+        request.CheckOut = request.CheckIn.AddDays(2);
+        return request;
+    }
+
+    [Fact]
+    public async Task RefuseAGuestBookingBeyondTheBookingWindow()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync();
+        await SetBookingWindowAsync(dbContext, 1);
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+
+        // act
+        var result = await CreateService(dbContext, session: AnonymousSession()).CreateAsync(RequestInMonths(2, single));
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        result.ValidationErrors.ShouldContain(x => x.ErrorMessage.Contains("1 months in advance"));
+        (await dbContext.Bookings.CountAsync()).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task AcceptAGuestBookingOnTheLastDayOfTheBookingWindow()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync();
+        await SetBookingWindowAsync(dbContext, 1);
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+
+        // act
+        var result = await CreateService(dbContext, session: AnonymousSession()).CreateAsync(RequestInMonths(1, single));
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Created);
+    }
+
+    [Fact]
+    public async Task AllowAManualBookingBeyondTheBookingWindow()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync();
+        await SetBookingWindowAsync(dbContext, 1);
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = RequestInMonths(2, single);
+        request.Source = "Phone";
+        request.PaymentOption = BookingPaymentOptions.PayOnSite;
+
+        // act
+        var result = await CreateService(dbContext, session: AdminSession()).CreateAsync(request);
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Created);
     }
 }

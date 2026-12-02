@@ -172,6 +172,24 @@ public class RatePricingServiceShould(PostgresFixture database) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SaveBookingLimitsWhenADisabledVatIsNotAManagedRate()
+    {
+        await SeedAsync();
+
+        var updated = await ActAsync(s => s.UpdateGeneralSettingsAsync(new GeneralSettingsRequest.Update
+        {
+            IsVatEnabled = false,
+            VatPercentage = 12m,
+            MaxBookingNights = 7,
+            BookingWindowMonths = 3,
+        }));
+
+        updated.IsSuccess.ShouldBeTrue();
+        updated.Value.MaxBookingNights.ShouldBe(7);
+        updated.Value.BookingWindowMonths.ShouldBe(3);
+    }
+
+    [Fact]
     public async Task SaveAvailabilityDateRange()
     {
         var rateId = await SeedAsync();

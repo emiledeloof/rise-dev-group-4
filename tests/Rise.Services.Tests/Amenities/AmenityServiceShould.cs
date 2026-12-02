@@ -236,4 +236,101 @@ public class AmenityServiceShould(PostgresFixture database) : IAsyncLifetime
         amenities[1].Names["nl"].ShouldBe("Wifi");
         amenities[1].RoomTypeNames.ShouldBe(["Deluxe Room", "Standard Room"]);
     }
+
+    [Fact]
+    public async Task DeleteAnAmenityNoRoomTypeOffers()
+    {
+        var wifi = Wifi();
+        await ArrangeAsync(wifi);
+
+        await using (var dbContext = database.CreateDbContext())
+        {
+            (await new AmenityService(dbContext).DeleteAsync(wifi.Id)).IsSuccess.ShouldBeTrue();
+        }
+
+        await using var assertContext = database.CreateDbContext();
+        (await assertContext.Amenities.Where(a => a.Id == wifi.Id).Select(a => a.IsDeleted).SingleAsync()).ShouldBeTrue();
+        var index = await new AmenityService(assertContext).GetIndexAsync();
+        index.Value.Amenities.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task RefuseToDeleteAnAmenityARoomTypeOffers()
+    {
+        var wifi = Wifi();
+        var deluxe = new RoomType("Deluxe Room");
+        deluxe.AddAmenity(wifi);
+        await ArrangeAsync(deluxe);
+
+        await using (var dbContext = database.CreateDbContext())
+        {
+            var result = await new AmenityService(dbContext).DeleteAsync(wifi.Id);
+
+            result.Status.ShouldBe(ResultStatus.Conflict);
+            result.Errors.ShouldHaveSingleItem().ShouldContain("Wi-Fi");
+        }
+
+        await using var assertContext = database.CreateDbContext();
+        var saved = await assertContext.RoomTypes.Include(t => t.Amenities).SingleAsync();
+        saved.Amenities.ShouldHaveSingleItem().IsDeleted.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task DeleteAnAmenityOnlyADeletedRoomTypeOffered()
+    {
+        var wifi = Wifi();
+        var deluxe = new RoomType("Deluxe Room");
+        deluxe.AddAmenity(wifi);
+        await ArrangeAsync(deluxe);
+
+        await using (var dbContext = database.CreateDbContext())
+        {
+            // * the before save trigger turns this remove into a soft delete
+            dbContext.RoomTypes.Remove(await dbContext.RoomTypes.SingleAsync());
+            await dbContext.SaveChangesAsync();
+        }
+
+        await using var actContext = database.CreateDbContext();
+        var result = await new AmenityService(actContext).DeleteAsync(wifi.Id);
+
+        result.IsSuccess.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ReturnNotFoundWhenDeletingAnUnknownOrDeletedAmenity()
+    {
+        var wifi = Wifi();
+        await ArrangeAsync(wifi);
+
+        await using (var dbContext = database.CreateDbContext())
+        {
+            (await new AmenityService(dbContext).DeleteAsync(wifi.Id)).IsSuccess.ShouldBeTrue();
+        }
+
+        await using var actContext = database.CreateDbContext();
+        var service = new AmenityService(actContext);
+        (await service.DeleteAsync(wifi.Id)).Status.ShouldBe(ResultStatus.NotFound);
+        (await service.DeleteAsync(42)).Status.ShouldBe(ResultStatus.NotFound);
+    }
+
+    [Fact]
+    public async Task AllowTheNameOfADeletedAmenityAgain()
+    {
+        var wifi = Wifi();
+        await ArrangeAsync(wifi);
+
+        await using (var dbContext = database.CreateDbContext())
+        {
+            (await new AmenityService(dbContext).DeleteAsync(wifi.Id)).IsSuccess.ShouldBeTrue();
+        }
+
+        await using var actContext = database.CreateDbContext();
+        var result = await new AmenityService(actContext).CreateAsync(new AmenityRequest.Create
+        {
+            Names = new() { ["en"] = "Wi-Fi", ["nl"] = "Wifi" },
+            Icon = "fa-wifi",
+        });
+
+        result.IsSuccess.ShouldBeTrue();
+    }
 }

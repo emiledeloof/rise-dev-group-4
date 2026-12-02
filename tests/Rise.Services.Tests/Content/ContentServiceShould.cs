@@ -99,6 +99,27 @@ public class ContentServiceShould(PostgresFixture database) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ShareLegalContentAcrossAllLanguages()
+    {
+        await using var db = database.CreateDbContext();
+        var service = new ContentService(db);
+
+        await service.UpdatePageAsync(new ContentRequest.UpdatePage
+        {
+            PageKey = "legal",
+            Language = "fr",
+            Entries = [new ContentRequest.UpdateEntry { FieldKey = "privacy.title", Value = "Privacy PDF" }],
+        });
+
+        var deResult = await service.GetPageAsync("legal", "de");
+        deResult.IsSuccess.ShouldBeTrue();
+        deResult.Value.IsLocalized.ShouldBeFalse();
+        var title = deResult.Value.Entries.Single(x => x.FieldKey == "privacy.title");
+        title.Value.ShouldBe("Privacy PDF");
+        title.IsFallback.ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task ReturnNotFoundForUnknownPage()
     {
         await using var db = database.CreateDbContext();

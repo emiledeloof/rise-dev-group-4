@@ -31,75 +31,54 @@
             <p class="closure-form-error">@_loadError</p>
         }
 
-        <div class="box closure-list">
+        <div class="box admin-list">
             @if (_closures.Count == 0)
             {
                 @if (_loadError is null)
                 {
-                    <p class="closure-muted">No closures yet.</p>
+                    <p class="admin-muted">No closures yet.</p>
                 }
             }
             else
             {
-                <div class="closure-table-scroll">
-                    <table class="closure-table">
-                        <thead>
-                            <tr>
-                                <th scope="col">Room</th>
-                                <th scope="col">From</th>
-                                <th scope="col">To</th>
-                                <th scope="col">Reason</th>
-                                <th scope="col">Status</th>
-                                <th scope="col"><span class="is-sr-only">Actions</span></th>
+                @* shared admin table of theme.css, one card per closure on phones *@
+                <table class="admin-table closure-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Room</th>
+                            <th scope="col">From</th>
+                            <th scope="col">To</th>
+                            <th scope="col">Reason</th>
+                            <th scope="col">Status</th>
+                            <th scope="col"><span class="is-sr-only">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var closure in _closures)
+                        {
+                            <tr @key="closure.Id" class="@(closure.IsActive ? null : "is-inactive")">
+                                <td class="admin-cell-title">@closure.RoomName</td>
+                                <td data-label="From">@closure.From.ToString("yyyy-MM-dd")</td>
+                                <td data-label="To">@closure.To.ToString("yyyy-MM-dd")</td>
+                                <td data-label="Reason">@(closure.Reason ?? "—")</td>
+                                <td class="closure-status" data-label="Status">
+                                    <div class="admin-status">
+                                        <ToggleSwitch Checked="@closure.IsActive"
+                                                      CheckedChanged="isActive => SetActiveAsync(closure, isActive)"
+                                                      IsDisabled="@(_pendingActionId == closure.Id)"
+                                                      Label="@(closure.IsActive ? $"Deactivate closure of {closure.RoomName}" : $"Activate closure of {closure.RoomName}")" />
+                                        <span>@(closure.IsActive ? "Active" : "Inactive")</span>
+                                    </div>
+                                </td>
+                                <td class="admin-cell-actions">
+                                    <RowActions Name="@($"closure of {closure.RoomName}")"
+                                                OnDelete="() => DeleteAsync(closure)"
+                                                IsBusy="_pendingActionId == closure.Id" />
+                                </td>
                             </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var closure in _closures)
-                            {
-                                <tr @key="closure.Id">
-                                    <td>@closure.RoomName</td>
-                                    <td>@closure.From.ToString("yyyy-MM-dd")</td>
-                                    <td>@closure.To.ToString("yyyy-MM-dd")</td>
-                                    <td>@(closure.Reason ?? "—")</td>
-                                    <td>
-                                        <span class="badge @(closure.IsActive ? "badge-active" : "badge-inactive")">
-                                            @(closure.IsActive ? "Active" : "Inactive")
-                                        </span>
-                                    </td>
-                                    <td class="closure-actions">
-                                        @if (closure.IsActive)
-                                        {
-                                            <Button Variant="ButtonVariant.Secondary"
-                                                    IsDisabled="_pendingActionId == closure.Id"
-                                                    OnClick="() => ToggleActiveAsync(closure)">Deactivate</Button>
-                                        }
-                                        else
-                                        {
-                                            <Button Variant="ButtonVariant.Secondary"
-                                                    IsDisabled="_pendingActionId == closure.Id"
-                                                    OnClick="() => ToggleActiveAsync(closure)">Activate</Button>
-                                        }
-
-                                        @if (_pendingDeleteId == closure.Id)
-                                        {
-                                            <Button Variant="ButtonVariant.Danger"
-                                                    IsDisabled="_pendingActionId == closure.Id"
-                                                    OnClick="() => DeleteAsync(closure)">Confirm delete</Button>
-                                            <Button Variant="ButtonVariant.Secondary"
-                                                    OnClick="CancelDelete">Cancel</Button>
-                                        }
-                                        else
-                                        {
-                                            <Button Variant="ButtonVariant.Danger"
-                                                    IsDisabled="_pendingActionId == closure.Id"
-                                                    OnClick="() => AskDelete(closure)">Delete</Button>
-                                        }
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
+                        }
+                    </tbody>
+                </table>
             }
         </div>
 

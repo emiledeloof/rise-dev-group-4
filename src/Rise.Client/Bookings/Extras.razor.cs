@@ -25,10 +25,6 @@ public partial class Extras : LocalizedComponentBase
     // key = id of the extra, value = nights, guests or 0/1 picked, see ExtraServicePricing
     private readonly Dictionary<int, int> _quantities = [];
 
-    // results page with the dates of the draft, the picked rooms are shown again there
-    private string RoomsUrl =>
-        $"/search/results?checkIn={Draft.CheckIn:yyyy-MM-dd}&checkOut={Draft.CheckOut:yyyy-MM-dd}&adults={Draft.Adults}";
-
     protected override async Task OnInitializedAsync()
     {
         await LoadTextAsync();

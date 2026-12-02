@@ -32,8 +32,27 @@ public class EmailTemplateSeedShould(PostgresFixture database) : IAsyncLifetime
 
         // assert
         var templates = await dbContext.EmailTemplates.AsNoTracking().ToListAsync();
-        templates.Select(x => x.Key).ShouldBe([EmailTemplateKeys.BookingConfirmation, EmailTemplateKeys.RefundDecision, EmailTemplateKeys.BookingCancellation], ignoreOrder: true);
-        templates.Single(x => x.Key == EmailTemplateKeys.BookingConfirmation).Subject.ShouldBe("Edited");
+        templates.Select(x => x.Key).ShouldBe([EmailTemplateKeys.BookingConfirmation, EmailTemplateKeys.BookingConfirmationPayOnSite, EmailTemplateKeys.RefundDecision, EmailTemplateKeys.BookingCancellation], ignoreOrder: true);
+        var confirmation = templates.Single(x => x.Key == EmailTemplateKeys.BookingConfirmation);
+        confirmation.TranslationIn("en").Subject.ShouldBe("Edited");
+        // the languages it didn't have yet are added
+        confirmation.Translations.Select(x => x.Language).ShouldBe(Rise.Domain.Common.Language.Supported, ignoreOrder: true);
+        confirmation.TranslationIn("fr").Subject.ShouldBe(DefaultEmailTemplates.BookingConfirmationSubjectFr);
+    }
+
+    [Fact]
+    public void HaveEveryTemplateInEveryLanguageWithTheSamePlaceholders()
+    {
+        foreach (var template in DefaultEmailTemplates.All())
+        {
+            template.Translations.Select(x => x.Language).ShouldBe(Rise.Domain.Common.Language.Supported, ignoreOrder: true);
+            var english = Tags(template.TranslationIn("en"));
+            foreach (var translation in template.Translations)
+                Tags(translation).ShouldBe(english, $"{template.Key} {translation.Language}");
+        }
+
+        static string[] Tags(EmailTemplateTranslation t) =>
+            Regex.Matches(t.Subject + t.Body, @"\{\w+\}").Select(x => x.Value).Order().ToArray();
     }
 
     [Fact]

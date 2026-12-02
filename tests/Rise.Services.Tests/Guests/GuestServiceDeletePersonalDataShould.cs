@@ -9,6 +9,7 @@ using Rise.Services.Billing;
 using Rise.Services.Guests;
 using Rise.Services.Invoice;
 using Rise.Services.Tests.Infrastructure;
+using Rise.Shared.Common;
 using Rise.Shared.Guests;
 using Shouldly;
 
@@ -21,7 +22,7 @@ namespace Rise.Services.Tests.Guests;
 [Collection(DatabaseCollection.Name)]
 public class GuestServiceDeletePersonalDataShould(PostgresFixture database) : IAsyncLifetime
 {
-    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);
+    private static readonly DateOnly Today = EstateClock.Today();
 
     public Task InitializeAsync() => database.ResetAsync();
 
