@@ -65,7 +65,7 @@ h1:focus {
     .loading-progress-text:after {
         content: var(--blazor-load-percentage-text, "Loading");
     }
-/* the page behind the large photo of PhotoCarousel does not scroll */
+/* the page behind the large photos of PhotoLightbox does not scroll */
 body:has(.lightbox) {
     overflow: hidden;
 }
