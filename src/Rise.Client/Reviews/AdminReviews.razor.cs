@@ -245,6 +245,14 @@ public partial class AdminReviews : ComponentBase
         }
     }
 
+    // a direct review from a booking page is written by a guest, the others are the demo reviews of the seeder
+    private static string SourceLabel(ReviewDto.Admin review) => review.Source switch
+    {
+        ReviewDto.Origin.Google => "Google",
+        _ when review.BookingNumber is not null => "Guest",
+        _ => "Direct",
+    };
+
     // eg 12 May 2026, the admin pages are in english
     private static string FormatDate(DateTime publishedAt)
         => publishedAt.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
