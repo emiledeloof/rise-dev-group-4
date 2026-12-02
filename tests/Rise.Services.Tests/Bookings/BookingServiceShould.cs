@@ -1550,7 +1550,7 @@ public class BookingServiceShould
 
         // the guest gets the confirmation right away, no Stripe webhook will send it
         await emailService.Received(1).SendBookingConfirmationAsync(
-            Arg.Is<BookingConfirmationEmail>(x => x.GuestEmail == ExistingEmail), Arg.Any<CancellationToken>());
+            Arg.Is<BookingConfirmationEmail>(x => x.GuestEmail == ExistingEmail && x.IsPayOnSite), Arg.Any<CancellationToken>());
 
         // act
         var confirmed = await service.GetConfirmationAsync(new BookingRequest.GuestDetail { Token = token, Email = ExistingEmail });
