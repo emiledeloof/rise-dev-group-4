@@ -15,7 +15,7 @@ public partial class AdminDetail
     /// </summary>
     [Parameter] public int BookingId { get; set; }
 
-    [Inject] public required IBookingService BookingService { get; set; }
+    [Inject] public required IBookingAdminService BookingAdminService { get; set; }
 
     // booking from the api, null while loading or when it could not be loaded
     private BookingDto.AdminDetail? _booking;
@@ -111,7 +111,7 @@ public partial class AdminDetail
 
     private async Task LoadAsync()
     {
-        var result = await BookingService.GetDetailAsync(BookingId);
+        var result = await BookingAdminService.GetDetailAsync(BookingId);
 
         if (result.IsSuccess)
             _booking = result.Value;
@@ -202,7 +202,7 @@ public partial class AdminDetail
         _isCancelling = true;
         _cancelError = null;
 
-        var result = await BookingService.CancelAsync(_cancelForm!);
+        var result = await BookingAdminService.CancelAsync(_cancelForm!);
 
         _isCancelling = false;
 
@@ -293,7 +293,7 @@ public partial class AdminDetail
         _isSavingRefund = true;
         _refundError = null;
 
-        var result = await BookingService.DecideRefundAsync(form);
+        var result = await BookingAdminService.DecideRefundAsync(form);
 
         _isSavingRefund = false;
 
@@ -345,7 +345,7 @@ public partial class AdminDetail
         _isSavingRefund = true;
         _refundError = null;
 
-        var result = await BookingService.RecordRefundAsync(form);
+        var result = await BookingAdminService.RecordRefundAsync(form);
 
         _isSavingRefund = false;
 
@@ -374,7 +374,7 @@ public partial class AdminDetail
         _isSavingRefund = true;
         _refundError = null;
 
-        var result = await BookingService.UndoRefundAsync(new BookingRequest.UndoRefund
+        var result = await BookingAdminService.UndoRefundAsync(new BookingRequest.UndoRefund
         {
             BookingId = BookingId,
             BookingRoomId = room.BookingRoomId,

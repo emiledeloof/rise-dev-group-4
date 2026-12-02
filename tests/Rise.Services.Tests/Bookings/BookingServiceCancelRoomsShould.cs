@@ -27,7 +27,7 @@ public class BookingServiceCancelRoomsShould
 {
     private const string Reason = "Guest asked to cancel by phone";
 
-    private sealed record Seed(ApplicationDbContext DbContext, BookingService Service, int BookingId, int FlexibleId, int SaverId, IEmailService Email);
+    private sealed record Seed(ApplicationDbContext DbContext, BookingAdminService Service, BookingService GuestService, int BookingId, int FlexibleId, int SaverId, IEmailService Email);
 
     private static async Task<Seed> SeedAsync(
         string databaseName,
@@ -65,11 +65,13 @@ public class BookingServiceCancelRoomsShould
         var dbContext = CreateContext(databaseName, interceptor);
         var rooms = await dbContext.BookingRooms.AsNoTracking().Include(x => x.Room).ThenInclude(x => x.RoomType).ToListAsync();
         var email = Substitute.For<IEmailService>();
-        var service = new BookingService(dbContext, stripe ?? Substitute.For<IStripePaymentGateway>(), configuration ?? Substitute.For<IConfiguration>(), new FakeLanguageProvider(), email);
+        var service = new BookingAdminService(dbContext, email);
+        var guestService = new BookingService(dbContext, stripe ?? Substitute.For<IStripePaymentGateway>(), configuration ?? Substitute.For<IConfiguration>(), new FakeLanguageProvider());
 
         return new Seed(
             dbContext,
             service,
+            guestService,
             (await dbContext.Bookings.AsNoTracking().SingleAsync()).Id,
             rooms.Single(x => x.Room.RoomType.Name == "Flexible Room").Id,
             rooms.Single(x => x.Room.RoomType.Name == "Saver Room").Id,
@@ -514,8 +516,8 @@ public class BookingServiceCancelRoomsShould
         var flexible = rooms.Single(x => x.RoomType.Name == "Flexible Room");
 
         // act
-        var cancelledRoom = await seed.Service.CreateAsync(NewBooking(checkIn, saver.Id, saver.RoomType.Rates.Single().Id));
-        var keptRoom = await seed.Service.CreateAsync(NewBooking(checkIn, flexible.Id, flexible.RoomType.Rates.Single().Id));
+        var cancelledRoom = await seed.GuestService.CreateAsync(NewBooking(checkIn, saver.Id, saver.RoomType.Rates.Single().Id));
+        var keptRoom = await seed.GuestService.CreateAsync(NewBooking(checkIn, flexible.Id, flexible.RoomType.Rates.Single().Id));
 
         // assert
         cancelledRoom.Status.ShouldBe(ResultStatus.Created);
@@ -562,7 +564,7 @@ public class BookingServiceCancelRoomsShould
         await seed.Service.CancelAsync(Request(seed.BookingId, adults: 2, (seed.SaverId, 0m)));
 
         // act
-        var result = await seed.Service.CreateCheckoutSessionAsync(new BookingRequest.CreateCheckoutSession { BookingId = seed.BookingId });
+        var result = await seed.GuestService.CreateCheckoutSessionAsync(new BookingRequest.CreateCheckoutSession { BookingId = seed.BookingId });
 
         // assert
         result.IsSuccess.ShouldBeTrue();
@@ -587,7 +589,7 @@ public class BookingServiceCancelRoomsShould
         await seed.Service.CancelAsync(Request(seed.BookingId, adults: 2, (seed.SaverId, 0m)));
 
         // act
-        await seed.Service.CreateCheckoutSessionAsync(new BookingRequest.CreateCheckoutSession { BookingId = seed.BookingId });
+        await seed.GuestService.CreateCheckoutSessionAsync(new BookingRequest.CreateCheckoutSession { BookingId = seed.BookingId });
 
         // assert
         var payment = await seed.DbContext.Payments.SingleAsync();
@@ -604,7 +606,7 @@ public class BookingServiceCancelRoomsShould
         await seed.Service.CancelAsync(Request(seed.BookingId, null, (seed.FlexibleId, 0m), (seed.SaverId, 0m)));
 
         // act
-        var result = await seed.Service.CreateCheckoutSessionAsync(new BookingRequest.CreateCheckoutSession { BookingId = seed.BookingId });
+        var result = await seed.GuestService.CreateCheckoutSessionAsync(new BookingRequest.CreateCheckoutSession { BookingId = seed.BookingId });
 
         // assert
         result.Status.ShouldBe(ResultStatus.Conflict);
@@ -750,7 +752,7 @@ public class BookingServiceCancelRoomsShould
         await seed.Service.CancelAsync(Request(seed.BookingId, adults: 2, (seed.SaverId, 0m)));
 
         // act
-        var result = await seed.Service.GetDetailByCheckoutSessionAsync("cs_guest");
+        var result = await seed.GuestService.GetDetailByCheckoutSessionAsync("cs_guest");
 
         // assert
         result.Value.Rooms.ShouldHaveSingleItem().RoomNumber.ShouldBe("201");

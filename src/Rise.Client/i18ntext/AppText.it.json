@@ -107,7 +107,6 @@
   "Language_IT": "Italiano",
   "Language": "Lingua",
   "ManorFarmTitle": "Una tenuta tra tre piccoli vigneti",
-  "FiveOutOfFiveStars": "5 stelle su 5",
   "For": "per",
   "Selected": "Selezionato",
   "SelectCombination": "Seleziona combinazione",
@@ -315,5 +314,15 @@
   "RoomVat": "IVA camere",
   "SimulationNoBookingSaved": "Nessuna prenotazione viene creata o salvata.",
   "StartNewSimulation": "Avvia nuova simulazione",
-  "EndSimulation": "Termina simulazione"
+  "EndSimulation": "Termina simulazione",
+  "ResetDates": "Reimposta date",
+  "ReadAllReviews": "Leggi tutte le recensioni",
+  "NoReviewsYet": "Non è ancora stata pubblicata nessuna recensione degli ospiti.",
+  "ReviewsCouldNotBeLoaded": "Non è stato possibile caricare le recensioni dei nostri ospiti.",
+  "RoomsCouldNotBeLoaded": "Non è stato possibile caricare le nostre camere.",
+  "StarsOutOfFive": "{0} stelle su 5",
+  "LoadMoreReviews": "Carica altre recensioni",
+  "ReviewsOnGoogle": "{0} recensioni su Google",
+  "ReviewOnGoogleMaps": "Recensione su Google Maps",
+  "ReviewsNewestFirst": "Prima le recensioni più recenti"
 }

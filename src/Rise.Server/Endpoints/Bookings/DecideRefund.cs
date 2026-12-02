@@ -6,7 +6,7 @@ namespace Rise.Server.Endpoints.Bookings;
 /// <summary>
 /// Decides the refund of a room the guest cancelled online, from the admin booking detail page.
 /// </summary>
-public sealed class DecideRefund(IBookingService bookingService)
+public sealed class DecideRefund(IBookingAdminService bookingAdminService)
     : Endpoint<BookingRequest.DecideRefund, Result<BookingResponse.Refund>>
 {
     public override void Configure()
@@ -19,6 +19,6 @@ public sealed class DecideRefund(IBookingService bookingService)
         BookingRequest.DecideRefund req,
         CancellationToken ctx)
     {
-        return bookingService.DecideRefundAsync(req, ctx);
+        return bookingAdminService.DecideRefundAsync(req, ctx);
     }
 }

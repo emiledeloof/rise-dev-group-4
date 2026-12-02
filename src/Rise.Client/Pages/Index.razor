@@ -106,17 +106,31 @@
         <span class="eyebrow">@Text["ReviewsEyebrow"]</span>
         <h2>@Text["WhatOurGuestsSay"]</h2>
 
-        <div class="card-grid">
-            @foreach (var review in ReviewList)
-            {
-                <article class="review-card">
-                    <div class="review-stars" aria-label="@Text["FiveOutOfFiveStars"]">★★★★★</div>
-                    <p>@review.Text</p>
-                    <p class="home-small home-muted">@review.Author · @review.Source</p>
-                </article>
-            }
-        </div>
+        @* the reviews come from the db, nothing while loading, a msg when there are none, never made up ones *@
+        @if (_reviewsLoading)
+        {
+            @* empty on purpose, same as the rooms *@
+        }
+        else if (_reviewsErrorMessage is not null)
+        {
+            <p class="home-muted reviews-empty">@_reviewsErrorMessage</p>
+        }
+        else if (_reviews.Count == 0)
+        {
+            <p class="home-muted reviews-empty">@Text["NoReviewsYet"]</p>
+        }
+        else
+        {
+            @* at most FeaturedReviewsCount cards, see Index.razor.cs *@
+            <div class="card-grid">
+                @foreach (var review in _reviews)
+                {
+                    <ReviewCard @key="review.Id" Review="review" Compact="true" />
+                }
+            </div>
 
-        <a class="home-link review-all" href="reviews">@Text["ReadAllReviewsOnGoogle"] <i class="fas fa-arrow-right"></i></a>
+            @* the reviews page has all of them, the Google rating and the link to Google Maps *@
+            <a class="home-link review-all" href="reviews">@Text["ReadAllReviews"] <i class="fas fa-arrow-right"></i></a>
+        }
     </div>
 </section>
