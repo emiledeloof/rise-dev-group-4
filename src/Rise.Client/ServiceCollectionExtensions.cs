@@ -104,6 +104,7 @@ public static class ServiceCollectionExtensions
         services.AddHttpClient<IAmenityService, AmenityService>().AddHttpMessageHandler<CookieHandler>();
         services.AddHttpClient<IBillingService, BillingService>().AddHttpMessageHandler<CookieHandler>();
         services.AddHttpClient<IBookingAdminService, BookingAdminService>().AddHttpMessageHandler<CookieHandler>();
+        services.AddHttpClient<IContactAdminService, ContactAdminService>().AddHttpMessageHandler<CookieHandler>();
         services.AddHttpClient<IContentService, ContentService>().AddHttpMessageHandler<CookieHandler>();
         services.AddHttpClient<IEmailTemplateService, EmailTemplateService>().AddHttpMessageHandler<CookieHandler>();
         services.AddHttpClient<IExtraServiceService, ExtraServiceService>().AddHttpMessageHandler<CookieHandler>();

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Rise.Domain.Admins;
 using Rise.Domain.Bookings;
+using Rise.Domain.Contact;
 using Rise.Domain.ExtraServices;
 using Rise.Domain.Common;
 using Rise.Domain.Guests;
@@ -42,6 +43,7 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         // demo data for development only
         await GuestsAsync();
         await BookingsAsync();
+        await ContactRequestsAsync();
         await ReviewsAsync();
     }
 
@@ -386,6 +388,33 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
             return;
 
         dbContext.ContentEntries.AddRange(toAdd);
+        await dbContext.SaveChangesAsync();
+    }
+
+    private async Task ContactRequestsAsync()
+    {
+        if (dbContext.ContactRequests.Any())
+            return;
+
+        dbContext.ContactRequests.AddRange(
+            new ContactRequest(
+                "Claire Laurent",
+                "claire.laurent@example.com",
+                "Late arrival possibility",
+                "Hello, our flight lands in Olbia around 21:30. Would a late check-in be possible in September?",
+                "+33 6 45 78 90 12"),
+            new ContactRequest(
+                "Matteo Conti",
+                "matteo.conti@example.com",
+                "Gluten-free breakfast",
+                "Good morning, one guest in our party is coeliac. Can gluten-free options be arranged for breakfast?"),
+            new ContactRequest(
+                "Emma De Vries",
+                "emma.devries@example.com",
+                "Airport transfer & parking",
+                "Do you offer private parking on the estate for guests arriving with a rental car from Alghero?",
+                "+31 6 12 34 56 78"));
+
         await dbContext.SaveChangesAsync();
     }
 }
