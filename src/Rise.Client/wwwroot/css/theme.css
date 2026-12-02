@@ -39,6 +39,7 @@
     --space-md: 1rem;
     --space-lg: 2rem;
     --space-xl: 4rem;
+    --mobile-bottom-nav-height: 4rem;
 }
 
 /* ---------- bulma overrides ---------- */

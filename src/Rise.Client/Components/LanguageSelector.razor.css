@@ -70,3 +70,23 @@
     white-space: nowrap;
     border: 0;
 }
+
+@media (max-width: 768px) {
+    .site-footer-languages {
+        flex-wrap: wrap;
+        gap: var(--space-xs);
+    }
+
+    .site-footer-language {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+        border-radius: var(--radius);
+    }
+
+    .site-footer-language:not(:last-child)::after {
+        display: none;
+    }
+}

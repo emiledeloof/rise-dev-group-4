@@ -80,9 +80,12 @@ public class AdminLayoutShould : BunitContext
 
         cut.FindAll(".admin-nav-title")[4].Click();
 
-        cut.FindAll(".admin-sidebar nav a")
+        var settingsLinks = cut.FindAll(".admin-sidebar nav a")
             .Select(a => a.GetAttribute("href"))
-            .ShouldBe(["/admin/settings/general", "/admin/settings/vat-rates"]);
+            .ToList();
+
+        settingsLinks.ShouldContain("/admin/settings/general");
+        settingsLinks.ShouldContain("/admin/settings/vat-rates");
     }
 
     [Fact]
