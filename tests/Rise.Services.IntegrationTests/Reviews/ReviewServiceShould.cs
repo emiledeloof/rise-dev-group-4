@@ -1,3 +1,5 @@
+using Ardalis.Result;
+using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Reviews;
 using Rise.Services.IntegrationTests.Infrastructure;
 using Rise.Services.Reviews;
@@ -134,5 +136,169 @@ public class ReviewServiceShould(PostgresFixture database) : IAsyncLifetime
         review.AuthorUrl.ShouldBe("https://www.google.com/maps/contrib/1");
         review.LanguageCode.ShouldBe("it");
         review.Rating.ShouldBe(4);
+    }
+
+    private static Review Google(string author, int daysAgo, string id) =>
+        new(ReviewSource.Google, author, 5, $"Text of {author}.", Today.AddDays(-daysAgo), $"places/abc/reviews/{id}");
+
+    private async Task<ReviewResponse.AdminList> AdminListAsync(int skip = 0, int take = 50)
+    {
+        await using var dbContext = database.CreateDbContext();
+        var result = await new ReviewService(dbContext).GetAdminListAsync(new ReviewRequest.AdminList
+        {
+            Skip = skip,
+            Take = take,
+        });
+        result.IsSuccess.ShouldBeTrue();
+        return result.Value;
+    }
+
+    // with the trigger of the server, a delete is a soft delete like in production
+    private async Task<Result> ActAsync(Func<ReviewService, Task<Result>> act)
+    {
+        await using var dbContext = database.CreateDbContext(useTriggers: true);
+        return await act(new ReviewService(dbContext));
+    }
+
+    [Fact]
+    public async Task ListShownAndHiddenReviewsForTheAdmin()
+    {
+        var hidden = Direct("Hidden", 1);
+        hidden.Unpublish();
+        await ArrangeAsync(hidden, Direct("Shown", 2));
+
+        var response = await AdminListAsync();
+
+        response.Reviews.Select(r => (r.AuthorName, r.IsPublished)).ShouldBe([("Shown", true), ("Hidden", false)]);
+        response.TotalCount.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task PutTheHiddenReviewsAtTheBackOfTheAdminList()
+    {
+        var newestHidden = Direct("NewestHidden", 1);
+        newestHidden.Unpublish();
+        var olderHidden = Direct("OlderHidden", 5);
+        olderHidden.Unpublish();
+        await ArrangeAsync(olderHidden, Direct("OldShown", 10), newestHidden, Direct("NewShown", 2));
+
+        var response = await AdminListAsync();
+
+        // shown first, newest first in each group
+        response.Reviews.Select(r => r.AuthorName).ShouldBe(["NewShown", "OldShown", "NewestHidden", "OlderHidden"]);
+    }
+
+    [Fact]
+    public async Task PageTheAdminList()
+    {
+        await ArrangeAsync(Direct("A", 1), Direct("B", 2), Direct("C", 3));
+
+        var response = await AdminListAsync(skip: 1, take: 1);
+
+        response.Reviews.Select(r => r.AuthorName).ShouldBe(["B"]);
+        response.TotalCount.ShouldBe(3);
+    }
+
+    [Fact]
+    public async Task LeaveTheDeletedReviewsOutOfTheAdminList()
+    {
+        var deleted = Google("Deleted", 1, "1");
+        await ArrangeAsync(deleted, Direct("Kept", 2));
+        (await ActAsync(s => s.DeleteAsync(deleted.Id))).IsSuccess.ShouldBeTrue();
+
+        var response = await AdminListAsync();
+
+        response.Reviews.Select(r => r.AuthorName).ShouldBe(["Kept"]);
+    }
+
+    [Fact]
+    public async Task HideAReviewFromTheGuests()
+    {
+        var review = Direct("Anna", 1);
+        await ArrangeAsync(review);
+
+        var result = await ActAsync(s => s.UnpublishAsync(review.Id));
+
+        result.IsSuccess.ShouldBeTrue();
+        (await ListAsync()).Reviews.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ShowAHiddenReviewAgain()
+    {
+        var review = Direct("Anna", 1);
+        review.Unpublish();
+        await ArrangeAsync(review);
+
+        var result = await ActAsync(s => s.PublishAsync(review.Id));
+
+        result.IsSuccess.ShouldBeTrue();
+        (await ListAsync()).Reviews.Select(r => r.AuthorName).ShouldBe(["Anna"]);
+    }
+
+    [Fact]
+    public async Task ReturnNotFoundForAnUnknownReview()
+    {
+        (await ActAsync(s => s.PublishAsync(999))).Status.ShouldBe(ResultStatus.NotFound);
+        (await ActAsync(s => s.UnpublishAsync(999))).Status.ShouldBe(ResultStatus.NotFound);
+        (await ActAsync(s => s.DeleteAsync(999))).Status.ShouldBe(ResultStatus.NotFound);
+    }
+
+    [Fact]
+    public async Task ReturnNotFoundForADeletedReview()
+    {
+        var review = Google("Anna", 1, "1");
+        await ArrangeAsync(review);
+        await ActAsync(s => s.DeleteAsync(review.Id));
+
+        (await ActAsync(s => s.PublishAsync(review.Id))).Status.ShouldBe(ResultStatus.NotFound);
+        (await ActAsync(s => s.DeleteAsync(review.Id))).Status.ShouldBe(ResultStatus.NotFound);
+    }
+
+    [Fact]
+    public async Task DeleteADirectReviewForReal()
+    {
+        var review = Direct("Anna", 1);
+        await ArrangeAsync(review);
+
+        var result = await ActAsync(s => s.DeleteAsync(review.Id));
+
+        // ! no soft deleted row keeps the text of the guest
+        result.IsSuccess.ShouldBeTrue();
+        await using var dbContext = database.CreateDbContext();
+        (await dbContext.Reviews.IgnoreQueryFilters().AnyAsync()).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task SoftDeleteAGoogleReviewSoTheSyncKnowsIt()
+    {
+        var review = Google("Anna", 1, "1");
+        await ArrangeAsync(review);
+
+        var result = await ActAsync(s => s.DeleteAsync(review.Id));
+
+        result.IsSuccess.ShouldBeTrue();
+        (await ListAsync()).Reviews.ShouldBeEmpty();
+        await using var dbContext = database.CreateDbContext();
+        var saved = await dbContext.Reviews.SingleAsync();
+        saved.IsDeleted.ShouldBeTrue();
+        saved.ExternalId.ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task ClearThePersonalDataOfADeletedGoogleReview()
+    {
+        var review = new Review(ReviewSource.Google, "Anna", 5, "Lovely stay.", Today.AddDays(-1), "places/abc/reviews/1",
+            "https://www.google.com/maps/contrib/1", "en");
+        await ArrangeAsync(review);
+
+        await ActAsync(s => s.DeleteAsync(review.Id));
+
+        await using var dbContext = database.CreateDbContext();
+        var saved = await dbContext.Reviews.SingleAsync();
+        saved.AuthorName.ShouldBe(Review.RedactedPlaceholder);
+        saved.Text.ShouldBe(Review.RedactedPlaceholder);
+        saved.AuthorUrl.ShouldBeNull();
+        saved.LanguageCode.ShouldBeNull();
     }
 }

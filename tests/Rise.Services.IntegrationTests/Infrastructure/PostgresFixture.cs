@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Respawn;
 using Rise.Persistence;
+using Rise.Persistence.Triggers;
 using Testcontainers.PostgreSql;
 
 namespace Rise.Services.IntegrationTests.Infrastructure;
@@ -37,12 +38,19 @@ public class PostgresFixture : IAsyncLifetime
     }
 
     /// <summary>Creates a new short lived context, use one for arrange, one for act and one for assert.</summary>
-    public ApplicationDbContext CreateDbContext()
+    /// <param name="useTriggers">
+    /// adds the EntityBeforeSaveTrigger of the server, so a remove becomes a soft delete like in production,
+    /// for the tests that check a soft delete
+    /// </param>
+    public ApplicationDbContext CreateDbContext(bool useTriggers = false)
     {
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseNpgsql(container.GetConnectionString())
-            .Options;
-        return new ApplicationDbContext(options);
+        var builder = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseNpgsql(container.GetConnectionString());
+
+        if (useTriggers)
+            builder.UseTriggers(o => o.AddTrigger<EntityBeforeSaveTrigger>());
+
+        return new ApplicationDbContext(builder.Options);
     }
 
     /// <summary>Empties every table so each test starts from a clean database.</summary>
