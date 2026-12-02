@@ -119,4 +119,29 @@ public class ReviewShould
         review.Publish();
         review.IsPublished.ShouldBeTrue();
     }
+
+    [Fact]
+    public void ClearThePersonalDataWhenRedacted()
+    {
+        var review = Google();
+
+        review.Redact();
+
+        review.AuthorName.ShouldBe(Review.RedactedPlaceholder);
+        review.Text.ShouldBe(Review.RedactedPlaceholder);
+        review.AuthorUrl.ShouldBeNull();
+        review.LanguageCode.ShouldBeNull();
+        review.IsPublished.ShouldBeFalse();
+        review.IsRedacted.ShouldBeTrue();
+        // * the sync finds it back with its external id
+        review.ExternalId.ShouldBe("places/abc/reviews/1");
+    }
+
+    [Fact]
+    public void NeverRedactADirectReview()
+    {
+        var review = new Review(ReviewSource.Direct, "Anna", 5, "Lovely stay.", PublishedAt);
+
+        Should.Throw<InvalidOperationException>(review.Redact);
+    }
 }

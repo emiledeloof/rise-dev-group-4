@@ -41,4 +41,32 @@ public static class ReviewDto
         // when the guest wrote the review, utc
         public required DateTime PublishedAt { get; set; }
     }
+
+    /// <summary>
+    /// one review in the admin list, with its visibility on the website
+    /// </summary>
+    public class Admin
+    {
+        public required int Id { get; set; }
+
+        public required Origin Source { get; set; }
+
+        // name of the guest, as shown at the source
+        public required string AuthorName { get; set; }
+
+        // 1 to 5 stars
+        public required int Rating { get; set; }
+
+        // the review in the language it was written in
+        public required string Text { get; set; }
+
+        // language of the text, eg en, null when unknown
+        public string? LanguageCode { get; set; }
+
+        // when the guest wrote the review, utc
+        public required DateTime PublishedAt { get; set; }
+
+        // shown on the homepage and the reviews page
+        public required bool IsPublished { get; set; }
+    }
 }

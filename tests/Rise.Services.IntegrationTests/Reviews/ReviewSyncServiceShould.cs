@@ -183,4 +183,101 @@ public class ReviewSyncServiceShould(PostgresFixture database) : IAsyncLifetime
 
         (await SavedReviewsAsync()).Count.ShouldBe(2);
     }
+
+    // with the trigger of the server, the delete of a Google review is a soft delete like in production
+    private async Task DeleteAsAdminAsync(string externalId)
+    {
+        await using var dbContext = database.CreateDbContext(softDelete: true);
+        var review = await dbContext.Reviews.SingleAsync(r => r.ExternalId == externalId);
+        (await new Rise.Services.Reviews.ReviewService(dbContext).DeleteAsync(review.Id)).IsSuccess.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task NotAddAgainAReviewTheAdminDeleted()
+    {
+        await SyncAsync(Details(GoogleReview("1"), GoogleReview("2")));
+        await DeleteAsAdminAsync("places/abc/reviews/1");
+
+        await SyncAsync(Details(GoogleReview("1", text: "Edited on Google."), GoogleReview("2")));
+
+        var saved = await SavedReviewsAsync();
+        saved.Count.ShouldBe(2);
+        var deleted = saved.Single(r => r.ExternalId == "places/abc/reviews/1");
+        deleted.IsDeleted.ShouldBeTrue();
+        // * a deleted review stays redacted, the edit on Google does not bring its content back
+        deleted.IsRedacted.ShouldBeTrue();
+        deleted.AuthorUrl.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task KeepADeletedReviewDeletedWhenGoogleLeavesItOutForAWhile()
+    {
+        await SyncAsync(Details(GoogleReview("1"), GoogleReview("2")));
+        await DeleteAsAdminAsync("places/abc/reviews/1");
+
+        // * Google sends at most 5 reviews, a missing review may come back later
+        await SyncAsync(Details(GoogleReview("2")));
+        await SyncAsync(Details(GoogleReview("1"), GoogleReview("2")));
+
+        var deleted = (await SavedReviewsAsync()).Single(r => r.ExternalId == "places/abc/reviews/1");
+        deleted.IsDeleted.ShouldBeTrue();
+        deleted.IsPublished.ShouldBeFalse();
+        deleted.IsRedacted.ShouldBeTrue();
+    }
+
+    private async Task HideAsAdminAsync(string externalId)
+    {
+        await using var dbContext = database.CreateDbContext(softDelete: true);
+        var review = await dbContext.Reviews.SingleAsync(r => r.ExternalId == externalId);
+        (await new Rise.Services.Reviews.ReviewService(dbContext).UnpublishAsync(review.Id)).IsSuccess.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task RedactAHiddenReviewGoogleLeavesOut()
+    {
+        await SyncAsync(Details(GoogleReview("1"), GoogleReview("2")));
+        await HideAsAdminAsync("places/abc/reviews/1");
+
+        await SyncAsync(Details(GoogleReview("2")));
+
+        var hidden = (await SavedReviewsAsync()).Single(r => r.ExternalId == "places/abc/reviews/1");
+        hidden.IsDeleted.ShouldBeFalse();
+        hidden.IsPublished.ShouldBeFalse();
+        // ! no Google text stays in the db while Google does not send the review
+        hidden.IsRedacted.ShouldBeTrue();
+        hidden.AuthorUrl.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task KeepAHiddenReviewHiddenWhenItReappears()
+    {
+        await SyncAsync(Details(GoogleReview("1"), GoogleReview("2")));
+        await HideAsAdminAsync("places/abc/reviews/1");
+        await SyncAsync(Details(GoogleReview("2")));
+
+        await SyncAsync(Details(GoogleReview("1", text: "Back on Google."), GoogleReview("2")));
+
+        var saved = await SavedReviewsAsync();
+        saved.Count.ShouldBe(2);
+        var hidden = saved.Single(r => r.ExternalId == "places/abc/reviews/1");
+        hidden.IsPublished.ShouldBeFalse();
+        hidden.IsRedacted.ShouldBeFalse();
+        hidden.Text.ShouldBe("Back on Google.");
+        hidden.AuthorName.ShouldBe("Anna");
+    }
+
+    [Fact]
+    public async Task KeepAHiddenReviewHidden()
+    {
+        await SyncAsync(Details(GoogleReview("1")));
+        await using (var dbContext = database.CreateDbContext())
+        {
+            (await dbContext.Reviews.SingleAsync()).Unpublish();
+            await dbContext.SaveChangesAsync();
+        }
+
+        await SyncAsync(Details(GoogleReview("1", text: "Edited on Google.")));
+
+        (await SavedReviewsAsync()).Single().IsPublished.ShouldBeFalse();
+    }
 }

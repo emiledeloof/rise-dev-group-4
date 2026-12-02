@@ -25,4 +25,16 @@ public static class ReviewResponse
         // page of the estate on Google Maps with all its reviews, null when unknown
         public string? GoogleMapsUrl { get; set; }
     }
+
+    /// <summary>
+    /// one page of all the reviews for the admin
+    /// </summary>
+    public class AdminList
+    {
+        // the reviews of the page, shown ones first, empty when there are none
+        public IReadOnlyList<ReviewDto.Admin> Reviews { get; set; } = [];
+
+        // nb of reviews in the db, more than Skip + Reviews.Count means a next page
+        public int TotalCount { get; set; }
+    }
 }

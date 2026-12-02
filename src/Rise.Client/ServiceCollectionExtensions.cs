@@ -94,10 +94,12 @@ public static class ServiceCollectionExtensions
         // The room search is public; CookieHandler attaches the auth cookie so admins skip stay limits in manual bookings
         services.AddHttpClient<IRoomService, RoomService>().AddHttpMessageHandler<CookieHandler>();
 
+        // Guest reviews are public, managing them is admin only, so the auth cookie is sent along
+        services.AddHttpClient<IReviewService, ReviewService>().AddHttpMessageHandler<CookieHandler>();
+
         // Public endpoints (no auth cookie required)
         services.AddHttpClient<IBookingService, BookingService>();
         services.AddHttpClient<IContactService, ContactService>();
-        services.AddHttpClient<IReviewService, ReviewService>();
         services.AddHttpClient<ISiteSettingsService, SiteSettingsService>();
 
         // Authenticated / admin endpoints (CookieHandler attaches browser credentials and CSRF header)
