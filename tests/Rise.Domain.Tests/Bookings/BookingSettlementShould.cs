@@ -188,8 +188,11 @@ public class BookingSettlementShould
         booking.BilledName.ShouldBe("Jan Janssens");
     }
 
+    /// <summary>
+    /// the copy is only made when there is none, a later change on the guest must not rewrite the bill of this booking
+    /// </summary>
     [Fact]
-    public void TakeTheNewNameWhenSettledAgain()
+    public void KeepTheFirstCopyWhenSettledAgain()
     {
         var booking = CreateBooking();
         booking.Settle(SettledAt);
@@ -198,7 +201,89 @@ public class BookingSettlementShould
         booking.Guest.Name = "Jan Peeters";
         booking.Settle(SettledAt.AddDays(1));
 
-        booking.BilledName.ShouldBe("Jan Peeters");
+        booking.BilledName.ShouldBe("Jan Janssens");
+    }
+
+    // ──────────────────────────────────────────────
+    // what was typed for this booking (the anonymous form never changes the guest)
+    // ──────────────────────────────────────────────
+
+    private static readonly GuestAddress TypedAddress = new("Stationsstraat 5", "Bus 1", "Belgium");
+
+    [Fact]
+    public void KeepWhatWasTypedForThisBooking()
+    {
+        var booking = CreateBooking();
+
+        booking.RecordBooker(" Marie Peeters ", " +32 499 99 99 99 ", TypedAddress);
+
+        booking.BilledName.ShouldBe("Marie Peeters");
+        booking.ContactPhone.ShouldBe("+32 499 99 99 99");
+        booking.BilledAddressLine1.ShouldBe("Stationsstraat 5");
+        booking.BilledAddressLine2.ShouldBe("Bus 1");
+        booking.BilledCountry.ShouldBe("Belgium");
+        booking.ContactName.ShouldBe("Marie Peeters");
+        booking.ContactPhoneOrGuest.ShouldBe("+32 499 99 99 99");
+        // ! the guest is not touched
+        booking.Guest.Name.ShouldBe("Jan Janssens");
+    }
+
+    [Fact]
+    public void PutTheBookerOnTheBillNotTheFirstBookerOfTheEmail()
+    {
+        var booking = CreateBooking();
+        booking.RecordBooker("Marie Peeters", "+32 499 99 99 99", TypedAddress);
+
+        booking.Settle(SettledAt);
+
+        booking.BilledName.ShouldBe("Marie Peeters");
+        booking.BilledAddressLine1.ShouldBe("Stationsstraat 5");
+    }
+
+    [Fact]
+    public void FallBackToTheGuestForABookingMadeBeforeTheBookerWasKept()
+    {
+        var booking = CreateBooking();
+
+        booking.ContactName.ShouldBe("Jan Janssens");
+        booking.ContactPhoneOrGuest.ShouldBe(booking.Guest.Phone);
+    }
+
+    [Fact]
+    public void NotChangeTheBookerOfASettledBill()
+    {
+        var booking = CreateBooking();
+        booking.Settle(SettledAt);
+
+        Should.Throw<InvalidOperationException>(() => booking.RecordBooker("Marie Peeters", "+32 499 99 99 99", TypedAddress));
+    }
+
+    [Fact]
+    public void ForgetThePhoneButKeepTheBillWhenItMustBeKept()
+    {
+        var booking = CreateBooking();
+        booking.RecordBooker("Marie Peeters", "+32 499 99 99 99", TypedAddress);
+
+        booking.ForgetBooker(keepForBilling: true);
+
+        booking.ContactPhone.ShouldBeNull();
+        booking.BilledName.ShouldBe("Marie Peeters");
+        booking.BilledAddressLine1.ShouldBe("Stationsstraat 5");
+    }
+
+    [Fact]
+    public void ForgetEverythingTypedWhenNoBillMustBeKept()
+    {
+        var booking = CreateBooking();
+        booking.RecordBooker("Marie Peeters", "+32 499 99 99 99", TypedAddress);
+
+        booking.ForgetBooker(keepForBilling: false);
+
+        booking.ContactPhone.ShouldBeNull();
+        booking.BilledName.ShouldBeNull();
+        booking.BilledAddressLine1.ShouldBeNull();
+        booking.BilledAddressLine2.ShouldBeNull();
+        booking.BilledCountry.ShouldBeNull();
     }
 
     // ──────────────────────────────────────────────
