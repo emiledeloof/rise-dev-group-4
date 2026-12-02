@@ -147,6 +147,13 @@ h1, h2, h3 {
     border-color: var(--color-text-muted);
 }
 
+/* a long label wraps in a full width btn instead of going out of it, eg "Zurück zu den verfügbaren Zimmern" on a phone */
+.button.is-fullwidth {
+    height: auto;
+    min-height: 2.5em;
+    white-space: normal;
+}
+
 /* ---------- forms ---------- */
 
 /* blazor adds the invalid class to inputs that fail validation, a burgundy border and tint make them stand out */
