@@ -27,7 +27,7 @@ public partial class Extras : LocalizedComponentBase
 
     // results page with the dates of the draft, the picked rooms are shown again there
     private string RoomsUrl =>
-        $"/search/results?checkIn={Draft.CheckIn:yyyy-MM-dd}&checkOut={Draft.CheckOut:yyyy-MM-dd}&adults={Draft.Adults}";
+        $"/search/results?checkIn={Draft.CheckIn:yyyy-MM-dd}&checkOut={Draft.CheckOut:yyyy-MM-dd}&adults={Draft.Adults}&rooms={Draft.Rooms.Count}";
 
     protected override async Task OnInitializedAsync()
     {

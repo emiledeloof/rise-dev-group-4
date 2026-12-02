@@ -19,6 +19,7 @@ public class ContentService(ApplicationDbContext dbContext) : IContentService
                 PageKey = p.PageKey,
                 Title = p.Title,
                 PublicRoute = p.PublicRoute,
+                IsLocalized = p.IsLocalized,
             })
             .ToList();
 
@@ -34,7 +35,7 @@ public class ContentService(ApplicationDbContext dbContext) : IContentService
         if (page is null)
             return Result.NotFound($"Content page '{pageKey}' was not found.");
 
-        var requestedLang = NormalizeOrDefault(language);
+        var requestedLang = page.IsLocalized ? NormalizeOrDefault(language) : Languages.Default;
         var definitions = DefaultContentEntries.FieldsForPage(page.PageKey);
 
         var stored = await dbContext.ContentEntries
@@ -71,6 +72,7 @@ public class ContentService(ApplicationDbContext dbContext) : IContentService
             Title = page.Title,
             PublicRoute = page.PublicRoute,
             Language = requestedLang,
+            IsLocalized = page.IsLocalized,
             Entries = entries,
         });
     }
@@ -83,7 +85,7 @@ public class ContentService(ApplicationDbContext dbContext) : IContentService
         if (page is null)
             return Result.NotFound($"Content page '{request.PageKey}' was not found.");
 
-        var normalizedLang = request.Language.Trim().ToLowerInvariant();
+        var normalizedLang = page.IsLocalized ? request.Language.Trim().ToLowerInvariant() : Languages.Default;
         if (!Languages.IsSupported(normalizedLang))
             return Result.Invalid(new ValidationError(nameof(request.Language), $"Unsupported language '{request.Language}'."));
 
@@ -163,7 +165,7 @@ public class ContentService(ApplicationDbContext dbContext) : IContentService
         if (page is null)
             return Result.NotFound($"Content page '{request.PageKey}' was not found.");
 
-        var normalizedLang = request.Language.Trim().ToLowerInvariant();
+        var normalizedLang = page.IsLocalized ? request.Language.Trim().ToLowerInvariant() : Languages.Default;
         if (!Languages.IsSupported(normalizedLang))
             return Result.Invalid(new ValidationError(nameof(request.Language), $"Unsupported language '{request.Language}'."));
 

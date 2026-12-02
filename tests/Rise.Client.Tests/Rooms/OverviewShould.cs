@@ -1,4 +1,5 @@
 using Ardalis.Result;
+using Radzen;
 using Rise.Client.Search;
 using Rise.Shared.Rooms;
 using Shouldly;
@@ -22,6 +23,9 @@ public class OverviewShould : BunitContext
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IRoomService>(_roomService);
+        // the photo carousel is a radzen component and needs the radzen services
+        Services.AddRadzenComponents();
+        JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
     // shortcut to build a room, only the fields a test cares about

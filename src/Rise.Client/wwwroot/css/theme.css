@@ -39,6 +39,7 @@
     --space-md: 1rem;
     --space-lg: 2rem;
     --space-xl: 4rem;
+    --mobile-bottom-nav-height: 4rem;
 }
 
 /* ---------- bulma overrides ---------- */
@@ -217,17 +218,19 @@ h1, h2, h3 {
     padding: var(--space-xl) var(--space-lg);
 }
 
-/* ---------- toggle switch (rate-switch) ---------- */
+/* ---------- toggle switch, used by Components/ToggleSwitch ---------- */
 
-.rate-switch {
+.toggle-switch {
     position: relative;
     display: inline-flex;
     width: 2.2rem;
     height: 1.25rem;
+    /* ! in a flex row next to long text the track got squeezed and the knob slid past its end */
+    flex-shrink: 0;
     cursor: pointer;
 }
 
-.rate-switch input {
+.toggle-switch input {
     position: absolute;
     width: 100%;
     height: 100%;
@@ -237,7 +240,7 @@ h1, h2, h3 {
     z-index: 1;
 }
 
-.rate-switch span {
+.toggle-switch span {
     width: 100%;
     height: 100%;
     border-radius: 999px;
@@ -245,7 +248,7 @@ h1, h2, h3 {
     transition: background-color 180ms ease;
 }
 
-.rate-switch span::after {
+.toggle-switch span::after {
     position: absolute;
     top: 0.15rem;
     left: 0.15rem;
@@ -257,20 +260,20 @@ h1, h2, h3 {
     transition: transform 180ms ease;
 }
 
-.rate-switch input:checked + span {
+.toggle-switch input:checked + span {
     background: var(--color-primary-dark);
 }
 
-.rate-switch input:checked + span::after {
+.toggle-switch input:checked + span::after {
     transform: translateX(0.95rem);
 }
 
-.rate-switch input:focus-visible + span {
+.toggle-switch input:focus-visible + span {
     outline: 2px solid var(--color-primary-dark);
     outline-offset: 2px;
 }
 
-.rate-switch input:disabled + span {
+.toggle-switch input:disabled + span {
     cursor: wait;
     opacity: 0.65;
 }
@@ -285,10 +288,188 @@ h1, h2, h3 {
     font-size: 0.875rem;
 }
 
+/* ---------- filter bar ---------- */
+
+/* shared row of filters above an admin list, stacked on phones and 3 columns from tablet size */
+.filter-bar {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+@media (min-width: 641px) {
+    .filter-bar {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
 /* less padding on phones */
 @media (max-width: 768px) {
     .page {
         padding: var(--space-lg) var(--space-md);
+    }
+}
+
+/* ---------- admin tables, one look for every list of the admin ---------- */
+
+/*
+  * mobile first, on phones every row is a card with "Label: value" lines, the cells need a data-label
+  from tablets on it is a real table
+*/
+.admin-list {
+    overflow: hidden;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+}
+
+/* empty state, eg No rates yet. */
+.admin-muted {
+    padding: var(--space-md);
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+}
+
+.admin-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+/* ! hidden on phones but still read by screen readers, display none would hide the column names too */
+.admin-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.admin-table tr {
+    display: grid;
+    gap: var(--space-xs);
+    padding: var(--space-md);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.admin-table tbody tr:last-child {
+    border-bottom: 0;
+}
+
+.admin-table td {
+    display: block;
+    min-width: 0;
+    color: var(--color-text);
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+}
+
+.admin-table td[data-label]::before {
+    content: attr(data-label) ": ";
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+/* first cell, the title of the card */
+.admin-table .admin-cell-title {
+    font-weight: 600;
+}
+
+.admin-table .admin-cell-actions {
+    margin-top: var(--space-xs);
+}
+
+/* an inactive row stays in the list, greyed so the admin sees it at a glance */
+.admin-table tr.is-inactive {
+    background: var(--color-surface-inactive);
+}
+
+.admin-table tr.is-inactive td:not(.admin-cell-actions) {
+    color: var(--color-text-muted);
+}
+
+/* the switch with its status text, eg Active */
+.admin-status {
+    display: inline-flex;
+    gap: var(--space-sm);
+    align-items: center;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.admin-status > span {
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+}
+
+/* edit and delete btns of a row */
+.admin-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+    align-items: center;
+}
+
+@media (min-width: 768px) {
+    .admin-table thead {
+        position: static;
+        width: auto;
+        height: auto;
+        overflow: visible;
+        clip: auto;
+        white-space: normal;
+    }
+
+    .admin-table tr {
+        display: table-row;
+        padding: 0;
+        border-bottom: 0;
+    }
+
+    .admin-table th {
+        padding: 0.7rem 1rem;
+        background: var(--color-bg);
+        color: var(--color-text-muted);
+        font-size: 0.7rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+
+    .admin-table td {
+        display: table-cell;
+        padding: 0.8rem 1rem;
+        border-bottom: 1px solid var(--color-border);
+        vertical-align: middle;
+        overflow-wrap: normal;
+    }
+
+    .admin-table td[data-label]::before {
+        content: none;
+    }
+
+    .admin-table tbody tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .admin-table tr.is-inactive td {
+        background: var(--color-surface-inactive);
+    }
+
+    .admin-table .admin-cell-actions {
+        width: 1%;
+        margin-top: 0;
+    }
+
+    .admin-actions {
+        flex-wrap: nowrap;
+        justify-content: flex-end;
+        white-space: nowrap;
     }
 }
 
@@ -300,14 +481,14 @@ h1, h2, h3 {
 */
 @media (pointer: coarse) {
     /* the invisible checkbox of the switch spreads around it */
-    .rate-switch input {
+    .toggle-switch input {
         inset: -0.75rem -0.5rem;
         width: auto;
         height: auto;
     }
 
-    /* small edit btns of the admin tables */
-    .rate-edit-btn {
+    /* btns of the admin tables */
+    .admin-actions .button {
         min-height: 2.5rem;
     }
 
@@ -342,4 +523,25 @@ h1, h2, h3 {
     --rz-primary-lighter: var(--color-primary-tint);
     --rz-on-primary-lighter: var(--color-primary-dark); /* text on the tint, eg the selected mode */
     --rz-border-radius: var(--radius);
+}
+
+/* the radzen dialog of the large photos (PhotoLightbox), the whole screen, dark and blurred */
+.rz-dialog.photo-lightbox {
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none;
+    max-height: none;
+    border-radius: 0;
+    box-shadow: none;
+    background: rgba(20, 20, 22, 0.94);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    transform: none;
+}
+
+.rz-dialog.photo-lightbox .rz-dialog-content {
+    height: 100%;
+    padding: 0;
+    overflow: hidden;
 }

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Rise.Shared.Bookings;
 using Rise.Shared.Guests;
 
@@ -359,6 +360,12 @@ public class BookingDraft
 
         Clear();
     }
+
+    /// <summary>
+    /// ends any active price simulation when navigating to a regular booking flow from shared navigation
+    /// </summary>
+    public static void EndSimulationIfActive(IServiceProvider serviceProvider)
+        => serviceProvider.GetService<BookingDraft>()?.EndSimulation();
 
     /// <summary>
     /// stores the special requests/remarks entered by the guest

@@ -17,7 +17,6 @@ public partial class ManageClosures : ComponentBase
     private bool _isSaving;
     private string? _successMessage;
 
-    private int? _pendingDeleteId;
     private int? _pendingActionId;
 
     [Inject] public required IRoomClosureService RoomClosureService { get; set; }
@@ -106,20 +105,9 @@ public partial class ManageClosures : ComponentBase
         await LoadClosuresAsync();
     }
 
-    private void AskDelete(RoomClosureDto.Index closure)
-    {
-        _pendingDeleteId = closure.Id;
-    }
-
-    private void CancelDelete()
-    {
-        _pendingDeleteId = null;
-    }
-
     private async Task DeleteAsync(RoomClosureDto.Index closure)
     {
         _pendingActionId = closure.Id;
-        _pendingDeleteId = null;
         _successMessage = null;
 
         var result = await RoomClosureService.DeleteAsync(closure.Id);
@@ -135,16 +123,13 @@ public partial class ManageClosures : ComponentBase
         await LoadClosuresAsync();
     }
 
-    private async Task ToggleActiveAsync(RoomClosureDto.Index closure)
+    private async Task SetActiveAsync(RoomClosureDto.Index closure, bool isActive)
     {
-        _pendingActionId = closure.Id;
         _successMessage = null;
 
-        var result = closure.IsActive
-            ? await RoomClosureService.DeactivateAsync(closure.Id)
-            : await RoomClosureService.ActivateAsync(closure.Id);
-
-        _pendingActionId = null;
+        var result = isActive
+            ? await RoomClosureService.ActivateAsync(closure.Id)
+            : await RoomClosureService.DeactivateAsync(closure.Id);
 
         if (!result.IsSuccess)
         {

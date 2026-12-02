@@ -3,10 +3,12 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Admins;
 using Rise.Domain.Bookings;
+using Rise.Domain.Contact;
 using Rise.Domain.Content;
 using Rise.Domain.ExtraServices;
 using Rise.Domain.Guests;
 using Rise.Domain.Promotions;
+using Rise.Domain.Reviews;
 using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
 
@@ -41,6 +43,9 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> opts) :
     public DbSet<ExtraService> ExtraServices => Set<ExtraService>();
     public DbSet<PromotionCode> PromotionCodes => Set<PromotionCode>();
     public DbSet<ContentEntry> ContentEntries => Set<ContentEntry>();
+    public DbSet<ContactRequest> ContactRequests => Set<ContactRequest>();
+    public DbSet<Review> Reviews => Set<Review>();
+    public DbSet<PlaceRating> PlaceRatings => Set<PlaceRating>();
     public DbSet<Rise.Domain.Email.EmailTemplate> EmailTemplates => Set<Rise.Domain.Email.EmailTemplate>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
