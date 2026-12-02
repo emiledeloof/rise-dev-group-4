@@ -37,9 +37,12 @@ public class FakeAmenityService : IAmenityService
     // answer of activate and deactivate
     public Result StatusAnswer { get; set; } = Result.Success();
 
+    public Result DeleteAnswer { get; set; } = Result.Success();
+
     public AmenityRequest.Create? LastCreate { get; private set; }
     public AmenityRequest.Edit? LastEdit { get; private set; }
     public List<(int Id, bool IsActive)> StatusChanges { get; } = [];
+    public List<int> Deleted { get; } = [];
 
     public Task<Result<AmenityResponse.Index>> GetIndexAsync(CancellationToken ctx = default) => Task.FromResult(IndexAnswer);
 
@@ -65,5 +68,11 @@ public class FakeAmenityService : IAmenityService
     {
         StatusChanges.Add((amenityId, false));
         return Task.FromResult(StatusAnswer);
+    }
+
+    public Task<Result> DeleteAsync(int amenityId, CancellationToken ctx = default)
+    {
+        Deleted.Add(amenityId);
+        return Task.FromResult(DeleteAnswer);
     }
 }
