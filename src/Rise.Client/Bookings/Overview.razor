@@ -7,7 +7,15 @@
 
 <PageTitle>@Text["BookingOverview"]</PageTitle>
 
-@if (Draft.IsReadyForOverview)
+@if (_onSiteBookingNumber is not null)
+{
+    <div class="page">
+        <p class="notification is-success is-light overview-on-site-confirmed" role="status">
+            @string.Format(Text["BookingConfirmedPayOnSite"], _onSiteBookingNumber)
+        </p>
+    </div>
+}
+else if (Draft.IsReadyForOverview)
 {
     <div class="page">
         <SimulationBanner />
@@ -372,6 +380,24 @@
                                 </span>
                             </label>
                         </fieldset>
+                    }
+                    else if (_canPayOnSite)
+                    {
+                        @* same switch as the admin pages, only for a guest the admin allowed to pay on site *@
+                        <label class="rate-settings-toggle overview-pay-on-site">
+                            <span class="overview-payment-option-text">
+                                <span class="overview-payment-option-title">@Text["PayOnSite"]</span>
+                                <span class="overview-muted">@Text["PayOnSiteHint"]</span>
+                            </span>
+                            <span class="rate-switch">
+                                <input type="checkbox"
+                                       role="switch"
+                                       aria-label="@Text["PayOnSite"]"
+                                       checked="@(Draft.PaymentOption == BookingPaymentOptions.PayOnSite)"
+                                       @onchange="SetPayOnSite" />
+                                <span aria-hidden="true"></span>
+                            </span>
+                        </label>
                     }
 
                     <Button IsFullWidth="true" IsLoading="_isPaying" OnClick="PayAsync" Class="pay-btn">@SubmitButtonLabel</Button>

@@ -2,6 +2,8 @@ using Ardalis.Result;
 using Microsoft.AspNetCore.Components;
 using NSubstitute;
 using Rise.Shared.Bookings;
+using Rise.Shared.Guests;
+using Rise.Client.Guests;
 using Rise.Shared.Identity;
 using Rise.Shared.PromotionCodes;
 using Shouldly;
@@ -117,6 +119,33 @@ public class OverviewShould : BunitContext
         // assert
         cut.Find(".overview-rooms .overview-edit").GetAttribute("href")
             .ShouldBe($"/search/results?checkIn={TestDrafts.CheckIn:yyyy-MM-dd}&checkOut={TestDrafts.CheckOut:yyyy-MM-dd}&adults={TestDrafts.Adults}");
+    }
+
+    [Fact]
+    public void HideThePayOnSiteSwitchForAGuestThatIsNotAllowed()
+    {
+        Services.AddSingleton<IGuestService>(new FakeGuestService { IsOnSiteEligible = false });
+
+        var cut = RenderWith(TestDrafts.WithRooms(withGuest: true));
+
+        cut.FindAll(".overview-pay-on-site").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void BookWithoutStripeWhenAnAllowedGuestPaysOnSite()
+    {
+        // arrange
+        Services.AddSingleton<IGuestService>(new FakeGuestService { IsOnSiteEligible = true });
+        var cut = RenderWith(TestDrafts.WithRooms(withGuest: true));
+
+        // act
+        cut.Find(".overview-pay-on-site input").Change(true);
+        cut.Find(".pay-btn").Click();
+
+        // assert, saved with pay on site, no Stripe checkout, the page confirms the booking
+        _bookingService.CreateRequests.Single().PaymentOption.ShouldBe(BookingPaymentOptions.PayOnSite);
+        _bookingService.CheckoutRequests.ShouldBeEmpty();
+        cut.Find(".overview-on-site-confirmed").TextContent.ShouldContain("20261012-SVM-000042");
     }
 
     [Fact]
