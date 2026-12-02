@@ -44,7 +44,7 @@ public partial class Create : LocalizedComponentBase
     /// results page of the picked stay, the link of the first step pill, same as on the extras page.
     /// </summary>
     private string RoomsUrl =>
-        $"/search/results?checkIn={Draft.CheckIn:yyyy-MM-dd}&checkOut={Draft.CheckOut:yyyy-MM-dd}&adults={Draft.Adults}";
+        $"/search/results?checkIn={Draft.CheckIn:yyyy-MM-dd}&checkOut={Draft.CheckOut:yyyy-MM-dd}&adults={Draft.Adults}&rooms={Draft.Rooms.Count}";
 
     /// <summary>
     /// Sends the guest back to the search when no rooms are picked (e.g. after a page refresh),
