@@ -12,7 +12,7 @@ public static class GuestListExcel
 {
     public const string Sheet = "Guests";
 
-    private static readonly string[] Headers = ["Name", "E-mail", "Phone", "Stays", "Staying now", "Last check-in", "Last check-out"];
+    private static readonly string[] Headers = ["Name", "E-mail", "Phone", "Stays", "Latest stay", "Check-in", "Check-out"];
 
     /// <summary>creates the excel file of the guests, Conflict when there is no guest to export</summary>
     /// <param name="guests">every guest of the search, not only one page</param>
@@ -31,6 +31,7 @@ public static class GuestListExcel
         for (var i = 0; i < Headers.Length; i++)
             sheet.Cell(1, i + 1).Value = Headers[i];
 
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var rowNumber = 2;
         foreach (var guest in guests)
         {
@@ -39,12 +40,14 @@ public static class GuestListExcel
             // * text, so excel keeps the + and the spaces of the number
             sheet.Cell(rowNumber, 3).SetValue(guest.Phone);
             sheet.Cell(rowNumber, 4).Value = guest.StayCount;
-            sheet.Cell(rowNumber, 5).Value = guest.IsStaying ? "Yes" : "No";
             // real dates, so the admin can sort and filter on them
-            if (guest.LastCheckIn is { } checkIn)
+            if (guest.LastCheckIn is { } checkIn && guest.LastCheckOut is { } checkOut)
+            {
+                // * same words as the list page and the pdf, an upcoming stay is no last stay
+                sheet.Cell(rowNumber, 5).Value = guest.StayLabel(today);
                 sheet.Cell(rowNumber, 6).Value = checkIn.ToDateTime(TimeOnly.MinValue);
-            if (guest.LastCheckOut is { } checkOut)
                 sheet.Cell(rowNumber, 7).Value = checkOut.ToDateTime(TimeOnly.MinValue);
+            }
             rowNumber++;
         }
 
@@ -52,7 +55,7 @@ public static class GuestListExcel
 
         // same table style as the bookings sheet of the matrix export, with filters on every column
         sheet.Range(1, 1, guests.Count + 1, Headers.Length).CreateTable("GuestsTable").Theme = XLTableTheme.TableStyleLight9;
-        int[] widths = [28, 32, 20, 8, 12, 14, 14];
+        int[] widths = [28, 32, 20, 8, 14, 12, 12];
         for (var i = 0; i < widths.Length; i++)
             sheet.Column(i + 1).Width = widths[i];
         sheet.SheetView.FreezeRows(1);
