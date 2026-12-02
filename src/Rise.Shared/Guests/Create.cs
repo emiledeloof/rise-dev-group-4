@@ -85,6 +85,13 @@ public static partial class GuestRequest
                     .NotEmpty().WithMessage("Phone number is required.")
                     .MaximumLength(50).WithMessage("Phone number must not exceed 50 characters.");
 
+                // Phone: digits with the usual separators, an optional + only at the start
+                // 7 to 15 digits with the country code, 15 is the international maximum (E.164)
+                RuleFor(x => x.PhoneNumber)
+                    .Must(HaveOnlyPhoneCharacters).WithMessage("A phone number can only contain digits, spaces and + - . ( ).")
+                    .Must(HaveAValidNumberOfDigits).WithMessage($"A phone number has {MinPhoneDigits} to {MaxPhoneDigits} digits, country code included.")
+                    .When(x => !string.IsNullOrWhiteSpace(x.PhoneNumber));
+
                 // AddressLine1: required, max 250 characters
                 RuleFor(x => x.AddressLine1)
                     .NotEmpty().WithMessage("Address line 1 is required.")
@@ -99,6 +106,26 @@ public static partial class GuestRequest
                 RuleFor(x => x.Country)
                     .NotEmpty().WithMessage("Country is required.")
                     .MaximumLength(100).WithMessage("Country must not exceed 100 characters.");
+            }
+
+            /// <summary>shortest number accepted with its country code, eg +352 621 123 for Luxembourg</summary>
+            public const int MinPhoneDigits = 7;
+
+            /// <summary>longest number allowed by the international numbering plan (E.164)</summary>
+            public const int MaxPhoneDigits = 15;
+
+            // digits, spaces and the usual separators, a + only as the 1st character
+            private static bool HaveOnlyPhoneCharacters(string phone)
+            {
+                var number = phone.Trim();
+                var rest = number.StartsWith('+') ? number[1..] : number;
+                return rest.All(c => char.IsAsciiDigit(c) || c is ' ' or '-' or '.' or '(' or ')');
+            }
+
+            private static bool HaveAValidNumberOfDigits(string phone)
+            {
+                var digits = phone.Count(char.IsAsciiDigit);
+                return digits is >= MinPhoneDigits and <= MaxPhoneDigits;
             }
         }
     }
