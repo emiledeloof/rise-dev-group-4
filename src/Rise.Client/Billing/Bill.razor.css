@@ -240,6 +240,12 @@
     background-color: color-mix(in srgb, var(--color-accent) 6%, var(--color-surface));
 }
 
+/* the error of a refused delete on its own full row under the question */
+.bill-delete-confirm ::deep .inline-alert {
+    flex-basis: 100%;
+    margin-bottom: 0;
+}
+
 .bill-delete-actions {
     display: flex;
     gap: var(--space-sm);

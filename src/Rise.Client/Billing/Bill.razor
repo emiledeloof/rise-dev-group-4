@@ -217,7 +217,7 @@
                                 <li @key="payment.Id" class="bill-line bill-payment @(payment.IsPaid ? null : "is-open")">
                                     @if (_confirmDeletePaymentId == payment.Id)
                                     {
-                                        <div class="bill-delete-confirm" role="alert">
+                                        <div class="bill-delete-confirm" role="group">
                                             <p>Delete the <strong>@PaymentMethods.Label(payment.Method).ToLowerInvariant()</strong> payment of <strong>@Format.Amount(payment.Amount)</strong>?</p>
                                             <div class="bill-delete-actions">
                                                 <Button Variant="ButtonVariant.Secondary" OnClick="KeepPayment" IsDisabled="_isDeletingPayment">Keep</Button>
@@ -728,7 +728,7 @@
                 @if (_confirmDeleteId == line.Id)
                 {
                     @* asked in the page, a browser confirm() would block the app *@
-                    <div class="bill-delete-confirm" role="alert">
+                    <div class="bill-delete-confirm" role="group">
                         <p>Delete <strong>@line.Description</strong>?</p>
                         <div class="bill-delete-actions">
                             <Button Variant="ButtonVariant.Secondary" OnClick="KeepLine" IsDisabled="_isDeleting">Keep</Button>
