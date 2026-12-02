@@ -66,7 +66,8 @@ public static class GuestListPdf
                     Cell(table, guest.Phone);
                     Cell(table, guest.StayCount.ToString(CultureInfo.InvariantCulture));
                     Cell(table, guest.LastCheckIn is { } checkIn && guest.LastCheckOut is { } checkOut
-                        ? $"{Date(checkIn)} – {Date(checkOut)}"
+                        // * same words as the list page, an upcoming stay is no last stay
+                        ? $"{guest.StayLabel(printedOn)}: {Date(checkIn)} – {Date(checkOut)}"
                         : "–");
                 }
             });

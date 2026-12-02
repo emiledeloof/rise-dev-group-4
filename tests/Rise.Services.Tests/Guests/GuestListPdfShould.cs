@@ -25,6 +25,16 @@ public class GuestListPdfShould
     }
 
     [Theory]
+    [InlineData("2026-11-20", "Upcoming stay")]
+    [InlineData("2026-12-02", "Current stay")]
+    [InlineData("2026-12-04", "Last stay")]
+    public void LabelTheStayLikeTheListPage(string today, string label)
+    {
+        // Ann stays from 1 to 4 December
+        Guests[0].StayLabel(DateOnly.Parse(today, System.Globalization.CultureInfo.InvariantCulture)).ShouldBe(label);
+    }
+
+    [Theory]
     [InlineData("", "There are no guests to print.")]
     [InlineData("nobody", "No guest matches this search, there is nothing to print.")]
     public void RefuseToPrintAnEmptyList(string searchTerm, string reason)

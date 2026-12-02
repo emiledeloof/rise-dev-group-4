@@ -105,7 +105,7 @@
                                     @if (guest.LastCheckIn is not null && guest.LastCheckOut is not null)
                                     {
                                         <span class="guest-last-stay">
-                                            <span class="guest-muted guest-stay-label">@StayLabel(guest)</span>
+                                            <span class="guest-muted guest-stay-label">@guest.StayLabel(Today)</span>
                                             @Format.Date(guest.LastCheckIn.Value) – @Format.Date(guest.LastCheckOut.Value)
                                         </span>
                                     }

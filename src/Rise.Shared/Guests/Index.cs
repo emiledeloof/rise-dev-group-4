@@ -69,5 +69,17 @@ public static class GuestDto
 
         /// <summary>true when a booking that still has a room covers today, the guest is at the estate now</summary>
         public bool IsStaying { get; init; }
+
+        /// <summary>
+        /// what the latest stay is on that day, the same words on the list page and the printed list
+        /// the latest booking can still be ahead or going on, then it is no last stay yet
+        /// </summary>
+        public string StayLabel(DateOnly today)
+        {
+            if (LastCheckIn > today)
+                return "Upcoming stay";
+
+            return LastCheckOut > today ? "Current stay" : "Last stay";
+        }
     }
 }
