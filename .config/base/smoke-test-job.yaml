@@ -1,0 +1,60 @@
+# Argo CD PostSync hook: runs after rise-migrate, the rollout and every resource is Healthy.
+# Calls rise-server through its Service (not Traefik). If a check fails, the Job fails, the sync
+# ends as Failed and Argo CD notifications post "sync failed" to Discord instead of "deployed".
+# It doesn't roll anything back: the new pods are already serving.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: rise-smoke-test
+  labels:
+    app: rise-smoke-test
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  # curl retries itself; a second pod would only repeat the same checks.
+  backoffLimit: 0
+  activeDeadlineSeconds: 120
+  template:
+    metadata:
+      labels:
+        app: rise-smoke-test
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      containers:
+      - name: smoke-test
+        image: curlimages/curl:8.23.0
+        command: ["/bin/sh", "-c"]
+        args:
+        - |
+          set -u
+          BASE=http://rise-server-service
+          failed=0
+          check() {
+            if curl -fsS -o /dev/null --max-time 10 --retry 5 --retry-delay 3 --retry-all-errors "$BASE$2"; then
+              echo "ok    $1 ($2)"
+            else
+              echo "FAIL  $1 ($2)"
+              failed=1
+            fi
+          }
+          check "Blazor client" /
+          check "API + database" "/api/rooms?take=0"
+          exit $failed
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            memory: 64Mi
+        securityContext:
+          # The image's user (curl_user) isn't numeric, so runAsNonRoot can't verify it.
+          runAsUser: 65534
+          runAsNonRoot: true
+          readOnlyRootFilesystem: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+          seccompProfile:
+            type: RuntimeDefault

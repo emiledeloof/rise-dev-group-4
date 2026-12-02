@@ -43,4 +43,21 @@ public class ContentRequestValidatorShould
         _updateValidator.Validate(request).IsValid.ShouldBeFalse();
         _resetValidator.Validate(new ContentRequest.ResetPage { PageKey = "home", Language = "es" }).IsValid.ShouldBeFalse();
     }
+
+    [Fact]
+    public void RejectDuplicateFieldKeysCaseInsensitively()
+    {
+        var request = new ContentRequest.UpdatePage
+        {
+            PageKey = "home",
+            Language = "en",
+            Entries =
+            [
+                new ContentRequest.UpdateEntry { FieldKey = "hero.title", Value = "First" },
+                new ContentRequest.UpdateEntry { FieldKey = " Hero.Title ", Value = "Second" },
+            ],
+        };
+
+        _updateValidator.Validate(request).IsValid.ShouldBeFalse();
+    }
 }

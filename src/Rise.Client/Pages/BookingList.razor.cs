@@ -132,6 +132,7 @@ public partial class BookingList
         BookingStatusFilters.Paid => "Paid",
         BookingStatusFilters.PartiallyCancelled => "Partially cancelled",
         BookingStatusFilters.Cancelled => "Cancelled",
+        BookingStatusFilters.RefundToDecide => "Refund to decide",
         BookingStatusFilters.RefundPending => "Refund pending",
         BookingStatusFilters.Refunded => "Refunded",
         _ => "All bookings",

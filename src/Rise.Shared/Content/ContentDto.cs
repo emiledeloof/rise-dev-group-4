@@ -10,7 +10,6 @@ public static class ContentDto
         public required string PageKey { get; set; }
         public required string Title { get; set; }
         public required string PublicRoute { get; set; }
-        public bool IsLocalized { get; set; } = true;
     }
 
     public class Entry
@@ -32,7 +31,6 @@ public static class ContentDto
         public required string Title { get; set; }
         public required string PublicRoute { get; set; }
         public required string Language { get; set; }
-        public bool IsLocalized { get; set; } = true;
         public required List<Entry> Entries { get; set; } = [];
 
         public string Get(string fieldKey, string fallback = "")

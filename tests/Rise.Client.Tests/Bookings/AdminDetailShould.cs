@@ -884,6 +884,80 @@ public class AdminDetailShould : BunitContext
     }
 
     [Fact]
+    public void RecommendARefundWhenTheGuestCancelled()
+    {
+        _bookingService.AdminDetailAnswer = Result.Success(TestAdminDetails.PartlyCancelledByTheGuest());
+
+        var cut = RenderPage();
+
+        cut.Find(".booking-detail-refund-recommended").TextContent.ShouldBe("€210.00");
+        cut.Find(".booking-detail-refund").TextContent.ShouldBe("To be decided");
+        cut.Find(".booking-detail-status .refund-tag-decide").TextContent.Trim().ShouldBe("Refund to decide");
+        // nothing to pay back before the decision
+        cut.FindAll(".booking-detail-refund-mark").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void NotRecommendMoreThanCanStillBeRefunded()
+    {
+        var booking = TestAdminDetails.PartlyCancelledByTheGuest();
+        booking.RefundableAmount = 100m;
+        _bookingService.AdminDetailAnswer = Result.Success(booking);
+
+        var cut = RenderPage();
+
+        cut.Find(".booking-detail-refund-recommended").TextContent.ShouldBe("€100.00");
+    }
+
+    [Fact]
+    public void LetTheAdminDecideAnotherRefundThanRecommended()
+    {
+        _bookingService.AdminDetailAnswer = Result.Success(TestAdminDetails.PartlyCancelledByTheGuest());
+        var cut = RenderPage();
+        cut.Find(".booking-detail-refund-decide").Click();
+        cut.Find("#booking-decision-amount").GetAttribute("value").ShouldBe("210");
+
+        cut.Find("#booking-decision-amount").Change("80");
+        cut.Find(".booking-detail-refund-decision form").Submit();
+
+        var request = _bookingService.DecideRefundRequests.ShouldHaveSingleItem();
+        request.BookingId.ShouldBe(7);
+        request.BookingRoomId.ShouldBe(23);
+        request.RefundAmount.ShouldBe(80m);
+        request.NotifyGuest.ShouldBeTrue();
+        cut.Find(".booking-detail-cancel-success").TextContent.ShouldContain("The refund of €80.00 for room 103 is decided");
+        // the fake answers that no email was sent
+        cut.Find(".booking-detail-email-warning").TextContent.ShouldContain("could not be sent");
+    }
+
+    [Fact]
+    public void ShowWhyTheRefundDecisionWasRefused()
+    {
+        _bookingService.AdminDetailAnswer = Result.Success(TestAdminDetails.PartlyCancelledByTheGuest());
+        _bookingService.RefundAnswer = Result.Conflict("The refund of room 103 is already decided.");
+        var cut = RenderPage();
+        cut.Find(".booking-detail-refund-decide").Click();
+
+        cut.Find(".booking-detail-refund-decision form").Submit();
+
+        cut.Find(".booking-refund-error").TextContent.ShouldBe("The refund of room 103 is already decided.");
+    }
+
+    [Fact]
+    public void NotDecideANegativeRefund()
+    {
+        _bookingService.AdminDetailAnswer = Result.Success(TestAdminDetails.PartlyCancelledByTheGuest());
+        var cut = RenderPage();
+        cut.Find(".booking-detail-refund-decide").Click();
+
+        cut.Find("#booking-decision-amount").Change("-1");
+        cut.Find(".booking-detail-refund-decision form").Submit();
+
+        _bookingService.DecideRefundRequests.ShouldBeEmpty();
+        cut.Find(".booking-detail-refund-decision .help.is-danger").TextContent.ShouldBe("The refund can't be negative.");
+    }
+
+    [Fact]
     public void PrefillTheRefundFormWithTodayAndTheDecidedRefund()
     {
         _bookingService.AdminDetailAnswer = Result.Success(TestAdminDetails.PartlyCancelled());

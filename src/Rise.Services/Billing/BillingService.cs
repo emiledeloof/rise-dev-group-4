@@ -238,8 +238,10 @@ public class BillingService(
     public async Task<Result<BillingDto.Bill>> SettleAsync(BillingRequest.Settle request, CancellationToken ctx = default)
     {
         // tracked, the rooms are needed because a booking is cancelled when all its rooms are
+        // ! the guest too, settling copies his name and address on the bill
         var booking = await dbContext.Bookings
             .Include(x => x.Rooms)
+            .Include(x => x.Guest)
             .SingleOrDefaultAsync(x => x.Id == request.BookingId && !x.IsDeleted, ctx);
 
         if (booking is null)
@@ -256,6 +258,12 @@ public class BillingService(
         if (booking.IsSettled)
         {
             return Result.Conflict($"Booking {booking.BookingNumber} is already settled.");
+        }
+
+        // ! the decision changes what the guest pays for the cancelled room, so it comes before the bill is closed
+        if (booking.Rooms.Any(x => !x.IsDeleted && x.NeedsRefundDecision))
+        {
+            return Result.Conflict($"Decide the refund of the cancelled rooms of booking {booking.BookingNumber} before settling it.");
         }
 
         booking.Settle(DateTime.UtcNow);
@@ -556,7 +564,8 @@ public class BillingService(
             BookingId = booking.Id,
             BookingNumber = booking.BookingNumber,
             Status = BookingStatusRule.For(booking),
-            GuestName = booking.Guest.Name,
+            // the copy taken when the bill was settled, it outlives the erasure of the guest
+            GuestName = booking.BilledName ?? booking.Guest.Name,
             CheckIn = booking.CheckIn,
             CheckOut = booking.CheckOut,
             Nights = nights,
@@ -640,6 +649,7 @@ public class BillingService(
                         CancelledAt = cancelledAt,
                         Reason = room.CancellationReason!,
                         RefundAmount = refund,
+                        NeedsRefundDecision = room.NeedsRefundDecision,
                     }
                     : null,
             });

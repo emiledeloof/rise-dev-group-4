@@ -36,4 +36,13 @@ public class GuestService(HttpClient httpClient) : IGuestService
         var response = await httpClient.GetAsync($"/api/guests{request}", ctx);
         return await ResultReader.ReadAsync<GuestResponse.Index>(response, ctx);
     }
+
+    /// <summary>
+    /// delete on the personal data of the guest, admin only so the cookie is sent
+    /// </summary>
+    public async Task<Result> DeletePersonalDataAsync(int guestId, CancellationToken ctx = default)
+    {
+        var response = await httpClient.DeleteAsync($"/api/guests/{guestId}/personal-data", ctx);
+        return await ResultReader.ReadAsync(response, ctx);
+    }
 }

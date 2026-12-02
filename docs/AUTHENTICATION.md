@@ -101,7 +101,7 @@ The CSP allows only what the app really uses:
 
 - `default-src 'self'`: everything not listed below (API calls, the planned PWA service worker and manifest) may only come from our own origin.
 - `script-src 'self' 'wasm-unsafe-eval'`: our own scripts. Blazor WebAssembly needs `'wasm-unsafe-eval'` to start .NET in the browser.
-- `style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com`: our CSS, inline `style` attributes, the Google Fonts CSS and the Bulma (jsDelivr) and Font Awesome (cdnjs) stylesheets imported by `app.css`. `font-src` allows `fonts.gstatic.com` and `cdnjs.cloudflare.com` (Font Awesome webfonts).
+- `style-src 'self' 'unsafe-inline'`: our CSS and inline `style` attributes. `font-src 'self'`: the site fonts and the Font Awesome webfonts. The fonts (Cormorant Garamond, Inter), Bulma and Font Awesome are self-hosted in `src/Rise.Client/wwwroot/lib/` (with their licenses), so no visitor IP address is sent to Google Fonts or a CDN (GDPR).
 - `img-src 'self' data:`: our own images and small inline icons (`data:` URLs in `app.css`).
 - `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`: no framing, no plugins, and no changed base URL or form targets. `frame-ancestors`, `base-uri` and `form-action` do not fall back to `default-src`, so they have to be listed.
 

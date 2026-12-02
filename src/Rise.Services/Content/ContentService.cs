@@ -19,7 +19,6 @@ public class ContentService(ApplicationDbContext dbContext) : IContentService
                 PageKey = p.PageKey,
                 Title = p.Title,
                 PublicRoute = p.PublicRoute,
-                IsLocalized = p.IsLocalized,
             })
             .ToList();
 
@@ -35,7 +34,7 @@ public class ContentService(ApplicationDbContext dbContext) : IContentService
         if (page is null)
             return Result.NotFound($"Content page '{pageKey}' was not found.");
 
-        var requestedLang = page.IsLocalized ? NormalizeOrDefault(language) : Languages.Default;
+        var requestedLang = NormalizeOrDefault(language);
         var definitions = DefaultContentEntries.FieldsForPage(page.PageKey);
 
         var stored = await dbContext.ContentEntries
@@ -72,7 +71,6 @@ public class ContentService(ApplicationDbContext dbContext) : IContentService
             Title = page.Title,
             PublicRoute = page.PublicRoute,
             Language = requestedLang,
-            IsLocalized = page.IsLocalized,
             Entries = entries,
         });
     }
@@ -85,17 +83,26 @@ public class ContentService(ApplicationDbContext dbContext) : IContentService
         if (page is null)
             return Result.NotFound($"Content page '{request.PageKey}' was not found.");
 
-        var normalizedLang = page.IsLocalized ? request.Language.Trim().ToLowerInvariant() : Languages.Default;
+        var normalizedLang = request.Language.Trim().ToLowerInvariant();
         if (!Languages.IsSupported(normalizedLang))
             return Result.Invalid(new ValidationError(nameof(request.Language), $"Unsupported language '{request.Language}'."));
 
+        var seenFieldKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in request.Entries)
         {
-            if (DefaultContentEntries.FindField(page.PageKey, item.FieldKey) is null)
+            var def = DefaultContentEntries.FindField(page.PageKey, item.FieldKey);
+            if (def is null)
             {
                 return Result.Invalid(new ValidationError(
                     nameof(request.Entries),
                     $"Unknown field '{item.FieldKey}' on page '{page.PageKey}'."));
+            }
+
+            if (!seenFieldKeys.Add(def.FieldKey))
+            {
+                return Result.Invalid(new ValidationError(
+                    nameof(request.Entries),
+                    $"Duplicate field '{def.FieldKey}' on page '{page.PageKey}'."));
             }
         }
 
@@ -156,7 +163,7 @@ public class ContentService(ApplicationDbContext dbContext) : IContentService
         if (page is null)
             return Result.NotFound($"Content page '{request.PageKey}' was not found.");
 
-        var normalizedLang = page.IsLocalized ? request.Language.Trim().ToLowerInvariant() : Languages.Default;
+        var normalizedLang = request.Language.Trim().ToLowerInvariant();
         if (!Languages.IsSupported(normalizedLang))
             return Result.Invalid(new ValidationError(nameof(request.Language), $"Unsupported language '{request.Language}'."));
 

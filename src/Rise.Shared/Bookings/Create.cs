@@ -1,3 +1,4 @@
+using Destructurama.Attributed;
 using Rise.Shared.ExtraServices;
 using Rise.Shared.Guests;
 using Rise.Shared.Search;
@@ -38,6 +39,8 @@ public static partial class BookingRequest
         /// <summary>
         /// Optional free-text remarks or special requests, max 500 characters.
         /// </summary>
+        // ! typed by the guest, can hold health data (GDPR art. 9), never in the logs
+        [LogMasked]
         public string? Remarks { get; set; }
 
         /// <summary>

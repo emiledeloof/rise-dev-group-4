@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
+using Radzen;
 using Rise.Client;
 using Rise.Client.Billing;
 using Rise.Client.Common;
@@ -80,11 +81,11 @@ try
     builder.Services.AddHttpClient("SecureApi", opt => opt.BaseAddress = backendUrl)
         .AddHttpMessageHandler<CookieHandler>();
 
-    // the room search is public, no auth cookie needed
+    // the room search is public, the auth cookie is sent so admins skip the stay limits in a manual booking
     builder.Services.AddHttpClient<IRoomService, RoomService>(client =>
     {
         client.BaseAddress = backendUrl;
-    });
+    }).AddHttpMessageHandler<CookieHandler>();
 
     // booking creation, checkout, confirmation are public; the admin list needs the auth cookie — CookieHandler is ignored on anonymous endpoints
     builder.Services.AddHttpClient<IBookingService, BookingService>(client =>
@@ -176,10 +177,14 @@ try
         client.BaseAddress = backendUrl;
     }).AddHttpMessageHandler<CookieHandler>();
 
+    builder.Services.AddScoped<ContentCache>();
     builder.Services.AddHttpClient<IContentService, ContentService>(client =>
     {
         client.BaseAddress = backendUrl;
     }).AddHttpMessageHandler<CookieHandler>();
+
+    // radzen html editor for the email templates, its dialogs need the radzen services
+    builder.Services.AddRadzenComponents();
 
     await builder.Build().RunAsync();
 }

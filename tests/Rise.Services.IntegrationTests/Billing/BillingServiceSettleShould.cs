@@ -56,6 +56,23 @@ public class BillingServiceSettleShould(PostgresFixture database) : IAsyncLifeti
         return await dbContext.Bookings.Include(x => x.Payments).SingleAsync(x => x.Id == bookingId);
     }
 
+    [Fact]
+    public async Task NotCloseTheBillBeforeTheRefundIsDecided()
+    {
+        // the guest cancelled a 2nd room and the admin didn't decide its refund yet
+        var bookingId = await SeedAsync(booking =>
+        {
+            var room = new Room("102", new RoomType("Deluxe Room"));
+            var cancelled = booking.AddRoom(room, room.RoomType.AddRate("Flexible", 80m));
+            booking.CancelRooms([new RoomCancellation(cancelled, null)], new DateTime(2026, 10, 7, 9, 0, 0, DateTimeKind.Utc), "Cancelled by the guest");
+        });
+
+        var result = await SettleAsync(bookingId);
+
+        result.Status.ShouldBe(ResultStatus.Conflict);
+        (await ReadBookingAsync(bookingId)).IsSettled.ShouldBeFalse();
+    }
+
     // ! settling closes the bill but never adds a payment, the balance stays open
     [Fact]
     public async Task CloseTheBillWithoutAddingAPayment()
@@ -73,6 +90,20 @@ public class BillingServiceSettleShould(PostgresFixture database) : IAsyncLifeti
         var saved = await ReadBookingAsync(bookingId);
         saved.SettledAt.ShouldNotBeNull();
         saved.Payments.Count.ShouldBe(1);
+    }
+
+    // GDPR: the bill is kept 10 years, its copy of the guest must reach the database
+    [Fact]
+    public async Task SaveTheCopyOfTheGuestOnTheBill()
+    {
+        var bookingId = await SeedAsync();
+
+        await SettleAsync(bookingId);
+
+        var saved = await ReadBookingAsync(bookingId);
+        saved.BilledName.ShouldBe("Jan Janssens");
+        saved.BilledAddressLine1.ShouldBe("Koningstraat 12");
+        saved.BilledCountry.ShouldBe("Belgium");
     }
 
     [Fact]

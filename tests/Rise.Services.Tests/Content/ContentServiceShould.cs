@@ -111,23 +111,23 @@ public class ContentServiceShould
     }
 
     [Fact]
-    public async Task ShareLegalContentAcrossAllLanguages()
+    public async Task ReturnInvalidWhenDuplicateFieldKeysAreSubmitted()
     {
-        await using var db = CreateDbContext(nameof(ShareLegalContentAcrossAllLanguages));
+        await using var db = CreateDbContext(nameof(ReturnInvalidWhenDuplicateFieldKeysAreSubmitted));
         var service = new ContentService(db);
 
-        await service.UpdatePageAsync(new ContentRequest.UpdatePage
+        var result = await service.UpdatePageAsync(new ContentRequest.UpdatePage
         {
-            PageKey = "legal",
-            Language = "fr",
-            Entries = [new ContentRequest.UpdateEntry { FieldKey = "privacy.title", Value = "Privacy PDF" }],
+            PageKey = "home",
+            Language = "en",
+            Entries =
+            [
+                new ContentRequest.UpdateEntry { FieldKey = "hero.title", Value = "First" },
+                new ContentRequest.UpdateEntry { FieldKey = "Hero.Title", Value = "Second" },
+            ],
         });
 
-        var deResult = await service.GetPageAsync("legal", "de");
-        deResult.IsSuccess.ShouldBeTrue();
-        deResult.Value.IsLocalized.ShouldBeFalse();
-        var title = deResult.Value.Entries.Single(x => x.FieldKey == "privacy.title");
-        title.Value.ShouldBe("Privacy PDF");
-        title.IsFallback.ShouldBeFalse();
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        db.ContentEntries.ShouldBeEmpty();
     }
 }
