@@ -87,6 +87,29 @@ public partial class GuestList
         await LoadPageAsync();
     }
 
+    // guests whose pay on site switch is saving, the switch is disabled meanwhile
+    private readonly HashSet<int> _pendingOnSite = [];
+
+    private async Task SetOnSitePaymentAsync(GuestDto.Index guest, ChangeEventArgs args)
+    {
+        if (args.Value is not bool canPayOnSite || canPayOnSite == guest.CanPayOnSite || !_pendingOnSite.Add(guest.Id))
+            return;
+
+        var result = await GuestService.SetOnSitePaymentAsync(new GuestRequest.SetOnSitePayment
+        {
+            GuestId = guest.Id,
+            CanPayOnSite = canPayOnSite,
+        });
+        _pendingOnSite.Remove(guest.Id);
+
+        // the switch is drawn from guest.CanPayOnSite, a failure flips it back on the next render
+        if (result.IsSuccess)
+            guest.CanPayOnSite = canPayOnSite;
+        _onSiteError = result.IsSuccess ? null : $"Pay on site could not be changed for {guest.Name}.";
+    }
+
+    private string? _onSiteError;
+
     [Inject] public required IGuestService GuestService { get; set; }
 
     [Inject] public required IBookingService BookingService { get; set; }

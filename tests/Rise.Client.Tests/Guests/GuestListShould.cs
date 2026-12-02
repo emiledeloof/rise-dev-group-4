@@ -38,6 +38,31 @@ public class GuestListShould : BunitContext
     }
 
     [Fact]
+    public void SaveThePayOnSiteSwitchOfAGuest()
+    {
+        var cut = Render<GuestList>();
+
+        cut.FindAll("input.guest-on-site")[1].Change(true);
+
+        var request = _guestService.OnSitePaymentRequests.ShouldHaveSingleItem();
+        request.GuestId.ShouldBe(2);
+        request.CanPayOnSite.ShouldBeTrue();
+        cut.FindAll("input.guest-on-site")[1].HasAttribute("checked").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void KeepTheSwitchOffWhenSavingFails()
+    {
+        _guestService.OnSitePaymentAnswer = Result.Error();
+        var cut = Render<GuestList>();
+
+        cut.FindAll("input.guest-on-site")[1].Change(true);
+
+        cut.FindAll("input.guest-on-site")[1].HasAttribute("checked").ShouldBeFalse();
+        cut.Find(".guest-on-site-error").TextContent.ShouldContain("Bob Maes");
+    }
+
+    [Fact]
     public void LinkTheEmailAndPhoneSoTheAdminCanContactTheGuest()
     {
         var cut = Render<GuestList>();
