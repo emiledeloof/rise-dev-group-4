@@ -20,6 +20,7 @@ using Rise.Shared.Common;
 using Rise.Shared.Guests;
 using Rise.Shared.Identity;
 using Rise.Shared.PromotionCodes;
+using Rise.Shared.Reviews;
 using ExtraServicePricing = Rise.Shared.ExtraServices.ExtraServicePricing;
 using SharedCadence = Rise.Shared.ExtraServices.ChargeCadence;
 
@@ -468,7 +469,7 @@ public sealed class BookingService(
             return Result.NotFound();
         }
 
-        return Result.Success(ToGuestDetailDto(booking, EstateClock.Today()));
+        return Result.Success(await ToGuestDetailAsync(booking, EstateClock.Today(), ctx));
     }
 
     /// <summary>
@@ -526,7 +527,7 @@ public sealed class BookingService(
         if (cancellationMailer is not null)
             await cancellationMailer.SendAsync(booking, rooms);
 
-        return Result.Success(ToGuestDetailDto(booking, today));
+        return Result.Success(await ToGuestDetailAsync(booking, today, ctx));
     }
 
     /// <summary>
@@ -535,16 +536,10 @@ public sealed class BookingService(
     public const string GuestCancelReason = "Cancelled by the guest online.";
 
     /// <summary>
-    /// ! the only way in for a guest: the token from the link AND the email of the guest, every guest action starts here
-    /// Postgres compares case-sensitively, the guest may type Marie@, the domain makes lowercase hex tokens
+    /// the booking of the guest with what the booking page shows, see <see cref="GuestBookingQuery.ForGuest"/>
     /// </summary>
     private IQueryable<Booking> GuestBooking(BookingRequest.GuestDetail request)
     {
-        var token = request.Token.Trim().ToLowerInvariant();
-        // the stored email is already lower case (Guest.NormalizeEmail + a check constraint), so a plain == is enough
-        // and can use the unique index, a ToLower() on the column could not
-        var email = Guest.NormalizeEmail(request.Email);
-
         return dbContext.Bookings
             .AsSplitQuery()
             .Include(x => x.Guest)
@@ -553,7 +548,31 @@ public sealed class BookingService(
                     .ThenInclude(x => x.RoomType)
             .Include(x => x.Payments)
             .Include(x => x.BillLines)
-            .Where(x => !x.IsDeleted && x.AccessToken == token && x.Guest.Email == email);
+            .ForGuest(request);
+    }
+
+    /// <summary>
+    /// the booking page with the review of the stay, the review lives outside the booking so it is read on its own
+    /// </summary>
+    private async Task<BookingDto.GuestDetail> ToGuestDetailAsync(Booking booking, DateOnly today, CancellationToken ctx)
+    {
+        var review = await dbContext.Reviews
+            .AsNoTracking()
+            .Where(x => x.BookingId == booking.Id && !x.IsDeleted)
+            .Select(x => new ReviewDto.Guest
+            {
+                Rating = x.Rating,
+                Text = x.Text,
+                AuthorName = x.AuthorName,
+                IsPublished = x.IsPublished,
+            })
+            .SingleOrDefaultAsync(ctx);
+
+        var detail = ToGuestDetailDto(booking, today);
+        detail.Review = review;
+        // one review per booking, an existing one replaces the form
+        detail.CanReview = review is null && booking.CanBeReviewed(today);
+        return detail;
     }
 
     /// <summary>
