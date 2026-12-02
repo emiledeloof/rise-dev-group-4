@@ -199,4 +199,19 @@ public class ExtrasShould : BunitContext
         draft.Total.ShouldBe(387m);
         Navigation.Uri.ShouldEndWith("/booking/overview");
     }
+
+    /// <summary>
+    /// the guest can go back to the rooms of the same stay to pick an other room or rate
+    /// </summary>
+    [Fact]
+    public void LinkBackToTheAvailableRoomsOfTheSameStay()
+    {
+        // act
+        var cut = RenderWith(TestDrafts.WithRooms());
+
+        // assert
+        var back = cut.Find(".extras-back-btn");
+        back.TextContent.Trim().ShouldBe("Back to available rooms");
+        back.GetAttribute("href").ShouldBe($"/search/results?checkIn={TestDrafts.CheckIn:yyyy-MM-dd}&checkOut={TestDrafts.CheckOut:yyyy-MM-dd}&adults={TestDrafts.Adults}");
+    }
 }
