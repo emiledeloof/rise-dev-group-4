@@ -35,7 +35,7 @@ public class CreateGuestShould : BunitContext
         cut.Find("input[placeholder*='John']").Change("John");
         cut.Find("input[placeholder*='Doe']").Change("Doe");
         cut.Find("input[type='email']").Change("john.doe@example.com");
-        cut.Find("input[placeholder*='123 456']").Change("+32123456789");
+        cut.Find("#guest-phone-number").Change("+32123456789");
         cut.Find("input[placeholder*='Street']").Change("Kerkstraat 1");
         cut.Find("input[placeholder*='Belgium']").Change("Belgium");
     }
@@ -54,7 +54,7 @@ public class CreateGuestShould : BunitContext
         cut.Find("input[placeholder*='John']").ShouldNotBeNull();
         cut.Find("input[placeholder*='Doe']").ShouldNotBeNull();
         cut.Find("input[type='email']").ShouldNotBeNull();
-        cut.Find("input[placeholder*='123 456']").ShouldNotBeNull();
+        cut.Find("#guest-phone-number").ShouldNotBeNull();
         cut.Find("input[placeholder*='Street']").ShouldNotBeNull();
         cut.Find("input[placeholder*='Apartment']").ShouldNotBeNull();
         cut.Find("input[placeholder*='Belgium']").ShouldNotBeNull();
@@ -111,7 +111,7 @@ public class CreateGuestShould : BunitContext
     [InlineData("guest-first-name", "given-name")]
     [InlineData("guest-last-name", "family-name")]
     [InlineData("guest-email", "email")]
-    [InlineData("guest-phone-number", "tel")]
+    [InlineData("guest-phone-number", "tel-national")]
     [InlineData("guest-address-line1", "address-line1")]
     [InlineData("guest-address-line2", "address-line2")]
     [InlineData("guest-country", "country-name")]
@@ -175,14 +175,14 @@ public class CreateGuestShould : BunitContext
         // Arrange: everything filled except the phone number
         var cut = RenderWith(TestDrafts.WithRooms());
         FillValidForm(cut);
-        cut.Find("input[placeholder*='123 456']").Change("");
+        cut.Find("#guest-phone-number").Change("");
 
         // Act
         cut.Find("form").Submit();
 
         // Assert: the summary lists the missing field and the input is marked invalid
         cut.Find(".form-error-summary").TextContent.ShouldContain("Phone number is required.");
-        cut.Find("input[placeholder*='123 456']").ClassList.ShouldContain("invalid");
+        cut.Find("#guest-phone-number").ClassList.ShouldContain("invalid");
     }
 
     [Fact]
@@ -191,11 +191,11 @@ public class CreateGuestShould : BunitContext
         // Arrange: a failed submit with a missing phone number
         var cut = RenderWith(TestDrafts.WithRooms());
         FillValidForm(cut);
-        cut.Find("input[placeholder*='123 456']").Change("");
+        cut.Find("#guest-phone-number").Change("");
         cut.Find("form").Submit();
 
         // Act
-        cut.Find("input[placeholder*='123 456']").Change("+32123456789");
+        cut.Find("#guest-phone-number").Change("+32123456789");
 
         // Assert
         cut.FindAll(".form-error-summary").ShouldBeEmpty();
