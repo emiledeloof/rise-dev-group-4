@@ -16,6 +16,7 @@ public class ContactRequest : Entity
     public string? PhoneNumber { get; private set; }
     public string Subject { get; private set; } = string.Empty;
     public string Message { get; private set; } = string.Empty;
+    public DateTime? ReadAt { get; private set; }
 
     private ContactRequest()
     {
@@ -46,6 +47,14 @@ public class ContactRequest : Entity
         PhoneNumber = trimmedPhone;
         Subject = trimmedSubject;
         Message = trimmedMessage;
+    }
+
+    /// <summary>
+    /// Marks the enquiry as read by an administrator, preserving the first read timestamp.
+    /// </summary>
+    public void MarkAsRead(DateTime readAtUtc)
+    {
+        ReadAt ??= readAtUtc;
     }
 
     private static void ValidateEmail(string email)

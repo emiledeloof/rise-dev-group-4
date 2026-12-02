@@ -99,4 +99,20 @@ public class ContactRequestShould
             "Message",
             new string('1', ContactRequest.MaxPhoneLength + 1)));
     }
+
+    [Fact]
+    public void StartUnreadAndKeepFirstReadTimestampWhenMarkedAsRead()
+    {
+        var request = new ContactRequest("Jan", "jan@example.com", "Subject", "Message");
+        var firstRead = new DateTime(2026, 11, 30, 12, 0, 0, DateTimeKind.Utc);
+        var laterRead = new DateTime(2026, 11, 30, 14, 0, 0, DateTimeKind.Utc);
+
+        request.ReadAt.ShouldBeNull();
+
+        request.MarkAsRead(firstRead);
+        request.ReadAt.ShouldBe(firstRead);
+
+        request.MarkAsRead(laterRead);
+        request.ReadAt.ShouldBe(firstRead);
+    }
 }

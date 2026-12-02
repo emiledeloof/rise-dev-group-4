@@ -69,6 +69,7 @@
                 @if (!IsCollapsed("emails"))
                 {
                     <NavLink href="/admin/email-templates">Email templates</NavLink>
+                    <NavLink href="/admin/contact-requests">Contact requests</NavLink>
                 }
 
                 <button type="button" class="admin-nav-title" aria-expanded="@(IsCollapsed("settings") ? "false" : "true")" @onclick='() => Toggle("settings")'>

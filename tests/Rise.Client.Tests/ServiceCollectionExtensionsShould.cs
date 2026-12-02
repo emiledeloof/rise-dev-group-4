@@ -88,6 +88,7 @@ public class ServiceCollectionExtensionsShould
         scope.ServiceProvider.GetRequiredService<IBookingService>().ShouldNotBeNull();
         scope.ServiceProvider.GetRequiredService<IBookingAdminService>().ShouldNotBeNull();
         scope.ServiceProvider.GetRequiredService<IContactService>().ShouldNotBeNull();
+        scope.ServiceProvider.GetRequiredService<IContactAdminService>().ShouldNotBeNull();
         scope.ServiceProvider.GetRequiredService<IReviewService>().ShouldNotBeNull();
         scope.ServiceProvider.GetRequiredService<ISiteSettingsService>().ShouldNotBeNull();
         scope.ServiceProvider.GetRequiredService<ISiteSettingsAdminService>().ShouldNotBeNull();
