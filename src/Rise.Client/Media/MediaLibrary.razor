@@ -1,0 +1,38 @@
+@page "/admin/media"
+@layout AdminLayout
+@attribute [Authorize(Policy = AppPolicies.AdministratorsOnly)]
+@using Rise.Shared.Identity
+
+<PageTitle>Media library</PageTitle>
+<div class="page">
+    <div class="media-heading">
+        <div>
+            <h1 class="title">Media library</h1>
+            <p class="media-intro">Images uploaded here can be picked for the photos of the room types and the pages of the website.</p>
+        </div>
+    </div>
+
+    <div class="box media-card">
+        <MediaUploader OnUploaded="AddUploaded" />
+    </div>
+
+    @if (_message is not null)
+    {
+        <p class="notification @(_messageIsError ? "is-danger" : "is-success") is-light" role="status">@_message</p>
+    }
+
+    <div class="box media-card">
+        @if (_files is null)
+        {
+            <p><em>Loading...</em></p>
+        }
+        else if (_files.Count == 0 && !_loadFailed)
+        {
+            <p class="admin-muted media-empty">No images yet. Upload a first image above.</p>
+        }
+        else
+        {
+            <MediaGrid Files="_files" OnDelete="DeleteAsync" />
+        }
+    </div>
+</div>

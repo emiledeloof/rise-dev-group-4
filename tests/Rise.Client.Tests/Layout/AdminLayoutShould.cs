@@ -43,13 +43,13 @@ public class AdminLayoutShould : BunitContext
     }
 
     [Fact]
-    public void LinkToTheReviewsInTheWebsiteGroup()
+    public void LinkToTheMediaLibraryAndTheReviewsInTheWebsiteGroup()
     {
         var cut = RenderLayout();
 
         cut.FindAll(".admin-nav-title").Single(x => x.TextContent.Trim() == "Website").Click();
 
-        cut.FindAll(".admin-sidebar nav a").Select(x => x.GetAttribute("href")).ShouldBe(["/admin/reviews"]);
+        cut.FindAll(".admin-sidebar nav a").Select(x => x.GetAttribute("href")).ShouldBe(["/admin/media", "/admin/reviews"]);
     }
 
     [Fact]
