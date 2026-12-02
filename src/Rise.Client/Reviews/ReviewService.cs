@@ -1,11 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
+using Rise.Client.Common;
 using Rise.Shared.Reviews;
 
 namespace Rise.Client.Reviews;
 
 /// <summary>
-/// client side of IReviewService, calls the review endpoint of the server
+/// client side of IReviewService, calls the review endpoints of the server
 /// </summary>
 public class ReviewService(HttpClient httpClient) : IReviewService
 {
@@ -30,5 +31,41 @@ public class ReviewService(HttpClient httpClient) : IReviewService
             // offline, the page shows its error msg
             return Result.Error("The server could not be reached.");
         }
+    }
+
+    /// <summary>
+    /// asks the server for one page of all the reviews, eg /api/admin/reviews?skip=0&amp;take=20&amp;visibility=All
+    /// </summary>
+    public async Task<Result<ReviewResponse.AdminList>> GetAdminListAsync(ReviewRequest.AdminList request, CancellationToken ctx = default)
+    {
+        var response = await httpClient.GetAsync($"/api/admin/reviews{request}", ctx);
+        return await ResultReader.ReadAsync<ReviewResponse.AdminList>(response, ctx);
+    }
+
+    /// <summary>
+    /// post on the publish url of the review
+    /// </summary>
+    public async Task<Result> PublishAsync(int reviewId, CancellationToken ctx = default)
+    {
+        var response = await httpClient.PostAsync($"/api/reviews/{reviewId}/publish", null, ctx);
+        return await ResultReader.ReadAsync(response, ctx);
+    }
+
+    /// <summary>
+    /// post on the unpublish url of the review
+    /// </summary>
+    public async Task<Result> UnpublishAsync(int reviewId, CancellationToken ctx = default)
+    {
+        var response = await httpClient.PostAsync($"/api/reviews/{reviewId}/unpublish", null, ctx);
+        return await ResultReader.ReadAsync(response, ctx);
+    }
+
+    /// <summary>
+    /// delete on the url of the review
+    /// </summary>
+    public async Task<Result> DeleteAsync(int reviewId, CancellationToken ctx = default)
+    {
+        var response = await httpClient.DeleteAsync($"/api/reviews/{reviewId}", ctx);
+        return await ResultReader.ReadAsync(response, ctx);
     }
 }

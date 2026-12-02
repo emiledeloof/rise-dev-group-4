@@ -91,11 +91,11 @@ try
         client.BaseAddress = backendUrl;
     }).AddHttpMessageHandler<CookieHandler>();
 
-    // the guest reviews are public, no auth cookie needed
+    // the guest reviews are public, managing them is admin only, so send the auth cookie along (ignored on anonymous endpoints)
     builder.Services.AddHttpClient<IReviewService, ReviewService>(client =>
     {
         client.BaseAddress = backendUrl;
-    });
+    }).AddHttpMessageHandler<CookieHandler>();
 
     // booking creation, checkout, confirmation and guest lookup are public, no auth cookie needed
     builder.Services.AddHttpClient<IBookingService, BookingService>(client =>
