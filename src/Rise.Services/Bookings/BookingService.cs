@@ -364,8 +364,9 @@ public sealed class BookingService(
         dbContext.Bookings.Add(booking);
         await dbContext.SaveChangesAsync(ctx);
 
-        // a guest who pays on site gets the confirmation now, a Stripe booking gets it from the webhook after paying
-        if (isPayOnSite && !isAdmin && confirmationMailer is not null)
+        // pay on site through the public flow (also when an admin is logged in) gets the confirmation now,
+        // a Stripe booking gets it from the webhook, a manual booking (Source set) none, like before
+        if (isPayOnSite && string.IsNullOrWhiteSpace(request.Source) && confirmationMailer is not null)
             await confirmationMailer.SendAsync(booking);
 
         return Result.Created(new BookingResponse.Create

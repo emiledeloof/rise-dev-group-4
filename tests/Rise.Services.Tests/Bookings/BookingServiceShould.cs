@@ -1529,11 +1529,13 @@ public class BookingServiceShould
         result.Status.ShouldBe(expected);
     }
 
-    [Fact]
-    public async Task ConfirmAPayOnSiteBookingOnlyWithItsTokenAndEmail()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ConfirmAPayOnSiteBookingOnlyWithItsTokenAndEmail(bool adminLoggedIn)
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(ConfirmAPayOnSiteBookingOnlyWithItsTokenAndEmail));
+        await using var dbContext = await CreateSeededDbContextAsync($"{nameof(ConfirmAPayOnSiteBookingOnlyWithItsTokenAndEmail)}_{adminLoggedIn}");
         dbContext.Guests.Single(g => g.Email == ExistingEmail).CanPayOnSite = true;
         await dbContext.SaveChangesAsync();
         var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
@@ -1542,7 +1544,7 @@ public class BookingServiceShould
         request.PaymentOption = BookingPaymentOptions.PayOnSite;
         var emailService = Substitute.For<IEmailService>();
         var service = new BookingService(dbContext, Substitute.For<IStripePaymentGateway>(), Substitute.For<IConfiguration>(),
-            new FakeLanguageProvider("en"), AnonymousSession(),
+            new FakeLanguageProvider("en"), adminLoggedIn ? AdminSession() : AnonymousSession(),
             confirmationMailer: new BookingConfirmationMailer(emailService, Substitute.For<IConfiguration>()));
         var token = (await service.CreateAsync(request)).Value.AccessToken!;
 
