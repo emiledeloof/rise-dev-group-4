@@ -71,6 +71,15 @@
                     <NavLink href="/admin/email-templates">Email templates</NavLink>
                 }
 
+                <button type="button" class="admin-nav-title" aria-expanded="@(IsCollapsed("website") ? "false" : "true")" @onclick='() => Toggle("website")'>
+                    Website
+                    <i class="fas fa-chevron-down admin-nav-chevron" aria-hidden="true"></i>
+                </button>
+                @if (!IsCollapsed("website"))
+                {
+                    <NavLink href="/admin/reviews">Reviews</NavLink>
+                }
+
                 <button type="button" class="admin-nav-title" aria-expanded="@(IsCollapsed("settings") ? "false" : "true")" @onclick='() => Toggle("settings")'>
                     Settings
                     <i class="fas fa-chevron-down admin-nav-chevron" aria-hidden="true"></i>
