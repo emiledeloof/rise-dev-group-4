@@ -1,4 +1,7 @@
+using Rise.Domain.Bookings;
+using Rise.Domain.Guests;
 using Rise.Domain.Reviews;
+using Rise.Domain.Rooms;
 
 namespace Rise.Domain.Tests.Reviews;
 
@@ -143,5 +146,48 @@ public class ReviewShould
         var review = new Review(ReviewSource.Direct, "Anna", 5, "Lovely stay.", PublishedAt);
 
         Should.Throw<InvalidOperationException>(review.Redact);
+    }
+
+    // 2 nights at 100 in october 2026, in italian
+    private static Booking Stay(decimal paid = 200m)
+    {
+        var booking = new Booking("20261006-0042",
+            new Guest("Jan Janssens", "jan@example.com", "+32 470 12 34 56", new GuestAddress("Koningstraat 12", null, "Belgium")),
+            new DateOnly(2026, 10, 10), new DateOnly(2026, 10, 12), 2, language: "it");
+        var room = new Room("101", new RoomType("Standard Room"));
+        booking.AddRoom(room, room.RoomType.AddRate("Standard", 100m));
+        if (paid > 0)
+            booking.AddPayment(paid).MarkAsPaid(PublishedAt);
+        return booking;
+    }
+
+    private static readonly DateOnly CheckOutDay = new(2026, 10, 12);
+
+    [Fact]
+    public void KeepAGuestReviewHiddenUntilAnAdminPublishesIt()
+    {
+        var booking = Stay();
+
+        var review = Review.ForStay(booking, CheckOutDay, " Jan ", 5, " A dream. ", PublishedAt);
+
+        review.IsPublished.ShouldBeFalse();
+        review.Source.ShouldBe(ReviewSource.Direct);
+        review.Booking.ShouldBe(booking);
+        review.AuthorName.ShouldBe("Jan");
+        review.Text.ShouldBe("A dream.");
+        review.LanguageCode.ShouldBe("it");
+        review.ExternalId.ShouldBeNull();
+    }
+
+    [Fact]
+    public void RefuseAGuestReviewBeforeTheCheckOutDay()
+    {
+        Should.Throw<InvalidOperationException>(() => Review.ForStay(Stay(), CheckOutDay.AddDays(-1), "Jan", 5, "A dream.", PublishedAt));
+    }
+
+    [Fact]
+    public void RefuseAGuestReviewOfAStayThatIsNotFullyPaid()
+    {
+        Should.Throw<InvalidOperationException>(() => Review.ForStay(Stay(paid: 50m), CheckOutDay, "Jan", 5, "A dream.", PublishedAt));
     }
 }
