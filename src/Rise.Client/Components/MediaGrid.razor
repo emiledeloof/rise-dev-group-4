@@ -1,0 +1,38 @@
+@using Rise.Shared.Media
+@* thumbnails of the media library, 2 columns on phones and more on bigger screens *@
+<ul class="media-grid" aria-label="Images of the media library">
+    @foreach (var file in Files)
+    {
+        var current = file;
+        var isSelected = SelectedUrl == current.Url;
+        <li class="media-tile @(isSelected ? "is-selected" : null)" @key="current.Id">
+            @if (OnSelect.HasDelegate)
+            {
+                <button type="button" class="media-thumb" aria-pressed="@(isSelected ? "true" : "false")"
+                        aria-label="Select @current.FileName" @onclick="() => OnSelect.InvokeAsync(current)">
+                    <img src="@current.Url" alt="" loading="lazy" />
+                    @if (isSelected)
+                    {
+                        <span class="media-check" aria-hidden="true"><i class="fas fa-check"></i></span>
+                    }
+                </button>
+            }
+            else
+            {
+                <div class="media-thumb">
+                    <img src="@current.Url" alt="@current.FileName" loading="lazy" />
+                </div>
+            }
+
+            <div class="media-meta">
+                <span class="media-name" title="@current.FileName">@current.FileName</span>
+                <span class="media-size">@FormatSize(current.SizeInBytes)</span>
+            </div>
+
+            @if (OnDelete.HasDelegate)
+            {
+                <RowActions Name="@current.FileName" OnDelete="() => OnDelete.InvokeAsync(current)" />
+            }
+        </li>
+    }
+</ul>

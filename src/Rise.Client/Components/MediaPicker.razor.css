@@ -1,0 +1,68 @@
+/* mobile first, preview above the btns, side by side from tablets on */
+.media-picker {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+}
+
+@media (min-width: 641px) {
+    .media-picker {
+        flex-direction: row;
+        align-items: center;
+    }
+}
+
+/* 4:3 frame like the photos of the rooms, so the admin sees the crop of the site */
+.media-picker-preview {
+    display: flex;
+    overflow: hidden;
+    flex-shrink: 0;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-bg);
+}
+
+@media (min-width: 641px) {
+    .media-picker-preview {
+        width: 9rem;
+    }
+}
+
+.media-picker-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.media-picker-empty {
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+}
+
+.media-picker-actions,
+.media-picker-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+}
+
+.media-picker-panel {
+    padding: var(--space-md);
+}
+
+.media-picker-library {
+    margin: var(--space-md) 0;
+}
+
+/* ! the btns stay visible at the bottom of a long library */
+.media-picker-dialog-actions {
+    position: sticky;
+    bottom: 0;
+    padding: var(--space-sm) 0;
+    border-top: 1px solid var(--color-border);
+    background: var(--color-surface);
+}
