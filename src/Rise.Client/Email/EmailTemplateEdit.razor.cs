@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.JSInterop;
 using Rise.Client.Components;
 using Rise.Shared.Email;
+using Rise.Shared.Identity;
 
 namespace Rise.Client.Email;
 
@@ -13,6 +15,7 @@ public partial class EmailTemplateEdit : ComponentBase, IDisposable
     [Inject] public required IEmailTemplateService TemplateService { get; set; }
     [Inject] public required NavigationManager Navigation { get; set; }
     [Inject] public required IJSRuntime JS { get; set; }
+    [Inject] public required AuthenticationStateProvider AuthenticationState { get; set; }
 
     private EmailTemplateDto? _template;
     private EmailTemplateRequest.Edit _model = new();
@@ -26,6 +29,25 @@ public partial class EmailTemplateEdit : ComponentBase, IDisposable
     private string? _copiedTag;
     private CancellationTokenSource? _copyCts;
     private UnsavedChangesGuard _guard = default!;
+    private EmailTemplateRequest.SendTest? _testModel;
+    private string? _testBookingNumber;
+    private string? _testRecipient;
+    private bool _testDefaultsLoaded;
+    private bool _sendingTest;
+    private string? _testError;
+
+    private enum EditorMode { Edit, Html, Preview }
+
+    private EditorMode _mode = EditorMode.Edit;
+
+    // the visual editor only gets the body, the head and body styles of the template stay as they are
+    private string BodyContent => EmailHtmlDocument.GetBody(_model.Body);
+
+    private void SetBodyContent(string body) => _model.Body = EmailHtmlDocument.SetBody(_model.Body, body);
+
+    private string PreviewHtml =>
+        (_template?.Placeholders ?? []).Aggregate(_model.Body ?? string.Empty,
+            (html, placeholder) => html.Replace(placeholder.Tag, placeholder.Example));
 
     private bool IsDirty =>
         _template is not null &&
@@ -86,6 +108,60 @@ public partial class EmailTemplateEdit : ComponentBase, IDisposable
         }
 
         _saving = false;
+    }
+
+    private async Task OpenTestDialog()
+    {
+        // the defaults are loaded once, what the admin typed last stays for the next test
+        if (!_testDefaultsLoaded)
+        {
+            var defaults = await TemplateService.GetTestDefaultsAsync();
+            _testBookingNumber = defaults.IsSuccess ? defaults.Value?.BookingNumber : null;
+            var state = await AuthenticationState.GetAuthenticationStateAsync();
+            _testRecipient = state.User.GetEmail();
+            _testDefaultsLoaded = true;
+        }
+
+        _testError = null;
+        _testModel = new EmailTemplateRequest.SendTest
+        {
+            Key = Key,
+            BookingNumber = _testBookingNumber ?? string.Empty,
+            RecipientEmail = _testRecipient ?? string.Empty
+        };
+    }
+
+    private void CloseTestDialog()
+    {
+        _testModel = null;
+        _testError = null;
+    }
+
+    private async Task SendTestAsync()
+    {
+        if (_testModel is null)
+            return;
+
+        _sendingTest = true;
+        _testError = null;
+        _successMessage = null;
+        _saveError = null;
+
+        var result = await TemplateService.SendTestAsync(_testModel);
+        _sendingTest = false;
+
+        _testBookingNumber = _testModel.BookingNumber;
+        _testRecipient = _testModel.RecipientEmail;
+
+        if (result.IsSuccess)
+        {
+            _successMessage = $"Test email sent to {_testModel.RecipientEmail}.";
+            _testModel = null;
+        }
+        else
+        {
+            _testError = result.Errors?.FirstOrDefault() ?? "The test email could not be sent.";
+        }
     }
 
     private async Task CopyTag(string tag)

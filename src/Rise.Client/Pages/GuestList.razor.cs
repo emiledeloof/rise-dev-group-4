@@ -112,7 +112,7 @@ public partial class GuestList
 
     [Inject] public required IGuestService GuestService { get; set; }
 
-    [Inject] public required IBookingService BookingService { get; set; }
+    [Inject] public required IBookingAdminService BookingAdminService { get; set; }
 
     // the guest of the open history popup, null when it is closed
     private GuestDto.Index? _selectedGuest;
@@ -128,7 +128,7 @@ public partial class GuestList
         _historyError = null;
 
         // ponytail: no paging in the popup, 100 bookings is more than one guest makes
-        var result = await BookingService.GetIndexAsync(new BookingRequest.Index
+        var result = await BookingAdminService.GetIndexAsync(new BookingRequest.Index
         {
             GuestId = guest.Id,
             Skip = 0,

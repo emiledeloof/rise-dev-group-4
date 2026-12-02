@@ -15,13 +15,13 @@ namespace Rise.Client.Guests;
 public class GuestListShould : BunitContext
 {
     private readonly FakeGuestService _guestService = new();
-    private readonly FakeBookingService _bookingService = new();
+    private readonly FakeBookingAdminService _bookingService = new();
 
     public GuestListShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IGuestService>(_guestService);
-        Services.AddSingleton<IBookingService>(_bookingService);
+        Services.AddSingleton<IBookingAdminService>(_bookingService);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
     }
 

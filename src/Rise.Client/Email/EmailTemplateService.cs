@@ -25,4 +25,16 @@ public class EmailTemplateService(HttpClient httpClient) : IEmailTemplateService
         var response = await httpClient.PutAsJsonAsync(Url, request, ct);
         return await ResultReader.ReadAsync(response, ct);
     }
+
+    public async Task<Result<EmailTemplateTestDefaultsDto>> GetTestDefaultsAsync(CancellationToken ct = default)
+    {
+        var response = await httpClient.GetAsync($"{Url}/test-defaults", ct);
+        return await ResultReader.ReadAsync<EmailTemplateTestDefaultsDto>(response, ct);
+    }
+
+    public async Task<Result> SendTestAsync(EmailTemplateRequest.SendTest request, CancellationToken ct = default)
+    {
+        var response = await httpClient.PostAsJsonAsync($"{Url}/{Uri.EscapeDataString(request.Key)}/test-email", request, ct);
+        return await ResultReader.ReadAsync(response, ct);
+    }
 }

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Rise.Domain.Bookings;
 using Rise.Persistence;
+using Rise.Services.Email;
 using Rise.Shared.Common;
 using Rise.Shared.Email;
 using Stripe;
@@ -84,41 +85,7 @@ public sealed class StripeWebhookService(
 
         try
         {
-            var nights = booking.CheckOut.DayNumber - booking.CheckIn.DayNumber;
-            var email = new BookingConfirmationEmail
-            {
-                GuestName = booking.Guest.Name,
-                GuestEmail = booking.Guest.Email,
-                BookingNumber = booking.BookingNumber,
-                CheckIn = booking.CheckIn,
-                CheckOut = booking.CheckOut,
-                Nights = nights,
-                Adults = booking.Adults,
-                // cancelled rooms are left out, the total is what the guest pays after the discount plus the extras
-                TotalAmount = booking.AmountDue,
-                Discount = booking.ActivePromotionDiscount,
-                Rooms = booking.ActiveRooms
-                    .Select(r => new BookingConfirmationRoom
-                    {
-                        RoomNumber = r.Room.RoomNumber,
-                        RoomName = r.Room.RoomType.Name,
-                        RateName = r.RateName,
-                        PricePerNight = r.PricePerNight,
-                        Total = r.TotalPrice,
-                    })
-                    .ToList(),
-                Extras = booking.BillLines
-                    .Where(x => !x.IsDeleted)
-                    .Select(x => new BookingConfirmationExtra
-                    {
-                        Description = x.Description,
-                        Quantity = x.Quantity,
-                        UnitPrice = x.UnitPrice,
-                        Total = x.Total,
-                    })
-                    .ToList(),
-                BookingUrl = BookingUrl(booking),
-            };
+            var email = BookingConfirmationEmailFactory.Create(booking, BookingUrl(booking));
 
             using var timeout = new CancellationTokenSource(EmailTimeout);
             await emailService.SendBookingConfirmationAsync(email, timeout.Token);
