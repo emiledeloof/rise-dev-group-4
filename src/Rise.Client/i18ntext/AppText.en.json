@@ -360,5 +360,8 @@
   "LocationTempio": "Tempio Pausania",
   "LocationTempioDist": "~20 min drive · historic granite old town",
   "LocationSantaTeresa": "Santa Teresa Gallura & Palau",
-  "LocationSantaTeresaDist": "~25–35 min drive · coastal towns & ferries"
+  "LocationSantaTeresaDist": "~25–35 min drive · coastal towns & ferries",
+  "LocationMapConsentTitle": "Interactive map (Google Maps)",
+  "LocationMapConsentText": "Loading the embedded map connects to Google Maps and shares your IP address with Google.",
+  "LocationShowMapCta": "Show map"
 }

@@ -10,12 +10,29 @@
 
         <div class="location-overview">
             <div class="location-map-frame">
-                <iframe class="location-map"
-                        src="@GoogleMapsEmbedUrl"
-                        title="@Text["LocationMapTitle"]"
-                        loading="lazy"
-                        referrerpolicy="no-referrer-when-downgrade"
-                        allowfullscreen></iframe>
+                @if (_showMap)
+                {
+                    <iframe class="location-map"
+                            src="@GoogleMapsEmbedUrl"
+                            title="@Text["LocationMapTitle"]"
+                            loading="lazy"
+                            referrerpolicy="no-referrer-when-downgrade"
+                            allowfullscreen></iframe>
+                }
+                else
+                {
+                    <div class="location-map-placeholder">
+                        <span class="location-map-placeholder-icon" aria-hidden="true">
+                            <i class="fas fa-map-location-dot"></i>
+                        </span>
+                        <h3>@Text["LocationMapConsentTitle"]</h3>
+                        <p>@Text["LocationMapConsentText"]</p>
+                        <button type="button" class="button is-primary location-show-map-btn" @onclick="ShowMap">
+                            <i class="fas fa-map" aria-hidden="true"></i>
+                            <span>@Text["LocationShowMapCta"]</span>
+                        </button>
+                    </div>
+                }
             </div>
 
             <aside class="location-info-card">
@@ -30,7 +47,7 @@
                 <a class="button is-primary location-directions-link"
                    href="@GoogleMapsDirectionsUrl"
                    target="_blank"
-                   rel="noopener noreferrer">
+                   rel="noopener noreferrer nofollow">
                     <i class="fas fa-diamond-turn-right" aria-hidden="true"></i>
                     <span>@Text["LocationDirectionsCta"]</span>
                 </a>
@@ -52,22 +69,21 @@
                         <h4>@Text["LocationCategoryAirports"]</h4>
                     </div>
                     <ul class="location-nearby-list">
-                        <li>
-                            <strong>@Text["LocationOlbiaAirport"]</strong>
-                            <span>@Text["LocationOlbiaAirportDist"]</span>
-                        </li>
-                        <li>
-                            <strong>@Text["LocationAlgheroAirport"]</strong>
-                            <span>@Text["LocationAlgheroAirportDist"]</span>
-                        </li>
-                        <li>
-                            <strong>@Text["LocationSantaTeresaPort"]</strong>
-                            <span>@Text["LocationSantaTeresaPortDist"]</span>
-                        </li>
-                        <li>
-                            <strong>@Text["LocationOlbiaPort"]</strong>
-                            <span>@Text["LocationOlbiaPortDist"]</span>
-                        </li>
+                        @foreach (var place in AirportsAndPorts)
+                        {
+                            <li>
+                                <a class="location-nearby-link"
+                                   href="@place.RouteUrl"
+                                   target="_blank"
+                                   rel="noopener noreferrer nofollow">
+                                    <span class="location-nearby-link-text">
+                                        <strong>@Text[place.NameKey]</strong>
+                                        <span>@Text[place.DistanceKey]</span>
+                                    </span>
+                                    <i class="fas fa-diamond-turn-right location-nearby-route-icon" aria-hidden="true"></i>
+                                </a>
+                            </li>
+                        }
                     </ul>
                 </article>
 
@@ -79,22 +95,21 @@
                         <h4>@Text["LocationCategorySea"]</h4>
                     </div>
                     <ul class="location-nearby-list">
-                        <li>
-                            <strong>@Text["LocationVignolaBeach"]</strong>
-                            <span>@Text["LocationVignolaBeachDist"]</span>
-                        </li>
-                        <li>
-                            <strong>@Text["LocationRenaMajore"]</strong>
-                            <span>@Text["LocationRenaMajoreDist"]</span>
-                        </li>
-                        <li>
-                            <strong>@Text["LocationCalaPischina"]</strong>
-                            <span>@Text["LocationCalaPischinaDist"]</span>
-                        </li>
-                        <li>
-                            <strong>@Text["LocationCostaParadiso"]</strong>
-                            <span>@Text["LocationCostaParadisoDist"]</span>
-                        </li>
+                        @foreach (var place in SeaAndBeaches)
+                        {
+                            <li>
+                                <a class="location-nearby-link"
+                                   href="@place.RouteUrl"
+                                   target="_blank"
+                                   rel="noopener noreferrer nofollow">
+                                    <span class="location-nearby-link-text">
+                                        <strong>@Text[place.NameKey]</strong>
+                                        <span>@Text[place.DistanceKey]</span>
+                                    </span>
+                                    <i class="fas fa-diamond-turn-right location-nearby-route-icon" aria-hidden="true"></i>
+                                </a>
+                            </li>
+                        }
                     </ul>
                 </article>
 
@@ -106,22 +121,21 @@
                         <h4>@Text["LocationCategoryTowns"]</h4>
                     </div>
                     <ul class="location-nearby-list">
-                        <li>
-                            <strong>@Text["LocationLuogosanto"]</strong>
-                            <span>@Text["LocationLuogosantoDist"]</span>
-                        </li>
-                        <li>
-                            <strong>@Text["LocationAglientu"]</strong>
-                            <span>@Text["LocationAglientuDist"]</span>
-                        </li>
-                        <li>
-                            <strong>@Text["LocationTempio"]</strong>
-                            <span>@Text["LocationTempioDist"]</span>
-                        </li>
-                        <li>
-                            <strong>@Text["LocationSantaTeresa"]</strong>
-                            <span>@Text["LocationSantaTeresaDist"]</span>
-                        </li>
+                        @foreach (var place in NearbyTowns)
+                        {
+                            <li>
+                                <a class="location-nearby-link"
+                                   href="@place.RouteUrl"
+                                   target="_blank"
+                                   rel="noopener noreferrer nofollow">
+                                    <span class="location-nearby-link-text">
+                                        <strong>@Text[place.NameKey]</strong>
+                                        <span>@Text[place.DistanceKey]</span>
+                                    </span>
+                                    <i class="fas fa-diamond-turn-right location-nearby-route-icon" aria-hidden="true"></i>
+                                </a>
+                            </li>
+                        }
                     </ul>
                 </article>
             </div>

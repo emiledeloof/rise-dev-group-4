@@ -350,5 +350,8 @@
   "LocationTempio": "Tempio Pausania",
   "LocationTempioDist": "ok. 20 min · historyczna granitowa starówka",
   "LocationSantaTeresa": "Santa Teresa Gallura i Palau",
-  "LocationSantaTeresaDist": "ok. 25–35 min · nadmorskie miejscowości i porty"
+  "LocationSantaTeresaDist": "ok. 25–35 min · nadmorskie miejscowości i porty",
+  "LocationMapConsentTitle": "Interaktywna mapa (Google Maps)",
+  "LocationMapConsentText": "Załadowanie osadzonej mapy łączy się z Google Maps i przekazuje Twój adres IP firmie Google.",
+  "LocationShowMapCta": "Pokaż mapę"
 }

@@ -14,12 +14,13 @@ public class ContactLocationPageShould : BunitContext
     }
 
     [Fact]
-    public void IncludeLocationMapAndDirectionsAsPartOfContactPage()
+    public void IncludeLocationMapConsentAndDirectionsAsPartOfContactPage()
     {
         var cut = Render<Pages.Contact>();
 
         cut.Find("#location");
-        cut.Find("iframe.location-map");
+        cut.FindAll("iframe.location-map").ShouldBeEmpty();
+        cut.Find("button.location-show-map-btn");
         cut.Find("a.location-directions-link").GetAttribute("href").ShouldBe(LocationSection.GoogleMapsDirectionsUrl);
     }
 }
