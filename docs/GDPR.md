@@ -48,7 +48,8 @@ Anything new on this list needs a reason (a purpose), a retention period and a l
 - Logs are kept for 14 files locally, 10 in Kubernetes, plus Loki: keep that in mind before logging anything new.
 
 ### Third parties (art. 28, art. 44)
-- Every external host that the browser or the server talks to receives personal data (at least the visitor's IP). Serve fonts, CSS and scripts from our own origin (`wwwroot/lib/`), never from a CDN or Google Fonts, and keep the CSP in `Server/Program.cs` at `'self'` for scripts, styles and fonts. Branch `chore/self-host-fonts-and-css` does this; until it is merged, Google Fonts, jsDelivr (Bulma) and cdnjs (Font Awesome) are still loaded.
+- Every external host that the browser or the server talks to receives personal data (at least the visitor's IP). Serve fonts, CSS, scripts and images from our own origin (`wwwroot/lib/`), never from a CDN, Google Fonts or a hotlinked image, and keep the CSP in `Server/Program.cs` at `'self'` for scripts, styles and fonts and at `'self' data:` for images.
+- Google reviews (`Domain/Reviews`): the server (never the browser) calls the Google Places API and stores a copy of the reviews: the author's display name, their Google Maps profile URL, the text, rating, language and date. Nothing about our visitors is sent. Each sync replaces the previous copy and hard-deletes reviews Google no longer returns, so a review removed on Google disappears from our database too. We do **not** store or show the author's profile photo: hotlinking it would send every visitor's IP to Google without consent, and Google's terms forbid caching it, so `ReviewCard` always shows the initial. The profile URL is a plain link (`rel="noopener noreferrer nofollow"`), so Google is only contacted when a visitor clicks it. Google must be listed as a source of these reviews in the privacy statement.
 - Stripe and the SMTP provider are processors: send them only what they need (Stripe gets the email and ids, nothing else in `Metadata`). A new processor must be added to the privacy statement.
 - No analytics, trackers, maps or video embeds without a consent banner and a line in the privacy statement.
 
@@ -73,7 +74,6 @@ Anything new on this list needs a reason (a purpose), a retention period and a l
 
 - **Checkout session without token**: `BookingRequest.CreateCheckoutSession` only takes a `BookingId`, so it must require the booking `AccessToken` too, and answer `NotFound` when it does not match. The confirmation response should only hold what the page shows.
 - **Email case**: see "One email = one guest" above.
-- **Third-party assets**: see "Third parties" above (branch `chore/self-host-fonts-and-css`).
-- **Privacy statement**: `Pages/Privacy.razor` is a placeholder. It needs: data collected, purposes, legal bases, retention, recipients (Stripe, SMTP, hosting), guest rights and a contact. Link it, with the terms, under the booking button.
+- **Privacy statement**: `Pages/Privacy.razor` is a placeholder. It needs: data collected, purposes, legal bases, retention, recipients (Stripe, SMTP, hosting), the Google reviews we show, guest rights and a contact. Link it, with the terms, under the booking button.
 - **Retention**: no automatic purge yet of guests whose last booking is older than the legal period.
 - **Right of access / portability (art. 15, 20)**: no export of a guest's data yet.

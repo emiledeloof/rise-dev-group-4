@@ -6,7 +6,7 @@ namespace Rise.Server.Endpoints.Bookings;
 /// <summary>
 /// Cancels a booking from the admin booking detail page, the refund is only recorded, never executed.
 /// </summary>
-public sealed class Cancel(IBookingService bookingService)
+public sealed class Cancel(IBookingAdminService bookingAdminService)
     : Endpoint<BookingRequest.Cancel, Result<BookingResponse.Cancel>>
 {
     public override void Configure()
@@ -19,6 +19,6 @@ public sealed class Cancel(IBookingService bookingService)
         BookingRequest.Cancel req,
         CancellationToken ctx)
     {
-        return bookingService.CancelAsync(req, ctx);
+        return bookingAdminService.CancelAsync(req, ctx);
     }
 }

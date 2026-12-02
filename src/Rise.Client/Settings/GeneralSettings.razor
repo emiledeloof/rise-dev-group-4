@@ -111,5 +111,36 @@
                 <Button Type="submit" IsLoading="_isSaving" Class="settings-save">Save settings</Button>
             </div>
         </EditForm>
+
+        <section class="settings-card settings-card-spaced" aria-labelledby="settings-cin-heading">
+            <h2 id="settings-cin-heading">Accommodation identification</h2>
+
+            @if (_cinMessage is not null)
+            {
+                <p class="notification @(_cinMessageIsError ? "is-danger" : "is-success") is-light" id="settings-cin-status" role="status">@_cinMessage</p>
+            }
+
+            <EditForm id="cin-settings-form" Model="_cinModel" OnValidSubmit="SaveCinAsync">
+                <FluentValidationValidator />
+
+                <label class="settings-field settings-field-wide" for="settings-cin">
+                    <span class="is-required">CIN</span>
+                    <InputText @bind-Value="_cinModel.Cin"
+                               id="settings-cin"
+                               maxlength="@SiteSettingsRequest.UpdateCin.MaxCinLength"
+                               placeholder="e.g. IT090036C2000U5607"
+                               aria-describedby="settings-cin-info" />
+                    <ValidationMessage For="() => _cinModel.Cin" class="help is-danger" />
+                </label>
+                <p class="settings-help" id="settings-cin-info">
+                    <i class="fas fa-circle-info" aria-hidden="true"></i>
+                    <span>The CIN (Codice Identificativo Nazionale) is displayed in the public footer of the guest website.</span>
+                </p>
+
+                <div class="settings-actions settings-cin-actions">
+                    <Button Type="submit" IsLoading="_isSavingCin" Class="settings-save">Save CIN</Button>
+                </div>
+            </EditForm>
+        </section>
     }
 </div>

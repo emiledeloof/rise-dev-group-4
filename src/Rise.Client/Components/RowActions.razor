@@ -1,0 +1,26 @@
+@* edit and delete btns of an admin table row, delete needs a second click, no browser dialog *@
+<div class="admin-actions">
+    @if (_isConfirming)
+    {
+        <Button Variant="ButtonVariant.Danger" IsLoading="IsBusy || _isDeleting" OnClick="ConfirmAsync"
+                aria-label="@AriaLabel("Confirm delete")">Confirm delete</Button>
+        <Button Variant="ButtonVariant.Secondary" IsDisabled="IsBusy || _isDeleting" OnClick="Cancel">Cancel</Button>
+    }
+    else
+    {
+        @if (EditHref is not null)
+        {
+            <Button Variant="ButtonVariant.Secondary" Href="@EditHref" aria-label="@AriaLabel("Edit")">Edit</Button>
+        }
+        else if (OnEdit.HasDelegate)
+        {
+            <Button Variant="ButtonVariant.Secondary" IsDisabled="IsBusy" OnClick="OnEdit" aria-label="@AriaLabel("Edit")">Edit</Button>
+        }
+
+        @if (OnDelete.HasDelegate)
+        {
+            <Button Variant="ButtonVariant.Danger" IsDisabled="IsBusy || IsDeleteDisabled" OnClick="AskAsync"
+                    title="@DeleteDisabledTitle" aria-label="@AriaLabel("Delete")">Delete</Button>
+        }
+    }
+</div>

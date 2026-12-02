@@ -77,7 +77,7 @@ public class RatesPageShould : BunitContext
         priceCell.QuerySelector("span")!.TextContent.ShouldBe("€108.00");
         priceCell.QuerySelector(".rate-price-before-vat")!.TextContent.ShouldBe("€90.00");
 
-        cut.FindAll(".rate-edit-btn")[0].Click();
+        cut.FindButtons("Edit")[0].Click();
         cut.Find("#price").GetAttribute("value").ShouldBe("90");
     }
 
@@ -241,7 +241,7 @@ public class RatesPageShould : BunitContext
     {
         var cut = Render<Rates>();
 
-        cut.FindAll(".rate-edit-btn")[1].Click();
+        cut.FindButtons("Edit")[1].Click();
 
         cut.Find("#price").GetAttribute("value").ShouldBe("79");
         cut.Find("#min-nights").GetAttribute("value").ShouldBe("1");
@@ -262,7 +262,7 @@ public class RatesPageShould : BunitContext
     {
         var cut = Render<Rates>();
 
-        cut.FindAll(".rate-edit-btn")[0].Click();
+        cut.FindButtons("Edit")[0].Click();
 
         cut.FindAll(".rate-policy-picker").ShouldBeEmpty();
     }
@@ -271,7 +271,7 @@ public class RatesPageShould : BunitContext
     public void ShowThePolicyListWhenTheRateBecomesRefundable()
     {
         var cut = Render<Rates>();
-        cut.FindAll(".rate-edit-btn")[0].Click();
+        cut.FindButtons("Edit")[0].Click();
 
         cut.Find("#is-refundable").Change(true);
 
@@ -284,7 +284,7 @@ public class RatesPageShould : BunitContext
     public void SendThePickedPolicyWhenAnEditIsSaved()
     {
         var cut = Render<Rates>();
-        cut.FindAll(".rate-edit-btn")[1].Click();
+        cut.FindButtons("Edit")[1].Click();
 
         cut.Find("#edit-refund-policy-2").Change("2");
         cut.Find(".rate-edit-panel form").Submit();
@@ -302,7 +302,7 @@ public class RatesPageShould : BunitContext
     public void SaveTheEditAndShowWhatChanged()
     {
         var cut = Render<Rates>();
-        cut.FindAll(".rate-edit-btn")[1].Click();
+        cut.FindButtons("Edit")[1].Click();
         cut.Find("#price").Change("85");
         cut.Find("#min-nights").Change("3");
 
@@ -325,7 +325,7 @@ public class RatesPageShould : BunitContext
     public void EditAvailabilityDatesUsingTheCalendar()
     {
         var cut = Render<Rates>();
-        cut.FindAll(".rate-edit-btn")[1].Click();
+        cut.FindButtons("Edit")[1].Click();
         cut.Find(".rate-edit-panel .drp-field").Click();
         cut.Find("[aria-label='3 October 2026']").Click();
         cut.Find("[aria-label='8 October 2026']").Click();
@@ -342,7 +342,7 @@ public class RatesPageShould : BunitContext
     public void ClearAvailabilityDatesWhenEditingARate()
     {
         var cut = Render<Rates>();
-        cut.FindAll(".rate-edit-btn")[1].Click();
+        cut.FindButtons("Edit")[1].Click();
         cut.FindAll(".rate-edit-panel .rate-date-picker button")[1].Click();
 
         cut.Find(".rate-edit-panel form").Submit();
@@ -360,7 +360,7 @@ public class RatesPageShould : BunitContext
     {
         _ratePricingService.EditAnswer = Result.Error("Server error");
         var cut = Render<Rates>();
-        cut.FindAll(".rate-edit-btn")[1].Click();
+        cut.FindButtons("Edit")[1].Click();
 
         cut.Find(".rate-edit-panel form").Submit();
 
@@ -394,7 +394,7 @@ public class RatesPageShould : BunitContext
 
         cut.Find("input[role='switch'][aria-label='Activate Non-refundable']").Change(true);
 
-        cut.Find(".rate-table tbody tr").GetAttribute("class").ShouldBe("rate-inactive-row");
+        cut.Find(".rate-table tbody tr").GetAttribute("class").ShouldBe("is-inactive");
         cut.Find(".rate-success.notification.is-danger").TextContent
             .ShouldContain("The rate status could not be updated.");
     }
@@ -406,7 +406,7 @@ public class RatesPageShould : BunitContext
     public void NotSendARefundableEditWithoutAPolicy()
     {
         var cut = Render<Rates>();
-        cut.FindAll(".rate-edit-btn")[0].Click();
+        cut.FindButtons("Edit")[0].Click();
         cut.Find("#is-refundable").Change(true);
 
         cut.Find(".rate-edit-panel form").Submit();
@@ -420,7 +420,7 @@ public class RatesPageShould : BunitContext
     {
         _refundPolicyService.IndexAnswer = Result.Success(new RefundPolicyResponse.Index { Policies = [] });
         var cut = Render<Rates>();
-        cut.FindAll(".rate-edit-btn")[0].Click();
+        cut.FindButtons("Edit")[0].Click();
 
         cut.Find("#is-refundable").Change(true);
 
@@ -434,7 +434,7 @@ public class RatesPageShould : BunitContext
     public void CloseTheEditFormWhenCreateIsOpened()
     {
         var cut = Render<Rates>();
-        cut.FindAll(".rate-edit-btn")[0].Click();
+        cut.FindButtons("Edit")[0].Click();
 
         cut.Find(".rate-page-heading button").Click();
 
@@ -675,7 +675,7 @@ public class RatesPageShould : BunitContext
         var cut = Render<Rates>();
 
         // Open edit form
-        cut.Find(".rate-edit-btn").Click();
+        cut.FindButton("Edit").Click();
 
         // Verify inactive service has a checkbox and shows (inactive)
         var editPanel = cut.Find(".rate-edit-panel");

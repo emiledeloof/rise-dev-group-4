@@ -1,54 +1,8 @@
-.closure-list {
-    overflow: hidden;
-    padding: 0;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-card);
-    background: var(--color-surface);
-}
-
 .closure-heading {
     display: flex;
     justify-content: space-between;
     align-items: center;
     margin-bottom: var(--space-md);
-}
-
-.closure-muted {
-    padding: var(--space-md);
-    color: var(--color-text-muted);
-}
-
-/* ! relative so the hidden sr-only texts and the switches stay inside the scroll box, without it the whole page scrolled sideways on phones */
-.closure-table-scroll {
-    position: relative;
-    overflow-x: auto;
-}
-
-.closure-table {
-    width: 100%;
-    border-collapse: collapse;
-    text-align: left;
-}
-
-.closure-table th {
-    padding: 0.7rem 1rem;
-    background: var(--color-bg);
-    color: var(--color-text-muted);
-    font-size: 0.7rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-}
-
-.closure-table td {
-    padding: 0.8rem 1rem;
-    border-bottom: 1px solid var(--color-border);
-    color: var(--color-text);
-    font-size: 0.875rem;
-}
-
-.closure-table tbody tr:last-child td {
-    border-bottom: 0;
 }
 
 .closure-panel {
@@ -110,28 +64,4 @@
     border: 1px solid var(--color-danger, #b91c1c);
     border-radius: var(--radius);
     color: var(--color-danger, #b91c1c);
-}
-
-.closure-actions {
-    display: flex;
-    gap: var(--space-xs);
-    align-items: center;
-}
-
-.badge {
-    display: inline-block;
-    padding: 0.25rem 0.5rem;
-    font-size: 0.75rem;
-    font-weight: 600;
-    border-radius: 999px;
-}
-
-.badge-active {
-    background-color: #dcfce7;
-    color: #166534;
-}
-
-.badge-inactive {
-    background-color: #f3f4f6;
-    color: #4b5563;
 }

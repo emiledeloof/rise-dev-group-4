@@ -27,18 +27,18 @@ public class AmenitiesPageShould : BunitContext
 
     // opens the edit form of the wi-fi row
     private static void EditWifi(IRenderedComponent<Amenities> cut)
-        => cut.FindAll("tr.amenity-row")[1].QuerySelectorAll("button")[0].Click();
+        => cut.FindAll(".amenity-table tbody tr")[1].QuerySelectorAll("button")[0].Click();
 
     [Fact]
     public void ListEveryAmenityWithItsStatusAndRoomTypes()
     {
         var cut = Render<Amenities>();
 
-        var rows = cut.FindAll("tr.amenity-row");
+        var rows = cut.FindAll(".amenity-table tbody tr");
         rows.Count.ShouldBe(2);
         rows[0].ClassList.ShouldContain("is-inactive");
-        rows[0].QuerySelector(".amenity-switch input")!.HasAttribute("checked").ShouldBeFalse();
-        rows[1].QuerySelector(".amenity-switch input")!.HasAttribute("checked").ShouldBeTrue();
+        rows[0].QuerySelector(".toggle-switch input")!.HasAttribute("checked").ShouldBeFalse();
+        rows[1].QuerySelector(".toggle-switch input")!.HasAttribute("checked").ShouldBeTrue();
         rows[1].QuerySelector(".amenity-name")!.TextContent.ShouldContain("Wi-Fi");
         rows[1].QuerySelector(".amenity-translations")!.TextContent.ShouldContain("2 / 6");
         rows[1].QuerySelector(".amenity-room-types")!.TextContent.ShouldContain("Deluxe Room, Standard Room");
@@ -92,7 +92,7 @@ public class AmenitiesPageShould : BunitContext
     {
         var cut = Render<Amenities>();
 
-        cut.FindAll("tr.amenity-row")[1].QuerySelector(".amenity-switch input")!.Change(false);
+        cut.FindAll(".amenity-table tbody tr")[1].QuerySelector(".toggle-switch input")!.Change(false);
 
         _amenityService.StatusChanges.ShouldBe([(2, false)]);
         cut.Find(".notification.is-success").TextContent.ShouldContain("hidden from guests");
@@ -103,7 +103,7 @@ public class AmenitiesPageShould : BunitContext
     {
         var cut = Render<Amenities>();
 
-        cut.FindAll("tr.amenity-row")[0].QuerySelector(".amenity-switch input")!.Change(true);
+        cut.FindAll(".amenity-table tbody tr")[0].QuerySelector(".toggle-switch input")!.Change(true);
 
         _amenityService.StatusChanges.ShouldBe([(1, true)]);
     }
@@ -114,10 +114,10 @@ public class AmenitiesPageShould : BunitContext
         _amenityService.StatusAnswer = Result.NotFound("The amenity does not exist.");
         var cut = Render<Amenities>();
 
-        cut.FindAll("tr.amenity-row")[1].QuerySelector(".amenity-switch input")!.Change(false);
+        cut.FindAll(".amenity-table tbody tr")[1].QuerySelector(".toggle-switch input")!.Change(false);
 
         cut.Find(".notification.is-danger").TextContent.ShouldContain("does not exist");
-        cut.FindAll("tr.amenity-row")[1].QuerySelector(".amenity-switch input")!.HasAttribute("checked").ShouldBeTrue();
+        cut.FindAll(".amenity-table tbody tr")[1].QuerySelector(".toggle-switch input")!.HasAttribute("checked").ShouldBeTrue();
     }
 
     [Fact]
@@ -161,7 +161,7 @@ public class AmenitiesPageShould : BunitContext
 
     // clicks the button with the text in the actions cell of the row
     private static void ClickAction(IRenderedComponent<Amenities> cut, int row, string text)
-        => cut.FindAll("tr.amenity-row")[row].QuerySelectorAll(".amenity-actions button").First(b => b.TextContent.Trim() == text).Click();
+        => cut.FindAll("tbody tr")[row].QuerySelectorAll(".admin-cell-actions button").First(b => b.TextContent.Trim() == text).Click();
 
     [Fact]
     public void DeleteAnAmenityAfterTheConfirmation()
@@ -185,19 +185,20 @@ public class AmenitiesPageShould : BunitContext
         ClickAction(cut, 0, "Cancel");
 
         _amenityService.Deleted.ShouldBeEmpty();
-        cut.FindAll("tr.amenity-row")[0].QuerySelectorAll(".amenity-actions button").Select(b => b.TextContent.Trim()).ShouldBe(["Edit", "Delete"]);
+        cut.FindAll("tbody tr")[0].QuerySelectorAll(".admin-cell-actions button").Select(b => b.TextContent.Trim()).ShouldBe(["Edit", "Delete"]);
     }
 
     [Fact]
     public void ShowTheMessageWhenARoomTypeStillOffersTheAmenity()
     {
-        _amenityService.DeleteAnswer = Result.Conflict("'Wi-Fi' is still offered by a room type and cannot be deleted.");
+        // a room type ticked it after the page loaded, the server refuses
+        _amenityService.DeleteAnswer = Result.Conflict("'Bathtub' is still offered by a room type and cannot be deleted.");
         var cut = Render<Amenities>();
 
-        ClickAction(cut, 1, "Delete");
-        ClickAction(cut, 1, "Confirm delete");
+        ClickAction(cut, 0, "Delete");
+        ClickAction(cut, 0, "Confirm delete");
 
-        cut.Find(".notification.is-danger").TextContent.ShouldBe("'Wi-Fi' is still offered by a room type and cannot be deleted.");
+        cut.Find(".notification.is-danger").TextContent.ShouldBe("'Bathtub' is still offered by a room type and cannot be deleted.");
     }
 
     [Fact]

@@ -74,7 +74,7 @@ public class ManageRoomsShould : BunitContext
 
         var cut = Render<ManageRooms>();
 
-        cut.Find(".room-muted").TextContent.ShouldBe("No rooms yet.");
+        cut.Find(".admin-muted").TextContent.ShouldBe("No rooms yet.");
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public class ManageRoomsShould : BunitContext
         var cut = Render<ManageRooms>();
 
         cut.Find(".room-form-error").TextContent.ShouldBe("The rooms could not be loaded.");
-        cut.FindAll(".room-muted").ShouldBeEmpty();
+        cut.FindAll(".admin-muted").ShouldBeEmpty();
         cut.FindAll(".room-heading button").ShouldBeEmpty();
     }
 

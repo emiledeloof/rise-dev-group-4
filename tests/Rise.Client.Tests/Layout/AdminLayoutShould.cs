@@ -74,6 +74,21 @@ public class AdminLayoutShould : BunitContext
     }
 
     [Fact]
+    public void IncludeGeneralAndVatRatesUnderSettings()
+    {
+        var cut = RenderLayout();
+
+        cut.FindAll(".admin-nav-title")[4].Click();
+
+        var settingsLinks = cut.FindAll(".admin-sidebar nav a")
+            .Select(a => a.GetAttribute("href"))
+            .ToList();
+
+        settingsLinks.ShouldContain("/admin/settings/general");
+        settingsLinks.ShouldContain("/admin/settings/vat-rates");
+    }
+
+    [Fact]
     public void KeepTheBottomLinksTogetherOutsideTheMenu()
     {
         var cut = RenderLayout();

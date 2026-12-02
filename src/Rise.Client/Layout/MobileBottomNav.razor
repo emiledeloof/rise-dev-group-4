@@ -1,0 +1,29 @@
+@inherits LocalizedComponentBase
+@inject IServiceProvider ServiceProvider
+
+<nav class="mobile-bottom-nav" aria-label="@Text["MobileNavigation"]">
+    <NavLink href="rooms" class="mobile-bottom-nav-item">
+        <i class="fas fa-bed" aria-hidden="true"></i>
+        <span>@Text["Rooms"]</span>
+    </NavLink>
+
+    <NavLink href="estate" class="mobile-bottom-nav-item">
+        <i class="fas fa-leaf" aria-hidden="true"></i>
+        <span>@Text["TheEstate"]</span>
+    </NavLink>
+
+    <NavLink href="search" class="mobile-bottom-nav-item mobile-bottom-nav-book" @onclick="EndSimulationIfActive">
+        <i class="fas fa-calendar-check" aria-hidden="true"></i>
+        <span>@Text["NavBook"]</span>
+    </NavLink>
+
+    <NavLink href="reviews" class="mobile-bottom-nav-item">
+        <i class="fas fa-star" aria-hidden="true"></i>
+        <span>@Text["Reviews"]</span>
+    </NavLink>
+
+    <NavLink href="contact" class="mobile-bottom-nav-item">
+        <i class="fas fa-envelope" aria-hidden="true"></i>
+        <span>@Text["Contact"]</span>
+    </NavLink>
+</nav>
