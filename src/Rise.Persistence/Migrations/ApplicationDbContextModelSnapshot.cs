@@ -1396,6 +1396,13 @@ namespace Rise.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasDefaultValue(12);
 
+                    b.Property<string>("Cin")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasDefaultValue("IT090036C2000U5607");
+
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")

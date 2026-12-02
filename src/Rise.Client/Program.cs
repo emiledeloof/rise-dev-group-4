@@ -38,6 +38,8 @@ using Rise.Shared.PromotionCodes;
 using Rise.Shared.Amenities;
 using Rise.Client.VatRates;
 using Rise.Shared.VatRates;
+using Rise.Client.Settings;
+using Rise.Shared.Settings;
 
 try
 {
@@ -170,6 +172,17 @@ try
 
     // the VAT rate endpoints need the admin role, so send the auth cookie along
     builder.Services.AddHttpClient<IVatRateService, VatRateService>(client =>
+    {
+        client.BaseAddress = backendUrl;
+    }).AddHttpMessageHandler<CookieHandler>();
+
+    // site settings read is public (used in guest footer); updating CIN requires the admin role
+    builder.Services.AddHttpClient<ISiteSettingsService, SiteSettingsService>(client =>
+    {
+        client.BaseAddress = backendUrl;
+    });
+
+    builder.Services.AddHttpClient<ISiteSettingsAdminService, SiteSettingsAdminService>(client =>
     {
         client.BaseAddress = backendUrl;
     }).AddHttpMessageHandler<CookieHandler>();

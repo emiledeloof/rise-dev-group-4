@@ -33,6 +33,8 @@ using Rise.Services.Amenities;
 using Rise.Services.VatRates;
 using Rise.Shared.VatRates;
 using Rise.Shared.Amenities;
+using Rise.Services.Settings;
+using Rise.Shared.Settings;
 using Rise.Services.Reviews;
 using Rise.Services.Reviews.Google;
 using Rise.Shared.Reviews;
@@ -82,6 +84,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRoomClosureService, RoomClosureService>();
         services.AddScoped<IAmenityService, AmenityService>();
         services.AddScoped<IVatRateService, VatRateService>();
+        services.AddScoped<ISiteSettingsService, SiteSettingsService>();
+        services.AddScoped<ISiteSettingsAdminService, SiteSettingsService>();
         services.AddScoped<IReviewService, ReviewService>();
 
         // Google reviews: the PlaceId and the secret ApiKey come from the configuration, without them the sync stays off

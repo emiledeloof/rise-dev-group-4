@@ -11,6 +11,7 @@ using IdentityEndpoints = Rise.Server.Endpoints.Identity.Accounts;
 using PaymentsEndpoints = Rise.Server.Endpoints.Payments;
 using PromotionCodesEndpoints = Rise.Server.Endpoints.PromotionCodes;
 using RoomsEndpoints = Rise.Server.Endpoints.Rooms;
+using SettingsEndpoints = Rise.Server.Endpoints.Settings;
 using ReviewsEndpoints = Rise.Server.Endpoints.Reviews;
 
 namespace Rise.Services.Tests.Security;
@@ -36,6 +37,7 @@ public class AllEndpointsShould
         typeof(BookingsEndpoints.GuestCancel),
         typeof(PromotionCodesEndpoints.Validate),
         typeof(ContentEndpoints.GetPage),
+        typeof(SettingsEndpoints.GetSiteSettings),
         typeof(PaymentsEndpoints.StripeWebhook),
         typeof(IdentityEndpoints.Login),
     ];

@@ -60,6 +60,51 @@ public class GeneralSettingsShould
     }
 
     [Fact]
+    public void StartWithDefaultCin()
+    {
+        var settings = new GeneralSettings(false, 0m);
+
+        settings.Cin.ShouldBe(GeneralSettings.DefaultCin);
+    }
+
+    [Fact]
+    public void TrimAndUpdateCinWithoutChangingVatSettings()
+    {
+        var settings = new GeneralSettings(true, 10m);
+
+        settings.UpdateCin("  IT090036C2000NEW12  ");
+
+        settings.Cin.ShouldBe("IT090036C2000NEW12");
+        settings.IsVatEnabled.ShouldBeTrue();
+        settings.VatPercentage.ShouldBe(10m);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void RefuseBlankCinOnUpdate(string cin)
+    {
+        var settings = new GeneralSettings(false, 0m);
+
+        Action act = () => settings.UpdateCin(cin);
+
+        act.ShouldThrow<ArgumentException>();
+        settings.Cin.ShouldBe(GeneralSettings.DefaultCin);
+    }
+
+    [Fact]
+    public void RefuseCinExceedingMaxLength()
+    {
+        var settings = new GeneralSettings(false, 0m);
+        var tooLong = new string('A', GeneralSettings.MaxCinLength + 1);
+
+        Action act = () => settings.UpdateCin(tooLong);
+
+        act.ShouldThrow<ArgumentException>();
+        settings.Cin.ShouldBe(GeneralSettings.DefaultCin);
+    }
+
+    [Fact]
     public void LimitStaysToThirtyNightsByDefault()
     {
         var settings = new GeneralSettings(false, 0m);
