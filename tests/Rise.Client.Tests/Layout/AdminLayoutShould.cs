@@ -39,7 +39,17 @@ public class AdminLayoutShould : BunitContext
     {
         var cut = RenderLayout();
 
-        cut.FindAll(".admin-nav-title").Select(x => x.TextContent.Trim()).ShouldBe(["Reservations", "Accommodation", "Pricing", "Emails", "Settings"]);
+        cut.FindAll(".admin-nav-title").Select(x => x.TextContent.Trim()).ShouldBe(["Reservations", "Accommodation", "Pricing", "Emails", "Website", "Settings"]);
+    }
+
+    [Fact]
+    public void LinkToTheReviewsInTheWebsiteGroup()
+    {
+        var cut = RenderLayout();
+
+        cut.FindAll(".admin-nav-title").Single(x => x.TextContent.Trim() == "Website").Click();
+
+        cut.FindAll(".admin-sidebar nav a").Select(x => x.GetAttribute("href")).ShouldBe(["/admin/reviews"]);
     }
 
     [Fact]

@@ -49,6 +49,96 @@ public class FakeReviewService : IReviewService
     }
 
     /// <summary>
+    /// all the reviews the admin sees, shown and hidden, the list answers with the shown ones first like the server
+    /// </summary>
+    public List<ReviewDto.Admin> AdminReviews { get; set; } = [AdminReview(1), AdminReview(2, isPublished: false)];
+
+    /// <summary>
+    /// when set, publish, unpublish and delete fail with this error, the list still loads
+    /// </summary>
+    public string? ChangeError { get; set; }
+
+    /// <summary>
+    /// the admin list requests the page sent, to check the paging
+    /// </summary>
+    public List<ReviewRequest.AdminList> AdminRequests { get; } = [];
+
+    /// <summary>
+    /// ids sent to publish, unpublish and delete
+    /// </summary>
+    public List<int> Published { get; } = [];
+    public List<int> Unpublished { get; } = [];
+    public List<int> Deleted { get; } = [];
+
+    public Task<Result<ReviewResponse.AdminList>> GetAdminListAsync(ReviewRequest.AdminList request, CancellationToken ctx = default)
+    {
+        AdminRequests.Add(request);
+
+        if (Error is not null)
+            return Task.FromResult<Result<ReviewResponse.AdminList>>(Result.Error(Error));
+
+        var ordered = AdminReviews
+            .OrderByDescending(r => r.IsPublished)
+            .ThenByDescending(r => r.PublishedAt)
+            .ToList();
+
+        return Task.FromResult(Result.Success(new ReviewResponse.AdminList
+        {
+            Reviews = ordered.Skip(request.Skip).Take(request.Take).Select(Copy).ToList(),
+            TotalCount = ordered.Count,
+        }));
+    }
+
+    public Task<Result> PublishAsync(int reviewId, CancellationToken ctx = default)
+        => Change(Published, reviewId, r => r.IsPublished = true);
+
+    public Task<Result> UnpublishAsync(int reviewId, CancellationToken ctx = default)
+        => Change(Unpublished, reviewId, r => r.IsPublished = false);
+
+    public Task<Result> DeleteAsync(int reviewId, CancellationToken ctx = default)
+        => Change(Deleted, reviewId, r => AdminReviews.Remove(r));
+
+    // like the server, the fake db only changes when the call succeeds
+    private Task<Result> Change(List<int> calls, int reviewId, Action<ReviewDto.Admin> apply)
+    {
+        calls.Add(reviewId);
+        if (ChangeError is not null)
+            return Task.FromResult<Result>(Result.Error(ChangeError));
+
+        apply(AdminReviews.Single(r => r.Id == reviewId));
+        return Task.FromResult(Result.Success());
+    }
+
+    // * a copy like a real http answer, the page can't change the fake db by changing its own objects
+    private static ReviewDto.Admin Copy(ReviewDto.Admin review) => new()
+    {
+        Id = review.Id,
+        Source = review.Source,
+        AuthorName = review.AuthorName,
+        Rating = review.Rating,
+        Text = review.Text,
+        LanguageCode = review.LanguageCode,
+        PublishedAt = review.PublishedAt,
+        IsPublished = review.IsPublished,
+    };
+
+    /// <summary>
+    /// shortcut to build an admin review, only the fields a test cares about
+    /// </summary>
+    public static ReviewDto.Admin AdminReview(int id, bool isPublished = true, ReviewDto.Origin source = ReviewDto.Origin.Direct,
+        string? text = null) => new()
+        {
+            Id = id,
+            Source = source,
+            AuthorName = $"Guest {id}",
+            Rating = 5,
+            Text = text ?? $"Review text {id}.",
+            LanguageCode = "en",
+            PublishedAt = new DateTime(2026, 6, 1, 10, 0, 0, DateTimeKind.Utc).AddDays(-id),
+            IsPublished = isPublished,
+        };
+
+    /// <summary>
     /// shortcut to build a review, only the fields a test cares about
     /// </summary>
     public static ReviewDto.Summary Review(int id, int rating = 5, ReviewDto.Origin source = ReviewDto.Origin.Direct,
