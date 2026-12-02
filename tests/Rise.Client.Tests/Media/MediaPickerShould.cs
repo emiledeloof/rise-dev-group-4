@@ -1,3 +1,4 @@
+using Ardalis.Result;
 using Bunit;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,7 +10,7 @@ using Xunit.Abstractions;
 namespace Rise.Client.Media;
 
 /// <summary>
-/// tests for the photo field that opens the media library, see Components/MediaPicker.razor
+/// tests for the image slot of the admin forms, see Components/MediaPicker.razor
 /// </summary>
 public class MediaPickerShould : BunitContext
 {
@@ -33,22 +34,58 @@ public class MediaPickerShould : BunitContext
             .Add(x => x.ValueChanged, v => _value = v));
     }
 
+    private static void Drop(IRenderedComponent<MediaPicker> cut, byte[] content, string fileName)
+        => cut.FindComponent<InputFile>().UploadFiles(InputFileContent.CreateFromBinary(content, fileName));
+
     [Fact]
     public void ShowThePreviewOfTheCurrentImage()
     {
         var cut = RenderPicker("images/home/hero-1-house.jpg");
 
         cut.Find(".media-picker-preview img").GetAttribute("src").ShouldBe("images/home/hero-1-house.jpg");
-        cut.Find(".media-picker-choose").TextContent.Trim().ShouldBe("Change image");
+        cut.Find(".media-picker-badge").TextContent.ShouldContain("Replace");
     }
 
     [Fact]
-    public void ShowAnEmptyFieldWithoutImage()
+    public void ShowAnEmptySlotWithoutImage()
     {
         var cut = RenderPicker(null);
 
-        cut.Find(".media-picker-empty").TextContent.ShouldContain("No image");
+        cut.Find(".media-picker-empty").TextContent.ShouldContain("Tap or drop an image");
         cut.FindAll(".media-picker-clear").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void OpenTheSameFileInputWithTheUploadButton()
+    {
+        var cut = RenderPicker(null);
+
+        cut.Find(".media-picker-upload").GetAttribute("for").ShouldBe("hero-file");
+        cut.Find(".media-picker-preview input[type=file]").Id.ShouldBe("hero-file");
+    }
+
+    [Fact]
+    public void ReplaceTheImageWithAnUploadedOne()
+    {
+        var cut = RenderPicker("images/home/hero-1-house.jpg");
+
+        Drop(cut, MediaUploadValidatorShould.Png, "terrace.png");
+
+        cut.WaitForAssertion(() => _value.ShouldBe("api/media/101"));
+        _mediaService.Uploads.Single().FileName.ShouldBe("terrace.png");
+        _mediaService.IndexCalls.ShouldBe(0);
+    }
+
+    [Fact]
+    public void KeepTheImageAndExplainWhenTheFileIsNotAnImage()
+    {
+        var cut = RenderPicker("images/home/hero-1-house.jpg");
+
+        Drop(cut, [.. "%PDF-1.7"u8], "menu.jpg");
+
+        cut.WaitForAssertion(() => cut.Find(".media-picker-error").TextContent.ShouldBe(MediaRequest.NotAnImageMessage));
+        _value.ShouldBe("images/home/hero-1-house.jpg");
+        _mediaService.Uploads.ShouldBeEmpty();
     }
 
     [Fact]
@@ -84,13 +121,13 @@ public class MediaPickerShould : BunitContext
     }
 
     [Fact]
-    public void PickAFreshUploadAtOnce()
+    public void PickAnImageUploadedInTheLibraryAtOnce()
     {
         var cut = RenderPicker(null);
         cut.Find(".media-picker-choose").Click();
 
-        cut.FindComponent<InputFile>().UploadFiles(InputFileContent.CreateFromBinary(
-            MediaUploadValidatorShould.Jpeg, "terrace.jpg", contentType: "image/jpeg"));
+        cut.FindComponents<InputFile>().Single(c => c.Instance.AdditionalAttributes?["id"] is "hero-library-upload")
+            .UploadFiles(InputFileContent.CreateFromBinary(MediaUploadValidatorShould.Jpeg, "terrace.jpg"));
         cut.WaitForAssertion(() => cut.FindAll(".media-tile").Count.ShouldBe(3));
         cut.Find(".media-picker-confirm").Click();
 
@@ -110,7 +147,48 @@ public class MediaPickerShould : BunitContext
     }
 
     [Fact]
-    public void EmptyTheFieldOnRemove()
+    public void DeleteAnImageOfTheLibraryAfterConfirmation()
+    {
+        var cut = RenderPicker(null);
+        cut.Find(".media-picker-choose").Click();
+
+        cut.FindAll(".media-delete")[0].Click();
+        cut.Find(".media-confirm-delete").Click();
+
+        _mediaService.Deleted.ShouldBe([2]);
+        cut.FindAll(".media-tile").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void CancelTheDeleteInsideTheTile()
+    {
+        var cut = RenderPicker(null);
+        cut.Find(".media-picker-choose").Click();
+
+        cut.FindAll(".media-delete")[0].Click();
+        cut.FindAll(".media-tile")[0].QuerySelector(".media-confirm").ShouldNotBeNull();
+        cut.Find(".media-confirm-cancel").Click();
+
+        cut.FindAll(".media-confirm").ShouldBeEmpty();
+        _mediaService.Deleted.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void KeepAnImageTheServerRefusesToDelete()
+    {
+        _mediaService.DeleteAnswer = Result.Conflict("This image is still used by the room type Deluxe Room.");
+        var cut = RenderPicker(null);
+        cut.Find(".media-picker-choose").Click();
+
+        cut.FindAll(".media-delete")[0].Click();
+        cut.Find(".media-confirm-delete").Click();
+
+        cut.FindAll(".media-tile").Count.ShouldBe(2);
+        cut.Find(".media-picker-message").TextContent.ShouldContain("Deluxe Room");
+    }
+
+    [Fact]
+    public void EmptyTheSlotOnRemove()
     {
         var cut = RenderPicker("api/media/2");
 

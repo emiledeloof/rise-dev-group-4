@@ -1,11 +1,14 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Forms;
+using Rise.Client.Media;
 using Rise.Shared.Media;
 
 namespace Rise.Client.Components;
 
 /// <summary>
-/// photo field of an admin form, the admin picks an image of the media library or uploads a new one,
-/// the value is the url of the image, eg api/media/12, ready to be saved in a photo or content field
+/// image slot of an admin form, put one wherever the site shows an image the admin can change:
+/// a tap or a drop on the image uploads a new one, choose from library reuses an image uploaded before.
+/// The value is the url of the image, eg api/media/12, ready to be saved in a photo or content field
 /// </summary>
 /// <example>
 /// <code>
@@ -15,39 +18,68 @@ namespace Rise.Client.Components;
 /// </example>
 public partial class MediaPicker
 {
-    // null until the popup is opened for the first time, the library is loaded once per picker
+    // null until the library is opened for the first time, then kept for this picker
     private List<MediaDto.Index>? _files;
-    private string? _loadError;
+    private string? _libraryMessage;
     private string? _selectedUrl;
     private bool _isOpen;
+
+    private bool _isUploading;
+    private string? _uploadError;
 
     [Inject] private IMediaService MediaService { get; set; } = default!;
 
     /// <summary>url of the current image, empty when none, an older path like images/rooms/x.jpg also works</summary>
     [Parameter] public string? Value { get; set; }
 
-    /// <summary>called with the new url after the admin picked an image, or with null after remove</summary>
+    /// <summary>called with the new url after an upload or a pick in the library, or with null after remove</summary>
     [Parameter] public EventCallback<string?> ValueChanged { get; set; }
 
-    /// <summary>name of the field, used in the title of the popup and the aria labels, eg Hero slide 1</summary>
+    /// <summary>name of the slot, used in the title of the popup and the aria labels, eg Hero slide 1</summary>
     [Parameter] public string Label { get; set; } = "an image";
 
-    /// <summary>id of the field, unique on the page, also the start of the ids inside it</summary>
+    /// <summary>id of the slot, unique on the page, also the start of the ids inside it</summary>
     [Parameter] public string Id { get; set; } = "media-picker";
 
-    /// <summary>shows a remove btn that empties the field, off when the form removes the whole row itself</summary>
+    /// <summary>shows a remove btn that empties the slot, off when the form removes the whole row itself</summary>
     [Parameter] public bool AllowClear { get; set; } = true;
 
-    /// <summary>extra btns next to choose, eg remove the photo from a list</summary>
+    /// <summary>extra btns next to upload and choose, eg remove the photo from a list</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
     private bool HasValue => !string.IsNullOrWhiteSpace(Value);
 
+    private string InputId => $"{Id}-file";
+
     private string TitleId => $"{Id}-dialog-title";
+
+    // * the new image replaces the current one at once, it also lands in the library for the other slots
+    private async Task UploadAsync(InputFileChangeEventArgs e)
+    {
+        _uploadError = null;
+        _isUploading = true;
+        try
+        {
+            var result = await MediaUpload.SendAsync(MediaService, e.File);
+            if (result.File is null)
+            {
+                _uploadError = result.Error;
+                return;
+            }
+
+            _files?.Insert(0, result.File);
+            await ValueChanged.InvokeAsync(result.File.Url);
+        }
+        finally
+        {
+            _isUploading = false;
+        }
+    }
 
     private async Task OpenAsync()
     {
         _selectedUrl = HasValue ? Value : null;
+        _libraryMessage = null;
         _isOpen = true;
 
         if (_files is not null)
@@ -61,7 +93,7 @@ public partial class MediaPicker
         else
         {
             _files = [];
-            _loadError = "The media library could not be loaded, please try again.";
+            _libraryMessage = "The media library could not be loaded, please try again.";
         }
     }
 
@@ -74,6 +106,22 @@ public partial class MediaPicker
     {
         (_files ??= []).Insert(0, file);
         _selectedUrl = file.Url;
+    }
+
+    private async Task DeleteAsync(MediaDto.Index file)
+    {
+        _libraryMessage = null;
+        var result = await MediaService.DeleteAsync(file.Id);
+        if (!result.IsSuccess)
+        {
+            // eg conflict, a room type or a page still shows it
+            _libraryMessage = result.Errors.FirstOrDefault() ?? "The image could not be deleted, please try again.";
+            return;
+        }
+
+        _files?.Remove(file);
+        if (_selectedUrl == file.Url)
+            _selectedUrl = null;
     }
 
     private async Task ConfirmAsync()

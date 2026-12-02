@@ -1,28 +1,54 @@
 @using Rise.Shared.Media
-@* a photo field: preview of the current image and a btn that opens the media library to pick an other one *@
+@* an image slot of an admin form: tap or drop a file on the image to replace it, or pick one already in the library *@
 <div class="media-picker" id="@Id">
-    <div class="media-picker-preview">
+    <div class="media-picker-preview @(_isUploading ? "is-busy" : null) @(HasValue ? null : "is-empty")">
         @if (HasValue)
         {
             <img src="@Value" alt="@Label" />
         }
         else
         {
-            <span class="media-picker-empty"><i class="fas fa-image" aria-hidden="true"></i> No image</span>
+            <span class="media-picker-empty">
+                <i class="fas fa-cloud-arrow-up" aria-hidden="true"></i>
+                <span>Tap or drop an image</span>
+            </span>
+        }
+
+        @* ! invisible input on top of the preview, a click or a drop of a file lands on it without any javascript *@
+        <InputFile id="@InputId" class="media-picker-input" accept="@ImageSignature.AcceptedExtensions"
+                   disabled="@_isUploading" OnChange="UploadAsync" aria-label="@($"Upload {Label}")" />
+
+        @if (_isUploading)
+        {
+            <span class="media-picker-badge"><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Uploading...</span>
+        }
+        else if (HasValue)
+        {
+            <span class="media-picker-badge" aria-hidden="true"><i class="fas fa-camera"></i> Replace</span>
         }
     </div>
 
-    <div class="media-picker-actions">
-        <Button Variant="ButtonVariant.Secondary" OnClick="OpenAsync" Class="media-picker-choose"
-                aria-label="@($"{(HasValue ? "Change" : "Choose")} {Label}")">
-            @(HasValue ? "Change image" : "Choose image")
-        </Button>
-        @if (AllowClear && HasValue)
+    <div class="media-picker-side">
+        <span class="media-picker-hint">JPG, PNG or WebP, up to 10 MB.</span>
+        <div class="media-picker-actions">
+            @* the label opens the same file input as the preview, a real btn for who does not think of tapping the image *@
+            <label for="@InputId" class="button is-primary media-picker-upload @(_isUploading ? "is-loading" : null)">
+                <i class="fas fa-upload mr-2" aria-hidden="true"></i>Upload image
+            </label>
+            <Button Variant="ButtonVariant.Secondary" OnClick="OpenAsync" Class="media-picker-choose"
+                    aria-label="@($"Choose {Label} from the library")">Choose from library</Button>
+            @if (AllowClear && HasValue)
+            {
+                <Button Variant="ButtonVariant.Secondary" OnClick="ClearAsync" Class="media-picker-clear"
+                        aria-label="@($"Remove {Label}")">Remove</Button>
+            }
+            @ChildContent
+        </div>
+
+        @if (_uploadError is not null)
         {
-            <Button Variant="ButtonVariant.Secondary" OnClick="ClearAsync" Class="media-picker-clear"
-                    aria-label="@($"Remove {Label}")">Remove image</Button>
+            <p class="help is-danger media-picker-error" role="alert">@_uploadError</p>
         }
-        @ChildContent
     </div>
 </div>
 
@@ -34,25 +60,25 @@
             <section class="media-picker-panel" aria-labelledby="@TitleId">
                 <h3 id="@TitleId">Choose @Label</h3>
 
-                <MediaUploader InputId="@($"{Id}-upload")" OnUploaded="SelectUploaded" />
+                <MediaUploader InputId="@($"{Id}-library-upload")" OnUploaded="SelectUploaded" />
+
+                @if (_libraryMessage is not null)
+                {
+                    <p class="notification is-danger is-light media-picker-message" role="alert">@_libraryMessage</p>
+                }
 
                 <div class="media-picker-library">
                     @if (_files is null)
                     {
                         <p class="admin-muted">Loading the library...</p>
                     }
-                    else if (_files.Count == 0 && _loadError is null)
+                    else if (_files.Count == 0)
                     {
                         <p class="admin-muted media-picker-no-files">The library is empty, upload a first image above.</p>
                     }
                     else
                     {
-                        <MediaGrid Files="_files" SelectedUrl="@_selectedUrl" OnSelect="Select" />
-                    }
-
-                    @if (_loadError is not null)
-                    {
-                        <p class="notification is-danger is-light" role="alert">@_loadError</p>
+                        <MediaGrid Files="_files" SelectedUrl="@_selectedUrl" OnSelect="Select" OnDelete="DeleteAsync" />
                     }
                 </div>
 

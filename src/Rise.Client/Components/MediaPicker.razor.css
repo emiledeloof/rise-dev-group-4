@@ -1,4 +1,4 @@
-/* mobile first, preview above the btns, side by side from tablets on */
+/* mobile first, the image on top and the btns under it, side by side from tablets on */
 .media-picker {
     display: flex;
     flex-direction: column;
@@ -9,11 +9,13 @@
     .media-picker {
         flex-direction: row;
         align-items: center;
+        gap: var(--space-md);
     }
 }
 
-/* 4:3 frame like the photos of the rooms, so the admin sees the crop of the site */
+/* 4:3 frame like the photos of the rooms, so the admin sees the crop of the site, the whole frame is the upload zone */
 .media-picker-preview {
+    position: relative;
     display: flex;
     overflow: hidden;
     flex-shrink: 0;
@@ -24,11 +26,26 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius-card);
     background: var(--color-bg);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.media-picker-preview.is-empty {
+    border: 1px dashed var(--color-gold);
+}
+
+.media-picker-preview:hover,
+.media-picker-preview:focus-within {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 20%, transparent);
+}
+
+.media-picker-preview.is-busy {
+    opacity: 0.7;
 }
 
 @media (min-width: 641px) {
     .media-picker-preview {
-        width: 9rem;
+        width: 12rem;
     }
 }
 
@@ -38,7 +55,52 @@
     object-fit: cover;
 }
 
+/* ! invisible but on top of the frame, so a click or a drop reaches it */
+.media-picker-preview ::deep .media-picker-input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
+
 .media-picker-empty {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    align-items: center;
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+    text-align: center;
+}
+
+.media-picker-empty .fas {
+    color: var(--color-gold);
+    font-size: 1.5rem;
+}
+
+/* small label in the corner, always visible because a phone has no hover */
+.media-picker-badge {
+    position: absolute;
+    right: var(--space-sm);
+    bottom: var(--space-sm);
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    background: rgba(36, 36, 40, 0.75);
+    color: #fff;
+    font-size: 0.75rem;
+    pointer-events: none;
+}
+
+.media-picker-side {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    min-width: 0;
+}
+
+.media-picker-hint {
     color: var(--color-text-muted);
     font-size: 0.8rem;
 }
@@ -50,8 +112,17 @@
     gap: var(--space-sm);
 }
 
+.media-picker-error {
+    margin: 0;
+}
+
 .media-picker-panel {
     padding: var(--space-md);
+}
+
+.media-picker-message {
+    margin: var(--space-md) 0 0;
+    padding: var(--space-sm) var(--space-md);
 }
 
 .media-picker-library {
