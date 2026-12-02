@@ -12,10 +12,8 @@
         <p class="review-admin-intro">New Google reviews are shown on the website at once. Switch off the ones guests shouldn't see: they move to the back of the list, switch them on again to show them.</p>
     </div>
 
-    @if (_message is not null)
-    {
-        <p class="notification @(_messageIsError ? "is-danger" : "is-success") is-light" role="status">@_message</p>
-    }
+    @* stays on the page, a toast would be gone before the admin sees the empty list *@
+    <InlineAlert Message="@(_loadFailed ? "The reviews could not be loaded." : null)" />
 
     @if (_reviews is null)
     {
@@ -114,10 +112,7 @@
                 }
                 <p class="review-delete-hint">To only take it off the website for now, use the switch instead.</p>
 
-                @if (_deleteError is not null)
-                {
-                    <p class="notification is-danger is-light" role="alert">@_deleteError</p>
-                }
+                <InlineAlert Message="@_deleteError" />
 
                 <div class="review-delete-actions">
                     <Button Variant="ButtonVariant.Danger" IsLoading="_isDeleting" Class="review-delete-confirm" OnClick="DeleteAsync">Delete review</Button>
