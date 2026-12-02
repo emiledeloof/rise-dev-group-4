@@ -4,6 +4,7 @@
 @using Rise.Client.Common
 @using Rise.Shared.Identity
 @using Rise.Shared.Bookings
+@using Rise.Shared.Guests
 
 <PageTitle>Guests</PageTitle>
 
@@ -14,7 +15,7 @@
     <form class="guest-search" role="search" @onsubmit="SearchAsync">
         <label class="guest-search-field">
             <span>Search</span>
-            <input type="search" id="guest-search" placeholder="Name, email or phone" maxlength="100" @bind="_searchInput" />
+            <input type="search" id="guest-search" placeholder="Name, email or phone" maxlength="@GuestRequest.Index.MaxSearchLength" @bind="_searchInput" />
         </label>
         <Button Type="submit" Class="guest-search-btn">Search</Button>
         @* every guest of the search, not only this page, the pdf opens in a new tab to print it *@
