@@ -37,8 +37,14 @@
         </p>
     }
 
+    @* not enough beds for the group, says why continue is disabled *@
+    @if (IsTooSmall)
+    {
+        <p class="selection-summary-warning" role="alert">@string.Format(Text["RoomsTooSmall"], Capacity, Guests)</p>
+    }
+
     @* next step of the booking, the page stores the selection and goes to the guest details *@
-    <Button IsFullWidth="true" IsDisabled="Rooms.Count == 0" OnClick="() => OnContinue.InvokeAsync()">@Text["Continue"]</Button>
+    <Button IsFullWidth="true" IsDisabled="!CanContinue" OnClick="() => OnContinue.InvokeAsync()">@Text["Continue"]</Button>
 </aside>
 
 @code {

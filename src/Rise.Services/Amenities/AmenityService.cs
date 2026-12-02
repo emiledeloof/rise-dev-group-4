@@ -7,7 +7,7 @@ using Rise.Shared.Common;
 namespace Rise.Services.Amenities;
 
 /// <summary>
-/// create, read, update and (de)activate of the amenities for the admin page
+/// create, read, update, delete and (de)activate of the amenities for the admin page
 /// </summary>
 public class AmenityService(ApplicationDbContext dbContext) : IAmenityService
 {
@@ -108,6 +108,32 @@ public class AmenityService(ApplicationDbContext dbContext) : IAmenityService
     /// </summary>
     public Task<Result> DeactivateAsync(int amenityId, CancellationToken ctx = default)
         => ChangeActiveAsync(amenityId, false, ctx);
+
+    /// <summary>
+    /// deletes an amenity that no room type offers, a room type would lose it without the admin noticing
+    /// </summary>
+    public async Task<Result> DeleteAsync(int amenityId, CancellationToken ctx = default)
+    {
+        var amenity = await dbContext.Amenities
+            .FirstOrDefaultAsync(a => a.Id == amenityId && !a.IsDeleted, ctx);
+
+        if (amenity is null)
+            return Result.NotFound($"Amenity with id '{amenityId}' was not found.");
+
+        // ! same rule as the room types column of the index, a deleted room type does not count
+        var isUsed = await dbContext.RoomTypes
+            .AnyAsync(t => !t.IsDeleted && t.Amenities.Any(a => a.Id == amenityId), ctx);
+        if (isUsed)
+            return Result.Conflict($"'{amenity.DefaultName}' is still offered by a room type and cannot be deleted.");
+
+        // * the before save trigger turns this remove into a soft delete
+        dbContext.Amenities.Remove(amenity);
+        await dbContext.SaveChangesAsync(ctx);
+
+        Log.Information("Amenity {AmenityId} deleted", amenityId);
+
+        return Result.Success();
+    }
 
     private async Task<Result> ChangeActiveAsync(int amenityId, bool isActive, CancellationToken ctx)
     {

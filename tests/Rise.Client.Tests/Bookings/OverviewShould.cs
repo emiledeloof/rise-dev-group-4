@@ -2,6 +2,8 @@ using Ardalis.Result;
 using Microsoft.AspNetCore.Components;
 using NSubstitute;
 using Rise.Shared.Bookings;
+using Rise.Shared.Guests;
+using Rise.Client.Guests;
 using Rise.Shared.Identity;
 using Rise.Shared.PromotionCodes;
 using Shouldly;
@@ -117,6 +119,55 @@ public class OverviewShould : BunitContext
         // assert
         cut.Find(".overview-rooms .overview-edit").GetAttribute("href")
             .ShouldBe($"/search/results?checkIn={TestDrafts.CheckIn:yyyy-MM-dd}&checkOut={TestDrafts.CheckOut:yyyy-MM-dd}&adults={TestDrafts.Adults}&rooms=1");
+    }
+
+    [Fact]
+    public void KeepTheNumberOfRoomsInTheRoomsEditLink()
+    {
+        // arrange, a group of 3 in 2 double rooms
+        var draft = new BookingDraft();
+        draft.SetRooms(TestDrafts.CheckIn, TestDrafts.CheckOut, 3, [TestDrafts.DoubleRoom, TestDrafts.DoubleRoom with { RoomId = 2 }]);
+        draft.SetGuest(TestDrafts.Guest);
+
+        // act
+        var cut = RenderWith(draft);
+
+        // assert, back on the results the search still asks for 2 rooms
+        cut.Find(".overview-rooms .overview-edit").GetAttribute("href").ShouldEndWith("&adults=3&rooms=2");
+    }
+
+    [Fact]
+    public void HideThePayOnSiteSwitchForAGuestThatIsNotAllowed()
+    {
+        Services.AddSingleton<IGuestService>(new FakeGuestService { IsOnSiteEligible = false });
+
+        var cut = RenderWith(TestDrafts.WithRooms(withGuest: true));
+
+        cut.FindAll(".overview-pay-on-site").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void BookWithoutStripeWhenAnAllowedGuestPaysOnSite()
+    {
+        // arrange
+        Services.AddSingleton<IGuestService>(new FakeGuestService { IsOnSiteEligible = true });
+        _bookingService.CreateAnswer = Result.Created(new BookingResponse.Create
+        {
+            BookingId = 1,
+            BookingNumber = "20261012-SVM-000042",
+            AccessToken = "0123456789abcdef0123456789abcdef",
+        });
+        var cut = RenderWith(TestDrafts.WithRooms(withGuest: true));
+
+        // act
+        cut.Find(".overview-pay-on-site input").Change(true);
+        cut.Find(".pay-btn").Click();
+
+        // assert, saved with pay on site, no Stripe checkout, the normal confirmation page with the email out of the url
+        _bookingService.CreateRequests.Single().PaymentOption.ShouldBe(BookingPaymentOptions.PayOnSite);
+        _bookingService.CheckoutRequests.ShouldBeEmpty();
+        Navigation.Uri.ShouldEndWith("/booking/confirmation?booking=0123456789abcdef0123456789abcdef");
+        Navigation.HistoryEntryState.ShouldBe("marie@example.com");
     }
 
     [Fact]

@@ -16,12 +16,14 @@ namespace Rise.Client.Settings;
 public class GeneralSettingsPageShould : BunitContext
 {
     private readonly FakeRatePricingService _ratePricingService = new();
+    private readonly FakeSiteSettingsService _siteSettingsService = new();
 
     public GeneralSettingsPageShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IRatePricingService>(_ratePricingService);
         Services.AddSingleton<IVatRateService>(new FakeVatRateService());
+        Services.AddSingleton<ISiteSettingsAdminService>(_siteSettingsService);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
@@ -120,5 +122,70 @@ public class GeneralSettingsPageShould : BunitContext
 
         cut.Find(".notification.is-danger").TextContent.ShouldBe("The general settings could not be loaded.");
         cut.FindAll("form").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void DisplayCurrentCinOnLoad()
+    {
+        _siteSettingsService.Cin = "IT090036C2000U5607";
+
+        var cut = Render<GeneralSettings>();
+
+        cut.Find("#settings-cin").GetAttribute("value").ShouldBe("IT090036C2000U5607");
+        cut.Find("label[for='settings-cin'] span").TextContent.ShouldBe("CIN");
+    }
+
+    [Fact]
+    public void ShowAnErrorWhenCinCannotBeLoaded()
+    {
+        _siteSettingsService.GetAnswer = Result.Error("unavailable");
+
+        var cut = Render<GeneralSettings>();
+
+        cut.Find("#settings-cin-status").ClassList.ShouldContain("is-danger");
+        cut.Find("#settings-cin-status").TextContent.ShouldBe("CIN could not be loaded.");
+    }
+
+    [Fact]
+    public void SaveUpdatedAndTrimmedCin()
+    {
+        var cut = Render<GeneralSettings>();
+
+        cut.Find("#settings-cin").Change("  IT090036C2000NEW01  ");
+        cut.Find("#cin-settings-form").Submit();
+
+        var request = _siteSettingsService.LastUpdate.ShouldNotBeNull();
+        request.Cin.ShouldBe("  IT090036C2000NEW01  ");
+        _siteSettingsService.Cin.ShouldBe("IT090036C2000NEW01");
+        cut.Find("#settings-cin").GetAttribute("value").ShouldBe("IT090036C2000NEW01");
+        cut.Find("#settings-cin-status").ClassList.ShouldContain("is-success");
+        cut.Find("#settings-cin-status").TextContent.ShouldBe("CIN saved.");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void NotSubmitWhenCinIsBlank(string cin)
+    {
+        var cut = Render<GeneralSettings>();
+
+        cut.Find("#settings-cin").Change(cin);
+        cut.Find("#cin-settings-form").Submit();
+
+        _siteSettingsService.LastUpdate.ShouldBeNull();
+        cut.Find("#cin-settings-form .help.is-danger").TextContent.ShouldContain("CIN is required.");
+    }
+
+    [Fact]
+    public void ShowServerErrorWhenCinSaveFails()
+    {
+        _siteSettingsService.UpdateAnswer = Result.Error("Server rejected CIN.");
+        var cut = Render<GeneralSettings>();
+
+        cut.Find("#settings-cin").Change("IT090036C2000FAIL");
+        cut.Find("#cin-settings-form").Submit();
+
+        cut.Find("#settings-cin-status").ClassList.ShouldContain("is-danger");
+        cut.Find("#settings-cin-status").TextContent.ShouldBe("Server rejected CIN.");
     }
 }

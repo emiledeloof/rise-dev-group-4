@@ -448,3 +448,10 @@
         text-align: left;
     }
 }
+
+/* pay on site switch of an allowed guest, text left, switch right */
+.overview-pay-on-site {
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: var(--space-sm);
+}

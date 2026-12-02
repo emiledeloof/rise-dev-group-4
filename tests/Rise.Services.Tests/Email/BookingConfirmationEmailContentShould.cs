@@ -82,6 +82,7 @@ public class BookingConfirmationEmailContentShould
 
         var rendered = await new StoredEmailTemplateRenderer(db).RenderAsync(
             DefaultEmailTemplates.BookingConfirmationKey,
+            "en",
             BookingConfirmationEmailContent.SubjectValues(Email()),
             BookingConfirmationEmailContent.BodyValues(Email()));
 

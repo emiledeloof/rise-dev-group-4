@@ -17,11 +17,20 @@
             <input type="search" id="guest-search" placeholder="Name, email or phone" maxlength="100" @bind="_searchInput" />
         </label>
         <Button Type="submit" Class="guest-search-btn">Search</Button>
+        @* every guest of the search, not only this page, the pdf opens in a new tab to print it *@
+        <Button Variant="ButtonVariant.Secondary" Href="@PrintUrl" target="_blank" IsDisabled="@(_guests is not { Count: > 0 })" Class="guest-print">
+            <i class="fas fa-print mr-2" aria-hidden="true"></i> Print guest list
+        </Button>
     </form>
 
     @if (_erasedMessage is not null)
     {
         <p class="notification is-success is-light guest-erased" role="status">@_erasedMessage</p>
+    }
+
+    @if (_onSiteError is not null)
+    {
+        <p class="notification is-danger is-light guest-on-site-error" role="alert">@_onSiteError</p>
     }
 
     @if (_guestToErase is { } guestToErase)
@@ -78,6 +87,7 @@
                             <th scope="col">Phone</th>
                             <th scope="col" class="guest-col-stays">Stays</th>
                             <th scope="col">Last stay</th>
+                            <th scope="col">Pay on site</th>
                             <th scope="col"><span class="is-sr-only">Actions</span></th>
                         </tr>
                     </thead>
@@ -101,7 +111,7 @@
                                     @if (guest.LastCheckIn is not null && guest.LastCheckOut is not null)
                                     {
                                         <span class="guest-last-stay">
-                                            <span class="guest-muted guest-stay-label">@StayLabel(guest)</span>
+                                            <span class="guest-muted guest-stay-label">@guest.StayLabel(Today)</span>
                                             @Format.Date(guest.LastCheckIn.Value) – @Format.Date(guest.LastCheckOut.Value)
                                         </span>
                                     }
@@ -109,6 +119,13 @@
                                     {
                                         <span class="guest-muted">–</span>
                                     }
+                                </td>
+                                @* same switch as the extra services, the guest may then pick pay on site at checkout *@
+                                <td data-label="Pay on site">
+                                    <ToggleSwitch Checked="@guest.CanPayOnSite"
+                                                  CheckedChanged="v => SetOnSitePaymentAsync(guest, v)"
+                                                  Label="@($"Allow {guest.Name} to pay on site")"
+                                                  Class="guest-on-site" />
                                 </td>
                                 @* GDPR art. 17, only once the guest has no stay now or later, the server checks it again *@
                                 <td class="guest-actions">

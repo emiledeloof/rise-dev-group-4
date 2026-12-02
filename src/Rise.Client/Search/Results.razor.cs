@@ -185,7 +185,8 @@ public partial class Results : LocalizedComponentBase
     // ! the booking needs physical rooms, so each type gives its first free rooms
     private void Continue()
     {
-        if (_rooms is null || _selection.Count == 0)
+        // the summary disables the btn too, this guard keeps a too small selection out of the draft
+        if (_rooms is null || _selection.Count == 0 || SelectedCapacity < Stay.Adults)
             return;
 
         var rooms = _selection.SelectMany(s =>
@@ -226,6 +227,10 @@ public partial class Results : LocalizedComponentBase
     {
         _selection.Remove(roomTypeId);
     }
+
+    // nb of guests the picked rooms fit together, eg 2 double rooms = 4, compared with the adults of the search
+    private int SelectedCapacity => _rooms is null ? 0 :
+        _selection.Sum(s => _rooms.First(t => t.RoomTypeId == s.Key).MaxGuests * s.Value.Count);
 
     // lines of the summary, one per picked room, built from the selection and the room types of the api
     private IReadOnlyList<SelectedRoom> SelectedRooms => _rooms is null ? [] :
