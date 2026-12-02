@@ -6,7 +6,7 @@ namespace Rise.Server.Endpoints.Bookings;
 /// <summary>
 /// Records that the refund of a cancelled room was paid back by hand, from the admin booking detail page.
 /// </summary>
-public sealed class RecordRefund(IBookingService bookingService)
+public sealed class RecordRefund(IBookingAdminService bookingAdminService)
     : Endpoint<BookingRequest.RecordRefund, Result<BookingResponse.Refund>>
 {
     public override void Configure()
@@ -19,6 +19,6 @@ public sealed class RecordRefund(IBookingService bookingService)
         BookingRequest.RecordRefund req,
         CancellationToken ctx)
     {
-        return bookingService.RecordRefundAsync(req, ctx);
+        return bookingAdminService.RecordRefundAsync(req, ctx);
     }
 }
