@@ -1,4 +1,5 @@
 using Ardalis.Result;
+using Rise.Client.Common;
 using Rise.Client.Tests.ExtraServices;
 using Rise.Shared.Billing;
 using Rise.Shared.ExtraServices;
@@ -12,12 +13,14 @@ namespace Rise.Client.Billing;
 public class BillSettleShould : BunitContext
 {
     private readonly FakeBillingService _billingService = new();
+    private readonly ToastService _toasts = new();
 
     public BillSettleShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IBillingService>(_billingService);
         Services.AddSingleton<IExtraServiceService>(new FakeExtraServiceService());
+        Services.AddSingleton(_toasts);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 
@@ -73,7 +76,7 @@ public class BillSettleShould : BunitContext
         cut.Find(".bill-settle").Click();
         cut.FindAll(".bill-settle-buttons button").Last().Click();
 
-        cut.Find(".bill-settle-error").TextContent.ShouldBe("Booking 20261004-SVM-000007 is already settled.");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldBe("Booking 20261004-SVM-000007 is already settled.");
     }
 
     [Fact]
@@ -126,7 +129,7 @@ public class BillSettleShould : BunitContext
         cut.Find(".bill-undo-settlement").Click();
         cut.FindAll(".bill-undo-settlement-confirm button").Last().Click();
 
-        cut.Find(".bill-undo-settlement-error").TextContent.ShouldContain("there is no settlement to undo");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldContain("there is no settlement to undo");
     }
 
     [Fact]

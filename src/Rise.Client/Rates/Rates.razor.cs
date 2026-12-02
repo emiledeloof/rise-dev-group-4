@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net.Http;
 using System.Text.Json;
 using Microsoft.AspNetCore.Components;
+using Rise.Client.Common;
 using Rise.Client.VatRates;
 using Rise.Shared.Common;
 using Rise.Shared.ExtraServices;
@@ -87,12 +88,8 @@ public partial class Rates : ComponentBase
     // the rate as it was when edit was clicked, compared on save to know what changed
     private RateDto.Index? _originalRate;
 
-    // shown under the table after a save that worked
-    private string? _successMessage;
-
     // shown in the form when the api refused or failed the save
     private string? _saveErrorMessage;
-    private string? _activationErrorMessage;
     private bool _isSettingsOpen;
     private bool _isSavingSettings;
     private bool _settingsLoaded;
@@ -123,6 +120,11 @@ public partial class Rates : ComponentBase
     [Inject] public required IRefundPolicyService RefundPolicyService { get; set; }
 
     [Inject] public required ILogger<Rates> Logger { get; set; }
+
+    /// <summary>
+    /// feedback after a save or a status change
+    /// </summary>
+    [Inject] public required ToastService Toasts { get; set; }
 
     protected override async Task OnInitializedAsync()
         => await Task.WhenAll(LoadPageAsync(), LoadGeneralSettingsAsync(), LoadExtraServicesAsync(), LoadVatRatesAsync(), LoadRefundPoliciesAsync());
@@ -224,7 +226,6 @@ public partial class Rates : ComponentBase
 
         _isCreateOpen = false;
         _editModel = null;
-        _successMessage = null;
         _settingsErrorMessage = null;
         _generalSettingsModel = new GeneralSettingsRequest.Update
         {
@@ -257,7 +258,7 @@ public partial class Rates : ComponentBase
 
             _generalSettings = result.Value;
             _isSettingsOpen = false;
-            _successMessage = "General settings saved.";
+            Toasts.Success("General settings saved.");
         }
         catch (HttpRequestException ex)
         {
@@ -371,7 +372,6 @@ public partial class Rates : ComponentBase
         // * one form at a time, opening create closes edit
         _editModel = null;
         _isSettingsOpen = false;
-        _successMessage = null;
         _createModel = NewRateModel();
         _createSelectedServiceIds.Clear();
         _createErrorMessage = null;
@@ -434,6 +434,7 @@ public partial class Rates : ComponentBase
                 return;
             }
 
+            Toasts.Success($"Rate '{_createModel.Name.Trim()}' created.");
             _selectedRoomName = null;
             _selectedPolicy = null;
             _currentPage = 1;
@@ -463,7 +464,6 @@ public partial class Rates : ComponentBase
     {
         // msgs of a previous save dont belong to this edit, one form at a time
         _saveErrorMessage = null;
-        _successMessage = null;
         _isCreateOpen = false;
         _isSettingsOpen = false;
 
@@ -571,9 +571,9 @@ public partial class Rates : ComponentBase
         _editModel = null;
         await LoadPageAsync();
 
-        _successMessage = changes.Count == 0
+        Toasts.Success(changes.Count == 0
             ? "Nothing was changed."
-            : $"Saved: {JoinWithAnd(changes)}.";
+            : $"Saved: {JoinWithAnd(changes)}.");
     }
 
     private bool IsCreateServiceSelected(int serviceId) => _createSelectedServiceIds.Contains(serviceId);
@@ -598,8 +598,6 @@ public partial class Rates : ComponentBase
 
     private async Task SetRateActiveAsync(RateDto.Index rate, bool isActive)
     {
-        _activationErrorMessage = null;
-
         try
         {
             var result = await RatePricingService.EditAsync(new RatePricingRequest.Edit
@@ -615,23 +613,21 @@ public partial class Rates : ComponentBase
                 IncludedServiceIds = rate.IncludedServices?.Select(s => s.Id).ToList()
             });
 
-            if (!result.IsSuccess)
-            {
-                _activationErrorMessage = "The rate status could not be updated. Please try again.";
+            var success = isActive ? $"Rate '{rate.Name}' activated." : $"Rate '{rate.Name}' deactivated.";
+            if (!Toasts.FromResult(result, success, "The rate status could not be updated. Please try again."))
                 return;
-            }
 
             rate.IsActive = isActive;
         }
         catch (HttpRequestException ex)
         {
             Logger.LogError(ex, "Could not update active status for rate {RateId}.", rate.Id);
-            _activationErrorMessage = "Could not contact the server to update the rate status. Please try again.";
+            Toasts.Error("Could not contact the server to update the rate status. Please try again.");
         }
         catch (JsonException ex)
         {
             Logger.LogError(ex, "The active-status response could not be read for rate {RateId}.", rate.Id);
-            _activationErrorMessage = "The server returned an unreadable response. Please try again.";
+            Toasts.Error("The server returned an unreadable response. Please try again.");
         }
     }
 

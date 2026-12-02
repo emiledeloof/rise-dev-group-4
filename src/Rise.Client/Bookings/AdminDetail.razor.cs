@@ -17,6 +17,11 @@ public partial class AdminDetail
 
     [Inject] public required IBookingAdminService BookingAdminService { get; set; }
 
+    /// <summary>
+    /// feedback once rooms are cancelled or a refund changed
+    /// </summary>
+    [Inject] public required ToastService Toasts { get; set; }
+
     // booking from the api, null while loading or when it could not be loaded
     private BookingDto.AdminDetail? _booking;
 
@@ -32,9 +37,6 @@ public partial class AdminDetail
 
     // why the cancellation was refused, shown in the dialog
     private string? _cancelError;
-
-    // shown above the booking once rooms are cancelled or a refund payment changed
-    private string? _successMessage;
 
     // shown under the success msg when the admin asked to email the guest but it could not be sent
     private string? _emailWarning;
@@ -97,7 +99,6 @@ public partial class AdminDetail
         _isLoading = true;
         _booking = null;
         _errorMessage = null;
-        _successMessage = null;
         _emailWarning = null;
         _cancelForm = null;
         _decisionForm = null;
@@ -209,13 +210,11 @@ public partial class AdminDetail
         if (!result.IsSuccess)
         {
             // the server checks again, eg already cancelled in another tab or a refund above the amount paid
-            _cancelError = result.ValidationErrors.Select(x => x.ErrorMessage)
-                .Concat(result.Errors)
-                .FirstOrDefault() ?? "Sorry, the cancellation failed. Please try again later.";
+            _cancelError = result.FirstError("Sorry, the cancellation failed. Please try again later.");
             return;
         }
 
-        _successMessage = SuccessMessage(result.Value);
+        Toasts.Success(SuccessMessage(result.Value));
         // the cancellation is saved anyway, the admin can still tell the guest another way
         _emailWarning = _cancelForm!.NotifyGuest && !result.Value.GuestNotified
             ? $"The e-mail to the guest could not be sent, please let {_booking!.Guest.Email} know yourself."
@@ -299,14 +298,14 @@ public partial class AdminDetail
 
         if (!result.IsSuccess)
         {
-            _refundError = ErrorOf(result) ?? "Sorry, the refund decision could not be saved. Please try again later.";
+            _refundError = result.FirstError("Sorry, the refund decision could not be saved. Please try again later.");
             return;
         }
 
         var decided = form.RefundAmount > 0
             ? $"The refund of {Format.Amount(form.RefundAmount)} for room {roomNumber} is decided, remember to pay it back yourself."
             : $"Room {roomNumber} gets no refund.";
-        _successMessage = result.Value.GuestNotified ? $"{decided} The guest was informed by e-mail." : decided;
+        Toasts.Success(result.Value.GuestNotified ? $"{decided} The guest was informed by e-mail." : decided);
         // the decision is saved anyway, the admin can still tell the guest another way
         _emailWarning = form.NotifyGuest && !result.Value.GuestNotified
             ? $"The e-mail to the guest could not be sent, please let {_booking!.Guest.Email} know yourself."
@@ -351,13 +350,13 @@ public partial class AdminDetail
 
         if (!result.IsSuccess)
         {
-            _refundError = ErrorOf(result) ?? "Sorry, the refund payment could not be saved. Please try again later.";
+            _refundError = result.FirstError("Sorry, the refund payment could not be saved. Please try again later.");
             return;
         }
 
         _refundForm = null;
         _emailWarning = null;
-        _successMessage = $"The refund of {Format.Amount(form.Amount)} for room {roomNumber} is recorded as paid.";
+        Toasts.Success($"The refund of {Format.Amount(form.Amount)} for room {roomNumber} is recorded as paid.");
         await LoadAsync();
     }
 
@@ -385,22 +384,18 @@ public partial class AdminDetail
         if (!result.IsSuccess)
         {
             // stays under the confirmation of this room
-            _refundError = ErrorOf(result) ?? "Sorry, the refund payment could not be undone. Please try again later.";
+            _refundError = result.FirstError("Sorry, the refund payment could not be undone. Please try again later.");
             return;
         }
 
         _undoRoomId = null;
         _emailWarning = null;
-        _successMessage = $"The refund of room {room.RoomNumber} is open again.";
+        Toasts.Success($"The refund of room {room.RoomNumber} is open again.");
         await LoadAsync();
     }
 
     private string RoomNumberOf(int bookingRoomId)
         => _booking!.Rooms.Single(x => x.BookingRoomId == bookingRoomId).RoomNumber;
-
-    // first msg of a refused Result, the server checks again, eg already paid in another tab
-    private static string? ErrorOf<T>(Result<T> result)
-        => result.ValidationErrors.Select(x => x.ErrorMessage).Concat(result.Errors).FirstOrDefault();
 
     /// <summary>
     /// step of the refund timeline the reference date of the room falls in, 0 full refund, 1 partial refund, 2 no refund

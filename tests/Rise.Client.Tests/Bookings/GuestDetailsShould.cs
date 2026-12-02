@@ -107,7 +107,7 @@ public class GuestDetailsShould : BunitContext
         var cut = SubmitEmail("wrong@example.com");
 
         cut.FindAll(".guest-booking-details").ShouldBeEmpty();
-        cut.Find(".guest-booking-error").TextContent.ShouldContain("could not find your booking");
+        cut.Find(".inline-alert.is-error").TextContent.ShouldContain("could not find your booking");
     }
 
     [Theory]
@@ -327,7 +327,7 @@ public class GuestDetailsShould : BunitContext
         Click(cut, "Cancel selected rooms");
         Click(cut, "Yes, cancel");
 
-        cut.Find(".guest-booking-cancel .guest-booking-error").TextContent.ShouldContain("can no longer be cancelled online");
+        cut.Find(".guest-booking-cancel .inline-alert.is-error").TextContent.ShouldContain("can no longer be cancelled online");
         cut.FindAll(".guest-booking-cancel-done").ShouldBeEmpty();
     }
 }

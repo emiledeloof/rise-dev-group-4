@@ -1,4 +1,5 @@
 using Ardalis.Result;
+using Rise.Client.Common;
 using Rise.Client.Tests.ExtraServices;
 using Rise.Client.VatRates;
 using Rise.Shared.Billing;
@@ -16,12 +17,14 @@ namespace Rise.Client.Billing;
 public class BillShould : BunitContext
 {
     private readonly FakeBillingService _billingService = new();
+    private readonly ToastService _toasts = new();
 
     public BillShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IBillingService>(_billingService);
         Services.AddSingleton<IExtraServiceService>(new FakeExtraServiceService());
+        Services.AddSingleton(_toasts);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 
@@ -196,7 +199,7 @@ public class BillShould : BunitContext
 
         var cut = RenderPage();
 
-        cut.Find(".bill-error").TextContent.ShouldBe("This booking could not be found.");
+        cut.Find(".bill-empty-state .inline-alert-message").TextContent.ShouldBe("This booking could not be found.");
     }
 
     [Fact]
@@ -303,7 +306,7 @@ public class BillShould : BunitContext
         cut.Find(".bill-edit-line").Click();
         cut.Find(".bill-line-dialog form").Submit();
 
-        cut.Find(".bill-line-error").TextContent.ShouldContain("is cancelled");
+        cut.Find(".inline-alert.is-error").TextContent.ShouldContain("is cancelled");
         cut.FindAll(".bill-line-dialog").Count.ShouldBe(1);
     }
 
@@ -428,7 +431,7 @@ public class BillShould : BunitContext
         cut.Find(".bill-record-payment").Click();
         cut.Find(".bill-payment-dialog form").Submit();
 
-        cut.Find(".bill-payment-error").TextContent.ShouldContain("only owes");
+        cut.Find(".inline-alert.is-error").TextContent.ShouldContain("only owes");
         cut.FindAll(".bill-payment-dialog").Count.ShouldBe(1);
     }
 

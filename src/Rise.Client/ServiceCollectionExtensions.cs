@@ -68,6 +68,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<BookingDraft>();
         services.AddScoped<ContentCache>();
 
+        // Short feedback messages of the pages, shown by the ToastHost of the layouts
+        services.AddScoped<ToastService>();
+
         return services;
     }
 

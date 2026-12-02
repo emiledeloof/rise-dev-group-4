@@ -203,9 +203,6 @@
 }
 
 /* msg after a save, under the table */
-.rate-success {
-    margin-top: 1rem;
-}
 
 /* min nights and refund fields of the create form, same grid as the other fields */
 .rate-create-policy {

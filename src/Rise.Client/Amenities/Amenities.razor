@@ -24,10 +24,8 @@
     }
     else
     {
-        @if (_message is not null)
-        {
-            <p class="notification @(_messageIsError ? "is-danger" : "is-success") is-light" role="status">@_message</p>
-        }
+        @* stays on the page, a toast would be gone before the admin sees the empty table *@
+        <InlineAlert Message="@(_loadFailed ? "The amenities could not be loaded." : null)" />
 
         <div class="box admin-list">
             @* ! no empty state after a failed load, the list is not really empty *@
@@ -127,10 +125,8 @@
                             </IconSelect>
                         </div>
 
-                        @if (_formError is not null)
-                        {
-                            <p class="notification is-danger is-light" role="alert">@_formError</p>
-                        }
+                        @* next to the form, it stays open so the admin can fix the name *@
+                        <InlineAlert Message="@_formError" />
 
                         <div class="amenity-form-actions">
                             <Button Type="submit" IsLoading="_isSaving" Class="amenity-save">Save</Button>

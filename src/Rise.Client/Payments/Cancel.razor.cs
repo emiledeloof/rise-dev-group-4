@@ -23,9 +23,11 @@ public partial class Cancel : LocalizedComponentBase
     [Inject]
     public required BookingDraft Draft { get; set; }
 
+    [Inject]
+    public required ToastService Toasts { get; set; }
+
     private BookingDto.Detail? _booking;
     private bool _isRetrying;
-    private string? _retryError;
 
     protected override async Task OnInitializedAsync()
     {
@@ -47,7 +49,6 @@ public partial class Cancel : LocalizedComponentBase
             return;
 
         _isRetrying = true;
-        _retryError = null;
 
         try
         {
@@ -56,8 +57,7 @@ public partial class Cancel : LocalizedComponentBase
 
             if (!result.IsSuccess)
             {
-                _retryError = result.Errors.FirstOrDefault()
-                    ?? "Could not start payment. Please try again or choose other dates.";
+                Toasts.Error(result.FirstError("Could not start payment. Please try again or choose other dates."));
                 return;
             }
 

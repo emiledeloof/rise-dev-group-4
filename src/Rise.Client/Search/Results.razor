@@ -24,7 +24,7 @@
     else if (_errorMessage is not null)
     {
         @* api call failed, show the error msg *@
-        <p class="has-text-danger">@_errorMessage</p>
+        <InlineAlert Message="@_errorMessage" />
     }
     else if (_rooms.Count == 0)
     {

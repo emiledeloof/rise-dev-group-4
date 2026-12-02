@@ -2,6 +2,7 @@ using Ardalis.Result;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Rise.Client.Common;
 using Rise.Shared.Amenities;
 using Rise.Shared.Identity;
 using Shouldly;
@@ -15,11 +16,13 @@ namespace Rise.Client.Amenities;
 public class AmenitiesPageShould : BunitContext
 {
     private readonly FakeAmenityService _amenityService = new();
+    private readonly ToastService _toasts = new();
 
     public AmenitiesPageShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IAmenityService>(_amenityService);
+        Services.AddSingleton(_toasts);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
         // the navigation lock calls js to ask the browser before a reload
         JSInterop.Mode = JSRuntimeMode.Loose;
@@ -45,6 +48,16 @@ public class AmenitiesPageShould : BunitContext
     }
 
     [Fact]
+    public void KeepTheErrorOnThePageWhenTheLoadFails()
+    {
+        _amenityService.IndexAnswer = Result.Error("down");
+        var cut = Render<Amenities>();
+
+        cut.Find(".inline-alert.is-error").TextContent.ShouldContain("could not be loaded");
+        cut.FindAll(".amenity-muted").ShouldBeEmpty();
+    }
+
+    [Fact]
     public void CreateAnAmenityWithItsNamesAndIcon()
     {
         var cut = Render<Amenities>();
@@ -59,7 +72,7 @@ public class AmenitiesPageShould : BunitContext
         _amenityService.LastCreate.Names["en"].ShouldBe("Hairdryer");
         _amenityService.LastCreate.Names["de"].ShouldBe("Haartrockner");
         _amenityService.LastCreate.Icon.ShouldBe("fa-wind");
-        cut.Find(".notification.is-success").TextContent.ShouldContain("Hairdryer");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldContain("Hairdryer");
     }
 
     [Fact]
@@ -84,7 +97,7 @@ public class AmenitiesPageShould : BunitContext
 
         cut.Find("form").Submit();
 
-        cut.Find(".amenity-panel .notification.is-danger").TextContent.ShouldBe("An amenity named 'Wifi' already exists in Dutch.");
+        cut.Find(".amenity-panel .inline-alert-message").TextContent.ShouldBe("An amenity named 'Wifi' already exists in Dutch.");
     }
 
     [Fact]
@@ -95,7 +108,7 @@ public class AmenitiesPageShould : BunitContext
         cut.FindAll(".amenity-table tbody tr")[1].QuerySelector(".toggle-switch input")!.Change(false);
 
         _amenityService.StatusChanges.ShouldBe([(2, false)]);
-        cut.Find(".notification.is-success").TextContent.ShouldContain("hidden from guests");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldContain("hidden from guests");
     }
 
     [Fact]
@@ -116,7 +129,9 @@ public class AmenitiesPageShould : BunitContext
 
         cut.FindAll(".amenity-table tbody tr")[1].QuerySelector(".toggle-switch input")!.Change(false);
 
-        cut.Find(".notification.is-danger").TextContent.ShouldContain("does not exist");
+        var toast = _toasts.Items.ShouldHaveSingleItem();
+        toast.Kind.ShouldBe(FeedbackKind.Error);
+        toast.Message.ShouldContain("does not exist");
         cut.FindAll(".amenity-table tbody tr")[1].QuerySelector(".toggle-switch input")!.HasAttribute("checked").ShouldBeTrue();
     }
 
@@ -173,7 +188,9 @@ public class AmenitiesPageShould : BunitContext
         ClickAction(cut, 0, "Confirm delete");
 
         _amenityService.Deleted.ShouldBe([1]);
-        cut.Find(".notification.is-success").TextContent.ShouldContain("Amenity 'Bathtub' deleted.");
+        var toast = _toasts.Items.ShouldHaveSingleItem();
+        toast.Kind.ShouldBe(FeedbackKind.Success);
+        toast.Message.ShouldBe("Amenity 'Bathtub' deleted.");
     }
 
     [Fact]
@@ -198,7 +215,9 @@ public class AmenitiesPageShould : BunitContext
         ClickAction(cut, 0, "Delete");
         ClickAction(cut, 0, "Confirm delete");
 
-        cut.Find(".notification.is-danger").TextContent.ShouldBe("'Bathtub' is still offered by a room type and cannot be deleted.");
+        var toast = _toasts.Items.ShouldHaveSingleItem();
+        toast.Kind.ShouldBe(FeedbackKind.Error);
+        toast.Message.ShouldBe("'Bathtub' is still offered by a room type and cannot be deleted.");
     }
 
     [Fact]

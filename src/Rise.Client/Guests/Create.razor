@@ -96,9 +96,10 @@
         @* next to the continue btn, so the guest sees why nothing happens, disappears once every field is fixed *@
         @if (IsErrorSummaryVisible && context.GetValidationMessages().Any())
         {
-            <div class="notification is-danger is-light form-error-summary" role="alert">
-                <p class="has-text-weight-semibold">@Text["PleaseCorrectFields"]</p>
-                <ValidationSummary />
+            <div class="form-error-summary">
+                <InlineAlert Message="@Text["PleaseCorrectFields"]">
+                    <ValidationSummary />
+                </InlineAlert>
             </div>
         }
 

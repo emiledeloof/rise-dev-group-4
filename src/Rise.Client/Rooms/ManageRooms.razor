@@ -21,15 +21,7 @@
     }
     else
     {
-        @if (_successMessage is not null)
-        {
-            <p class="room-success">@_successMessage</p>
-        }
-
-        @if (_loadError is not null)
-        {
-            <p class="room-form-error">@_loadError</p>
-        }
+        <InlineAlert Message="@_loadError" />
 
         <div class="box admin-list">
             @* ! no empty state after a failed load, the list is not really empty *@
@@ -97,10 +89,7 @@
                         </div>
 
                         @* the api refused, for example a room number that already exists *@
-                        @if (_formError is not null)
-                        {
-                            <p class="room-form-error">@_formError</p>
-                        }
+                        <InlineAlert Message="@_formError" />
 
                         <div class="room-form-actions">
                             <Button Type="submit" IsDisabled="_isSaving">Save room</Button>

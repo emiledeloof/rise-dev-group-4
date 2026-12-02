@@ -139,7 +139,7 @@
     text-align: center;
 }
 
-.guest-list > .notification {
+.guest-list ::deep > .inline-alert {
     margin: var(--space-md);
 }
 

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Radzen;
+using Rise.Client.Common;
 using Rise.Client.Components;
 using Shouldly;
 
@@ -15,6 +16,8 @@ public class MainLayoutShould : BunitContext
         ComponentFactories.AddStub<LanguageSelector>();
         // the layout hosts the radzen dialogs
         Services.AddRadzenComponents();
+        // and the toast host
+        Services.AddSingleton(new ToastService());
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 

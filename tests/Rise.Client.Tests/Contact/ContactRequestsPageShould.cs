@@ -1,4 +1,5 @@
 using Ardalis.Result;
+using Rise.Client.Common;
 using Rise.Shared.Contact;
 using Rise.Shared.Identity;
 using Shouldly;
@@ -12,11 +13,13 @@ namespace Rise.Client.Contact;
 public class ContactRequestsPageShould : BunitContext
 {
     private readonly FakeContactAdminService _service = new();
+    private readonly ToastService _toasts = new();
 
     public ContactRequestsPageShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IContactAdminService>(_service);
+        Services.AddSingleton(_toasts);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
@@ -65,7 +68,9 @@ public class ContactRequestsPageShould : BunitContext
 
         cut.Find(".contact-mark-read").Click();
 
-        cut.Find(".notification.is-danger").TextContent.ShouldBe("Failed to mark read.");
+        var toast = _toasts.Items.ShouldHaveSingleItem();
+        toast.Kind.ShouldBe(FeedbackKind.Error);
+        toast.Message.ShouldBe("Failed to mark read.");
         cut.FindAll(".contact-request-new").Count.ShouldBe(1);
     }
 
@@ -87,7 +92,7 @@ public class ContactRequestsPageShould : BunitContext
 
         var cut = Render<ContactRequests>();
 
-        cut.Find(".notification.is-danger").TextContent.ShouldBe("The contact requests could not be loaded.");
+        cut.Find(".inline-alert-message").TextContent.ShouldBe("The contact requests could not be loaded.");
         cut.FindAll(".contact-admin-empty").ShouldBeEmpty();
         cut.FindAll(".contact-request-card").ShouldBeEmpty();
     }
@@ -117,7 +122,9 @@ public class ContactRequestsPageShould : BunitContext
         cut.Find(".contact-delete-confirm").Click();
 
         _service.Deleted.ShouldBe([1]);
-        cut.Find(".notification.is-success").TextContent.ShouldBe("Contact request deleted.");
+        var toast = _toasts.Items.ShouldHaveSingleItem();
+        toast.Kind.ShouldBe(FeedbackKind.Success);
+        toast.Message.ShouldBe("Contact request deleted.");
         cut.FindAll(".contact-request-card").Count.ShouldBe(1);
     }
 
@@ -130,7 +137,9 @@ public class ContactRequestsPageShould : BunitContext
         cut.FindAll(".contact-delete")[0].Click();
         cut.Find(".contact-delete-confirm").Click();
 
-        cut.Find(".notification.is-danger").TextContent.ShouldBe("Cannot delete request right now.");
+        var toast = _toasts.Items.ShouldHaveSingleItem();
+        toast.Kind.ShouldBe(FeedbackKind.Error);
+        toast.Message.ShouldBe("Cannot delete request right now.");
         cut.FindAll(".contact-request-card").Count.ShouldBe(2);
     }
 }

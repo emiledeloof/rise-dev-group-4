@@ -146,8 +146,8 @@ public class ResultsPageShould : BunitContext
         // act
         var cut = RenderWithDates(2, 5);
 
-        // assert, the msg has the has-text-danger class and no card is shown
-        cut.Find(".has-text-danger").TextContent.ShouldContain("could not load the rooms");
+        // assert, the msg is an inline alert and no card is shown
+        cut.Find(".inline-alert.is-error").TextContent.ShouldContain("could not load the rooms");
         cut.FindAll(".room-card").ShouldBeEmpty();
     }
 
@@ -165,7 +165,7 @@ public class ResultsPageShould : BunitContext
         var cut = RenderWithDates(2, 40);
 
         // assert
-        cut.Find(".has-text-danger").TextContent.ShouldBe("Stays are limited to 30 nights. For a longer stay please contact us.");
+        cut.Find(".inline-alert-message").TextContent.ShouldBe("Stays are limited to 30 nights. For a longer stay please contact us.");
         cut.FindAll(".room-card").ShouldBeEmpty();
     }
 

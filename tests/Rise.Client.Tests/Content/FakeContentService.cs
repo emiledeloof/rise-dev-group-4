@@ -13,8 +13,13 @@ public class FakeContentService : IContentService
         new() { PageKey = "legal", Title = "Legal", PublicRoute = "/privacy", IsLocalized = false },
     ];
 
+    // true to answer the list of pages with an error
+    public bool FailPages { get; set; }
+
     public Task<Result<ContentResponse.Pages>> GetPagesAsync(CancellationToken ctx = default)
-        => Task.FromResult(Result.Success(new ContentResponse.Pages { Items = Pages }));
+        => Task.FromResult(FailPages
+            ? Result<ContentResponse.Pages>.Error()
+            : Result.Success(new ContentResponse.Pages { Items = Pages }));
 
     public Task<Result<ContentDto.PageContent>> GetPageAsync(
         string pageKey,

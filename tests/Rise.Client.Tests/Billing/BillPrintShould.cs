@@ -1,4 +1,5 @@
 using Ardalis.Result;
+using Rise.Client.Common;
 using Rise.Client.Tests.ExtraServices;
 using Rise.Shared.Billing;
 using Rise.Shared.ExtraServices;
@@ -18,6 +19,7 @@ public class BillPrintShould : BunitContext
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IBillingService>(_billingService);
         Services.AddSingleton<IExtraServiceService>(new FakeExtraServiceService());
+        Services.AddSingleton(new ToastService());
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Radzen;
+using Rise.Client.Common;
 using Shouldly;
 
 namespace Rise.Client.Layout;
@@ -10,6 +11,8 @@ public class AdminLayoutShould : BunitContext
     {
         // the layout hosts the radzen dialogs
         Services.AddRadzenComponents();
+        // and the toast host of the admin pages
+        Services.AddSingleton(new ToastService());
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
