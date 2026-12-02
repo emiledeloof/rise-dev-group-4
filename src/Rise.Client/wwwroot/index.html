@@ -32,11 +32,20 @@
 
 <body>
     <div id="app">
-        <svg class="loading-progress">
-            <circle r="40%" cx="50%" cy="50%" />
-            <circle r="40%" cx="50%" cy="50%" />
-        </svg>
-        <div class="loading-progress-text"></div>
+        <!-- boot screen while blazor loads, replaced as soon as the app mounts in #app -->
+        <div class="app-loader" role="status" aria-live="polite">
+            <div class="app-loader-ring">
+                <!-- thin gold ring, the arc follows the real download progress of blazor -->
+                <svg viewBox="0 0 100 100" aria-hidden="true">
+                    <circle class="app-loader-track" r="48" cx="50" cy="50" />
+                    <circle class="app-loader-progress" r="48" cx="50" cy="50" />
+                </svg>
+                <img class="app-loader-emblem" src="images/logo/emblem.png" alt="" />
+            </div>
+            <p class="app-loader-name">Stazzu La Vigna di Maria</p>
+            <span class="app-loader-divider" aria-hidden="true"></span>
+            <p class="app-loader-text"></p>
+        </div>
     </div>
 
     <div id="blazor-error-ui" data-nosnippet>
