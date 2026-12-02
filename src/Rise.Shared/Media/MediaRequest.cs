@@ -10,6 +10,9 @@ public static class MediaRequest
     /// <summary>biggest image accepted, same limit as the database, 10 MB</summary>
     public const int MaxSizeInBytes = 10 * 1024 * 1024;
 
+    /// <summary>message shown when the file is bigger than <see cref="MaxSizeInBytes"/></summary>
+    public const string TooBigMessage = "The image cannot be bigger than 10 MB.";
+
     /// <summary>message shown when the file is not one of the accepted images</summary>
     public const string NotAnImageMessage = "This file is not a JPG, PNG or WebP image.";
 
@@ -46,7 +49,7 @@ public static class MediaRequest
                     .NotEmpty()
                     .WithMessage("The file is empty.")
                     .Must(content => content.Length <= MaxSizeInBytes)
-                    .WithMessage("The image cannot be bigger than 10 MB.")
+                    .WithMessage(TooBigMessage)
                     .Must(content => ImageSignature.DetectContentType(content) is not null)
                     .WithMessage(NotAnImageMessage);
             }
