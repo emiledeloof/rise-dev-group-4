@@ -6,7 +6,7 @@ namespace Rise.Domain.Content;
 /// </summary>
 public static class DefaultContentEntries
 {
-    public sealed record PageDefinition(string PageKey, string Title, string PublicRoute);
+    public sealed record PageDefinition(string PageKey, string Title, string PublicRoute, bool IsLocalized = true);
 
     public sealed record FieldDefinition(
         string PageKey,
@@ -20,10 +20,7 @@ public static class DefaultContentEntries
         new("home", "Home", "/"),
         new("estate", "Estate", "/estate"),
         new("rooms", "Rooms", "/rooms"),
-        new("contact", "Contact", "/contact"),
-        new("reviews", "Reviews", "/reviews"),
-        new("legal", "Legal", "/privacy"),
-        new("layout", "Header & Footer", "/"),
+        new("legal", "Legal", "/privacy", IsLocalized: false),
     ];
 
     public static readonly IReadOnlyList<FieldDefinition> Fields =
@@ -114,16 +111,6 @@ public static class DefaultContentEntries
         new("rooms", "all.eyebrow", ContentType.Text, "All rooms eyebrow", "All rooms"),
         new("rooms", "all.title", ContentType.Text, "All rooms title", "Find your room"),
 
-        // Contact (/contact)
-        new("contact", "header.eyebrow", ContentType.Text, "Contact eyebrow", "Contact"),
-        new("contact", "header.title", ContentType.Text, "Contact page title", "Get in touch"),
-        new("contact", "header.message", ContentType.Text, "Contact intro text", "Contact details and an enquiry form will be available here soon."),
-
-        // Reviews (/reviews)
-        new("reviews", "header.eyebrow", ContentType.Text, "Reviews eyebrow", "Reviews"),
-        new("reviews", "header.title", ContentType.Text, "Reviews page title", "What our guests say"),
-        new("reviews", "header.message", ContentType.Text, "Reviews intro text", "Our complete collection of guest reviews will be available here soon."),
-
         // Legal (/privacy & /terms)
         new("legal", "privacy.eyebrow", ContentType.Text, "Privacy eyebrow", "Information"),
         new("legal", "privacy.title", ContentType.Text, "Privacy statement title", "Privacy statement"),
@@ -131,14 +118,6 @@ public static class DefaultContentEntries
         new("legal", "terms.eyebrow", ContentType.Text, "Terms eyebrow", "Information"),
         new("legal", "terms.title", ContentType.Text, "General terms title", "General terms and conditions"),
         new("legal", "terms.body", ContentType.Text, "General terms content", "The general terms and conditions will be available here soon."),
-
-        // Header & Footer (layout)
-        new("layout", "brand.emblem", ContentType.Image, "Navbar emblem", "images/logo/emblem.png"),
-        new("layout", "brand.logo", ContentType.Image, "Navbar brand logo", "images/logo/la-vigna-di-maria.png"),
-        new("layout", "footer.facebook", ContentType.Text, "Facebook URL", "#"),
-        new("layout", "footer.instagram", ContentType.Text, "Instagram URL", "#"),
-        new("layout", "footer.tiktok", ContentType.Text, "TikTok URL", "#"),
-        new("layout", "footer.cin", ContentType.Text, "CIN code", "IT090036C2000U5607"),
     ];
 
     public static PageDefinition? FindPage(string? pageKey)

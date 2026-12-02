@@ -85,7 +85,8 @@ jobs:
         dotnet test --no-build --configuration Release --verbosity normal \
           --blame-hang-timeout 2m \
           --collect:"XPlat Code Coverage" \
-          --results-directory ./TestResults
+          --results-directory ./TestResults \
+          --logger "console;verbosity=minimal"
 
     # 7. Publish Coverage Summary to GitHub PR / Job Summary
     - name: Generate Code Coverage Report

@@ -99,7 +99,6 @@
   "Language_IT": "Italiano",
   "Language": "Język",
   "ManorFarmTitle": "Dworek pośród trzech małych winnic",
-  "FiveOutOfFiveStars": "5 na 5 gwiazdek",
   "For": "dla",
   "Selected": "Wybrano",
   "SelectCombination": "Wybierz kombinację",
@@ -307,6 +306,15 @@
   "SimulationNoBookingSaved": "Żadna rezerwacja nie jest tworzona ani zapisywana.",
   "StartNewSimulation": "Rozpocznij nową symulację",
   "EndSimulation": "Zakończ symulację",
+  "ReadAllReviews": "Przeczytaj wszystkie opinie",
+  "NoReviewsYet": "Nie opublikowano jeszcze żadnych opinii gości.",
+  "ReviewsCouldNotBeLoaded": "Nie udało się teraz wczytać opinii naszych gości.",
+  "RoomsCouldNotBeLoaded": "Nie udało się teraz wczytać naszych pokoi.",
+  "StarsOutOfFive": "{0} na 5 gwiazdek",
+  "LoadMoreReviews": "Wczytaj więcej opinii",
+  "ReviewsOnGoogle": "{0} opinii w Google",
+  "ReviewOnGoogleMaps": "Opinia w Google Maps",
+  "ReviewsNewestFirst": "Najpierw najnowsze opinie",
   "MobileNavigation": "Nawigacja mobilna",
   "NavBook": "Rezerwuj"
 }

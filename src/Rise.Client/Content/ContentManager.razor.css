@@ -1,0 +1,103 @@
+.cm-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: var(--space-md);
+    margin-bottom: var(--space-md);
+}
+
+.cm-subtitle {
+    margin-top: 0.25rem;
+    color: var(--color-text-muted);
+    font-size: 0.9rem;
+}
+
+/* Top-right language switcher pill group */
+.cm-lang-switcher {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+    box-shadow: 0 1px 3px color-mix(in srgb, var(--color-text) 6%, transparent);
+}
+
+.cm-lang-btn {
+    min-width: 2.5rem;
+    padding: 0.4rem 0.7rem;
+    border: none;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--color-text-muted);
+    font-weight: 600;
+    font-size: 0.8125rem;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.cm-lang-btn:hover:not(:disabled) {
+    color: var(--color-primary-dark);
+    background: color-mix(in srgb, var(--color-primary) 10%, transparent);
+}
+
+.cm-lang-btn.is-active {
+    background: var(--color-primary);
+    color: #fff;
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--color-primary-dark) 30%, transparent);
+}
+
+.cm-tabs-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-md);
+    border-bottom: 1px solid var(--color-border);
+    padding-bottom: 0.5rem;
+}
+
+.cm-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.cm-tab {
+    padding: 0.45rem 0.85rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--color-text-muted);
+    font-weight: 500;
+    font-size: 0.875rem;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.cm-tab:hover {
+    color: var(--color-text);
+    background: color-mix(in srgb, var(--color-text) 5%, transparent);
+}
+
+.cm-tab.is-active {
+    color: var(--color-primary-dark);
+    background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+    border-color: color-mix(in srgb, var(--color-primary) 35%, transparent);
+    font-weight: 600;
+}
+
+.cm-tab-title {
+    margin-bottom: var(--space-xs);
+    font-size: 1.15rem;
+    font-weight: 600;
+}
+
+.cm-muted {
+    color: var(--color-text-muted);
+    font-size: 0.9rem;
+}

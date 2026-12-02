@@ -6,7 +6,7 @@ namespace Rise.Server.Endpoints.Bookings;
 /// <summary>
 /// Returns the booking matrix (rooms × date window) for the admin calendar view.
 /// </summary>
-public class Matrix(IBookingService bookingService)
+public class Matrix(IBookingAdminService bookingAdminService)
     : Endpoint<BookingRequest.Matrix, Result<BookingResponse.Matrix>>
 {
     public override void Configure()
@@ -17,5 +17,5 @@ public class Matrix(IBookingService bookingService)
 
     public override Task<Result<BookingResponse.Matrix>> ExecuteAsync(
         BookingRequest.Matrix req, CancellationToken ct)
-        => bookingService.GetMatrixAsync(req, ct);
+        => bookingAdminService.GetMatrixAsync(req, ct);
 }
