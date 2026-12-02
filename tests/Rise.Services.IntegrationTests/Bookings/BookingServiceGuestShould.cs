@@ -57,6 +57,32 @@ public class BookingServiceGuestShould(PostgresFixture database) : IAsyncLifetim
     }
 
     /// <summary>
+    /// the list, its sort, the popup and the calendar all run Booking.ContactNameExpression in sql,
+    /// so each booking shows who booked it, the in memory tests cannot prove the rule translates
+    /// </summary>
+    [Fact]
+    public async Task ShowWhoBookedEachBookingInTheAdminQueries()
+    {
+        var (roomId, rateId) = await ArrangeOneRoomAsync();
+        await BookAsync(roomId, rateId, "jan@example.com", checkInDay: 10);
+        await BookAsync(roomId, rateId, "jan@example.com", checkInDay: 20, firstName: "Eve", phone: "+32 499 00 00 00");
+
+        await using var dbContext = database.CreateDbContext();
+        var admin = new BookingAdminService(dbContext, null!);
+        var eveBookingId = await dbContext.Bookings.Where(x => x.CheckIn.Day == 20).Select(x => x.Id).SingleAsync();
+
+        var list = await admin.GetIndexAsync(new BookingRequest.Index { Skip = 0, Take = 10, OrderBy = "GuestName" });
+        var summary = await admin.GetSummaryAsync(eveBookingId);
+        var matrix = await admin.GetMatrixAsync(new BookingRequest.Matrix { WindowStart = new DateOnly(2027, 6, 1), WindowDays = 30 });
+
+        // one guest, but sorted and shown by who booked, Eve before Jan
+        list.Value.Bookings.Select(x => x.GuestName).ShouldBe(["Eve Janssens", "Jan Janssens"]);
+        summary.Value.GuestName.ShouldBe("Eve Janssens");
+        summary.Value.GuestPhone.ShouldBe("+32 499 00 00 00");
+        matrix.Value.Rows.Single().Bookings.OrderBy(x => x.CheckIn).Select(x => x.GuestName).ShouldBe(["Jan Janssens", "Eve Janssens"]);
+    }
+
+    /// <summary>
     /// an email does not care about case, Jan@Example.com and jan@example.com are the same guest
     /// postgres compares text with case, this only works because the email is stored and looked up in lower case
     /// </summary>
