@@ -144,6 +144,32 @@ public class Review : Entity
     /// </summary>
     public void Unpublish() => IsPublished = false;
 
+    /// <summary>
+    /// placeholder for the name and the text of a redacted review, the columns are required
+    /// </summary>
+    public const string RedactedPlaceholder = "[deleted]";
+
+    /// <summary>
+    /// true once <see cref="Redact"/> cleared the content
+    /// </summary>
+    public bool IsRedacted => AuthorName == RedactedPlaceholder && Text == RedactedPlaceholder;
+
+    /// <summary>
+    /// clears the personal data of a review deleted by the admin (gdpr art. 5(1)(c)),
+    /// only the source and the external id stay, so the sync knows it and does not add it again
+    /// </summary>
+    public void Redact()
+    {
+        if (Source == ReviewSource.Direct)
+            throw new InvalidOperationException("A direct review is deleted for real, it is never redacted.");
+
+        AuthorName = RedactedPlaceholder;
+        Text = RedactedPlaceholder;
+        AuthorUrl = null;
+        LanguageCode = null;
+        IsPublished = false;
+    }
+
     // ! the url comes from an external source and ends up in an href, so only absolute https urls, never eg javascript:
     private static string? HttpsUrlOrNull(string? url, string parameterName)
     {
