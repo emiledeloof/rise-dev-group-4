@@ -5,8 +5,9 @@ namespace Rise.Domain.Email;
 
 /// <summary>
 /// Default email template contents and constants for domain and persistence seeding.
+/// English is here, the other languages are in the DefaultEmailTemplates.{Language}.cs files.
 /// </summary>
-public static class DefaultEmailTemplates
+public static partial class DefaultEmailTemplates
 {
     public const string BookingConfirmationKey = "BookingConfirmation";
     public const string BookingConfirmationName = "Booking Confirmation";
@@ -93,12 +94,37 @@ public static class DefaultEmailTemplates
 </html>";
 
     /// <summary>
-    /// Every template of the app, new ones are added here so the seeder picks them up.
+    /// Every template of the app in every language, new ones are added here so the seeder picks them up.
     /// </summary>
     public static IReadOnlyList<EmailTemplate> All() =>
     [
-        new(BookingConfirmationKey, BookingConfirmationName, BookingConfirmationSubject, BookingConfirmationBody, BookingConfirmationDescription),
-        new(RefundDecisionKey, RefundDecisionName, RefundDecisionSubject, RefundDecisionBody, RefundDecisionDescription),
-        new(BookingCancellationKey, BookingCancellationName, BookingCancellationSubject, BookingCancellationBody, BookingCancellationDescription),
+        Template(BookingConfirmationKey, BookingConfirmationName, BookingConfirmationSubject, BookingConfirmationBody, BookingConfirmationDescription,
+            ("nl", BookingConfirmationSubjectNl, BookingConfirmationBodyNl),
+            ("fr", BookingConfirmationSubjectFr, BookingConfirmationBodyFr),
+            ("de", BookingConfirmationSubjectDe, BookingConfirmationBodyDe),
+            ("it", BookingConfirmationSubjectIt, BookingConfirmationBodyIt),
+            ("pl", BookingConfirmationSubjectPl, BookingConfirmationBodyPl)),
+        Template(RefundDecisionKey, RefundDecisionName, RefundDecisionSubject, RefundDecisionBody, RefundDecisionDescription,
+            ("nl", RefundDecisionSubjectNl, RefundDecisionBodyNl),
+            ("fr", RefundDecisionSubjectFr, RefundDecisionBodyFr),
+            ("de", RefundDecisionSubjectDe, RefundDecisionBodyDe),
+            ("it", RefundDecisionSubjectIt, RefundDecisionBodyIt),
+            ("pl", RefundDecisionSubjectPl, RefundDecisionBodyPl)),
+        Template(BookingCancellationKey, BookingCancellationName, BookingCancellationSubject, BookingCancellationBody, BookingCancellationDescription,
+            ("nl", BookingCancellationSubjectNl, BookingCancellationBodyNl),
+            ("fr", BookingCancellationSubjectFr, BookingCancellationBodyFr),
+            ("de", BookingCancellationSubjectDe, BookingCancellationBodyDe),
+            ("it", BookingCancellationSubjectIt, BookingCancellationBodyIt),
+            ("pl", BookingCancellationSubjectPl, BookingCancellationBodyPl)),
     ];
+
+    private static EmailTemplate Template(
+        string key, string name, string subject, string body, string description,
+        params (string Language, string Subject, string Body)[] translations)
+    {
+        var template = new EmailTemplate(key, name, subject, body, description);
+        foreach (var translation in translations)
+            template.SetTranslation(translation.Language, translation.Subject, translation.Body);
+        return template;
+    }
 }
