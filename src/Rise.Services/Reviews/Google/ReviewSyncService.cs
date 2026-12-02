@@ -49,6 +49,10 @@ public class ReviewSyncService(ApplicationDbContext dbContext, IGooglePlacesClie
         {
             if (existing.TryGetValue(review.ExternalId, out var saved))
             {
+                // * deleted by the admin, only its external id is kept so it is not added again, never filled again with Google content
+                if (saved.IsDeleted)
+                    continue;
+
                 saved.UpdateContent(review.AuthorName, review.Rating, review.Text, review.PublishedAt,
                     review.AuthorUrl, review.LanguageCode);
                 continue;
