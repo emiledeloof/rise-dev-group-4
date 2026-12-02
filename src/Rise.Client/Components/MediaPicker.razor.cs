@@ -44,6 +44,9 @@ public partial class MediaPicker
     /// <summary>shows a remove btn that empties the slot, off when the form removes the whole row itself</summary>
     [Parameter] public bool AllowClear { get; set; } = true;
 
+    /// <summary>text of the remove btn, eg Use the English image when the slot falls back on an other one</summary>
+    [Parameter] public string ClearText { get; set; } = "Remove";
+
     /// <summary>extra btns next to upload and choose, eg remove the photo from a list</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
 

@@ -40,7 +40,7 @@
             @if (AllowClear && HasValue)
             {
                 <Button Variant="ButtonVariant.Secondary" OnClick="ClearAsync" Class="media-picker-clear"
-                        aria-label="@($"Remove {Label}")">Remove</Button>
+                        aria-label="@($"{ClearText} for {Label}")">@ClearText</Button>
             }
             @ChildContent
         </div>
