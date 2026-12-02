@@ -43,6 +43,20 @@ public class SearchPageShould : BunitContext
     }
 
     /// <summary>
+    /// the 3 steps of a booking are shown in order under the search bar
+    /// </summary>
+    [Fact]
+    public void ShowTheThreeBookingSteps()
+    {
+        // arrange + act, render the search page
+        var cut = Render<Index>();
+
+        // assert, 3 steps with their english titles, in the order of the booking
+        var titles = cut.FindAll(".booking-step h3").Select(title => title.TextContent).ToList();
+        titles.ShouldBe(["Choose your dates", "Pick your room", "Confirm your stay"]);
+    }
+
+    /// <summary>
     /// sending the form without dates shows both error messages
     /// </summary>
     [Fact]
