@@ -180,7 +180,8 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
             return Result.NotFound("This guest was not found or is already erased.");
 
         // ! erasing a guest who is here or still coming leaves a booking nobody can contact
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        // the day at the estate, the same day the guest list uses to show a stay now or later
+        var today = EstateClock.Today();
         var hasStayToCome = guest.Bookings.Any(b => !b.IsDeleted
             && b.CheckOut > today
             && b.Rooms.Any(r => !r.IsDeleted && r.CancelledAt == null));
