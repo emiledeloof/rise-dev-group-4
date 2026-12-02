@@ -1,0 +1,22 @@
+@inherits InputBase<string>
+@* phone field, country code dropdown on the left and the number on the right, styles in PhoneField.razor.css *@
+
+<div class="phone-field">
+    @* the code of the country, "Other" when the guest types it in the number *@
+    <div class="select phone-field-prefix">
+        <select aria-label="@Text["CountryCode"]" autocomplete="tel-country-code" class="@CssClass" value="@_dial" @onchange="OnDialChanged">
+            @foreach (var prefix in Prefixes)
+            {
+                <option value="@prefix.Dial">@prefix.Country @prefix.Dial</option>
+            }
+            <option value="">@Text["OtherCountryCode"]</option>
+        </select>
+    </div>
+
+    @* the number itself, id, name, autocomplete and placeholder come from the form *@
+    <input @attributes="AdditionalAttributes"
+           type="tel"
+           class="input phone-field-number @CssClass"
+           value="@_national"
+           @onchange="OnNumberChanged" />
+</div>
