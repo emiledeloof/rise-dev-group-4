@@ -116,4 +116,3 @@ public class ContactRequestShould
         request.ReadAt.ShouldBe(firstRead);
     }
 }
-

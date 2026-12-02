@@ -72,4 +72,3 @@ public class ContactRequest : Entity
             throw new ArgumentException($"{label} cannot exceed {maxLength} characters.", paramName);
     }
 }
-

@@ -24,15 +24,29 @@ public partial class GeneralSettings : ComponentBase
     private bool _messageIsError;
     private bool _isSaving;
 
+    // accommodation identification (CIN) card
+    private readonly SiteSettingsRequest.UpdateCin _cinModel = new();
+    private string _savedCin = string.Empty;
+    private bool _cinLoaded;
+    private bool _cinLoadFailed;
+    private string? _cinMessage;
+    private bool _cinMessageIsError;
+    private bool _isSavingCin;
+
     [Inject] public required IRatePricingService RatePricingService { get; set; }
     [Inject] public required IVatRateService VatRateService { get; set; }
+    [Inject] public required ISiteSettingsAdminService SiteSettingsAdminService { get; set; }
     [Inject] public required ILogger<GeneralSettings> Logger { get; set; }
 
     // the form differs from the saved settings
-    private bool IsDirty => _model is not null && Snapshot(_model) != _snapshot;
+    private bool IsDirty =>
+        (_model is not null && Snapshot(_model) != _snapshot)
+        || (_cinLoaded && !_cinLoadFailed && !string.Equals(_cinModel.Cin, _savedCin, StringComparison.Ordinal));
 
     protected override async Task OnInitializedAsync()
     {
+        var siteSettingsTask = SiteSettingsAdminService.GetAsync();
+
         try
         {
             var vatRates = VatRateService.GetIndexAsync();
@@ -55,6 +69,37 @@ public partial class GeneralSettings : ComponentBase
         {
             Logger.LogError(ex, "Could not load the general settings.");
             _loadError = "Could not contact the server to load the general settings. Please try again.";
+            return;
+        }
+
+        await LoadCinAsync(siteSettingsTask);
+    }
+
+    private async Task LoadCinAsync(Task<Result<SiteSettingsDto>> siteSettingsTask)
+    {
+        try
+        {
+            var siteSettingsResult = await siteSettingsTask;
+            _cinLoaded = true;
+
+            if (!siteSettingsResult.IsSuccess)
+            {
+                _cinLoadFailed = true;
+                _cinMessage = "CIN could not be loaded.";
+                _cinMessageIsError = true;
+                return;
+            }
+
+            _savedCin = siteSettingsResult.Value.Cin;
+            _cinModel.Cin = siteSettingsResult.Value.Cin;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException)
+        {
+            Logger.LogError(ex, "Could not load the site CIN.");
+            _cinLoaded = true;
+            _cinLoadFailed = true;
+            _cinMessage = "Could not contact the server to load the CIN. Please try again.";
+            _cinMessageIsError = true;
         }
     }
 
@@ -86,6 +131,38 @@ public partial class GeneralSettings : ComponentBase
         finally
         {
             _isSaving = false;
+        }
+    }
+
+    private async Task SaveCinAsync()
+    {
+        _isSavingCin = true;
+        _cinMessage = null;
+
+        try
+        {
+            var result = await SiteSettingsAdminService.UpdateCinAsync(_cinModel);
+            if (!result.IsSuccess)
+            {
+                _cinMessage = FirstError(result, "CIN could not be saved.");
+                _cinMessageIsError = true;
+                return;
+            }
+
+            _savedCin = result.Value.Cin;
+            _cinModel.Cin = result.Value.Cin;
+            _cinMessage = "CIN saved.";
+            _cinMessageIsError = false;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException)
+        {
+            Logger.LogError(ex, "Could not save the site CIN.");
+            _cinMessage = "Could not contact the server to save the CIN. Please try again.";
+            _cinMessageIsError = true;
+        }
+        finally
+        {
+            _isSavingCin = false;
         }
     }
 

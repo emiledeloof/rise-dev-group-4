@@ -31,4 +31,14 @@ public interface IGuestService
     /// NotFound for an unknown or already erased guest, Conflict while the guest has a stay now or later
     /// </summary>
     Task<Result> DeletePersonalDataAsync(int guestId, CancellationToken ctx = default);
+
+    /// <summary>
+    /// the admin allows or forbids the guest to pay on site, NotFound for an unknown or erased guest
+    /// </summary>
+    Task<Result> SetOnSitePaymentAsync(GuestRequest.SetOnSitePayment request, CancellationToken ctx = default);
+
+    /// <summary>
+    /// public, true only for a known guest the admin allowed to pay on site, an unknown email is just false
+    /// </summary>
+    Task<Result<GuestResponse.OnSitePaymentEligibility>> GetOnSitePaymentEligibilityAsync(GuestRequest.OnSitePaymentEligibility request, CancellationToken ctx = default);
 }

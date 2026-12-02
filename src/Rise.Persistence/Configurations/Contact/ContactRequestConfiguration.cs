@@ -31,4 +31,3 @@ internal class ContactRequestConfiguration : EntityConfiguration<ContactRequest>
         builder.HasIndex(c => c.CreatedAt);
     }
 }
-

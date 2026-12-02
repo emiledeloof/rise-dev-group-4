@@ -1,0 +1,48 @@
+@inherits LocalizedComponentBase
+
+<nav class="navbar site-navbar" role="navigation" aria-label="main navigation" @onkeydown="CloseOnEscape">
+    <!-- LEFT: Brand Name and the burger btn shown on small screens -->
+    <div class="navbar-brand">
+        <a class="navbar-item site-brand" href="/">
+            @* emblem and name of the real logo, cut from the full logo, see wwwroot/images/logo *@
+            <img class="site-brand-emblem" src="images/logo/emblem.png" alt="" />
+            <img class="site-brand-name" src="images/logo/la-vigna-di-maria.png" alt="Stazzu La Vigna di Maria" />
+        </a>
+
+        @* * bulma hides the menu under 1024px and shows this btn instead, is-active turns the 3 lines into a cross *@
+        <button type="button"
+                class="navbar-burger site-burger @(_isMenuOpen ? "is-active" : null)"
+                aria-label="@(_isMenuOpen ? Text["CloseMenu"] : Text["OpenMenu"])"
+                aria-expanded="@(_isMenuOpen ? "true" : "false")"
+                aria-controls="@MenuId"
+                @onclick="ToggleMenu">
+            <span aria-hidden="true"></span>
+            <span aria-hidden="true"></span>
+            <span aria-hidden="true"></span>
+            <span aria-hidden="true"></span>
+        </button>
+    </div>
+
+    <div id="@MenuId" class="navbar-menu site-menu @(_isMenuOpen ? "is-active" : null)">
+        <!-- Empty navbar-start pushes everything to navbar-end -->
+        <div class="navbar-start"></div>
+
+        <!-- RIGHT: Navigation links, Language, and Book a Room button -->
+        <div class="navbar-end">
+            <NavLink class="navbar-item" href="rooms">@Text["Rooms"]</NavLink>
+            <NavLink class="navbar-item" href="estate">@Text["TheEstate"]</NavLink>
+            <NavLink class="navbar-item" href="reviews">@Text["Reviews"]</NavLink>
+            <NavLink class="navbar-item" href="contact">@Text["Contact"]</NavLink>
+
+            <!-- Language Button / Indicator -->
+            <div class="navbar-item">
+                <LanguageSelector />
+            </div>
+
+            <!-- Green Book a Room Button (ButtonVariant.Primary uses --color-primary: olive green) -->
+            <div class="navbar-item" @onclick="EndSimulationIfActive">
+                <Button Variant="ButtonVariant.Primary" Href="search">@Text["BookARoom"]</Button>
+            </div>
+        </div>
+    </div>
+</nav>

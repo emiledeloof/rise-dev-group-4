@@ -7,9 +7,10 @@ namespace Rise.Services.Email;
 /// <summary>
 /// Booking confirmation values of a booking for a test email.
 /// </summary>
-public sealed class BookingConfirmationTestValues(IConfiguration configuration) : IBookingEmailValues
+public sealed class BookingConfirmationTestValues(IConfiguration configuration, string templateKey = EmailTemplateKeys.BookingConfirmation) : IBookingEmailValues
 {
-    public string TemplateKey => EmailTemplateKeys.BookingConfirmation;
+    // the same values serve the payment and the pay on site confirmation
+    public string TemplateKey => templateKey;
 
     public EmailValues Build(Booking booking)
     {
