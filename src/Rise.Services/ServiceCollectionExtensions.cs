@@ -81,6 +81,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IVatRateService, VatRateService>();
         services.AddScoped<Rise.Shared.Email.IEmailTemplateService, Rise.Services.Email.EmailTemplateService>();
         services.AddScoped<BookingCancellationMailer>();
+        services.AddScoped<BookingConfirmationMailer>();
         // one per email template, the test email of a template needs its values
         services.AddSingleton<IBookingEmailValues, BookingConfirmationTestValues>();
         services.AddSingleton<IBookingEmailValues, RefundDecisionTestValues>();
