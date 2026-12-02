@@ -52,7 +52,7 @@ public class SearchPageShould : BunitContext
         var cut = Render<Index>();
 
         // assert, 3 steps with their english titles, in the order of the booking
-        var titles = cut.FindAll(".booking-step h3").Select(title => title.TextContent).ToList();
+        var titles = cut.FindAll(".how-it-works-step h3").Select(title => title.TextContent).ToList();
         titles.ShouldBe(["Choose your dates", "Pick your room", "Confirm your stay"]);
     }
 
