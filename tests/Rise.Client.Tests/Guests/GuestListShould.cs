@@ -108,6 +108,31 @@ public class GuestListShould : BunitContext
     }
 
     [Fact]
+    public void LinkTheExportButtonToTheExcelOfTheSearch()
+    {
+        var cut = Render<GuestList>();
+
+        cut.Find("#guest-search").Change("bob & co");
+        cut.Find("form.guest-search").Submit();
+
+        var export = cut.Find(".guest-export");
+        export.GetAttribute("href").ShouldBe("/api/guests/excel?searchTerm=bob%20%26%20co");
+        export.HasAttribute("download").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void DisableTheExportButtonWhenThereIsNoGuest()
+    {
+        _guestService.IndexAnswer = Result.Success(new GuestResponse.Index { Guests = [], TotalCount = 0 });
+
+        var cut = Render<GuestList>();
+
+        var export = cut.Find(".guest-export");
+        export.HasAttribute("href").ShouldBeFalse();
+        export.GetAttribute("aria-disabled").ShouldBe("true");
+    }
+
+    [Fact]
     public void SayWhenNoGuestMatchesTheSearch()
     {
         var cut = Render<GuestList>();

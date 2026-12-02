@@ -17,6 +17,10 @@
             <input type="search" id="guest-search" placeholder="Name, email or phone" maxlength="100" @bind="_searchInput" />
         </label>
         <Button Type="submit" Class="guest-search-btn">Search</Button>
+        @* a link, the login cookie goes with it and the server names the file, every guest of the search, not only this page *@
+        <Button Variant="ButtonVariant.Secondary" Href="@ExcelUrl" IsDisabled="@(_guests is not { Count: > 0 })" Class="guest-export" download>
+            <i class="fas fa-file-excel mr-2" aria-hidden="true"></i> Export Excel
+        </Button>
     </form>
 
     @if (_erasedMessage is not null)
