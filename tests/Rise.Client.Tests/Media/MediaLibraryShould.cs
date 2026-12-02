@@ -79,12 +79,24 @@ public class MediaLibraryShould : BunitContext
     {
         var cut = Render<MediaLibrary>();
 
-        var pool = cut.FindAll(".media-tile")[0];
-        pool.FindButton("Delete").Click();
-        cut.FindAll(".media-tile")[0].FindButton("Confirm delete").Click();
+        cut.FindAll(".media-delete")[0].Click();
+        cut.Find(".media-confirm-delete").Click();
 
         _mediaService.Deleted.ShouldBe([2]);
         cut.FindAll(".media-tile").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void AskTheConfirmationInsideTheTileAndCancelIt()
+    {
+        var cut = Render<MediaLibrary>();
+
+        cut.FindAll(".media-delete")[0].Click();
+        cut.FindAll(".media-tile")[0].QuerySelector(".media-confirm").ShouldNotBeNull();
+        cut.Find(".media-confirm-cancel").Click();
+
+        cut.FindAll(".media-confirm").ShouldBeEmpty();
+        _mediaService.Deleted.ShouldBeEmpty();
     }
 
     [Fact]
@@ -93,8 +105,8 @@ public class MediaLibraryShould : BunitContext
         _mediaService.DeleteAnswer = Result.Conflict("This image is still used by the room type Deluxe Room.");
         var cut = Render<MediaLibrary>();
 
-        cut.FindAll(".media-tile")[0].FindButton("Delete").Click();
-        cut.FindAll(".media-tile")[0].FindButton("Confirm delete").Click();
+        cut.FindAll(".media-delete")[0].Click();
+        cut.Find(".media-confirm-delete").Click();
 
         cut.FindAll(".media-tile").Count.ShouldBe(2);
         cut.Find(".notification.is-danger").TextContent.ShouldContain("Deluxe Room");
