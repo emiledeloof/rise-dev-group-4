@@ -29,9 +29,11 @@ else if (booking is not null)
         }
         else if (IsPayOnSite)
         {
-            @* ponytail: no confirmation email for pay on site yet, the webhook sends it only after a Stripe payment *@
             <h1 class="title">@Text["ThankYouStayConfirmed"]</h1>
-            <p class="booking-email confirmation-pay-on-site">@Text["PayDuringYourStay"]</p>
+            <p class="booking-email">
+                @Text["ConfirmationEmailOnItsWay"] @booking.Guest.Email.
+                <span class="confirmation-pay-on-site">@Text["PayDuringYourStay"]</span>
+            </p>
         }
         else
         {

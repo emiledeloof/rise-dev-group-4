@@ -1,5 +1,6 @@
 using Rise.Shared.Common;
 using Rise.Shared.Email;
+using Rise.Services.Email;
 using System.Security.Claims;
 using Rise.Services.Tests.Fakers;
 using Ardalis.Result;
@@ -1539,8 +1540,15 @@ public class BookingServiceShould
         var request = Request(20, 23, ExistingEmail, single);
         request.Source = null;
         request.PaymentOption = BookingPaymentOptions.PayOnSite;
-        var service = CreateService(dbContext, session: AnonymousSession());
+        var emailService = Substitute.For<IEmailService>();
+        var service = new BookingService(dbContext, Substitute.For<IStripePaymentGateway>(), Substitute.For<IConfiguration>(),
+            new FakeLanguageProvider("en"), AnonymousSession(),
+            confirmationMailer: new BookingConfirmationMailer(emailService, Substitute.For<IConfiguration>()));
         var token = (await service.CreateAsync(request)).Value.AccessToken!;
+
+        // the guest gets the confirmation right away, no Stripe webhook will send it
+        await emailService.Received(1).SendBookingConfirmationAsync(
+            Arg.Is<BookingConfirmationEmail>(x => x.GuestEmail == ExistingEmail), Arg.Any<CancellationToken>());
 
         // act
         var confirmed = await service.GetConfirmationAsync(new BookingRequest.GuestDetail { Token = token, Email = ExistingEmail });

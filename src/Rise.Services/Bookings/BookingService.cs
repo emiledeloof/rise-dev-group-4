@@ -34,7 +34,8 @@ public sealed class BookingService(
     IConfiguration configuration,
     ILanguageProvider languageProvider,
     ISessionContextProvider? sessionContextProvider = null,
-    BookingCancellationMailer? cancellationMailer = null) : IBookingService
+    BookingCancellationMailer? cancellationMailer = null,
+    BookingConfirmationMailer? confirmationMailer = null) : IBookingService
 {
 
     public async Task<Result<BookingResponse.CheckoutSession>> CreateCheckoutSessionAsync(
@@ -362,6 +363,10 @@ public sealed class BookingService(
         // guest and booking are saved together, one SaveChanges is atomic
         dbContext.Bookings.Add(booking);
         await dbContext.SaveChangesAsync(ctx);
+
+        // a guest who pays on site gets the confirmation now, a Stripe booking gets it from the webhook after paying
+        if (isPayOnSite && !isAdmin && confirmationMailer is not null)
+            await confirmationMailer.SendAsync(booking);
 
         return Result.Created(new BookingResponse.Create
         {
