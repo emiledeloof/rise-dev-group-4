@@ -15,6 +15,7 @@ public static class BookingConfirmationEmailFactory
         GuestName = booking.Guest.Name,
         GuestEmail = booking.Guest.Email,
         BookingNumber = booking.BookingNumber,
+        Language = booking.Language,
         IsPayOnSite = booking.PaymentOption == BookingPaymentOption.PayOnSite,
         CheckIn = booking.CheckIn,
         CheckOut = booking.CheckOut,

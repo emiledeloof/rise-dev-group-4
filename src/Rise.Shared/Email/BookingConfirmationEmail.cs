@@ -15,6 +15,11 @@ public class BookingConfirmationEmail
     public required string BookingNumber { get; init; }
 
     /// <summary>
+    /// Language of the booking, the email is sent in it (English when the template has no version in it).
+    /// </summary>
+    public string Language { get; init; } = Common.Languages.Default;
+
+    /// <summary>
     /// true when the guest pays during the stay, the pay on site template is sent instead of the payment one
     /// </summary>
     public bool IsPayOnSite { get; init; }

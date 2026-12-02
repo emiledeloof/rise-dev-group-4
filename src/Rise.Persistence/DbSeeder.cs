@@ -348,15 +348,26 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
     }
 
     /// <summary>
-    /// Adds the templates that are not there yet, the ones the admin already edited stay as they are.
+    /// Adds the templates and the languages of them that are not there yet, what the admin already edited stays as it is.
     /// </summary>
     public async Task EmailTemplatesAsync()
     {
-        // per key, a database that was seeded before still gets the templates added later
-        var existingKeys = await dbContext.EmailTemplates.Select(x => x.Key).ToListAsync();
+        // per key and language, a database that was seeded before still gets the templates and translations added later
+        var existing = await dbContext.EmailTemplates.ToListAsync();
 
-        dbContext.EmailTemplates.AddRange(
-            Rise.Domain.Email.DefaultEmailTemplates.All().Where(x => !existingKeys.Contains(x.Key)));
+        foreach (var template in Rise.Domain.Email.DefaultEmailTemplates.All())
+        {
+            var stored = existing.SingleOrDefault(x => x.Key == template.Key);
+            if (stored is null)
+            {
+                dbContext.EmailTemplates.Add(template);
+                continue;
+            }
+
+            foreach (var translation in template.Translations.Where(t => !stored.HasTranslation(t.Language)))
+                stored.SetTranslation(translation.Language, translation.Subject, translation.Body);
+        }
+
         await dbContext.SaveChangesAsync();
     }
 

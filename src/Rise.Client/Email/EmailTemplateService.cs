@@ -14,9 +14,10 @@ public class EmailTemplateService(HttpClient httpClient) : IEmailTemplateService
         return await ResultReader.ReadAsync<IEnumerable<EmailTemplateSummaryDto>>(response, ct);
     }
 
-    public async Task<Result<EmailTemplateDto>> GetByKeyAsync(string key, CancellationToken ct = default)
+    public async Task<Result<EmailTemplateDto>> GetByKeyAsync(string key, string language, CancellationToken ct = default)
     {
-        var response = await httpClient.GetAsync($"{Url}/{Uri.EscapeDataString(key)}", ct);
+        var response = await httpClient.GetAsync(
+            $"{Url}/{Uri.EscapeDataString(key)}?language={Uri.EscapeDataString(language)}", ct);
         return await ResultReader.ReadAsync<EmailTemplateDto>(response, ct);
     }
 

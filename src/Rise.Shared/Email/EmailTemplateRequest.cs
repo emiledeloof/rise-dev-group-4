@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using FluentValidation;
+using Rise.Shared.Common;
 
 namespace Rise.Shared.Email;
 
@@ -19,12 +20,21 @@ public static partial class EmailTemplateRequest
     {
         public string Key { get; set; } = string.Empty;
 
+        /// <summary>
+        /// language version to show, from the query string
+        /// </summary>
+        public string Language { get; set; } = Languages.Default;
+
         public class Validator : AbstractValidator<GetByKey>
         {
             public Validator()
             {
                 RuleFor(x => x.Key)
                     .NotEmpty().WithMessage("Template key is required.");
+                RuleFor(x => x.Language)
+                    .NotEmpty()
+                    .Must(l => Languages.IsSupported(l?.Trim().ToLowerInvariant()))
+                    .WithMessage("Unsupported language.");
             }
         }
     }
@@ -32,6 +42,12 @@ public static partial class EmailTemplateRequest
     public class Edit
     {
         public int Id { get; set; }
+
+        /// <summary>
+        /// language of the version that is saved, the other languages stay as they are
+        /// </summary>
+        public string Language { get; set; } = Languages.Default;
+
         public string Subject { get; set; } = string.Empty;
         public string Body { get; set; } = string.Empty;
 
@@ -40,6 +56,10 @@ public static partial class EmailTemplateRequest
             public Validator()
             {
                 RuleFor(x => x.Id).GreaterThan(0);
+                RuleFor(x => x.Language)
+                    .NotEmpty()
+                    .Must(l => Languages.IsSupported(l?.Trim().ToLowerInvariant()))
+                    .WithMessage("Unsupported language.");
                 RuleFor(x => x.Subject)
                     .NotEmpty().WithMessage("Subject is required.")
                     .MaximumLength(200).WithMessage("Subject cannot exceed 200 characters.");
@@ -56,6 +76,12 @@ public static partial class EmailTemplateRequest
     public class SendTest
     {
         public string Key { get; set; } = string.Empty;
+
+        /// <summary>
+        /// language version of the template that is sent
+        /// </summary>
+        public string Language { get; set; } = Languages.Default;
+
         public string BookingNumber { get; set; } = string.Empty;
         public string RecipientEmail { get; set; } = string.Empty;
 
@@ -65,6 +91,10 @@ public static partial class EmailTemplateRequest
             {
                 RuleFor(x => x.Key)
                     .NotEmpty().WithMessage("Template key is required.");
+                RuleFor(x => x.Language)
+                    .NotEmpty()
+                    .Must(l => Languages.IsSupported(l?.Trim().ToLowerInvariant()))
+                    .WithMessage("Unsupported language.");
                 RuleFor(x => x.BookingNumber)
                     .NotEmpty().WithMessage("Booking number is required.");
                 RuleFor(x => x.RecipientEmail)
