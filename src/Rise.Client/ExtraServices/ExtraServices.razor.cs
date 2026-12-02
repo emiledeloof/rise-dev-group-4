@@ -136,11 +136,12 @@ public partial class ExtraServices : ComponentBase
                 ? await ExtraServiceService.ActivateAsync(service.Id)
                 : await ExtraServiceService.DeactivateAsync(service.Id);
 
-            if (!result.IsSuccess)
-            {
-                Toasts.Error(result.FirstError("Could not update service status."));
+            var success = targetActive
+                ? $"Extra service '{service.Name}' activated."
+                : $"Extra service '{service.Name}' deactivated.";
+
+            if (!Toasts.FromResult(result, success, "Could not update service status."))
                 return;
-            }
 
             service.IsActive = targetActive;
         }

@@ -400,7 +400,8 @@ public class RatesPageShould : BunitContext
         cut.Find(".rate-table tbody tr").GetAttribute("class").ShouldBe("is-inactive");
         var toast = _toasts.Items.ShouldHaveSingleItem();
         toast.Kind.ShouldBe(FeedbackKind.Error);
-        toast.Message.ShouldContain("The rate status could not be updated.");
+        // the message of the server, not a generic text
+        toast.Message.ShouldBe("Server error");
     }
 
     /// <summary>

@@ -434,6 +434,7 @@ public partial class Rates : ComponentBase
                 return;
             }
 
+            Toasts.Success($"Rate '{_createModel.Name.Trim()}' created.");
             _selectedRoomName = null;
             _selectedPolicy = null;
             _currentPage = 1;
@@ -612,11 +613,9 @@ public partial class Rates : ComponentBase
                 IncludedServiceIds = rate.IncludedServices?.Select(s => s.Id).ToList()
             });
 
-            if (!result.IsSuccess)
-            {
-                Toasts.Error("The rate status could not be updated. Please try again.");
+            var success = isActive ? $"Rate '{rate.Name}' activated." : $"Rate '{rate.Name}' deactivated.";
+            if (!Toasts.FromResult(result, success, "The rate status could not be updated. Please try again."))
                 return;
-            }
 
             rate.IsActive = isActive;
         }

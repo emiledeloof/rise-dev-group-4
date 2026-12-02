@@ -121,12 +121,11 @@ public partial class ManageClosures : ComponentBase
             ? await RoomClosureService.ActivateAsync(closure.Id)
             : await RoomClosureService.DeactivateAsync(closure.Id);
 
-        if (!result.IsSuccess)
-        {
-            Toasts.Error(result.FirstError("Could not change the closure."));
-            return;
-        }
+        var success = isActive
+            ? $"Closure of {closure.RoomName} activated."
+            : $"Closure of {closure.RoomName} deactivated.";
 
-        await LoadClosuresAsync();
+        if (Toasts.FromResult(result, success, "Could not change the closure."))
+            await LoadClosuresAsync();
     }
 }

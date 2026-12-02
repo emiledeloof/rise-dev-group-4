@@ -61,7 +61,9 @@ public class ExtraServicesPageShould : BunitContext
         await cut.InvokeAsync(() => toggle.Change(false));
 
         _service.Services.First(s => s.Name == "Breakfast").IsActive.ShouldBeFalse();
-        _toasts.Items.ShouldBeEmpty();
+        var toast = _toasts.Items.ShouldHaveSingleItem();
+        toast.Kind.ShouldBe(FeedbackKind.Success);
+        toast.Message.ShouldBe("Extra service 'Breakfast' deactivated.");
         cut.Find(".service-table tbody tr:first-child").ClassList.ShouldContain("is-inactive");
     }
 
