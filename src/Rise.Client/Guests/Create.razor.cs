@@ -36,6 +36,17 @@ public partial class Create : LocalizedComponentBase
     protected bool IsErrorSummaryVisible { get; set; }
 
     /// <summary>
+    /// "Your details" for the guest, "Guest details" when an admin fills in the form for a manual booking.
+    /// </summary>
+    private string PageHeading => Draft.IsManualBooking ? Text["GuestDetails"] : Text["GuestRegistration"];
+
+    /// <summary>
+    /// results page of the picked stay, the link of the first step pill, same as on the extras page.
+    /// </summary>
+    private string RoomsUrl =>
+        $"/search/results?checkIn={Draft.CheckIn:yyyy-MM-dd}&checkOut={Draft.CheckOut:yyyy-MM-dd}&adults={Draft.Adults}";
+
+    /// <summary>
     /// Sends the guest back to the search when no rooms are picked (e.g. after a page refresh),
     /// otherwise prefills the form with the details entered before.
     /// </summary>

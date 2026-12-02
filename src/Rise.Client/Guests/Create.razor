@@ -1,12 +1,21 @@
 @inherits LocalizedComponentBase
 @page "/guests/create"
 @page "/guest-registration"
+@* 3rd step of the booking, the guest fills in the details, styles in Create.razor.css, mobile first *@
 
-<PageTitle>@Text["GuestRegistration"]</PageTitle>
+<PageTitle>@PageHeading</PageTitle>
 
-<div class="container my-5 guest-form-page">
-    <h2 class="title is-3">@Text["GuestRegistration"]</h2>
-    <p class="subtitle is-6">@Text["GuestRegistrationSubtitle"]</p>
+@* centered frame, see .page in theme.css *@
+<div class="page guest-form-page">
+    @* same step pills as the extras page, see .booking-steps in theme.css *@
+    <ol class="booking-steps" aria-label="@Text["BookingSteps"]">
+        <li class="booking-step is-done"><a href="@RoomsUrl">1 @Text["StepRoomAndRate"]</a></li>
+        <li class="booking-step is-done"><a href="/booking/extras">2 @Text["Extras"]</a></li>
+        <li class="booking-step is-current" aria-current="step">3 @Text["StepDetailsAndPayment"]</li>
+    </ol>
+
+    <h1>@PageHeading</h1>
+    <p class="subtitle">@Text["GuestRegistrationSubtitle"]</p>
     <p class="form-required-hint">@Text["RequiredFieldsHint"]</p>
 
     @* the details are kept in the booking draft, nothing is saved before "Pay now" on the overview *@
@@ -15,8 +24,12 @@
         @* Validates form fields against FluentValidation validator defined in Rise.Shared.Guests.GuestRequest.Create.Validator *@
         <FluentValidationValidator />
 
-        <div class="columns">
-            <div class="column is-6">
+        @* ---------- contact details ---------- *@
+        <fieldset class="guest-card">
+            <legend class="guest-card-title">@Text["ContactDetails"]</legend>
+
+            @* 1 column on phones, 2 from tablet width *@
+            <div class="guest-grid">
                 <div class="field">
                     <label class="label is-required" for="guest-first-name">@Text["FirstName"]</label>
                     <div class="control">
@@ -24,9 +37,7 @@
                     </div>
                     <ValidationMessage For="() => Model.FirstName" class="help is-danger" />
                 </div>
-            </div>
 
-            <div class="column is-6">
                 <div class="field">
                     <label class="label is-required" for="guest-last-name">@Text["LastName"]</label>
                     <div class="control">
@@ -34,11 +45,7 @@
                     </div>
                     <ValidationMessage For="() => Model.LastName" class="help is-danger" />
                 </div>
-            </div>
-        </div>
 
-        <div class="columns">
-            <div class="column is-6">
                 <div class="field">
                     <label class="label is-required" for="guest-email">@Text["EmailAddress"]</label>
                     <div class="control">
@@ -46,9 +53,7 @@
                     </div>
                     <ValidationMessage For="() => Model.Email" class="help is-danger" />
                 </div>
-            </div>
 
-            <div class="column is-6">
                 <div class="field">
                     <label class="label is-required" for="guest-phone-number">@Text["PhoneNumber"]</label>
                     <div class="control">
@@ -57,48 +62,50 @@
                     <ValidationMessage For="() => Model.PhoneNumber" class="help is-danger" />
                 </div>
             </div>
-        </div>
+        </fieldset>
 
-        <div class="field">
-            <label class="label is-required" for="guest-address-line1">@Text["AddressLine1"]</label>
-            <div class="control">
-                <InputText @bind-Value="Model.AddressLine1" id="guest-address-line1" name="address-line1" autocomplete="address-line1" class="input" placeholder="@Text["PlaceholderAddressLine1"]" />
-            </div>
-            <ValidationMessage For="() => Model.AddressLine1" class="help is-danger" />
-        </div>
+        @* ---------- address ---------- *@
+        <fieldset class="guest-card">
+            <legend class="guest-card-title">@Text["Address"]</legend>
 
-        <div class="field">
-            <label class="label" for="guest-address-line2">@Text["AddressLine2"] (@Text["Optional"])</label>
-            <div class="control">
-                <InputText @bind-Value="Model.AddressLine2" id="guest-address-line2" name="address-line2" autocomplete="address-line2" class="input" placeholder="@Text["PlaceholderAddressLine2"]" />
+            <div class="field">
+                <label class="label is-required" for="guest-address-line1">@Text["AddressLine1"]</label>
+                <div class="control">
+                    <InputText @bind-Value="Model.AddressLine1" id="guest-address-line1" name="address-line1" autocomplete="address-line1" class="input" placeholder="@Text["PlaceholderAddressLine1"]" />
+                </div>
+                <ValidationMessage For="() => Model.AddressLine1" class="help is-danger" />
             </div>
-            <ValidationMessage For="() => Model.AddressLine2" class="help is-danger" />
-        </div>
 
-        <div class="field">
-            <label class="label is-required" for="guest-country">@Text["Country"]</label>
-            <div class="control">
-                <InputText @bind-Value="Model.Country" id="guest-country" name="country-name" autocomplete="country-name" class="input" placeholder="@Text["PlaceholderCountry"]" />
+            <div class="field">
+                <label class="label" for="guest-address-line2">@Text["AddressLine2"] <span class="label-optional">(@Text["Optional"])</span></label>
+                <div class="control">
+                    <InputText @bind-Value="Model.AddressLine2" id="guest-address-line2" name="address-line2" autocomplete="address-line2" class="input" placeholder="@Text["PlaceholderAddressLine2"]" />
+                </div>
+                <ValidationMessage For="() => Model.AddressLine2" class="help is-danger" />
             </div>
-            <ValidationMessage For="() => Model.Country" class="help is-danger" />
-        </div>
+
+            <div class="field">
+                <label class="label is-required" for="guest-country">@Text["Country"]</label>
+                <div class="control">
+                    <InputText @bind-Value="Model.Country" id="guest-country" name="country-name" autocomplete="country-name" class="input" placeholder="@Text["PlaceholderCountry"]" />
+                </div>
+                <ValidationMessage For="() => Model.Country" class="help is-danger" />
+            </div>
+        </fieldset>
 
         @* next to the continue btn, so the guest sees why nothing happens, disappears once every field is fixed *@
         @if (IsErrorSummaryVisible && context.GetValidationMessages().Any())
         {
-            <div class="notification is-danger is-light form-error-summary mt-5" role="alert">
+            <div class="notification is-danger is-light form-error-summary" role="alert">
                 <p class="has-text-weight-semibold">@Text["PleaseCorrectFields"]</p>
                 <ValidationSummary />
             </div>
         }
 
-        <div class="field is-grouped is-grouped-right mt-5">
-            <div class="control">
-                <Button Variant="ButtonVariant.Secondary" Href="/booking/extras">@Text["BackToExtras"]</Button>
-            </div>
-            <div class="control">
-                <Button Type="submit">@Text["Continue"]</Button>
-            </div>
+        @* back on the left and continue on the right, stacked with continue on top on phones *@
+        <div class="guest-actions">
+            <Button Variant="ButtonVariant.Secondary" Href="/booking/extras">@Text["BackToExtras"]</Button>
+            <Button Type="submit">@Text["Continue"]</Button>
         </div>
     </EditForm>
 </div>

@@ -1,11 +1,83 @@
-/* guest details page, scoped to Create.razor by blazor css isolation */
+/* guest details page, scoped to Create.razor by blazor css isolation, mobile first */
 
-/*
-  ! under 1024px the bulma container has no side padding and its columns pull 0.75rem out on each side,
-  the form was cut on the right and the page scrolled sideways on phones
-*/
-@media (max-width: 1023px) {
-    .guest-form-page {
-        padding-inline: var(--space-md);
+/* narrower than the other pages, a form reads better when the lines are not too long */
+.guest-form-page {
+    max-width: 52rem;
+}
+
+.guest-form-page h1 {
+    margin-bottom: var(--space-xs);
+}
+
+/* white card per group of fields, same look as the cards of the search page */
+.guest-card {
+    margin: 0 0 var(--space-md);
+    padding: var(--space-md);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+}
+
+/* serif title of the card, a legend so screen readers announce the group */
+.guest-card-title {
+    float: left;
+    width: 100%;
+    margin-bottom: var(--space-md);
+    padding: 0;
+    font-family: var(--font-title);
+    font-size: 1.35rem;
+}
+
+/* the float above needs the fields to start on a new line */
+.guest-card-title + * {
+    clear: both;
+}
+
+/* contact fields, one column on phones */
+.guest-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    column-gap: var(--space-md);
+}
+
+/* "(Optional)" lighter than the label itself */
+.label-optional {
+    font-weight: 400;
+    color: var(--color-text-muted);
+}
+
+.form-error-summary {
+    margin-top: var(--space-md);
+}
+
+/* phones, continue on top and full width so it is easy to tap, back under it */
+.guest-actions {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: var(--space-sm);
+    margin-top: var(--space-lg);
+}
+
+.guest-actions ::deep .button {
+    width: 100%;
+}
+
+/* from tablet width, 2 columns of contact fields and the btns on the right */
+@media (min-width: 768px) {
+    .guest-card {
+        padding: var(--space-lg);
+    }
+
+    .guest-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .guest-actions {
+        flex-direction: row;
+        justify-content: flex-end;
+    }
+
+    .guest-actions ::deep .button {
+        width: auto;
     }
 }
