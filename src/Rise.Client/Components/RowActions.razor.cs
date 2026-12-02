@@ -16,6 +16,9 @@ public partial class RowActions
     // true after the first click on delete
     private bool _isConfirming;
 
+    // true while OnDelete runs, blocks a second confirm on a double click
+    private bool _isDeleting;
+
     /// <summary>
     /// name of the row, used in the aria labels, eg Edit Standard
     /// </summary>
@@ -70,6 +73,10 @@ public partial class RowActions
 
     private async Task ConfirmAsync()
     {
+        if (_isDeleting)
+            return;
+
+        _isDeleting = true;
         try
         {
             await OnDelete.InvokeAsync();
@@ -78,6 +85,7 @@ public partial class RowActions
         {
             // back to edit and delete, eg the server refused and the row stays
             _isConfirming = false;
+            _isDeleting = false;
         }
     }
 }

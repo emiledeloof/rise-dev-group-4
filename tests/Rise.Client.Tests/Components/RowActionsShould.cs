@@ -87,6 +87,29 @@ public class RowActionsShould : BunitContext
     }
 
     [Fact]
+    public void BlockConfirmWhileDeleting()
+    {
+        var deleting = new TaskCompletionSource();
+        var calls = 0;
+        var cut = Render<RowActions>(p => p
+            .Add(a => a.OnEdit, () => { })
+            .Add(a => a.OnDelete, () => { calls++; return deleting.Task; }));
+
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Delete").Click();
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Confirm delete").Click();
+
+        var confirm = cut.FindAll("button").Single(b => b.TextContent.Trim() == "Confirm delete");
+        confirm.HasAttribute("disabled").ShouldBeTrue();
+        confirm.ClassList.ShouldContain("is-loading");
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Cancel").HasAttribute("disabled").ShouldBeTrue();
+
+        deleting.SetResult();
+
+        cut.WaitForAssertion(() => ButtonTexts(cut).ShouldBe(["Edit", "Delete"]));
+        calls.ShouldBe(1);
+    }
+
+    [Fact]
     public void StayWhenOnAskDeleteRefuses()
     {
         var cut = Render<RowActions>(p => p
