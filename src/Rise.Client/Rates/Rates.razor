@@ -24,7 +24,7 @@
     }
     else
     {
-        <FilterBar>
+        <div class="filter-bar">
             <SelectField Label="Room type">
                 <select @bind="_selectedRoomName" @bind:after="ApplyFiltersAsync">
                     <option value="">All rooms</option>
@@ -54,9 +54,9 @@
                     }
                 </select>
             </SelectField>
-        </FilterBar>
+        </div>
         
-        <div class="box rate-list">
+        <div class="box admin-list">
             @if (_generalSettings is not null)
             {
                 <p class="rate-vat-status @(_generalSettings.IsVatEnabled ? "rate-vat-enabled" : "rate-muted")">
@@ -81,82 +81,78 @@
             }
             else if (!_rates.Any())
             {
-                <p class="rate-muted">No rates yet.</p>
+                <p class="admin-muted">No rates yet.</p>
             }
             else
             {
-                <div class="rate-table-scroll">
-                    <table class="rate-table">
-                        <thead>
-                        <tr>
-                            <th scope="col">Name</th>
-                            <th scope="col">Room type</th>
-                            <th scope="col">Included services</th>
-                            <th scope="col">From–to</th>
-                            <th scope="col">Min nights</th>
-                            <th scope="col">Policy</th>
-                            <th scope="col">Price/night</th>
-                            <th scope="col">Active</th>
-                            <th scope="col"><span class="is-sr-only">Actions</span></th>
+                @* shared admin table of theme.css, one card per rate on phones *@
+                <table class="admin-table rate-table">
+                    <thead>
+                    <tr>
+                        <th scope="col">Name</th>
+                        <th scope="col">Room type</th>
+                        <th scope="col">Included services</th>
+                        <th scope="col">From–to</th>
+                        <th scope="col">Min nights</th>
+                        <th scope="col">Policy</th>
+                        <th scope="col">Price/night</th>
+                        <th scope="col">Status</th>
+                        <th scope="col"><span class="is-sr-only">Actions</span></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var rate in _rates)
+                    {
+                        <tr @key="rate.Id" class="@(rate.IsActive ? null : "is-inactive")">
+                            <td class="admin-cell-title">@rate.Name</td>
+                            <td data-label="Room type">@rate.RoomName</td>
+                            <td data-label="Included services">
+                                @if (rate.IncludedServices?.Any() == true)
+                                {
+                                    <div class="rate-package-tags">
+                                        @foreach (var service in rate.IncludedServices)
+                                        {
+                                            <span class="rate-package-tag">@service.Name</span>
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    <span>—</span>
+                                }
+                            </td>
+                            <td data-label="From–to">@FormatDateRange(rate.StartDate, rate.EndDate)</td>
+                            <td data-label="Min nights">@rate.MinNights</td>
+                            @* real cancellation policy, green pill when refundable, red when not *@
+                            <td data-label="Policy">
+                                <span class="@(rate.IsRefundable ? "rate-policy-fully" : "rate-policy-non")">@FormatPolicy(rate)</span>
+                            </td>
+                            <td class="rate-price" data-label="Price/night">
+                                @if (IsVatApplied)
+                                {
+                                    <span>@FormatPriceIncludingVat(rate.PricePerNight)</span>
+                                    <span class="rate-price-before-vat">@FormatPrice(rate.PricePerNight)</span>
+                                }
+                                else
+                                {
+                                    @FormatPrice(rate.PricePerNight)
+                                }
+                            </td>
+                            <td data-label="Status">
+                                <div class="admin-status">
+                                    <ToggleSwitch Checked="@rate.IsActive"
+                                                  CheckedChanged="isActive => SetRateActiveAsync(rate, isActive)"
+                                                  Label="@(rate.IsActive ? $"Deactivate {rate.Name}" : $"Activate {rate.Name}")" />
+                                    <span>@(rate.IsActive ? "Active" : "Inactive")</span>
+                                </div>
+                            </td>
+                            <td class="admin-cell-actions">
+                                <RowActions Name="@rate.Name" OnEdit="() => StartEdit(rate)" />
+                            </td>
                         </tr>
-                        </thead>
-                        <tbody>
-                        @foreach (var rate in _rates)
-                        {
-                            <tr @key="rate.Id" class="@(rate.IsActive ? null : "rate-inactive-row")">
-                                <td>@rate.Name</td>
-                                <td>@rate.RoomName</td>
-                                <td>
-                                    @if (rate.IncludedServices?.Any() == true)
-                                    {
-                                        <div class="rate-package-tags">
-                                            @foreach (var service in rate.IncludedServices)
-                                            {
-                                                <span class="rate-package-tag">@service.Name</span>
-                                            }
-                                        </div>
-                                    }
-                                    else
-                                    {
-                                        <span class="rate-muted">—</span>
-                                    }
-                                </td>
-                                <td>@FormatDateRange(rate.StartDate, rate.EndDate)</td>
-                                <td>@rate.MinNights</td>
-                                @* real cancellation policy, green pill when refundable, red when not *@
-                                <td>
-                                    <span class="@(rate.IsRefundable ? "rate-policy-fully" : "rate-policy-non")">@FormatPolicy(rate)</span>
-                                </td>
-                                <td class="rate-price">
-                                    @if (IsVatApplied)
-                                    {
-                                        <span>@FormatPriceIncludingVat(rate.PricePerNight)</span>
-                                        <span class="rate-price-before-vat">@FormatPrice(rate.PricePerNight)</span>
-                                    }
-                                    else
-                                    {
-                                        @FormatPrice(rate.PricePerNight)
-                                    }
-                                </td>
-                                <td>
-                                    <label class="rate-switch">
-                                        <input type="checkbox"
-                                               role="switch"
-                                               aria-label="@(rate.IsActive ? $"Deactivate {rate.Name}" : $"Activate {rate.Name}")"
-                                               checked="@rate.IsActive"
-                                               disabled="@_pendingRateActivations.Contains(rate.Id)"
-                                               @onchange="args => SetRateActiveAsync(rate, args)" />
-                                        <span aria-hidden="true"></span>
-                                    </label>
-                                </td>
-                                <td>
-                                    <Button Variant="ButtonVariant.Secondary" OnClick="() => StartEdit(rate)" Class="rate-edit-btn">Edit</Button>
-                                </td>
-                            </tr>
-                        }
-                        </tbody>
-                    </table>
-                </div>
+                    }
+                    </tbody>
+                </table>
 
                 @if (TotalPages > 1)
                 {
@@ -236,7 +232,7 @@
                         </div>
                         <label class="rate-settings-toggle">
                             <span>Enable VAT</span>
-                            <span class="rate-switch">
+                            <span class="toggle-switch">
                                 <InputCheckbox @bind-Value="_generalSettingsModel.IsVatEnabled"
                                                role="switch"
                                                aria-label="Enable VAT" />

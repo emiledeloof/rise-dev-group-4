@@ -1,34 +1,12 @@
-@inject Toolbelt.Blazor.I18nText.I18nText I18nText
-@implements IDisposable
+using Microsoft.AspNetCore.Components;
+using Rise.Client.I18nText;
 
-@if (FooterStyle)
-{
-    <nav class="site-footer-languages" aria-label="@Text["Language"]">
-        @foreach (var language in SupportedLanguages)
-        {
-            <button type="button"
-                    class="site-footer-language @(CurrentLanguage == language.Code ? "is-current" : null)"
-                    aria-current="@(CurrentLanguage == language.Code ? "true" : null)"
-                    @onclick="() => ChangeLanguage(language.Code)">
-                @language.Code.ToUpperInvariant()
-            </button>
-        }
-    </nav>
-}
-else
-{
-    <label class="site-language-selector">
-        <span class="sr-only">@Text["Language"]</span>
-        <select value="@CurrentLanguage" @onchange="ChangeLanguage" aria-label="@Text["Language"]">
-            @foreach (var language in SupportedLanguages)
-            {
-                <option value="@language.Code">@language.Code.ToUpperInvariant()</option>
-            }
-        </select>
-    </label>
-}
+namespace Rise.Client.Components;
 
-@code {
+public partial class LanguageSelector : IDisposable
+{
+    [Inject] private Toolbelt.Blazor.I18nText.I18nText I18nText { get; set; } = null!;
+
     [Parameter]
     public bool FooterStyle { get; set; }
 
@@ -42,7 +20,7 @@ else
         new("fr"),
         new("de"),
         new("it"),
-        new("pl")
+        new("pl"),
     ];
 
     protected override async Task OnInitializedAsync()

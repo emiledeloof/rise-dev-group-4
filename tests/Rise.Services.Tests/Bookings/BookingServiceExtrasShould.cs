@@ -51,7 +51,7 @@ public class BookingServiceExtrasShould
         configuration["Stripe:SuccessUrl"].Returns("https://localhost/success");
         configuration["Stripe:CancelUrl"].Returns("https://localhost/cancel");
 
-        return new Seed(dbContext, new BookingService(dbContext, stripe, configuration, new FakeLanguageProvider(), Substitute.For<IEmailService>()), stripe,
+        return new Seed(dbContext, new BookingService(dbContext, stripe, configuration, new FakeLanguageProvider()), stripe,
             room.Id, rate.Id, breakfast.Id, wine.Id, spa.Id, tour.Id);
     }
 

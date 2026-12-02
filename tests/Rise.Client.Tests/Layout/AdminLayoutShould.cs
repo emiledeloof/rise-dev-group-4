@@ -1,10 +1,18 @@
 using Microsoft.AspNetCore.Components;
+using Radzen;
 using Shouldly;
 
 namespace Rise.Client.Layout;
 
 public class AdminLayoutShould : BunitContext
 {
+    public AdminLayoutShould()
+    {
+        // the layout hosts the radzen dialogs
+        Services.AddRadzenComponents();
+        JSInterop.Mode = JSRuntimeMode.Loose;
+    }
+
     private IRenderedComponent<AdminLayout> RenderLayout()
         => Render<AdminLayout>(p => p.Add(x => x.Body, (RenderFragment)(b => b.AddContent(0, "page"))));
 
@@ -63,6 +71,18 @@ public class AdminLayoutShould : BunitContext
         cut.FindAll(".admin-nav-title")[0].Click();
 
         cut.FindAll(".admin-sidebar nav a").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void IncludeGeneralAndVatRatesUnderSettings()
+    {
+        var cut = RenderLayout();
+
+        cut.FindAll(".admin-nav-title")[4].Click();
+
+        cut.FindAll(".admin-sidebar nav a")
+            .Select(a => a.GetAttribute("href"))
+            .ShouldBe(["/admin/settings/general", "/admin/settings/vat-rates"]);
     }
 
     [Fact]
