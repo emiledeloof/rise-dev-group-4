@@ -24,20 +24,9 @@
 
         @if (_template is not null)
         {
-            @* same switcher as the Content Manager, locked while there are unsaved changes so no edit gets lost *@
-            <div class="cm-lang-switcher" role="group" aria-label="Language switcher">
-                @foreach (var lang in Languages.Supported)
-                {
-                    <button type="button"
-                            class="cm-lang-btn @(_selectedLanguage == lang ? "is-active" : null)"
-                            title="@(IsDirty ? "Save your changes first" : Languages.Names[lang])"
-                            aria-pressed="@(_selectedLanguage == lang ? "true" : "false")"
-                            disabled="@(IsDirty || _loading)"
-                            @onclick="() => SelectLanguageAsync(lang)">
-                        @lang.ToUpperInvariant()
-                    </button>
-                }
-            </div>
+            @* locked while there are unsaved changes so no edit gets lost *@
+            <LanguageSwitcher Selected="@_selectedLanguage" OnSelect="SelectLanguageAsync"
+                              Disabled="@(IsDirty || _loading)" DisabledTitle="Save your changes first" />
         }
     </div>
 

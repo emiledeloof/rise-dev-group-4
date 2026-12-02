@@ -272,9 +272,9 @@ public class EmailTemplateEditShould : BunitContext
     {
         var cut = RenderWithTemplate();
 
-        cut.FindAll(".cm-lang-btn").Select(b => b.TextContent.Trim())
+        cut.FindAll(".language-switcher-btn").Select(b => b.TextContent.Trim())
             .ShouldBe(Languages.Supported.Select(l => l.ToUpperInvariant()));
-        cut.Find(".cm-lang-btn.is-active").TextContent.Trim().ShouldBe("EN");
+        cut.Find(".language-switcher-btn.is-active").TextContent.Trim().ShouldBe("EN");
     }
 
     [Fact]
@@ -283,10 +283,10 @@ public class EmailTemplateEditShould : BunitContext
         var cut = RenderWithTemplate();
         ReturnTemplateIn("fr", "Sujet FR");
 
-        cut.FindAll(".cm-lang-btn").Single(b => b.TextContent.Trim() == "FR").Click();
+        cut.FindAll(".language-switcher-btn").Single(b => b.TextContent.Trim() == "FR").Click();
 
         cut.Find("#subject").GetAttribute("value").ShouldBe("Sujet FR");
-        cut.Find(".cm-lang-btn.is-active").TextContent.Trim().ShouldBe("FR");
+        cut.Find(".language-switcher-btn.is-active").TextContent.Trim().ShouldBe("FR");
         cut.Markup.ShouldNotContain("No French version yet");
     }
 
@@ -296,7 +296,7 @@ public class EmailTemplateEditShould : BunitContext
         var cut = RenderWithTemplate();
         ReturnTemplateIn("de", "Subject", isFallback: true);
 
-        cut.FindAll(".cm-lang-btn").Single(b => b.TextContent.Trim() == "DE").Click();
+        cut.FindAll(".language-switcher-btn").Single(b => b.TextContent.Trim() == "DE").Click();
 
         cut.Find(".notification.is-info").TextContent.ShouldContain("No German version yet");
     }
@@ -308,7 +308,7 @@ public class EmailTemplateEditShould : BunitContext
             .Returns(Task.FromResult(Result.Success()));
         var cut = RenderWithTemplate();
         ReturnTemplateIn("it", "Oggetto");
-        cut.FindAll(".cm-lang-btn").Single(b => b.TextContent.Trim() == "IT").Click();
+        cut.FindAll(".language-switcher-btn").Single(b => b.TextContent.Trim() == "IT").Click();
 
         cut.Find("#subject").Change("Oggetto nuovo");
         cut.Find("form").Submit();
@@ -325,6 +325,6 @@ public class EmailTemplateEditShould : BunitContext
 
         cut.Find("#subject").Change("Changed subject");
 
-        cut.FindAll(".cm-lang-btn").ShouldAllBe(b => b.HasAttribute("disabled"));
+        cut.FindAll(".language-switcher-btn").ShouldAllBe(b => b.HasAttribute("disabled"));
     }
 }

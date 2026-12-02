@@ -22,9 +22,9 @@ public class ContentManagerShould : BunitContext
         var cut = Render<ContentManager>();
 
         cut.FindAll(".cm-tab").Select(t => t.TextContent.Trim()).ShouldBe(["Home", "Estate", "Legal"]);
-        cut.FindAll(".cm-lang-btn").Select(b => b.TextContent.Trim())
+        cut.FindAll(".language-switcher-btn").Select(b => b.TextContent.Trim())
             .ShouldBe(Languages.Supported.Select(l => l.ToUpperInvariant()));
-        cut.Find(".cm-lang-btn.is-active").TextContent.Trim().ShouldBe("EN");
+        cut.Find(".language-switcher-btn.is-active").TextContent.Trim().ShouldBe("EN");
         cut.Find(".cm-tab-title").TextContent.Trim().ShouldBe("Home — English");
     }
 
@@ -35,7 +35,7 @@ public class ContentManagerShould : BunitContext
 
         cut.FindAll(".cm-tab").Single(t => t.TextContent.Trim() == "Legal").Click();
 
-        cut.FindAll(".cm-lang-btn").ShouldBeEmpty();
+        cut.FindAll(".language-switcher-btn").ShouldBeEmpty();
         cut.Find(".cm-shared-tag").TextContent.Trim().ShouldBe("Shared across all languages");
         cut.Find(".cm-tab-title").TextContent.Trim().ShouldBe("Legal — All languages");
     }
@@ -56,9 +56,9 @@ public class ContentManagerShould : BunitContext
     {
         var cut = Render<ContentManager>();
 
-        cut.FindAll(".cm-lang-btn").Single(b => b.TextContent.Trim() == "FR").Click();
+        cut.FindAll(".language-switcher-btn").Single(b => b.TextContent.Trim() == "FR").Click();
 
-        cut.Find(".cm-lang-btn.is-active").TextContent.Trim().ShouldBe("FR");
+        cut.Find(".language-switcher-btn.is-active").TextContent.Trim().ShouldBe("FR");
         cut.Find(".cm-tab-title").TextContent.Trim().ShouldBe("Home — French");
     }
 }
