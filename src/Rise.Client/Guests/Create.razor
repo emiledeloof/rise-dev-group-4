@@ -57,7 +57,7 @@
                 <div class="field">
                     <label class="label is-required" for="guest-phone-number">@Text["PhoneNumber"]</label>
                     <div class="control">
-                        <InputText @bind-Value="Model.PhoneNumber" id="guest-phone-number" name="tel" autocomplete="tel" type="tel" class="input" placeholder="@Text["PlaceholderPhone"]" />
+                        <PhoneField @bind-Value="Model.PhoneNumber" id="guest-phone-number" name="tel-national" autocomplete="tel-national" placeholder="@Text["PlaceholderPhone"]" />
                     </div>
                     <ValidationMessage For="() => Model.PhoneNumber" class="help is-danger" />
                 </div>
