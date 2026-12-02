@@ -88,7 +88,7 @@ public class AdminLayoutShould : BunitContext
     {
         var cut = RenderLayout();
 
-        cut.FindAll(".admin-nav-title")[4].Click();
+        cut.FindAll(".admin-nav-title").Single(x => x.TextContent.Trim() == "Settings").Click();
 
         cut.FindAll(".admin-sidebar nav a")
             .Select(a => a.GetAttribute("href"))
