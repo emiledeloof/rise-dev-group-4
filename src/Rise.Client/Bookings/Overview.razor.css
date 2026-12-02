@@ -239,7 +239,8 @@
 /* ::deep because the btn comes from the Button child component */
 .overview-summary ::deep .pay-btn,
 .overview-summary ::deep .simulation-new-btn,
-.overview-summary ::deep .simulation-end-btn {
+.overview-summary ::deep .simulation-end-btn,
+.overview-summary ::deep .overview-back-btn {
     margin-top: var(--space-sm);
 }
 

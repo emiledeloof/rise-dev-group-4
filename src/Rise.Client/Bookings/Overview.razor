@@ -376,6 +376,9 @@
 
                     <Button IsFullWidth="true" IsLoading="_isPaying" OnClick="PayAsync" Class="pay-btn">@SubmitButtonLabel</Button>
                 }
+
+                @* the step before, the guest details, or the extras for a simulation which skips the details *@
+                <Button Variant="ButtonVariant.Secondary" IsFullWidth="true" IsDisabled="_isPaying" Href="@BackUrl" Class="overview-back-btn">@BackLabel</Button>
             </aside>
         </div>
     </div>
