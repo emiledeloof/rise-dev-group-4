@@ -98,6 +98,21 @@ public class AdminReviewsShould : BunitContext
     }
 
     [Fact]
+    public void RemoveTheDeletedReviewWhenTheListReloadedWhileTheDialogWasOpen()
+    {
+        _reviewService.AdminReviews = [FakeReviewService.AdminReview(1), FakeReviewService.AdminReview(2), FakeReviewService.AdminReview(3)];
+        var cut = Render<AdminReviews>();
+
+        cut.FindAll(".review-admin-delete")[0].Click();
+        // the switch of an other review reloads the list, its objects are new
+        Switch(cut, 1).Change(false);
+        cut.Find(".review-delete-confirm").Click();
+
+        _reviewService.Deleted.ShouldBe([1]);
+        cut.FindAll(".review-admin-name").Select(x => x.TextContent).ShouldBe(["Guest 3", "Guest 2"]);
+    }
+
+    [Fact]
     public void KeepTheReviewWhenTheDeleteIsCancelled()
     {
         var cut = Render<AdminReviews>();

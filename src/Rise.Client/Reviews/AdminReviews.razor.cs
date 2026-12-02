@@ -227,7 +227,8 @@ public partial class AdminReviews : ComponentBase
                 return;
             }
 
-            _reviews?.Remove(review);
+            // ! by id, a reload while the dialog was open replaced the objects of the list
+            _reviews?.RemoveAll(r => r.Id == review.Id);
             _switches.Remove(review.Id);
             _totalCount = Math.Max(0, _totalCount - 1);
             _reviewToDelete = null;

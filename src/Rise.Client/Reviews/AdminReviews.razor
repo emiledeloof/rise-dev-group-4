@@ -81,7 +81,8 @@
                             <span class="review-admin-switch-label">@(review.IsPublished ? "Shown on website" : "Hidden")</span>
                         </label>
 
-                        <Button Variant="ButtonVariant.Secondary" Class="review-admin-delete" OnClick="() => AskDelete(review)">
+                        @* no delete while the switch of the same review still waits for the server *@
+                        <Button Variant="ButtonVariant.Secondary" Class="review-admin-delete" IsDisabled="_pendingChanges.Contains(review.Id)" OnClick="() => AskDelete(review)">
                             <i class="fas fa-trash-can" aria-hidden="true"></i>
                             <span>Delete</span>
                         </Button>
