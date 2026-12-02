@@ -120,14 +120,46 @@ public class FakeReviewService : IReviewService
         LanguageCode = review.LanguageCode,
         PublishedAt = review.PublishedAt,
         IsPublished = review.IsPublished,
+        BookingNumber = review.BookingNumber,
     };
+
+    /// <summary>
+    /// the guest reviews sent by the booking page
+    /// </summary>
+    public List<ReviewRequest.GuestCreate> GuestReviews { get; } = [];
+
+    /// <summary>
+    /// when set, sending a guest review fails with this status, eg a conflict when the stay is already reviewed
+    /// </summary>
+    public ResultStatus? GuestReviewFailure { get; set; }
+
+    public Task<Result<ReviewDto.Guest>> CreateGuestReviewAsync(ReviewRequest.GuestCreate request, CancellationToken ctx = default)
+    {
+        GuestReviews.Add(request);
+
+        Result<ReviewDto.Guest> result = GuestReviewFailure switch
+        {
+            null => Result.Success(new ReviewDto.Guest
+            {
+                Rating = request.Rating,
+                Text = request.Text.Trim(),
+                AuthorName = request.AuthorName.Trim(),
+                IsPublished = false,
+            }),
+            ResultStatus.Conflict => Result.Conflict(),
+            ResultStatus.NotFound => Result.NotFound(),
+            _ => Result.Error("The server could not handle the request, please try again."),
+        };
+        return Task.FromResult(result);
+    }
 
     /// <summary>
     /// shortcut to build an admin review, only the fields a test cares about
     /// </summary>
     public static ReviewDto.Admin AdminReview(int id, bool isPublished = true, ReviewDto.Origin source = ReviewDto.Origin.Direct,
-        string? text = null) => new()
+        string? text = null, string? bookingNumber = null) => new()
         {
+            BookingNumber = bookingNumber,
             Id = id,
             Source = source,
             AuthorName = $"Guest {id}",

@@ -255,4 +255,15 @@ public class AdminReviewsShould : BunitContext
 
         cut.Find(".review-admin-empty").TextContent.ShouldContain("No reviews yet");
     }
+
+    [Fact]
+    public void ShowTheBookingOfAGuestReview()
+    {
+        _reviewService.AdminReviews = [FakeReviewService.AdminReview(1, isPublished: false, bookingNumber: "20261012-SVM-000042")];
+
+        var cut = Render<AdminReviews>();
+
+        cut.Find(".review-admin-source").TextContent.ShouldBe("Guest");
+        cut.Find(".review-admin-booking").TextContent.ShouldContain("20261012-SVM-000042");
+    }
 }
