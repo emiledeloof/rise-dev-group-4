@@ -114,6 +114,7 @@ public class EndpointAccessShould
             ["checkout session create"] = Configured<BookingsEndpoints.CreateCheckoutSession>(Substitute.For<IBookingService>()),
             ["booking after payment"] = Configured<BookingsEndpoints.DetailByCheckoutSession>(Substitute.For<IBookingService>()),
             ["booking of a guest"] = Configured<BookingsEndpoints.GuestDetail>(Substitute.For<IBookingService>()),
+            ["confirmation without stripe"] = Configured<BookingsEndpoints.Confirmation>(Substitute.For<IBookingService>()),
             ["cancel by a guest"] = Configured<BookingsEndpoints.GuestCancel>(Substitute.For<IBookingService>()),
             ["content get page"] = Configured<ContentEndpoints.GetPage>(Substitute.For<IContentService>()),
         };

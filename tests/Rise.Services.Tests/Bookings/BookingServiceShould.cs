@@ -1529,6 +1529,29 @@ public class BookingServiceShould
     }
 
     [Fact]
+    public async Task ConfirmAPayOnSiteBookingOnlyWithItsTokenAndEmail()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(ConfirmAPayOnSiteBookingOnlyWithItsTokenAndEmail));
+        dbContext.Guests.Single(g => g.Email == ExistingEmail).CanPayOnSite = true;
+        await dbContext.SaveChangesAsync();
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = Request(20, 23, ExistingEmail, single);
+        request.Source = null;
+        request.PaymentOption = BookingPaymentOptions.PayOnSite;
+        var service = CreateService(dbContext, session: AnonymousSession());
+        var token = (await service.CreateAsync(request)).Value.AccessToken!;
+
+        // act
+        var confirmed = await service.GetConfirmationAsync(new BookingRequest.GuestDetail { Token = token, Email = ExistingEmail });
+        var wrongEmail = await service.GetConfirmationAsync(new BookingRequest.GuestDetail { Token = token, Email = "someone.else@example.com" });
+
+        // assert
+        confirmed.Value.IsPayOnSite.ShouldBeTrue();
+        wrongEmail.Status.ShouldBe(ResultStatus.NotFound);
+    }
+
+    [Fact]
     public async Task CreateBookingWithValidPromotionCodeAndDeductFromTotal()
     {
         await using var dbContext = await CreateSeededDbContextAsync(nameof(CreateBookingWithValidPromotionCodeAndDeductFromTotal));

@@ -32,6 +32,7 @@ public class AllEndpointsShould
         typeof(BookingsEndpoints.CreateCheckoutSession),
         typeof(BookingsEndpoints.DetailByCheckoutSession),
         typeof(BookingsEndpoints.GuestDetail),
+        typeof(BookingsEndpoints.Confirmation),
         typeof(BookingsEndpoints.GuestCancel),
         typeof(PromotionCodesEndpoints.Validate),
         typeof(ContentEndpoints.GetPage),

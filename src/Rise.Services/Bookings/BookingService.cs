@@ -368,6 +368,7 @@ public sealed class BookingService(
             BookingId = booking.Id,
             BookingNumber = booking.BookingNumber,
             TotalAmount = booking.AmountDue,
+            AccessToken = isPayOnSite ? booking.AccessToken : null,
         });
     }
 
@@ -608,6 +609,16 @@ public sealed class BookingService(
         return Result.Success(ToDetailDto(booking));
     }
 
+    /// <summary>
+    /// The confirmation page of a pay on site booking, token and email must match like <see cref="GetGuestDetailAsync"/>,
+    /// a wrong email and an unknown token give the same NotFound.
+    /// </summary>
+    public async Task<Result<BookingDto.Detail>> GetConfirmationAsync(BookingRequest.GuestDetail request, CancellationToken ctx = default)
+    {
+        var booking = await GuestBooking(request).AsNoTracking().SingleOrDefaultAsync(ctx);
+        return booking is null ? Result.NotFound() : Result.Success(ToDetailDto(booking));
+    }
+
     private static BookingDto.Detail ToDetailDto(Booking booking)
     {
         var nights = booking.CheckOut.DayNumber - booking.CheckIn.DayNumber;
@@ -637,6 +648,7 @@ public sealed class BookingService(
                 };
             }).ToList(),
             IsPaid = booking.Payments.Any(x => x.PaidAt is not null),
+            IsPayOnSite = booking.PaymentOption == BookingPaymentOption.PayOnSite,
             Extras = ToExtraDtos(booking),
             PromotionCode = booking.AppliedPromotionCode,
             PromotionDiscount = booking.PromotionDiscount,
