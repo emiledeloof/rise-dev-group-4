@@ -19,7 +19,7 @@
     {
         @if (_loadError is not null)
         {
-            <p class="notification is-danger is-light" role="alert">@_loadError</p>
+            <InlineAlert Message="@_loadError" />
         }
         else
         {
@@ -28,10 +28,7 @@
     }
     else
     {
-        @if (_message is not null)
-        {
-            <p class="notification @(_messageIsError ? "is-danger" : "is-success") is-light" role="status">@_message</p>
-        }
+        <InlineAlert Message="@_saveError" />
 
         <EditForm Model="_model" OnValidSubmit="SaveAsync">
             <FluentValidationValidator />
@@ -115,10 +112,7 @@
         <section class="settings-card settings-card-spaced" aria-labelledby="settings-cin-heading">
             <h2 id="settings-cin-heading">Accommodation identification</h2>
 
-            @if (_cinMessage is not null)
-            {
-                <p class="notification @(_cinMessageIsError ? "is-danger" : "is-success") is-light" id="settings-cin-status" role="status">@_cinMessage</p>
-            }
+            <InlineAlert Message="@_cinError" />
 
             <EditForm id="cin-settings-form" Model="_cinModel" OnValidSubmit="SaveCinAsync">
                 <FluentValidationValidator />
