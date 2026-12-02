@@ -293,7 +293,7 @@
     }
 }
 
-/* the export sits apart from the search, on its own line on a phone */
-.guest-search ::deep .guest-export {
+/* print sits apart from the search, on its own line on a phone */
+.guest-search ::deep .guest-print {
     margin-left: auto;
 }

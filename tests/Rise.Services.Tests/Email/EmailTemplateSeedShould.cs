@@ -27,7 +27,7 @@ public class EmailTemplateSeedShould
 
         // assert
         var templates = await dbContext.EmailTemplates.AsNoTracking().ToListAsync();
-        templates.Select(x => x.Key).ShouldBe([EmailTemplateKeys.BookingConfirmation, EmailTemplateKeys.RefundDecision, EmailTemplateKeys.BookingCancellation], ignoreOrder: true);
+        templates.Select(x => x.Key).ShouldBe([EmailTemplateKeys.BookingConfirmation, EmailTemplateKeys.BookingConfirmationPayOnSite, EmailTemplateKeys.RefundDecision, EmailTemplateKeys.BookingCancellation], ignoreOrder: true);
         templates.Single(x => x.Key == EmailTemplateKeys.BookingConfirmation).Subject.ShouldBe("Edited");
     }
 

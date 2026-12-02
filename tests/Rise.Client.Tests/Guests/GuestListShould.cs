@@ -38,6 +38,31 @@ public class GuestListShould : BunitContext
     }
 
     [Fact]
+    public void SaveThePayOnSiteSwitchOfAGuest()
+    {
+        var cut = Render<GuestList>();
+
+        cut.FindAll(".guest-on-site input")[1].Change(true);
+
+        var request = _guestService.OnSitePaymentRequests.ShouldHaveSingleItem();
+        request.GuestId.ShouldBe(2);
+        request.CanPayOnSite.ShouldBeTrue();
+        cut.FindAll(".guest-on-site input")[1].HasAttribute("checked").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void KeepTheSwitchOffWhenSavingFails()
+    {
+        _guestService.OnSitePaymentAnswer = Result.Error();
+        var cut = Render<GuestList>();
+
+        cut.FindAll(".guest-on-site input")[1].Change(true);
+
+        cut.FindAll(".guest-on-site input")[1].HasAttribute("checked").ShouldBeFalse();
+        cut.Find(".guest-on-site-error").TextContent.ShouldContain("Bob Maes");
+    }
+
+    [Fact]
     public void LinkTheEmailAndPhoneSoTheAdminCanContactTheGuest()
     {
         var cut = Render<GuestList>();
@@ -108,28 +133,31 @@ public class GuestListShould : BunitContext
     }
 
     [Fact]
-    public void LinkTheExportButtonToTheExcelOfTheSearch()
+    public void LinkThePrintAndExportButtonsToTheFilesOfTheSearch()
     {
         var cut = Render<GuestList>();
 
         cut.Find("#guest-search").Change("bob & co");
         cut.Find("form.guest-search").Submit();
 
+        cut.Find(".guest-print").GetAttribute("href").ShouldBe("/api/guests/pdf?searchTerm=bob%20%26%20co");
         var export = cut.Find(".guest-export");
         export.GetAttribute("href").ShouldBe("/api/guests/excel?searchTerm=bob%20%26%20co");
         export.HasAttribute("download").ShouldBeTrue();
     }
 
-    [Fact]
-    public void DisableTheExportButtonWhenThereIsNoGuest()
+    [Theory]
+    [InlineData(".guest-print")]
+    [InlineData(".guest-export")]
+    public void DisableTheFileButtonsWhenThereIsNoGuest(string button)
     {
         _guestService.IndexAnswer = Result.Success(new GuestResponse.Index { Guests = [], TotalCount = 0 });
 
         var cut = Render<GuestList>();
 
-        var export = cut.Find(".guest-export");
-        export.HasAttribute("href").ShouldBeFalse();
-        export.GetAttribute("aria-disabled").ShouldBe("true");
+        var link = cut.Find(button);
+        link.HasAttribute("href").ShouldBeFalse();
+        link.GetAttribute("aria-disabled").ShouldBe("true");
     }
 
     [Fact]

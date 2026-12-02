@@ -1,5 +1,6 @@
 using Rise.Shared.Common;
 using Rise.Shared.Email;
+using Rise.Services.Email;
 using System.Security.Claims;
 using Rise.Services.Tests.Fakers;
 using Ardalis.Result;
@@ -1505,6 +1506,59 @@ public class BookingServiceShould
         // assert
         result.Status.ShouldBe(ResultStatus.Forbidden);
         (await dbContext.Bookings.CountAsync()).ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(true, ResultStatus.Created)]
+    [InlineData(false, ResultStatus.Forbidden)]
+    public async Task LetOnlyAnAllowedGuestPayOnSite(bool canPayOnSite, ResultStatus expected)
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync($"{nameof(LetOnlyAnAllowedGuestPayOnSite)}_{canPayOnSite}");
+        dbContext.Guests.Single(g => g.Email == ExistingEmail).CanPayOnSite = canPayOnSite;
+        await dbContext.SaveChangesAsync();
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = Request(20, 23, ExistingEmail, single);
+        request.Source = null;
+        request.PaymentOption = BookingPaymentOptions.PayOnSite;
+
+        // act
+        var result = await CreateService(dbContext, session: AnonymousSession()).CreateAsync(request);
+
+        // assert
+        result.Status.ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ConfirmAPayOnSiteBookingOnlyWithItsTokenAndEmail(bool adminLoggedIn)
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync($"{nameof(ConfirmAPayOnSiteBookingOnlyWithItsTokenAndEmail)}_{adminLoggedIn}");
+        dbContext.Guests.Single(g => g.Email == ExistingEmail).CanPayOnSite = true;
+        await dbContext.SaveChangesAsync();
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var request = Request(20, 23, ExistingEmail, single);
+        request.Source = null;
+        request.PaymentOption = BookingPaymentOptions.PayOnSite;
+        var emailService = Substitute.For<IEmailService>();
+        var service = new BookingService(dbContext, Substitute.For<IStripePaymentGateway>(), Substitute.For<IConfiguration>(),
+            new FakeLanguageProvider("en"), adminLoggedIn ? AdminSession() : AnonymousSession(),
+            confirmationMailer: new BookingConfirmationMailer(emailService, Substitute.For<IConfiguration>()));
+        var token = (await service.CreateAsync(request)).Value.AccessToken!;
+
+        // the guest gets the confirmation right away, no Stripe webhook will send it
+        await emailService.Received(1).SendBookingConfirmationAsync(
+            Arg.Is<BookingConfirmationEmail>(x => x.GuestEmail == ExistingEmail && x.IsPayOnSite), Arg.Any<CancellationToken>());
+
+        // act
+        var confirmed = await service.GetConfirmationAsync(new BookingRequest.GuestDetail { Token = token, Email = ExistingEmail });
+        var wrongEmail = await service.GetConfirmationAsync(new BookingRequest.GuestDetail { Token = token, Email = "someone.else@example.com" });
+
+        // assert
+        confirmed.Value.IsPayOnSite.ShouldBeTrue();
+        wrongEmail.Status.ShouldBe(ResultStatus.NotFound);
     }
 
     [Fact]

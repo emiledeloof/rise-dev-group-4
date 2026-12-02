@@ -38,6 +38,15 @@ public class BookingService(HttpClient httpClient, Toolbelt.Blazor.I18nText.I18n
         return await ResultReader.ReadAsync<BookingDto.Detail>(response, cancellationToken);
     }
 
+    // POST so the email stays in the body
+    public async Task<Result<BookingDto.Detail>> GetConfirmationAsync(
+        BookingRequest.GuestDetail request,
+        CancellationToken cancellationToken = default)
+    {
+        var response = await httpClient.PostAsJsonAsync("/api/bookings/confirmation", request, cancellationToken);
+        return await ResultReader.ReadAsync<BookingDto.Detail>(response, cancellationToken);
+    }
+
     public async Task<Result<BookingResponse.Create>> CreateAsync(
         BookingRequest.Create request,
         CancellationToken cancellationToken = default)

@@ -46,7 +46,7 @@ public class EmailTemplateService(
 
         var placeholders = key switch
         {
-            EmailTemplateKeys.BookingConfirmation => BookingConfirmationPlaceholders.All.ToList(),
+            EmailTemplateKeys.BookingConfirmation or EmailTemplateKeys.BookingConfirmationPayOnSite => BookingConfirmationPlaceholders.All.ToList(),
             EmailTemplateKeys.RefundDecision => RefundDecisionPlaceholders.All.ToList(),
             EmailTemplateKeys.BookingCancellation => BookingCancellationPlaceholders.All.ToList(),
             _ => new List<EmailPlaceholderDto>()

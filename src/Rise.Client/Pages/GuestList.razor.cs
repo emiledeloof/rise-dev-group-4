@@ -27,14 +27,8 @@ public partial class GuestList
 
     private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.Today);
 
-    // the latest booking can still be ahead or going on, then it is no last stay yet
-    private static string StayLabel(GuestDto.Index guest)
-    {
-        if (guest.LastCheckIn > Today)
-            return "Upcoming stay";
-
-        return guest.LastCheckOut > Today ? "Current stay" : "Last stay";
-    }
+    // the search the list shows, not what is still being typed
+    private string PrintUrl => $"/api/guests/pdf?searchTerm={Uri.EscapeDataString(_searchTerm)}";
 
     // the search the list shows, not what is still being typed
     private string ExcelUrl => $"/api/guests/excel?searchTerm={Uri.EscapeDataString(_searchTerm)}";
@@ -89,6 +83,22 @@ public partial class GuestList
         _erasedMessage = $"The personal data of {guest.Name} is deleted.";
         await LoadPageAsync();
     }
+
+    // ToggleSwitch blocks double clicks while this runs and goes back when CanPayOnSite stays the same
+    private async Task SetOnSitePaymentAsync(GuestDto.Index guest, bool canPayOnSite)
+    {
+        var result = await GuestService.SetOnSitePaymentAsync(new GuestRequest.SetOnSitePayment
+        {
+            GuestId = guest.Id,
+            CanPayOnSite = canPayOnSite,
+        });
+
+        if (result.IsSuccess)
+            guest.CanPayOnSite = canPayOnSite;
+        _onSiteError = result.IsSuccess ? null : $"Pay on site could not be changed for {guest.Name}.";
+    }
+
+    private string? _onSiteError;
 
     [Inject] public required IGuestService GuestService { get; set; }
 

@@ -7,7 +7,7 @@ using Rise.Shared.Common;
 namespace Rise.Client.Amenities;
 
 /// <summary>
-/// admin page to create, edit, activate and deactivate the amenities
+/// admin page to create, edit, activate, deactivate and delete the amenities
 /// </summary>
 public partial class Amenities : ComponentBase
 {
@@ -146,6 +146,31 @@ public partial class Amenities : ComponentBase
         ShowMessage(isActive
             ? $"'{EnglishName(amenity)}' is shown to guests again."
             : $"'{EnglishName(amenity)}' is hidden from guests. It stays ticked on its room types.", isError: false);
+        await LoadAsync();
+    }
+
+    // first click on delete, unsaved changes in the form are confirmed first
+    private async Task<bool> AskDeleteAsync()
+    {
+        if (!await _guard.ConfirmDiscardAsync())
+            return false;
+
+        CloseForm();
+        return true;
+    }
+
+    private async Task DeleteAsync(AmenityDto.Admin amenity)
+    {
+        var result = await AmenityService.DeleteAsync(amenity.Id);
+
+        // for example still offered by a room type
+        if (!result.IsSuccess)
+        {
+            ShowMessage(FirstError(result, "The amenity could not be deleted."), isError: true);
+            return;
+        }
+
+        ShowMessage($"Amenity '{EnglishName(amenity)}' deleted.", isError: false);
         await LoadAsync();
     }
 
