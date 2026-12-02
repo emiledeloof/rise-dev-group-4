@@ -1,13 +1,15 @@
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Reviews;
 using Rise.Persistence;
+using Rise.Services.Bookings;
+using Rise.Shared.Common;
 using Rise.Shared.Reviews;
 
 namespace Rise.Services.Reviews;
 
 /// <summary>
 /// reads the published reviews for the landing page and the reviews page,
-/// and lets the admin decide which reviews are shown
+/// lets the guests review their stay and the admin decide which reviews are shown
 /// </summary>
 public class ReviewService(ApplicationDbContext dbContext) : IReviewService
 {
@@ -90,6 +92,7 @@ public class ReviewService(ApplicationDbContext dbContext) : IReviewService
                 LanguageCode = r.LanguageCode,
                 PublishedAt = r.PublishedAt,
                 IsPublished = r.IsPublished,
+                BookingNumber = r.Booking == null ? null : r.Booking.BookingNumber,
             })
             .ToListAsync(ctx);
 
@@ -140,6 +143,62 @@ public class ReviewService(ApplicationDbContext dbContext) : IReviewService
         Log.Information("Review {ReviewId} ({Source}) deleted by an admin", reviewId, review.Source);
         return Result.Success();
     }
+
+    /// <summary>
+    /// the review a guest writes on their booking page, hidden until an admin publishes it
+    /// a wrong link or email gives the same not found as the booking page, so nobody learns which links are real
+    /// </summary>
+    public async Task<Result<ReviewDto.Guest>> CreateGuestReviewAsync(ReviewRequest.GuestCreate request, CancellationToken ctx = default)
+    {
+        // only what Booking.CanBeReviewed reads: the rooms, the payments and the bill lines
+        var booking = await dbContext.Bookings
+            .AsSplitQuery()
+            .Include(x => x.Rooms)
+            .Include(x => x.Payments)
+            .Include(x => x.BillLines)
+            .ForGuest(request)
+            .SingleOrDefaultAsync(ctx);
+
+        if (booking is null)
+            return Result.NotFound();
+
+        var today = EstateClock.Today();
+        if (!booking.CanBeReviewed(today))
+            return Result.Conflict("This stay can only be reviewed once it is over and fully paid.");
+
+        if (await dbContext.Reviews.AnyAsync(x => x.BookingId == booking.Id, ctx))
+            return Result.Conflict(AlreadyReviewed);
+
+        var review = Review.ForStay(booking, today, request.AuthorName, request.Rating, request.Text, DateTime.UtcNow);
+        dbContext.Reviews.Add(review);
+
+        try
+        {
+            await dbContext.SaveChangesAsync(ctx);
+        }
+        catch (DbUpdateException)
+        {
+            // the unique index on BookingId, a 2nd request saved its review between the check and the save
+            var reviewedMeanwhile = await dbContext.Reviews.AsNoTracking().AnyAsync(x => x.BookingId == booking.Id, CancellationToken.None);
+            if (reviewedMeanwhile)
+                return Result.Conflict(AlreadyReviewed);
+
+            throw;
+        }
+
+        // ids only, the name and the text are personal data
+        Log.Information("Booking {BookingId} reviewed by its guest, review {ReviewId} waits for an admin", booking.Id, review.Id);
+
+        return Result.Success(new ReviewDto.Guest
+        {
+            Rating = review.Rating,
+            Text = review.Text,
+            AuthorName = review.AuthorName,
+            IsPublished = review.IsPublished,
+        });
+    }
+
+    private const string AlreadyReviewed = "This stay has already been reviewed.";
 
     private async Task<Result> ChangePublishedAsync(int reviewId, bool isPublished, CancellationToken ctx)
     {
