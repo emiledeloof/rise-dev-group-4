@@ -28,6 +28,21 @@ public class SearchPageShould : BunitContext
         $"[aria-label='{day.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)}']";
 
     /// <summary>
+    /// the page loads its texts, so the guest reads real words and not the translation keys
+    /// </summary>
+    [Fact]
+    public void ShowTranslatedTexts()
+    {
+        // arrange + act, render the search page
+        var cut = Render<Index>();
+
+        // assert, the english texts of AppText.en.json are shown
+        cut.Find(".eyebrow").TextContent.ShouldBe("Book a room");
+        cut.Find("h1").TextContent.ShouldBe("Find your stay");
+        cut.Find(".subtitle").TextContent.ShouldBe("Choose your arrival and departure dates to see the available rooms.");
+    }
+
+    /// <summary>
     /// sending the form without dates shows both error messages
     /// </summary>
     [Fact]
