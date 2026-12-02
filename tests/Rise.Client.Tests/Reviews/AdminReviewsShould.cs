@@ -175,6 +175,20 @@ public class AdminReviewsShould : BunitContext
     }
 
     [Fact]
+    public void TellWhenAHiddenReviewMovedPastTheLoadedReviews()
+    {
+        _reviewService.AdminReviews = Enumerable.Range(1, 30).Select(id => FakeReviewService.AdminReview(id)).ToList();
+        var cut = Render<AdminReviews>();
+
+        Switch(cut, 0).Change(false);
+
+        cut.FindAll(".review-admin-card").Count.ShouldBe(20);
+        cut.FindAll(".review-admin-name").Select(x => x.TextContent).ShouldNotContain("Guest 1");
+        cut.FindAll(".review-admin-card.is-moved").ShouldBeEmpty();
+        cut.Find("[role=status]").TextContent.ShouldContain("load more to see it");
+    }
+
+    [Fact]
     public void BringAReviewBackWhenItIsSwitchedOnAgain()
     {
         _reviewService.AdminReviews = [FakeReviewService.AdminReview(1, isPublished: false), FakeReviewService.AdminReview(2)];

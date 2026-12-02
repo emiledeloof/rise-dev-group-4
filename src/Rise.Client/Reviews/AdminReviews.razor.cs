@@ -180,15 +180,19 @@ public partial class AdminReviews : ComponentBase
             }
 
             review.IsPublished = isPublished;
-            ShowMessage(isPublished
-                ? $"The review of {review.AuthorName} is shown on the website again."
-                : $"The review of {review.AuthorName} is hidden from the website and moved to the back of the list.", isError: false);
-
             await ReloadLoadedAsync();
 
+            // ? a hidden review can move past the loaded reviews, its card is then only back after load more
+            var isStillLoaded = _reviews?.Any(r => r.Id == review.Id) ?? false;
+            ShowMessage(isPublished
+                ? $"The review of {review.AuthorName} is shown on the website again."
+                : isStillLoaded
+                    ? $"The review of {review.AuthorName} is hidden from the website and moved to the back of the list."
+                    : $"The review of {review.AuthorName} is hidden from the website and moved to the end of the list, load more to see it.", isError: false);
+
             // the card moved, the admin follows it to its new place
-            _movedId = review.Id;
-            _focusId = review.Id;
+            _movedId = isStillLoaded ? review.Id : null;
+            _focusId = _movedId;
         }
         finally
         {
