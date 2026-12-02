@@ -73,11 +73,13 @@
                                 </div>
                             </td>
                             <td class="admin-cell-actions">
-                                @* the server refuses to delete an amenity a room type offers *@
+                                @* an amenity a room type offers can't be deleted, the server refuses it too *@
                                 <RowActions Name="@EnglishName(amenity)"
                                             OnEdit="() => OpenEditFormAsync(amenity)"
                                             OnAskDelete="AskDeleteAsync"
-                                            OnDelete="() => DeleteAsync(amenity)" />
+                                            OnDelete="() => DeleteAsync(amenity)"
+                                            IsDeleteDisabled="amenity.RoomTypeNames.Count > 0"
+                                            DeleteDisabledTitle="@(amenity.RoomTypeNames.Count > 0 ? "Offered by a room type, untick it there first" : null)" />
                             </td>
                         </tr>
                     }

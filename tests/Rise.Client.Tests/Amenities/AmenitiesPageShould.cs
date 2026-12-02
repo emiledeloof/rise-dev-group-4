@@ -202,6 +202,17 @@ public class AmenitiesPageShould : BunitContext
     }
 
     [Fact]
+    public void DisableDeleteForAnAmenityARoomTypeOffers()
+    {
+        var cut = Render<Amenities>();
+
+        var delete = cut.FindAll("tbody tr")[1].QuerySelectorAll(".admin-cell-actions button").First(b => b.TextContent.Trim() == "Delete");
+
+        delete.HasAttribute("disabled").ShouldBeTrue();
+        delete.GetAttribute("title").ShouldBe("Offered by a room type, untick it there first");
+    }
+
+    [Fact]
     public void StopALinkOfTheAppWhileTheFormHasChanges()
     {
         var navigation = Services.GetRequiredService<NavigationManager>();
