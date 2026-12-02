@@ -43,4 +43,11 @@ public class AmenityService(HttpClient httpClient) : IAmenityService
         var response = await httpClient.PostAsync($"{Url}/{amenityId}/deactivate", null, ctx);
         return await ResultReader.ReadAsync(response, ctx);
     }
+
+    /// <summary>delete on the url of the amenity</summary>
+    public async Task<Result> DeleteAsync(int amenityId, CancellationToken ctx = default)
+    {
+        var response = await httpClient.DeleteAsync($"{Url}/{amenityId}", ctx);
+        return await ResultReader.ReadAsync(response, ctx);
+    }
 }

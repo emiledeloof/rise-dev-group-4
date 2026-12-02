@@ -81,5 +81,8 @@ public static class GuestDto
 
             return LastCheckOut > today ? "Current stay" : "Last stay";
         }
+
+        /// <summary>true when the admin allowed this guest to pay on site at checkout</summary>
+        public bool CanPayOnSite { get; set; }
     }
 }

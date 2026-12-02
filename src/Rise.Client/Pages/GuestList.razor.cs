@@ -81,6 +81,22 @@ public partial class GuestList
         await LoadPageAsync();
     }
 
+    // ToggleSwitch blocks double clicks while this runs and goes back when CanPayOnSite stays the same
+    private async Task SetOnSitePaymentAsync(GuestDto.Index guest, bool canPayOnSite)
+    {
+        var result = await GuestService.SetOnSitePaymentAsync(new GuestRequest.SetOnSitePayment
+        {
+            GuestId = guest.Id,
+            CanPayOnSite = canPayOnSite,
+        });
+
+        if (result.IsSuccess)
+            guest.CanPayOnSite = canPayOnSite;
+        _onSiteError = result.IsSuccess ? null : $"Pay on site could not be changed for {guest.Name}.";
+    }
+
+    private string? _onSiteError;
+
     [Inject] public required IGuestService GuestService { get; set; }
 
     [Inject] public required IBookingAdminService BookingAdminService { get; set; }

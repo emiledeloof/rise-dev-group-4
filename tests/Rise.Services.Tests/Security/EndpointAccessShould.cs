@@ -5,6 +5,7 @@ using NSubstitute;
 using Rise.Services.Payments;
 using Rise.Shared.Billing;
 using Rise.Shared.Bookings;
+using Rise.Shared.Contact;
 using Rise.Shared.Content;
 using Rise.Shared.Guests;
 using Rise.Shared.Identity;
@@ -18,6 +19,7 @@ using Rise.Shared.Settings;
 using Rise.Shared.VatRates;
 using BillingEndpoints = Rise.Server.Endpoints.Billing;
 using BookingsEndpoints = Rise.Server.Endpoints.Bookings;
+using ContactEndpoints = Rise.Server.Endpoints.Contact;
 using ContentEndpoints = Rise.Server.Endpoints.Content;
 using GuestsEndpoints = Rise.Server.Endpoints.Guests;
 using InvoicesEndpoints = Rise.Server.Endpoints.Invoice;
@@ -54,6 +56,7 @@ public class EndpointAccessShould
             ["booking list"] = Configured<BookingsEndpoints.Index>(Substitute.For<IBookingAdminService>()),
             // ! same url as the public guest create, only the get is for the admin
             ["guest list"] = Configured<GuestsEndpoints.Index>(Substitute.For<IGuestService>()),
+            ["guest on site payment"] = Configured<GuestsEndpoints.SetOnSitePayment>(Substitute.For<IGuestService>()),
             ["booking detail"] = Configured<BookingsEndpoints.Detail>(Substitute.For<IBookingAdminService>()),
             ["booking summary"] = Configured<BookingsEndpoints.Summary>(Substitute.For<IBookingAdminService>()),
             ["booking cancel"] = Configured<BookingsEndpoints.Cancel>(Substitute.For<IBookingAdminService>()),
@@ -111,12 +114,15 @@ public class EndpointAccessShould
             ["room detail"] = Configured<RoomsEndpoints.Detail>(Substitute.For<IRoomService>()),
             ["room search"] = Configured<RoomsEndpoints.Available>(Substitute.For<IRoomService>()),
             ["guest create"] = Configured<GuestsEndpoints.Create>(Substitute.For<IGuestService>()),
+            ["on site payment eligibility"] = Configured<GuestsEndpoints.OnSitePaymentEligibility>(Substitute.For<IGuestService>()),
             ["booking create"] = Configured<BookingsEndpoints.Create>(Substitute.For<IBookingService>()),
             ["checkout session create"] = Configured<BookingsEndpoints.CreateCheckoutSession>(Substitute.For<IBookingService>()),
             ["booking after payment"] = Configured<BookingsEndpoints.DetailByCheckoutSession>(Substitute.For<IBookingService>()),
             ["booking of a guest"] = Configured<BookingsEndpoints.GuestDetail>(Substitute.For<IBookingService>()),
+            ["confirmation without stripe"] = Configured<BookingsEndpoints.Confirmation>(Substitute.For<IBookingService>()),
             ["cancel by a guest"] = Configured<BookingsEndpoints.GuestCancel>(Substitute.For<IBookingService>()),
             ["content get page"] = Configured<ContentEndpoints.GetPage>(Substitute.For<IContentService>()),
+            ["contact request create"] = Configured<ContactEndpoints.Create>(Substitute.For<IContactService>()),
             ["site settings read"] = Configured<SettingsEndpoints.GetSiteSettings>(Substitute.For<ISiteSettingsService>()),
         };
 

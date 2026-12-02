@@ -11,3 +11,10 @@
 .site-main {
     flex: 1;
 }
+
+/* reserve space above the fixed mobile bottom nav so footer links remain reachable */
+@media (max-width: 1023px) {
+    .site-layout {
+        padding-bottom: calc(var(--mobile-bottom-nav-height) + env(safe-area-inset-bottom));
+    }
+}

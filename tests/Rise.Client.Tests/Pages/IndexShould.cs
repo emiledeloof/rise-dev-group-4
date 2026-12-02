@@ -1,4 +1,6 @@
 ﻿using Ardalis.Result;
+using Radzen;
+using Rise.Client.Components;
 using Rise.Client.Reviews;
 using Rise.Client.Search;
 using Rise.Shared.Reviews;
@@ -23,6 +25,9 @@ public class IndexShould : BunitContext
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IRoomService>(_roomService);
         Services.AddSingleton<IReviewService>(_reviewService);
+        // the photo carousel is a radzen component, it opens the large photos in a radzen dialog
+        Services.AddRadzenComponents();
+        JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
     // shortcut to build a card room, only the fields a test cares about
@@ -190,15 +195,16 @@ public class IndexShould : BunitContext
     [Fact]
     public void OpenTheEstatePhotoLarge()
     {
-        // Arrange, the lightbox takes the focus when it opens
-        JSInterop.Mode = JSRuntimeMode.Loose;
+        // Arrange, the large photos open in a radzen dialog, outside of the page markup
+        Type? openedDialog = null;
+        Services.GetRequiredService<DialogService>().OnOpen += (_, type, _, _) => openedDialog = type;
         var cut = Render<Index>();
 
         // Act
         cut.Find(".estate-photo .carousel-zoom").Click();
 
         // Assert
-        cut.FindAll(".lightbox").Count.ShouldBe(1);
+        openedDialog.ShouldBe(typeof(PhotoLightbox));
     }
 
     /// <summary>

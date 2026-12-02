@@ -45,4 +45,23 @@ public class GuestService(HttpClient httpClient) : IGuestService
         var response = await httpClient.DeleteAsync($"/api/guests/{guestId}/personal-data", ctx);
         return await ResultReader.ReadAsync(response, ctx);
     }
+
+    /// <summary>
+    /// put on the on-site payment of the guest, admin only so the cookie is sent
+    /// </summary>
+    public async Task<Result> SetOnSitePaymentAsync(GuestRequest.SetOnSitePayment request, CancellationToken ctx = default)
+    {
+        var response = await httpClient.PutAsJsonAsync($"/api/guests/{request.GuestId}/on-site-payment", request, ctx);
+        return await ResultReader.ReadAsync(response, ctx);
+    }
+
+    /// <summary>
+    /// post with the email in the body, public
+    /// </summary>
+    public async Task<Result<GuestResponse.OnSitePaymentEligibility>> GetOnSitePaymentEligibilityAsync(
+        GuestRequest.OnSitePaymentEligibility request, CancellationToken ctx = default)
+    {
+        var response = await httpClient.PostAsJsonAsync("/api/guests/on-site-payment-eligibility", request, ctx);
+        return await ResultReader.ReadAsync<GuestResponse.OnSitePaymentEligibility>(response, ctx);
+    }
 }

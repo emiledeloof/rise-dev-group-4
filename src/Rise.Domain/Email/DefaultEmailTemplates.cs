@@ -38,6 +38,37 @@ public static class DefaultEmailTemplates
   <p>Kind regards,<br/><strong>The Rise Hotel Team</strong></p>
 </body>
 </html>";
+    public const string BookingConfirmationPayOnSiteKey = "BookingConfirmationPayOnSite";
+    public const string BookingConfirmationPayOnSiteName = "Booking Confirmation – Pay on Site";
+    public const string BookingConfirmationPayOnSiteSubject = "Booking Confirmation – {BookingNumber}";
+    public const string BookingConfirmationPayOnSiteDescription = "Sent automatically to guests who book online and pay during their stay.";
+
+    public const string BookingConfirmationPayOnSiteBody = @"<!DOCTYPE html>
+<html lang=""en"">
+<head><meta charset=""UTF-8""></head>
+<body style=""font-family: sans-serif; color: #333;"">
+  <h2 style=""color: #2c5f8a;"">Booking Confirmed – {BookingNumber}</h2>
+  <p>Dear {GuestName},</p>
+  <p>Thank you for your booking. Your reservation is confirmed, you pay the total amount during your stay. Here are your booking details:</p>
+
+  <table style=""border-collapse: collapse; margin-bottom: 1rem;"">
+    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Check-in</th><td style=""padding: 6px 0;"">{CheckIn}</td></tr>
+    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Check-out</th><td style=""padding: 6px 0;"">{CheckOut}</td></tr>
+    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Nights</th><td style=""padding: 6px 0;"">{Nights}</td></tr>
+    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Adults</th><td style=""padding: 6px 0;"">{Adults}</td></tr>
+    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Amount to pay on site</th><td style=""padding: 6px 0;"">{TotalAmount}</td></tr>
+  </table>
+
+  <h3>Room Details</h3>
+  {RoomsTable}
+
+  {BookingLink}
+
+  <p style=""margin-top: 1.5rem;"">We look forward to welcoming you!</p>
+  <p>Kind regards,<br/><strong>The Rise Hotel Team</strong></p>
+</body>
+</html>";
+
     public const string RefundDecisionKey = "RefundDecision";
     public const string RefundDecisionName = "Refund Decision";
     public const string RefundDecisionSubject = "Your cancellation – {BookingNumber}";
@@ -98,6 +129,7 @@ public static class DefaultEmailTemplates
     public static IReadOnlyList<EmailTemplate> All() =>
     [
         new(BookingConfirmationKey, BookingConfirmationName, BookingConfirmationSubject, BookingConfirmationBody, BookingConfirmationDescription),
+        new(BookingConfirmationPayOnSiteKey, BookingConfirmationPayOnSiteName, BookingConfirmationPayOnSiteSubject, BookingConfirmationPayOnSiteBody, BookingConfirmationPayOnSiteDescription),
         new(RefundDecisionKey, RefundDecisionName, RefundDecisionSubject, RefundDecisionBody, RefundDecisionDescription),
         new(BookingCancellationKey, BookingCancellationName, BookingCancellationSubject, BookingCancellationBody, BookingCancellationDescription),
     ];
