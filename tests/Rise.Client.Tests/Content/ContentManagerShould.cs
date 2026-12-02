@@ -61,4 +61,15 @@ public class ContentManagerShould : BunitContext
         cut.Find(".language-switcher-btn.is-active").TextContent.Trim().ShouldBe("FR");
         cut.Find(".cm-tab-title").TextContent.Trim().ShouldBe("Home — French");
     }
+
+    [Fact]
+    public void ShowAnInlineAlertWhenThePagesCouldNotBeLoaded()
+    {
+        _contentService.FailPages = true;
+
+        var cut = Render<ContentManager>();
+
+        cut.Find(".inline-alert.is-error .inline-alert-message").TextContent.ShouldBe("Could not load editable pages.");
+        cut.FindAll(".cm-tab").ShouldBeEmpty();
+    }
 }
