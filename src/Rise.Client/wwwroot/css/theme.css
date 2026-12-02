@@ -219,6 +219,41 @@ h1, h2, h3 {
     padding: var(--space-xl) var(--space-lg);
 }
 
+/* ---------- booking steps ---------- */
+
+/* the 3 steps of the booking as small pills, the current one in olive green, on the extras and guest details pages */
+.booking-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+    margin: 0 0 var(--space-md);
+    padding: 0;
+    list-style: none;
+}
+
+.booking-step {
+    padding: 0.2rem 0.75rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--color-text-muted);
+    background-color: var(--color-bg-alt);
+}
+
+.booking-step.is-done {
+    color: var(--color-primary);
+    background-color: var(--color-primary-tint);
+}
+
+.booking-step.is-done a {
+    color: inherit;
+}
+
+.booking-step.is-current {
+    color: var(--color-surface);
+    background-color: var(--color-primary);
+}
+
 /* ---------- toggle switch (rate-switch) ---------- */
 
 .rate-switch {
