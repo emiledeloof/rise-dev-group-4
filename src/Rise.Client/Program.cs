@@ -24,10 +24,7 @@ try
         .AddClientServices()
         .AddApiClients(backendUrl);
 
-    // radzen html editor for the email templates, its dialogs need the radzen services
-    builder.Services.AddRadzenComponents();
-
-    // radzen html editor for the email templates, its dialogs need the radzen services
+    // radzen services for the dialogs of the email template editor and the photo lightbox
     builder.Services.AddRadzenComponents();
 
     await builder.Build().RunAsync();
