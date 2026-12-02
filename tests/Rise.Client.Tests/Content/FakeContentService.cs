@@ -13,6 +13,30 @@ public class FakeContentService : IContentService
         new() { PageKey = "legal", Title = "Legal", PublicRoute = "/privacy", IsLocalized = false },
     ];
 
+    /// <summary>
+    /// entries answered per page and language, eg ["home:fr"], a page without entries answers an empty list
+    /// </summary>
+    public Dictionary<string, List<ContentDto.Entry>> Entries { get; } = [];
+
+    /// <summary>every update that reached the fake</summary>
+    public List<ContentRequest.UpdatePage> Updates { get; } = [];
+
+    /// <summary>languages asked with GetPageAsync, in order</summary>
+    public List<string> RequestedLanguages { get; } = [];
+
+    /// <summary>makes GetPageAsync fail, like a server that is down</summary>
+    public bool FailPages { get; set; }
+
+    public static ContentDto.Entry Image(string fieldKey, string value, bool isFallback = false, string? defaultValue = null) => new()
+    {
+        FieldKey = fieldKey,
+        Type = ContentDto.ImageType,
+        Label = fieldKey,
+        Value = value,
+        DefaultValue = defaultValue ?? value,
+        IsFallback = isFallback,
+    };
+
     public Task<Result<ContentResponse.Pages>> GetPagesAsync(CancellationToken ctx = default)
         => Task.FromResult(Result.Success(new ContentResponse.Pages { Items = Pages }));
 
@@ -21,8 +45,11 @@ public class FakeContentService : IContentService
         string? language = Languages.Default,
         CancellationToken ctx = default)
     {
+        var lang = language ?? Languages.Default;
+        RequestedLanguages.Add(lang);
+
         var page = Pages.FirstOrDefault(p => p.PageKey == pageKey);
-        if (page is null)
+        if (page is null || FailPages)
             return Task.FromResult(Result<ContentDto.PageContent>.NotFound());
 
         return Task.FromResult(Result.Success(new ContentDto.PageContent
@@ -30,15 +57,32 @@ public class FakeContentService : IContentService
             PageKey = page.PageKey,
             Title = page.Title,
             PublicRoute = page.PublicRoute,
-            Language = language ?? Languages.Default,
-            Entries = [],
+            Language = lang,
+            Entries = Entries.GetValueOrDefault($"{pageKey}:{lang}", []).ToList(),
         }));
     }
 
     public Task<Result<ContentDto.PageContent>> UpdatePageAsync(
         ContentRequest.UpdatePage request,
         CancellationToken ctx = default)
-        => GetPageAsync(request.PageKey, request.Language, ctx);
+    {
+        Updates.Add(request);
+
+        // * like the server, an empty value goes back to the fallback, here the default of the entry
+        var key = $"{request.PageKey}:{request.Language}";
+        var entries = Entries.GetValueOrDefault(key, []);
+        foreach (var update in request.Entries)
+        {
+            var entry = entries.FirstOrDefault(e => e.FieldKey == update.FieldKey);
+            if (entry is null)
+                continue;
+            var isEmpty = string.IsNullOrWhiteSpace(update.Value);
+            entry.Value = isEmpty ? entry.DefaultValue : update.Value;
+            entry.IsFallback = isEmpty;
+        }
+
+        return GetPageAsync(request.PageKey, request.Language, ctx);
+    }
 
     public Task<Result<ContentDto.PageContent>> ResetPageAsync(
         ContentRequest.ResetPage request,
