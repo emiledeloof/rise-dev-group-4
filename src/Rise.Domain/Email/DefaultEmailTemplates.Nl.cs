@@ -32,6 +32,34 @@ public static partial class DefaultEmailTemplates
 </body>
 </html>";
 
+    public const string BookingConfirmationPayOnSiteSubjectNl = "Bevestiging van uw boeking – {BookingNumber}";
+
+    public const string BookingConfirmationPayOnSiteBodyNl = @"<!DOCTYPE html>
+<html lang=""nl"">
+<head><meta charset=""UTF-8""></head>
+<body style=""font-family: sans-serif; color: #333;"">
+  <h2 style=""color: #2c5f8a;"">Boeking bevestigd – {BookingNumber}</h2>
+  <p>Beste {GuestName},</p>
+  <p>Hartelijk dank voor uw boeking. Uw reservering is bevestigd, u betaalt het totaalbedrag tijdens uw verblijf. Hieronder vindt u de gegevens van uw boeking:</p>
+
+  <table style=""border-collapse: collapse; margin-bottom: 1rem;"">
+    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Inchecken</th><td style=""padding: 6px 0;"">{CheckIn}</td></tr>
+    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Uitchecken</th><td style=""padding: 6px 0;"">{CheckOut}</td></tr>
+    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Nachten</th><td style=""padding: 6px 0;"">{Nights}</td></tr>
+    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Volwassenen</th><td style=""padding: 6px 0;"">{Adults}</td></tr>
+    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Te betalen ter plaatse</th><td style=""padding: 6px 0;"">{TotalAmount}</td></tr>
+  </table>
+
+  <h3>Kamergegevens</h3>
+  {RoomsTable}
+
+  {BookingLink}
+
+  <p style=""margin-top: 1.5rem;"">Wij kijken ernaar uit u te verwelkomen!</p>
+  <p>Met vriendelijke groet,<br/><strong>Het team van Rise Hotel</strong></p>
+</body>
+</html>";
+
     public const string RefundDecisionSubjectNl = "Uw annulering – {BookingNumber}";
 
     public const string RefundDecisionBodyNl = @"<!DOCTYPE html>

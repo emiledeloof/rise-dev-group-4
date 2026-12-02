@@ -32,6 +32,34 @@ public static partial class DefaultEmailTemplates
 </body>
 </html>";
 
+    public const string BookingConfirmationPayOnSiteSubjectPl = "Potwierdzenie rezerwacji – {BookingNumber}";
+
+    public const string BookingConfirmationPayOnSiteBodyPl = @"<!DOCTYPE html>
+<html lang=""pl"">
+<head><meta charset=""UTF-8""></head>
+<body style=""font-family: sans-serif; color: #333;"">
+  <h2 style=""color: #2c5f8a;"">Rezerwacja potwierdzona – {BookingNumber}</h2>
+  <p>Dzień dobry {GuestName},</p>
+  <p>Dziękujemy za rezerwację. Państwa rezerwacja została potwierdzona, całkowitą kwotę płacą Państwo w trakcie pobytu. Poniżej znajdują się szczegóły rezerwacji:</p>
+
+  <table style=""border-collapse: collapse; margin-bottom: 1rem;"">
+    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Zameldowanie</th><td style=""padding: 6px 0;"">{CheckIn}</td></tr>
+    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Wymeldowanie</th><td style=""padding: 6px 0;"">{CheckOut}</td></tr>
+    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Noce</th><td style=""padding: 6px 0;"">{Nights}</td></tr>
+    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Dorośli</th><td style=""padding: 6px 0;"">{Adults}</td></tr>
+    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Kwota do zapłaty na miejscu</th><td style=""padding: 6px 0;"">{TotalAmount}</td></tr>
+  </table>
+
+  <h3>Szczegóły pokoi</h3>
+  {RoomsTable}
+
+  {BookingLink}
+
+  <p style=""margin-top: 1.5rem;"">Z niecierpliwością czekamy na Państwa przyjazd!</p>
+  <p>Z poważaniem,<br/><strong>Zespół Rise Hotel</strong></p>
+</body>
+</html>";
+
     public const string RefundDecisionSubjectPl = "Anulowanie rezerwacji – {BookingNumber}";
 
     public const string RefundDecisionBodyPl = @"<!DOCTYPE html>

@@ -32,6 +32,34 @@ public static partial class DefaultEmailTemplates
 </body>
 </html>";
 
+    public const string BookingConfirmationPayOnSiteSubjectIt = "Conferma della prenotazione – {BookingNumber}";
+
+    public const string BookingConfirmationPayOnSiteBodyIt = @"<!DOCTYPE html>
+<html lang=""it"">
+<head><meta charset=""UTF-8""></head>
+<body style=""font-family: sans-serif; color: #333;"">
+  <h2 style=""color: #2c5f8a;"">Prenotazione confermata – {BookingNumber}</h2>
+  <p>Gentile {GuestName},</p>
+  <p>La ringraziamo per la prenotazione. La Sua prenotazione è confermata, l'importo totale si paga durante il soggiorno. Ecco i dettagli della Sua prenotazione:</p>
+
+  <table style=""border-collapse: collapse; margin-bottom: 1rem;"">
+    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Check-in</th><td style=""padding: 6px 0;"">{CheckIn}</td></tr>
+    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Check-out</th><td style=""padding: 6px 0;"">{CheckOut}</td></tr>
+    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Notti</th><td style=""padding: 6px 0;"">{Nights}</td></tr>
+    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Adulti</th><td style=""padding: 6px 0;"">{Adults}</td></tr>
+    <tr><th style=""padding: 6px 16px 6px 0; text-align: left;"">Importo da pagare in loco</th><td style=""padding: 6px 0;"">{TotalAmount}</td></tr>
+  </table>
+
+  <h3>Dettagli delle camere</h3>
+  {RoomsTable}
+
+  {BookingLink}
+
+  <p style=""margin-top: 1.5rem;"">Non vediamo l'ora di darLe il benvenuto!</p>
+  <p>Cordiali saluti,<br/><strong>Il team del Rise Hotel</strong></p>
+</body>
+</html>";
+
     public const string RefundDecisionSubjectIt = "La Sua cancellazione – {BookingNumber}";
 
     public const string RefundDecisionBodyIt = @"<!DOCTYPE html>
