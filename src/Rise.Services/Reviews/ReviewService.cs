@@ -64,9 +64,13 @@ public class ReviewService(ApplicationDbContext dbContext) : IReviewService
     /// </summary>
     public async Task<Result<ReviewResponse.AdminList>> GetAdminListAsync(ReviewRequest.AdminList request, CancellationToken ctx = default)
     {
+        // * a hidden Google review that Google left out is redacted by the sync, nothing to show until Google sends it again
         var query = dbContext.Reviews
             .AsNoTracking()
-            .Where(r => !r.IsDeleted);
+            .Where(r => !r.IsDeleted)
+            .Where(r => r.Source != ReviewSource.Google
+                || r.AuthorName != Review.RedactedPlaceholder
+                || r.Text != Review.RedactedPlaceholder);
 
         var totalCount = await query.CountAsync(ctx);
 
@@ -109,8 +113,7 @@ public class ReviewService(ApplicationDbContext dbContext) : IReviewService
         => ChangePublishedAsync(reviewId, false, ctx);
 
     /// <summary>
-    /// a direct review is deleted for real, a Google review is redacted and soft deleted so the sync knows it and does not add it again,
-    /// the sync deletes it for real once Google no longer sends it
+    /// a direct review is deleted for real, a Google review is redacted and soft deleted so the sync knows it and does not add it again
     /// </summary>
     public async Task<Result> DeleteAsync(int reviewId, CancellationToken ctx = default)
     {

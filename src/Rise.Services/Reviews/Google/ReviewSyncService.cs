@@ -10,7 +10,8 @@ namespace Rise.Services.Reviews.Google;
 public interface IReviewSyncService
 {
     /// <summary>
-    /// adds the new reviews, updates the edited ones and removes the ones Google no longer sends
+    /// adds the new reviews, updates the edited ones and removes the shown ones Google no longer sends,
+    /// the ones the admin hid or deleted are redacted and kept so the choice of the admin survives
     /// an error leaves the db as it was
     /// </summary>
     Task<Result> SyncAsync(CancellationToken ctx = default);
@@ -34,11 +35,24 @@ public class ReviewSyncService(ApplicationDbContext dbContext, IGooglePlacesClie
 
         await using var transaction = await dbContext.Database.BeginTransactionAsync(ctx);
 
-        // ! a real delete and not the soft delete of the trigger (ExecuteDelete skips the change tracker),
-        // so no Google text stays in the db once Google no longer sends it
-        var removed = await dbContext.Reviews
-            .Where(r => r.Source == ReviewSource.Google && !incomingIds.Contains(r.ExternalId!))
+        var missing = dbContext.Reviews
+            .Where(r => r.Source == ReviewSource.Google && !incomingIds.Contains(r.ExternalId!));
+
+        // ! Google sends at most 5 reviews, so a missing review may only be left out for now and come back later
+        // a shown review has no admin choice to remember: a real delete and not the soft delete of the trigger
+        // (ExecuteDelete skips the change tracker), so no Google text stays in the db once Google no longer sends it
+        var removed = await missing
+            .Where(r => r.IsPublished && !r.IsDeleted)
             .ExecuteDeleteAsync(ctx);
+
+        // a review the admin hid keeps its row so it comes back hidden, but without its Google content (see Review.Redact)
+        // the ones the admin deleted are already redacted and also keep their row, so they never come back
+        var hiddenToRedact = await missing
+            .Where(r => !r.IsPublished && !r.IsDeleted
+                && (r.AuthorName != Review.RedactedPlaceholder || r.Text != Review.RedactedPlaceholder))
+            .ToListAsync(ctx);
+        foreach (var review in hiddenToRedact)
+            review.Redact();
 
         var existing = await dbContext.Reviews
             .Where(r => r.Source == ReviewSource.Google)
@@ -53,6 +67,7 @@ public class ReviewSyncService(ApplicationDbContext dbContext, IGooglePlacesClie
                 if (saved.IsDeleted)
                     continue;
 
+                // a hidden review redacted while Google left it out gets its content back and stays hidden
                 saved.UpdateContent(review.AuthorName, review.Rating, review.Text, review.PublishedAt,
                     review.AuthorUrl, review.LanguageCode);
                 continue;
@@ -69,8 +84,8 @@ public class ReviewSyncService(ApplicationDbContext dbContext, IGooglePlacesClie
         await transaction.CommitAsync(ctx);
 
         // * Google sent / kept tells apart "Google has no reviews" and "the reviews were skipped", see the skipped warnings
-        Log.Information("Google reviews synced: Google sent {Received}, {Kept} kept, {Added} added, {Updated} updated, {Removed} removed, rating {Rating} ({RatingCount})",
-            details.Reviews?.Count ?? 0, incoming.Count, added, incoming.Count - added, removed, details.Rating, details.UserRatingCount);
+        Log.Information("Google reviews synced: Google sent {Received}, {Kept} kept, {Added} added, {Updated} updated, {Removed} removed, {Redacted} hidden redacted, rating {Rating} ({RatingCount})",
+            details.Reviews?.Count ?? 0, incoming.Count, added, incoming.Count - added, removed, hiddenToRedact.Count, details.Rating, details.UserRatingCount);
         return Result.Success();
     }
 

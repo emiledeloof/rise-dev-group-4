@@ -155,8 +155,8 @@ public class Review : Entity
     public bool IsRedacted => AuthorName == RedactedPlaceholder && Text == RedactedPlaceholder;
 
     /// <summary>
-    /// clears the personal data of a review deleted by the admin (gdpr art. 5(1)(c)),
-    /// only the source and the external id stay, so the sync knows it and does not add it again
+    /// clears the personal data of a review deleted by the admin, or hidden by the admin and left out by Google (gdpr art. 5(1)(c)),
+    /// only the source, the external id, the rating and the date stay, so the sync remembers the choice of the admin
     /// </summary>
     public void Redact()
     {
