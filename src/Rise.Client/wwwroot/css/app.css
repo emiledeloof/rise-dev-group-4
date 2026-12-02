@@ -33,39 +33,136 @@ h1:focus {
         content: "An error has occurred."
     }
 
-.loading-progress {
-    position: relative;
-    display: block;
-    width: 8rem;
-    height: 8rem;
-    margin: 20vh auto 1rem auto;
+/* ---------- boot screen while blazor loads (index.html) ---------- */
+
+/* full screen cream page, everything centered, mobile first */
+.app-loader {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-lg);
+    background: var(--color-bg);
+    text-align: center;
 }
 
-    .loading-progress circle {
-        fill: none;
-        stroke: #e0e0e0;
-        stroke-width: 0.6rem;
-        transform-origin: 50% 50%;
-        transform: rotate(-90deg);
+/* emblem in the middle of a thin gold ring */
+.app-loader-ring {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: clamp(7rem, 32vw, 10rem);
+    aspect-ratio: 1;
+}
+
+    .app-loader-ring svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        transform: rotate(-90deg); /* progress starts at the top */
+        overflow: visible;
     }
 
-        .loading-progress circle:last-child {
-            stroke: var(--color-primary);
-            stroke-dasharray: calc(3.141 * var(--blazor-load-percentage, 0%) * 0.8), 500%;
-            transition: stroke-dasharray 0.05s ease-in-out;
-        }
+    .app-loader-ring circle {
+        fill: none;
+    }
 
-.loading-progress-text {
-    position: absolute;
-    text-align: center;
-    font-weight: bold;
-    inset: calc(20vh + 3.25rem) 0 auto 0.2rem;
+.app-loader-track {
+    stroke: var(--color-border);
+    stroke-width: 1;
 }
 
-    .loading-progress-text:after {
+/* the viewBox is 100x100 so 1% = 1 unit, 2 * pi * r(48) = 301.6 units for a full ring */
+.app-loader-progress {
+    stroke: var(--color-gold);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-dasharray: calc(var(--blazor-load-percentage, 0%) * 3.016), 400%;
+    transition: stroke-dasharray 0.4s ease-out;
+}
+
+.app-loader-emblem {
+    width: 38%;
+    height: auto;
+}
+
+.app-loader-name {
+    margin-top: var(--space-lg);
+    font-family: var(--font-title);
+    font-size: clamp(1.4rem, 6vw, 2rem);
+    font-weight: 400;
+    letter-spacing: 0.08em;
+    color: var(--color-text);
+}
+
+/* short gold line like the ornaments of the site */
+.app-loader-divider {
+    display: block;
+    width: 3rem;
+    height: 1px;
+    margin: var(--space-md) auto;
+    background: var(--color-gold);
+}
+
+/* the padding balances the letter spacing after the last letter so the text stays centered */
+.app-loader-text {
+    padding-left: 0.3em;
+    font-family: var(--font-body);
+    font-size: 0.7rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+}
+
+    .app-loader-text::after {
         content: var(--blazor-load-percentage-text, "Loading");
     }
-/* the page behind the large photos of PhotoLightbox does not scroll */
+
+/* the whole screen fades in softly, the emblem breathes slowly while loading */
+.app-loader {
+    animation: app-loader-fade-in 0.8s ease-out both;
+}
+
+.app-loader-emblem {
+    animation: app-loader-breathe 2.4s ease-in-out infinite;
+}
+
+@keyframes app-loader-fade-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes app-loader-breathe {
+    0%, 100% {
+        opacity: 0.75;
+        transform: scale(0.96);
+    }
+
+    50% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .app-loader,
+    .app-loader-emblem {
+        animation: none;
+    }
+
+    .app-loader-progress {
+        transition: none;
+    }
+}
+/* the page behind the large photo of PhotoCarousel does not scroll */
 body:has(.lightbox) {
     overflow: hidden;
 }
