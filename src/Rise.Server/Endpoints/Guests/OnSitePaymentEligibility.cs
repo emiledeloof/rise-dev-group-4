@@ -13,6 +13,8 @@ public sealed class OnSitePaymentEligibility(IGuestService guestService)
     {
         Post("/api/guests/on-site-payment-eligibility");
         AllowAnonymous();
+        // ! slows down guessing which emails may pay on site
+        Options(x => x.RequireRateLimiting("anonymous-write"));
     }
 
     public override Task<Result<GuestResponse.OnSitePaymentEligibility>> ExecuteAsync(
