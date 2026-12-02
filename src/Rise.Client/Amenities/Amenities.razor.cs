@@ -7,7 +7,7 @@ using Rise.Shared.Common;
 namespace Rise.Client.Amenities;
 
 /// <summary>
-/// admin page to create, edit, activate and deactivate the amenities
+/// admin page to create, edit, activate, deactivate and delete the amenities
 /// </summary>
 public partial class Amenities : ComponentBase
 {
@@ -30,6 +30,9 @@ public partial class Amenities : ComponentBase
 
     // raised when the server refuses a change, the switches render again with the saved state
     private int _switchVersion;
+
+    // amenity whose delete waits for the second click, null when none
+    private int? _pendingDeleteId;
 
     private UnsavedChangesGuard _guard = default!;
 
@@ -164,6 +167,33 @@ public partial class Amenities : ComponentBase
         {
             _pendingStatusChanges.Remove(amenity.Id);
         }
+    }
+
+    private async Task AskDeleteAsync(AmenityDto.Admin amenity)
+    {
+        if (!await _guard.ConfirmDiscardAsync())
+            return;
+
+        CloseForm();
+        _pendingDeleteId = amenity.Id;
+    }
+
+    private void CancelDelete() => _pendingDeleteId = null;
+
+    private async Task DeleteAsync(AmenityDto.Admin amenity)
+    {
+        _pendingDeleteId = null;
+        var result = await AmenityService.DeleteAsync(amenity.Id);
+
+        // for example still offered by a room type
+        if (!result.IsSuccess)
+        {
+            ShowMessage(FirstError(result, "The amenity could not be deleted."), isError: true);
+            return;
+        }
+
+        ShowMessage($"Amenity '{EnglishName(amenity)}' deleted.", isError: false);
+        await LoadAsync();
     }
 
     private void ShowMessage(string message, bool isError)

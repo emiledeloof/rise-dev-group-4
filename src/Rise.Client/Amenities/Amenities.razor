@@ -76,7 +76,17 @@
                                 </label>
                             </td>
                             <td class="amenity-actions">
-                                <Button Variant="ButtonVariant.Secondary" OnClick="() => OpenEditFormAsync(amenity)">Edit</Button>
+                                @* ! second click needed to delete, no browser dialog *@
+                                @if (_pendingDeleteId == amenity.Id)
+                                {
+                                    <Button Variant="ButtonVariant.Danger" OnClick="() => DeleteAsync(amenity)">Confirm delete</Button>
+                                    <Button Variant="ButtonVariant.Secondary" OnClick="CancelDelete">Cancel</Button>
+                                }
+                                else
+                                {
+                                    <Button Variant="ButtonVariant.Secondary" OnClick="() => OpenEditFormAsync(amenity)">Edit</Button>
+                                    <Button Variant="ButtonVariant.Danger" OnClick="() => AskDeleteAsync(amenity)">Delete</Button>
+                                }
                             </td>
                         </tr>
                     }
