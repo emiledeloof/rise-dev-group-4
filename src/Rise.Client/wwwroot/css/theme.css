@@ -83,6 +83,8 @@ body {
     font-family: var(--font-body);
     color: var(--color-text);
     background-color: var(--color-bg);
+    /* radzen's standard-base.css puts a blue and orange blur image on the body, plain cream bg instead */
+    background-image: none;
 }
 
 /* bulma has no title font var so we set it here */
