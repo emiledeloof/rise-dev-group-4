@@ -353,5 +353,7 @@
   "LocationSantaTeresaDist": "ca. 25–35 Min. Fahrt · Küstenorte & Fähren",
   "LocationMapConsentTitle": "Interaktive Karte (Google Maps)",
   "LocationMapConsentText": "Beim Laden der eingebetteten Karte wird eine Verbindung zu Google Maps hergestellt und Ihre IP-Adresse an Google übermittelt.",
-  "LocationShowMapCta": "Karte anzeigen"
+  "LocationShowMapCta": "Karte anzeigen",
+  "MobileNavigation": "Mobile Navigation",
+  "NavBook": "Buchen"
 }

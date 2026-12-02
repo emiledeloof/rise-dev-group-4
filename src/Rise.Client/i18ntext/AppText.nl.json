@@ -353,5 +353,7 @@
   "LocationSantaTeresaDist": "ca. 25–35 min · kustplaatsen & veerhavens",
   "LocationMapConsentTitle": "Interactieve kaart (Google Maps)",
   "LocationMapConsentText": "Het laden van de ingesloten kaart maakt verbinding met Google Maps en deelt uw IP-adres met Google.",
-  "LocationShowMapCta": "Kaart tonen"
+  "LocationShowMapCta": "Kaart tonen",
+  "MobileNavigation": "Mobiele navigatie",
+  "NavBook": "Boeken"
 }

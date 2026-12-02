@@ -353,5 +353,7 @@
   "LocationSantaTeresaDist": "ok. 25–35 min · nadmorskie miejscowości i porty",
   "LocationMapConsentTitle": "Interaktywna mapa (Google Maps)",
   "LocationMapConsentText": "Załadowanie osadzonej mapy łączy się z Google Maps i przekazuje Twój adres IP firmie Google.",
-  "LocationShowMapCta": "Pokaż mapę"
+  "LocationShowMapCta": "Pokaż mapę",
+  "MobileNavigation": "Nawigacja mobilna",
+  "NavBook": "Rezerwuj"
 }

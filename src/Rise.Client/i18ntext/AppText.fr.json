@@ -360,5 +360,7 @@
   "LocationSantaTeresaDist": "env. 25–35 min · villes côtières et ferries",
   "LocationMapConsentTitle": "Carte interactive (Google Maps)",
   "LocationMapConsentText": "Le chargement de la carte intégrée établit une connexion avec Google Maps et transmet votre adresse IP à Google.",
-  "LocationShowMapCta": "Afficher la carte"
+  "LocationShowMapCta": "Afficher la carte",
+  "MobileNavigation": "Navigation mobile",
+  "NavBook": "Réserver"
 }
