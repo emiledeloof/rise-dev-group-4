@@ -12,6 +12,7 @@ using PaymentsEndpoints = Rise.Server.Endpoints.Payments;
 using PromotionCodesEndpoints = Rise.Server.Endpoints.PromotionCodes;
 using RoomsEndpoints = Rise.Server.Endpoints.Rooms;
 using SettingsEndpoints = Rise.Server.Endpoints.Settings;
+using ReviewsEndpoints = Rise.Server.Endpoints.Reviews;
 
 namespace Rise.Services.Tests.Security;
 
@@ -26,6 +27,7 @@ public class AllEndpointsShould
         typeof(RoomsEndpoints.List),
         typeof(RoomsEndpoints.Detail),
         typeof(RoomsEndpoints.Available),
+        typeof(ReviewsEndpoints.List),
         typeof(ExtraServicesEndpoints.Available),
         typeof(GuestsEndpoints.Create),
         typeof(BookingsEndpoints.Create),

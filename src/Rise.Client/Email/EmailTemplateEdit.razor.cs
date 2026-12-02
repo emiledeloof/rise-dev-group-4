@@ -36,6 +36,19 @@ public partial class EmailTemplateEdit : ComponentBase, IDisposable
     private bool _sendingTest;
     private string? _testError;
 
+    private enum EditorMode { Edit, Html, Preview }
+
+    private EditorMode _mode = EditorMode.Edit;
+
+    // the visual editor only gets the body, the head and body styles of the template stay as they are
+    private string BodyContent => EmailHtmlDocument.GetBody(_model.Body);
+
+    private void SetBodyContent(string body) => _model.Body = EmailHtmlDocument.SetBody(_model.Body, body);
+
+    private string PreviewHtml =>
+        (_template?.Placeholders ?? []).Aggregate(_model.Body ?? string.Empty,
+            (html, placeholder) => html.Replace(placeholder.Tag, placeholder.Example));
+
     private bool IsDirty =>
         _template is not null &&
         (_model.Subject != _initialSubject || _model.Body != _initialBody);

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
+using Radzen;
 using Rise.Client;
 using Rise.Client.Billing;
 using Rise.Client.Common;
@@ -13,6 +14,8 @@ using Rise.Client.Invoice;
 using Rise.Shared.Identity;
 using Rise.Shared.Invoice;
 using Rise.Client.Rooms;
+using Rise.Client.Reviews;
+using Rise.Shared.Reviews;
 using Rise.Shared.Billing;
 using Rise.Shared.Bookings;
 using Rise.Shared.Content;
@@ -82,14 +85,26 @@ try
     builder.Services.AddHttpClient("SecureApi", opt => opt.BaseAddress = backendUrl)
         .AddHttpMessageHandler<CookieHandler>();
 
-    // the room search is public, no auth cookie needed
+    // the room search is public, the auth cookie is sent so admins skip the stay limits in a manual booking
     builder.Services.AddHttpClient<IRoomService, RoomService>(client =>
+    {
+        client.BaseAddress = backendUrl;
+    }).AddHttpMessageHandler<CookieHandler>();
+
+    // the guest reviews are public, no auth cookie needed
+    builder.Services.AddHttpClient<IReviewService, ReviewService>(client =>
     {
         client.BaseAddress = backendUrl;
     });
 
-    // booking creation, checkout, confirmation are public; the admin list needs the auth cookie — CookieHandler is ignored on anonymous endpoints
+    // booking creation, checkout, confirmation and guest lookup are public, no auth cookie needed
     builder.Services.AddHttpClient<IBookingService, BookingService>(client =>
+    {
+        client.BaseAddress = backendUrl;
+    });
+
+    // admin booking overview, calendar, detail, cancellation and refunds need the admin role, so send the auth cookie along
+    builder.Services.AddHttpClient<IBookingAdminService, BookingAdminService>(client =>
     {
         client.BaseAddress = backendUrl;
     }).AddHttpMessageHandler<CookieHandler>();
@@ -194,6 +209,9 @@ try
     {
         client.BaseAddress = backendUrl;
     }).AddHttpMessageHandler<CookieHandler>();
+
+    // radzen html editor for the email templates, its dialogs need the radzen services
+    builder.Services.AddRadzenComponents();
 
     await builder.Build().RunAsync();
 }

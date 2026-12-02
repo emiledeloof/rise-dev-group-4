@@ -15,5 +15,7 @@ internal class GeneralSettingsConfiguration : EntityConfiguration<GeneralSetting
             .IsRequired()
             .HasMaxLength(GeneralSettings.MaxCinLength)
             .HasDefaultValue(GeneralSettings.DefaultCin);
+        builder.Property(settings => settings.MaxBookingNights).IsRequired().HasDefaultValue(GeneralSettings.DefaultMaxBookingNights);
+        builder.Property(settings => settings.BookingWindowMonths).IsRequired().HasDefaultValue(GeneralSettings.DefaultBookingWindowMonths);
     }
 }

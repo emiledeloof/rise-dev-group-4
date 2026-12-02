@@ -103,4 +103,70 @@ public class GeneralSettingsShould
         act.ShouldThrow<ArgumentException>();
         settings.Cin.ShouldBe(GeneralSettings.DefaultCin);
     }
+
+    [Fact]
+    public void LimitStaysToThirtyNightsByDefault()
+    {
+        var settings = new GeneralSettings(false, 0m);
+
+        settings.MaxBookingNights.ShouldBe(GeneralSettings.DefaultMaxBookingNights);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(365)]
+    public void AcceptAMaxBookingLengthFromOneToAYear(int maxBookingNights)
+    {
+        var settings = new GeneralSettings(false, 0m);
+
+        settings.ChangeMaxBookingNights(maxBookingNights);
+
+        settings.MaxBookingNights.ShouldBe(maxBookingNights);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(366)]
+    public void RefuseAMaxBookingLengthOutOfRange(int maxBookingNights)
+    {
+        var settings = new GeneralSettings(false, 0m, 14);
+
+        Action act = () => settings.ChangeMaxBookingNights(maxBookingNights);
+
+        act.ShouldThrow<ArgumentException>();
+        settings.MaxBookingNights.ShouldBe(14);
+    }
+
+    [Fact]
+    public void LetGuestsBookOneYearAheadByDefault()
+    {
+        var settings = new GeneralSettings(false, 0m);
+
+        settings.BookingWindowMonths.ShouldBe(12);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(36)]
+    public void AcceptABookingWindowFromOneToThirtySixMonths(int months)
+    {
+        var settings = new GeneralSettings(false, 0m);
+
+        settings.ChangeBookingWindowMonths(months);
+
+        settings.BookingWindowMonths.ShouldBe(months);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(37)]
+    public void RefuseABookingWindowOutOfRange(int months)
+    {
+        var settings = new GeneralSettings(false, 0m, bookingWindowMonths: 6);
+
+        Action act = () => settings.ChangeBookingWindowMonths(months);
+
+        act.ShouldThrow<ArgumentException>();
+        settings.BookingWindowMonths.ShouldBe(6);
+    }
 }

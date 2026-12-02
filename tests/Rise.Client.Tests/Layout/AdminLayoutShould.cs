@@ -1,10 +1,18 @@
 using Microsoft.AspNetCore.Components;
+using Radzen;
 using Shouldly;
 
 namespace Rise.Client.Layout;
 
 public class AdminLayoutShould : BunitContext
 {
+    public AdminLayoutShould()
+    {
+        // the layout hosts the radzen dialogs
+        Services.AddRadzenComponents();
+        JSInterop.Mode = JSRuntimeMode.Loose;
+    }
+
     private IRenderedComponent<AdminLayout> RenderLayout()
         => Render<AdminLayout>(p => p.Add(x => x.Body, (RenderFragment)(b => b.AddContent(0, "page"))));
 
