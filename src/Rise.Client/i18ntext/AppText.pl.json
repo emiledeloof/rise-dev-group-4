@@ -9,6 +9,7 @@
   "Admin": "Admin",
   "BackToHome": "Powrót do strony głównej",
   "PageNotFound": "Nie znaleziono strony",
+  "PageNotFoundText": "Strona, której szukasz, nie istnieje lub została przeniesiona.",
   "Loading": "Ładowanie...",
   "Edit": "Edytuj",
   "Continue": "Kontynuuj",

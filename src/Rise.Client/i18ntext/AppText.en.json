@@ -9,6 +9,7 @@
   "Admin": "Admin",
   "BackToHome": "Back to home",
   "PageNotFound": "Page not found",
+  "PageNotFoundText": "The page you are looking for does not exist or has been moved.",
   "Loading": "Loading...",
   "Edit": "Edit",
   "Continue": "Continue",

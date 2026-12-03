@@ -1,10 +1,18 @@
 @page "/404"
 @inherits LocalizedComponentBase
 @layout MainLayout
+@* shown for every unknown address (NotFoundPage in App.razor), styles in NotFound.razor.css *@
 
 <AppPageTitle Title="@Text["PageNotFound"]" />
 
-<p role="alert">Sorry, there's nothing at this address.</p>
+<section class="not-found" aria-labelledby="not-found-title">
+    <img class="not-found-emblem" src="images/logo/emblem.png" alt="" aria-hidden="true" />
+    <span class="eyebrow">404</span>
+    <h1 id="not-found-title" class="not-found-title">@Text["PageNotFound"]</h1>
+    <span class="not-found-line" aria-hidden="true"></span>
+    <p class="not-found-text">@Text["PageNotFoundText"]</p>
+    <Button Href="" Class="not-found-home">@Text["BackToHome"]</Button>
+</section>
 
 @code {
     protected override Task OnInitializedAsync() => LoadTextAsync();
