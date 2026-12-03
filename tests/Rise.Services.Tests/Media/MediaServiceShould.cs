@@ -3,11 +3,11 @@ using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Content;
 using Rise.Domain.Media;
 using Rise.Domain.Rooms;
-using Rise.Services.IntegrationTests.Infrastructure;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Services.Media;
 using Rise.Shared.Media;
 
-namespace Rise.Services.IntegrationTests.Media;
+namespace Rise.Services.Tests.Media;
 
 [Collection(DatabaseCollection.Name)]
 public class MediaServiceShould(PostgresFixture database) : IAsyncLifetime
@@ -88,8 +88,8 @@ public class MediaServiceShould(PostgresFixture database) : IAsyncLifetime
         var file = new MediaFile("pool.jpg", "image/jpeg", Jpeg);
         await ArrangeAsync(file);
 
-        // with the soft delete trigger on, like the server, the row must still be gone
-        await using (var dbContext = database.CreateDbContext(softDelete: true))
+        // the fixture runs the soft delete trigger like the server, the row must still be gone
+        await using (var dbContext = database.CreateDbContext())
         {
             var result = await new MediaService(dbContext).DeleteAsync(file.Id);
             result.IsSuccess.ShouldBeTrue();
