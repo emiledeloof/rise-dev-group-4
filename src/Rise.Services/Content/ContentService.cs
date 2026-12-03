@@ -38,11 +38,13 @@ public class ContentService(ApplicationDbContext dbContext) : IContentService
         var requestedLang = page.IsLocalized ? NormalizeOrDefault(language) : Languages.Default;
         var definitions = DefaultContentEntries.FieldsForPage(page.PageKey);
 
+        // * in English every language is read, to tell which ones follow the English value
+        var readAllLanguages = page.IsLocalized && requestedLang == Languages.Default;
         var stored = await dbContext.ContentEntries
             .AsNoTracking()
             .Where(x => !x.IsDeleted
                 && x.PageKey == page.PageKey
-                && (x.Language == requestedLang || x.Language == Languages.Default))
+                && (readAllLanguages || x.Language == requestedLang || x.Language == Languages.Default))
             .ToListAsync(ctx);
 
         var entries = definitions.Select(def =>
@@ -63,6 +65,12 @@ public class ContentService(ApplicationDbContext dbContext) : IContentService
                 Value = value,
                 DefaultValue = def.DefaultValue,
                 IsFallback = isFallback,
+                FollowedBy = readAllLanguages
+                    ? Languages.Supported
+                        .Where(l => l != Languages.Default && !stored.Any(x =>
+                            x.FieldKey == def.FieldKey && x.Language == l && !string.IsNullOrWhiteSpace(x.Value)))
+                        .ToList()
+                    : [],
             };
         }).ToList();
 
@@ -120,6 +128,9 @@ public class ContentService(ApplicationDbContext dbContext) : IContentService
         var existing = await dbContext.ContentEntries
             .Where(x => !x.IsDeleted && x.PageKey == page.PageKey && x.Language == normalizedLang)
             .ToListAsync(ctx);
+
+        if (request.EnglishOnly && normalizedLang == Languages.Default && page.IsLocalized)
+            await KeepTheOldValueInTheFollowingLanguagesAsync(page.PageKey, request.Entries, existing, ctx);
 
         foreach (var item in request.Entries)
         {
@@ -212,6 +223,44 @@ public class ContentService(ApplicationDbContext dbContext) : IContentService
         Log.Information("Reset content for page {PageKey} ({Language})", page.PageKey, normalizedLang);
 
         return await GetPageAsync(page.PageKey, normalizedLang, ctx);
+    }
+
+    /// <summary>
+    /// a change of English for English only: each language that shows the English value of a changed field
+    /// gets the old English value as its own, so the guests of that language keep seeing it
+    /// </summary>
+    private async Task KeepTheOldValueInTheFollowingLanguagesAsync(
+        string pageKey,
+        IEnumerable<ContentRequest.UpdateEntry> items,
+        List<ContentEntry> english,
+        CancellationToken ctx)
+    {
+        var changes = items
+            .Select(item => (Def: DefaultContentEntries.FindField(pageKey, item.FieldKey)!, NewValue: item.Value?.Trim() ?? string.Empty))
+            .Select(c => (c.Def, c.NewValue, OldValue: english.FirstOrDefault(x => x.FieldKey == c.Def.FieldKey && x.Value != string.Empty)?.Value ?? c.Def.DefaultValue))
+            // an empty English value goes back to the default, the same value changes nothing
+            .Where(c => (c.NewValue == string.Empty ? c.Def.DefaultValue : c.NewValue) != c.OldValue)
+            .ToList();
+        if (changes.Count == 0)
+            return;
+
+        var fieldKeys = changes.Select(c => c.Def.FieldKey).ToList();
+        var ownValues = await dbContext.ContentEntries
+            .Where(x => !x.IsDeleted && x.PageKey == pageKey && x.Language != Languages.Default
+                && fieldKeys.Contains(x.FieldKey) && x.Value != string.Empty)
+            .Select(x => new { x.FieldKey, x.Language })
+            .ToListAsync(ctx);
+
+        foreach (var (def, _, oldValue) in changes)
+        {
+            foreach (var language in Languages.Supported.Where(l => l != Languages.Default))
+            {
+                if (ownValues.Any(x => x.FieldKey == def.FieldKey && x.Language == language))
+                    continue;
+
+                dbContext.ContentEntries.Add(new ContentEntry(pageKey, def.FieldKey, language, def.Type, oldValue));
+            }
+        }
     }
 
     private static string NormalizeOrDefault(string? language)
