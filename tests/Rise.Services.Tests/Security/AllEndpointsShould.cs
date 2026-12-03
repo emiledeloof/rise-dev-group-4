@@ -30,7 +30,6 @@ public class AllEndpointsShould
         typeof(RoomsEndpoints.Available),
         typeof(ReviewsEndpoints.List),
         typeof(ExtraServicesEndpoints.Available),
-        typeof(GuestsEndpoints.Create),
         typeof(GuestsEndpoints.OnSitePaymentEligibility),
         typeof(BookingsEndpoints.Create),
         typeof(BookingsEndpoints.CreateCheckoutSession),

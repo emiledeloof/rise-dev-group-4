@@ -54,9 +54,7 @@ public partial class Contact : LocalizedComponentBase
 
             if (!result.IsSuccess)
             {
-                _submitError = result.Errors.FirstOrDefault(e => !string.IsNullOrWhiteSpace(e))
-                               ?? result.ValidationErrors.Select(e => e.ErrorMessage).FirstOrDefault(m => !string.IsNullOrWhiteSpace(m))
-                               ?? Text["ContactErrorMessage"];
+                _submitError = result.FirstError(Text["ContactErrorMessage"]);
                 return;
             }
 

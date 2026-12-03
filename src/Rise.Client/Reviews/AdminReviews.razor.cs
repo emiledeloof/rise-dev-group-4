@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Components;
+using Rise.Client.Common;
 using Rise.Shared.Reviews;
 
 namespace Rise.Client.Reviews;
@@ -20,10 +21,6 @@ public partial class AdminReviews : ComponentBase
     private int _totalCount;
     private bool _loadFailed;
     private bool _isLoadingMore;
-
-    // feedback above the list, after a change
-    private string? _message;
-    private bool _messageIsError;
 
     // reviews whose long text is unfolded
     private readonly HashSet<int> _expanded = [];
@@ -50,6 +47,11 @@ public partial class AdminReviews : ComponentBase
     /// reads and changes the reviews through the api
     /// </summary>
     [Inject] public required IReviewService ReviewService { get; set; }
+
+    /// <summary>
+    /// feedback after a review was shown, hidden or deleted
+    /// </summary>
+    [Inject] public required ToastService Toasts { get; set; }
 
     /// <summary>
     /// loads the first page when the page opens
@@ -79,7 +81,6 @@ public partial class AdminReviews : ComponentBase
 
         if (_loadFailed)
         {
-            ShowMessage("The reviews could not be loaded.", isError: true);
             _reviews = [];
             _totalCount = 0;
             return;
@@ -105,7 +106,7 @@ public partial class AdminReviews : ComponentBase
 
             if (!result.IsSuccess)
             {
-                ShowMessage("More reviews could not be loaded.", isError: true);
+                Toasts.Error("More reviews could not be loaded.");
                 return;
             }
 
@@ -175,7 +176,7 @@ public partial class AdminReviews : ComponentBase
             if (!result.IsSuccess)
             {
                 _switchVersion++;
-                ShowMessage(FirstError(result, "The review could not be changed."), isError: true);
+                Toasts.Error(result.FirstError("The review could not be changed."));
                 return;
             }
 
@@ -184,11 +185,11 @@ public partial class AdminReviews : ComponentBase
 
             // ? a hidden review can move past the loaded reviews, its card is then only back after load more
             var isStillLoaded = _reviews?.Any(r => r.Id == review.Id) ?? false;
-            ShowMessage(isPublished
+            Toasts.Success(isPublished
                 ? $"The review of {review.AuthorName} is shown on the website again."
                 : isStillLoaded
                     ? $"The review of {review.AuthorName} is hidden from the website and moved to the back of the list."
-                    : $"The review of {review.AuthorName} is hidden from the website and moved to the end of the list, load more to see it.", isError: false);
+                    : $"The review of {review.AuthorName} is hidden from the website and moved to the end of the list, load more to see it.");
 
             // the card moved, the admin follows it to its new place
             _movedId = isStillLoaded ? review.Id : null;
@@ -227,7 +228,7 @@ public partial class AdminReviews : ComponentBase
             var result = await ReviewService.DeleteAsync(review.Id);
             if (!result.IsSuccess)
             {
-                _deleteError = FirstError(result, "The review could not be deleted.");
+                _deleteError = result.FirstError("The review could not be deleted.");
                 return;
             }
 
@@ -236,7 +237,7 @@ public partial class AdminReviews : ComponentBase
             _switches.Remove(review.Id);
             _totalCount = Math.Max(0, _totalCount - 1);
             _reviewToDelete = null;
-            ShowMessage($"The review of {review.AuthorName} is deleted.", isError: false);
+            Toasts.Success($"The review of {review.AuthorName} is deleted.");
         }
         finally
         {
@@ -244,19 +245,7 @@ public partial class AdminReviews : ComponentBase
         }
     }
 
-    private void ShowMessage(string message, bool isError)
-    {
-        _message = message;
-        _messageIsError = isError;
-    }
-
     // eg 12 May 2026, the admin pages are in english
     private static string FormatDate(DateTime publishedAt)
         => publishedAt.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
-
-    /// <summary>
-    /// message of the server, or the fallback when there is none
-    /// </summary>
-    private static string FirstError(Ardalis.Result.IResult result, string fallback)
-        => result.Errors.FirstOrDefault(error => !string.IsNullOrWhiteSpace(error)) ?? fallback;
 }

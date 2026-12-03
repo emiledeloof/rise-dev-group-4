@@ -70,13 +70,8 @@
             }
         </div>
 
-        @if (_message is not null)
-        {
-            <div class="notification @(_messageIsError ? "is-danger" : "is-success") is-light rate-success" role="status">
-                <button class="delete" aria-label="close" @onclick="() => _message = null"></button>
-                @_message
-            </div>
-        }
+        <InlineAlert Message="@(_vatRatesLoadFailed ? "The VAT rates could not be loaded." : null)" />
+        <InlineAlert Message="@(_loadFailed ? "The extra services could not be loaded." : null)" />
 
         @if (_formModel is not null)
         {
@@ -164,10 +159,7 @@
                             </label>
                         }
 
-                        @if (_formError is not null)
-                        {
-                            <p class="notification is-danger is-light mt-3">@_formError</p>
-                        }
+                        <InlineAlert Message="@_formError" />
 
                         <div class="rate-create-actions">
                             <Button Type="submit" IsDisabled="_isSaving">Save extra service</Button>

@@ -20,7 +20,7 @@ public static class BookingCancellationEmailContent
         Booking booking, IEnumerable<BookingRoom> cancelledRooms, IEnumerable<BookingRoom> remainingRooms)
         => new Dictionary<string, string>
         {
-            [BookingCancellationPlaceholders.GuestName] = HtmlEncode(booking.Guest.Name),
+            [BookingCancellationPlaceholders.GuestName] = HtmlEncode(booking.ContactName),
             [BookingCancellationPlaceholders.BookingNumber] = HtmlEncode(booking.BookingNumber),
             [BookingCancellationPlaceholders.CheckIn] = HtmlEncode(Date(booking.CheckIn)),
             [BookingCancellationPlaceholders.CheckOut] = HtmlEncode(Date(booking.CheckOut)),
@@ -33,7 +33,7 @@ public static class BookingCancellationEmailContent
     /// </summary>
     public static IReadOnlyDictionary<string, string> SubjectValues(Booking booking) => new Dictionary<string, string>
     {
-        [BookingCancellationPlaceholders.GuestName] = booking.Guest.Name,
+        [BookingCancellationPlaceholders.GuestName] = booking.ContactName,
         [BookingCancellationPlaceholders.BookingNumber] = booking.BookingNumber,
         [BookingCancellationPlaceholders.CheckIn] = Date(booking.CheckIn),
         [BookingCancellationPlaceholders.CheckOut] = Date(booking.CheckOut),

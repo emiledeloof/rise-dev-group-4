@@ -83,7 +83,8 @@ public class GuestServiceShould(PostgresFixture database) : IAsyncLifetime
 
         var bob = (await IndexAsync()).Guests.Single(g => g.Name == "Bob Maes");
 
-        bob.Email.ShouldBe("Bob.Maes@Example.com");
+        // typed with capitals, stored in lower case (Guest.NormalizeEmail)
+        bob.Email.ShouldBe("bob.maes@example.com");
         bob.Phone.ShouldBe("+39 333 111 2222");
         bob.StayCount.ShouldBe(2);
         bob.LastCheckIn.ShouldBe(Today.AddDays(-30));
@@ -167,6 +168,23 @@ public class GuestServiceShould(PostgresFixture database) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AllowPaymentOnSiteWhenTheEmailIsWrittenWithOtherCapitals()
+    {
+        // arrange, a guest the admin allowed to pay on site
+        await using var dbContext = database.CreateDbContext();
+        dbContext.Guests.Add(new Guest("Jan Janssens", "jan.janssens@example.com", "+32 470 12 34 56",
+            new GuestAddress("Koningstraat 12", null, "Belgium"))
+        { CanPayOnSite = true });
+        await dbContext.SaveChangesAsync();
+
+        // act, the same email as the booking form would send it, with capitals and spaces
+        var eligible = await GuestService.IsOnSitePaymentEligibleAsync(dbContext, " Jan.Janssens@Example.COM ", CancellationToken.None);
+
+        // assert, same lookup as the booking, which finds this guest too
+        eligible.ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task CreateGuestWhenValid()
     {
         // Arrange
@@ -240,6 +258,7 @@ public class GuestServiceShould(PostgresFixture database) : IAsyncLifetime
         result.Status.ShouldBe(ResultStatus.Conflict);
         result.Errors.ShouldNotBeEmpty();
         result.Errors.ShouldContain(e => e.Contains("already exists"));
+        result.Errors.ShouldNotContain(e => e.Contains("existing.guest@example.com"));
 
         // Verify only 1 guest exists in the database
         var totalGuests = await dbContext.Guests.CountAsync();
@@ -283,6 +302,29 @@ public class GuestServiceShould(PostgresFixture database) : IAsyncLifetime
             FirstName = "Jane",
             LastName = "Doe",
             Email = "  existing.guest@example.com ",
+            PhoneNumber = "+32 111 222 333",
+            AddressLine1 = "Other Street 5",
+            Country = "Belgium",
+        });
+
+        result.Status.ShouldBe(ResultStatus.Conflict);
+        (await dbContext.Guests.CountAsync()).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task ReturnConflictWhenTheSameEmailIsWrittenWithOtherCapitals()
+    {
+        await using var dbContext = database.CreateDbContext();
+        dbContext.Guests.Add(new Guest("Existing Person", "existing.guest@example.com", "+32 987 654 321",
+            new GuestAddress("Main Street 10", null, "Belgium")));
+        await dbContext.SaveChangesAsync();
+
+        // * same mailbox in other capitals, it must not become a second guest
+        var result = await new GuestService(dbContext).CreateAsync(new GuestRequest.Create
+        {
+            FirstName = "Jane",
+            LastName = "Doe",
+            Email = "Existing.Guest@Example.COM",
             PhoneNumber = "+32 111 222 333",
             AddressLine1 = "Other Street 5",
             Country = "Belgium",

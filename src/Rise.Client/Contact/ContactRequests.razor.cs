@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Rise.Client.Common;
 using Rise.Shared.Contact;
 
 namespace Rise.Client.Contact;
@@ -11,14 +12,16 @@ public partial class ContactRequests : ComponentBase
     private IReadOnlyList<ContactRequestDto.Index>? _requests;
     private bool _loadFailed;
 
-    private string? _message;
-    private bool _messageIsError;
-
     private int? _markingReadId;
     private int? _confirmDeleteId;
     private bool _isDeleting;
 
     [Inject] public required IContactAdminService ContactAdminService { get; set; }
+
+    /// <summary>
+    /// feedback after a request was marked as read or deleted
+    /// </summary>
+    [Inject] public required ToastService Toasts { get; set; }
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
@@ -29,7 +32,6 @@ public partial class ContactRequests : ComponentBase
 
         if (_loadFailed)
         {
-            ShowMessage("The contact requests could not be loaded.", isError: true);
             _requests = [];
             return;
         }
@@ -39,7 +41,6 @@ public partial class ContactRequests : ComponentBase
 
     private async Task MarkAsReadAsync(ContactRequestDto.Index request)
     {
-        _message = null;
         _markingReadId = request.Id;
 
         try
@@ -48,7 +49,7 @@ public partial class ContactRequests : ComponentBase
 
             if (!result.IsSuccess)
             {
-                ShowMessage(FirstError(result, "The contact request could not be marked as read."), isError: true);
+                Toasts.Error(result.FirstError("The contact request could not be marked as read."));
                 return;
             }
 
@@ -62,7 +63,6 @@ public partial class ContactRequests : ComponentBase
 
     private void AskDelete(ContactRequestDto.Index request)
     {
-        _message = null;
         _confirmDeleteId = request.Id;
     }
 
@@ -77,29 +77,12 @@ public partial class ContactRequests : ComponentBase
             var result = await ContactAdminService.DeleteAsync(request.Id);
             _confirmDeleteId = null;
 
-            if (!result.IsSuccess)
-            {
-                ShowMessage(FirstError(result, "The contact request could not be deleted."), isError: true);
-                return;
-            }
-
-            ShowMessage("Contact request deleted.", isError: false);
-            await LoadAsync();
+            if (Toasts.FromResult(result, "Contact request deleted.", "The contact request could not be deleted."))
+                await LoadAsync();
         }
         finally
         {
             _isDeleting = false;
         }
     }
-
-    private void ShowMessage(string message, bool isError)
-    {
-        _message = message;
-        _messageIsError = isError;
-    }
-
-    private static string FirstError(Ardalis.Result.IResult result, string fallback)
-        => result.Errors.FirstOrDefault(error => !string.IsNullOrWhiteSpace(error))
-           ?? result.ValidationErrors.Select(error => error.ErrorMessage).FirstOrDefault(message => !string.IsNullOrWhiteSpace(message))
-           ?? fallback;
 }

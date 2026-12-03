@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Rise.Domain.Guests;
 using Rise.Domain.Promotions;
 using Rise.Domain.Rooms;
@@ -141,18 +142,57 @@ public class Booking : Entity
 
     public bool IsSettled => SettledAt is not null;
 
-    // copy of the guest on the closed bill, a bill must be kept 10 years even after the guest asked to be erased
-    // null while the bill is open, the bill then shows the guest as he is now
+    // who booked, as typed on the form of this booking (see RecordBooker), and the customer on its bill:
+    // an invoice must show the full name and address of the customer of that sale (VAT directive 2006/112/EC art. 226(5))
+    // ! the guest found by the email is never changed by the anonymous form, so what was typed lives here, not on the guest
+    // a bill must be kept 10 years even after the guest asked to be erased, so the erasure keeps the name and address
+    // null on a booking made before these fields were filled at booking time, it then falls back to the guest
 
-    /// <summary>name of the guest when the bill was settled</summary>
+    /// <summary>name typed for this booking, the customer on its bill</summary>
     public string? BilledName { get; private set; }
 
-    /// <summary>street of the guest when the bill was settled</summary>
+    /// <summary>street typed for this booking, on its bill</summary>
     public string? BilledAddressLine1 { get; private set; }
 
     public string? BilledAddressLine2 { get; private set; }
 
     public string? BilledCountry { get; private set; }
+
+    /// <summary>
+    /// phone typed for this booking, to reach the person who booked it. Not on the bill, so the erasure always clears it.
+    /// </summary>
+    public string? ContactPhone { get; private set; }
+
+    // what the admin screens and e-mails show for who booked: what was typed for this booking, else the guest
+    // (a booking made before it was kept on the booking). ! once the guest is erased they show the erased guest:
+    // the copy kept for the bill may only be used for the bill (GDPR art. 17(3)(b), kept for that purpose only)
+    //
+    // * the rule for the name and the phone is written once, as an expression: a query runs it in SQL (sort, list,
+    //   matrix, through QueryRule.Inline in the services) and ContactName/ContactPhoneOrGuest run the compiled copy,
+    //   so the screens, the sort and the e-mails can never disagree on who booked
+
+    /// <summary>name of the person who booked, as an expression so a query can sort and project on it in SQL</summary>
+    public static readonly Expression<Func<Booking, string>> ContactNameExpression =
+        b => b.Guest.AnonymizedAt == null && b.BilledName != null ? b.BilledName : b.Guest.Name;
+
+    /// <summary>phone of the person who booked, as an expression so a query can project it in SQL</summary>
+    public static readonly Expression<Func<Booking, string>> ContactPhoneExpression =
+        b => b.Guest.AnonymizedAt == null && b.ContactPhone != null ? b.ContactPhone : b.Guest.Phone;
+
+    // ! declared after the expressions, static fields are set in the order they are written
+    private static readonly Func<Booking, string> ContactNameOf = ContactNameExpression.Compile();
+    private static readonly Func<Booking, string> ContactPhoneOf = ContactPhoneExpression.Compile();
+
+    /// <summary>name of the person who booked, for the admin screens and e-mails</summary>
+    public string ContactName => ContactNameOf(this);
+
+    /// <summary>phone of the person who booked, for the admin screens</summary>
+    public string ContactPhoneOrGuest => ContactPhoneOf(this);
+
+    /// <summary>address of the person who booked, for the admin screens</summary>
+    public GuestAddress ContactAddress => Guest.IsAnonymized || BilledAddressLine1 is null || BilledCountry is null
+        ? Guest.Address
+        : new GuestAddress(BilledAddressLine1, BilledAddressLine2, BilledCountry);
 
     /// <summary>
     /// Sum of the settled payments, the most that can be refunded.
@@ -203,6 +243,46 @@ public class Booking : Entity
 
         CheckIn = checkIn;
         CheckOut = checkOut;
+    }
+
+    /// <summary>
+    /// keeps on the booking the name, phone and address typed for it, the guest itself stays as it is.
+    /// <para>
+    /// Why: the booking form is anonymous and proves nobody owns the email, so it may not change an existing guest
+    /// (GDPR art. 5(1)(d), art. 32). But what was typed is still needed: the bill must name the customer of this
+    /// booking (VAT directive art. 226(5)), and the admin must be able to reach the person who booked. A record of what
+    /// was given at booking time stays accurate even if the person moves later, it is a record of that booking.
+    /// </para>
+    /// </summary>
+    public void RecordBooker(string name, string phone, GuestAddress address)
+    {
+        // ! a settled bill was issued, what it shows can't change anymore
+        if (IsSettled)
+            throw new InvalidOperationException("The bill is settled, the booker can't change anymore.");
+
+        Guard.Against.Null(address);
+        BilledName = Guard.Against.NullOrWhiteSpace(name).Trim();
+        ContactPhone = Guard.Against.NullOrWhiteSpace(phone).Trim();
+        BilledAddressLine1 = address.AddressLine1;
+        BilledAddressLine2 = address.AddressLine2;
+        BilledCountry = address.Country;
+    }
+
+    /// <summary>
+    /// erases what was typed for this booking when the guest asks to be erased (GDPR art. 17).
+    /// The phone always goes, it is not on a bill. The name and address stay when the bill must be kept 10 years
+    /// (art. 17(3)(b), a legal obligation), the caller decides that with <see cref="NeedsGuestForBilling"/>.
+    /// </summary>
+    public void ForgetBooker(bool keepForBilling)
+    {
+        ContactPhone = null;
+        if (keepForBilling)
+            return;
+
+        BilledName = null;
+        BilledAddressLine1 = null;
+        BilledAddressLine2 = null;
+        BilledCountry = null;
     }
 
     public void SetRemarks(string? remarks)
@@ -375,10 +455,15 @@ public class Booking : Entity
 
     /// <summary>
     /// copies the name and address of the guest on the booking, settling does it and so does erasing the guest,
-    /// so a bill still open or a payment of a cancelled booking keeps them after the erasure
+    /// so a bill still open or a payment of a cancelled booking keeps them after the erasure.
+    /// ! only when the booking has no copy yet: a booking keeps what was typed for it (<see cref="RecordBooker"/>),
+    /// copying the guest over it would put the first booker of that email on someone else's bill
     /// </summary>
     public void KeepGuestForBilling()
     {
+        if (BilledName is not null)
+            return;
+
         if (Guest.IsAnonymized)
             throw new InvalidOperationException("The guest is erased, there is nothing left to copy.");
 

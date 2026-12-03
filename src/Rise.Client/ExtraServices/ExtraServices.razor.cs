@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Rise.Client.Common;
 using Rise.Client.VatRates;
 using Rise.Shared.ExtraServices;
 using Rise.Shared.VatRates;
@@ -13,8 +14,8 @@ public partial class ExtraServices : ComponentBase
     private IReadOnlyList<ExtraServiceDto.Index>? _services;
     private bool _loadFailed;
 
-    private string? _message;
-    private bool _messageIsError;
+    // stays on the page, the table is not really empty
+    private bool _vatRatesLoadFailed;
 
     private ExtraServiceRequest.Form? _formModel;
     private string? _formError;
@@ -23,6 +24,7 @@ public partial class ExtraServices : ComponentBase
 
     [Inject] public required IExtraServiceService ExtraServiceService { get; set; }
     [Inject] public required IVatRateService VatRateService { get; set; }
+    [Inject] public required ToastService Toasts { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
@@ -39,7 +41,7 @@ public partial class ExtraServices : ComponentBase
             return;
         }
 
-        ShowMessage("The VAT rates could not be loaded.", isError: true);
+        _vatRatesLoadFailed = true;
     }
 
     private async Task LoadAsync()
@@ -49,7 +51,6 @@ public partial class ExtraServices : ComponentBase
 
         if (_loadFailed)
         {
-            ShowMessage("The extra services could not be loaded.", isError: true);
             _services = [];
             return;
         }
@@ -107,7 +108,7 @@ public partial class ExtraServices : ComponentBase
 
             if (result.Status != ResultStatus.Ok)
             {
-                _formError = FirstError(result, "The extra service could not be saved.");
+                _formError = result.FirstError("The extra service could not be saved.");
                 return;
             }
 
@@ -117,7 +118,7 @@ public partial class ExtraServices : ComponentBase
             CloseForm();
             await LoadAsync();
 
-            ShowMessage(isEdit
+            Toasts.Success(isEdit
                 ? $"Service '{savedName}' was updated."
                 : $"Service '{savedName}' was created.");
         }
@@ -135,35 +136,19 @@ public partial class ExtraServices : ComponentBase
                 ? await ExtraServiceService.ActivateAsync(service.Id)
                 : await ExtraServiceService.DeactivateAsync(service.Id);
 
-            if (!result.IsSuccess)
-            {
-                ShowMessage(FirstError(result, "Could not update service status."), isError: true);
+            var success = targetActive
+                ? $"Extra service '{service.Name}' activated."
+                : $"Extra service '{service.Name}' deactivated.";
+
+            if (!Toasts.FromResult(result, success, "Could not update service status."))
                 return;
-            }
 
             service.IsActive = targetActive;
-            _message = null;
         }
         catch (Exception)
         {
-            ShowMessage("Could not update the extra service status. Please try again.", isError: true);
+            Toasts.Error("Could not update the extra service status. Please try again.");
         }
     }
 
-    private void ShowMessage(string message, bool isError = false)
-    {
-        _message = message;
-        _messageIsError = isError;
-    }
-
-    private static string FirstError(Ardalis.Result.IResult result, string fallback)
-    {
-        if (result.Errors.Any())
-            return result.Errors.First();
-
-        if (result.ValidationErrors.Any())
-            return result.ValidationErrors.First().ErrorMessage;
-
-        return fallback;
-    }
 }

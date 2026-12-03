@@ -111,16 +111,17 @@
 
                     @if (_isErrorSummaryVisible && context.GetValidationMessages().Any())
                     {
-                        <div class="notification is-danger is-light form-error-summary" role="alert">
-                            <p class="has-text-weight-semibold">@Text["PleaseCorrectFields"]</p>
-                            <ValidationSummary />
+                        <div class="form-error-summary">
+                            <InlineAlert Message="@Text["PleaseCorrectFields"]">
+                                <ValidationSummary />
+                            </InlineAlert>
                         </div>
                     }
 
                     @if (_submitError is not null)
                     {
-                        <div class="notification is-danger is-light contact-api-error" role="alert">
-                            @_submitError
+                        <div class="contact-api-error">
+                            <InlineAlert Message="@_submitError" />
                         </div>
                     }
 

@@ -1,5 +1,6 @@
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
+using Rise.Client.Common;
 using Rise.Shared.Identity;
 using Rise.Shared.Reviews;
 using Shouldly;
@@ -12,10 +13,12 @@ namespace Rise.Client.Reviews;
 public class AdminReviewsShould : BunitContext
 {
     private readonly FakeReviewService _reviewService = new();
+    private readonly ToastService _toasts = new();
 
     public AdminReviewsShould()
     {
         Services.AddSingleton<IReviewService>(_reviewService);
+        Services.AddSingleton(_toasts);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
         // the dialog takes the focus through js
         JSInterop.Mode = JSRuntimeMode.Loose;
@@ -54,7 +57,9 @@ public class AdminReviewsShould : BunitContext
 
         _reviewService.Unpublished.ShouldBe([1]);
         cut.FindAll(".review-admin-card").ShouldAllBe(card => card.ClassList.Contains("is-unpublished"));
-        cut.Find(".notification").TextContent.ShouldContain("hidden");
+        var toast = _toasts.Items.ShouldHaveSingleItem();
+        toast.Kind.ShouldBe(FeedbackKind.Success);
+        toast.Message.ShouldContain("hidden");
     }
 
     [Fact]
@@ -77,7 +82,9 @@ public class AdminReviewsShould : BunitContext
         Switch(cut, 0).Change(false);
 
         Switch(cut, 0).HasAttribute("checked").ShouldBeTrue();
-        cut.Find(".notification.is-danger").TextContent.ShouldContain("not found");
+        var toast = _toasts.Items.ShouldHaveSingleItem();
+        toast.Kind.ShouldBe(FeedbackKind.Error);
+        toast.Message.ShouldContain("not found");
     }
 
     [Fact]
@@ -185,7 +192,7 @@ public class AdminReviewsShould : BunitContext
         cut.FindAll(".review-admin-card").Count.ShouldBe(20);
         cut.FindAll(".review-admin-name").Select(x => x.TextContent).ShouldNotContain("Guest 1");
         cut.FindAll(".review-admin-card.is-moved").ShouldBeEmpty();
-        cut.Find("[role=status]").TextContent.ShouldContain("load more to see it");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldContain("load more to see it");
     }
 
     [Fact]
@@ -235,7 +242,7 @@ public class AdminReviewsShould : BunitContext
 
         var cut = Render<AdminReviews>();
 
-        cut.Find(".notification.is-danger").TextContent.ShouldContain("could not be loaded");
+        cut.Find(".inline-alert.is-error").TextContent.ShouldContain("could not be loaded");
         cut.FindAll(".review-admin-empty").ShouldBeEmpty();
     }
 

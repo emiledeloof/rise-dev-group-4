@@ -193,8 +193,7 @@ public partial class Overview : LocalizedComponentBase
                 {
                     if (result.Status == ResultStatus.Conflict)
                     {
-                        _conflictMessage = result.Errors.FirstOrDefault()
-                            ?? "One of the rooms is no longer available for these dates.";
+                        _conflictMessage = result.FirstError("One of the rooms is no longer available for these dates.");
                         return;
                     }
 
@@ -317,9 +316,7 @@ public partial class Overview : LocalizedComponentBase
                 if (!clearInputOnSuccess)
                     Draft.RemovePromotion();
 
-                _promoError = result.Errors.FirstOrDefault()
-                    ?? result.ValidationErrors.FirstOrDefault()?.ErrorMessage
-                    ?? Text["PromotionCodeInvalid"];
+                _promoError = result.FirstError(Text["PromotionCodeInvalid"]);
             }
         }
         catch (Exception ex)

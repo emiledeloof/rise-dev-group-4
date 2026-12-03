@@ -54,14 +54,15 @@ public sealed class BookingAdminService(
         var row = await dbContext.Bookings
             .AsNoTracking()
             .Where(x => x.Id == bookingId && !x.IsDeleted)
-            .Select(b => new
+            .Select(QueryRule.Inline((Booking b) => new
             {
                 b.BookingNumber,
                 b.CheckIn,
                 b.CheckOut,
-                GuestName = b.Guest.Name,
+                // who booked this one, one rule with Booking.ContactName (see QueryRule for why it is inlined)
+                GuestName = Booking.ContactNameExpression.Apply(b),
                 GuestEmail = b.Guest.Email,
-                GuestPhone = b.Guest.Phone,
+                GuestPhone = Booking.ContactPhoneExpression.Apply(b),
                 Rooms = b.Rooms
                     .Where(r => !r.IsDeleted)
                     .OrderBy(r => r.Room.RoomNumber)
@@ -69,7 +70,7 @@ public sealed class BookingAdminService(
                     .ToList(),
                 IsBillSettled = b.SettledAt != null,
                 HasSettledPayment = b.Payments.AsQueryable().Any(BookingStatusRule.IsSettled),
-            })
+            }))
             .SingleOrDefaultAsync(ctx);
 
         if (row is null)
@@ -168,12 +169,13 @@ public sealed class BookingAdminService(
             Guest = new BookingDto.AdminGuestDto
             {
                 Id = booking.Guest.Id,
-                Name = booking.Guest.Name,
+                // who booked this one, as typed for it, the guest itself is never changed by the anonymous form
+                Name = booking.ContactName,
                 Email = booking.Guest.Email,
-                Phone = booking.Guest.Phone,
-                AddressLine1 = booking.Guest.Address.AddressLine1,
-                AddressLine2 = booking.Guest.Address.AddressLine2,
-                Country = booking.Guest.Address.Country,
+                Phone = booking.ContactPhoneOrGuest,
+                AddressLine1 = booking.ContactAddress.AddressLine1,
+                AddressLine2 = booking.ContactAddress.AddressLine2,
+                Country = booking.ContactAddress.Country,
             },
             Rooms = rooms,
             Payments = payments
@@ -299,7 +301,7 @@ public sealed class BookingAdminService(
         {
             var email = new RefundDecisionEmail
             {
-                GuestName = booking.Guest.Name,
+                GuestName = booking.ContactName,
                 GuestEmail = booking.Guest.Email,
                 BookingNumber = booking.BookingNumber,
                 Language = booking.Language,
@@ -579,8 +581,8 @@ public sealed class BookingAdminService(
                 ? query.OrderByDescending(b => b.CheckOut)
                 : query.OrderBy(b => b.CheckOut),
             "GuestName" => request.OrderDescending
-                ? query.OrderByDescending(b => b.Guest.Name)
-                : query.OrderBy(b => b.Guest.Name),
+                ? query.OrderByDescending(Booking.ContactNameExpression)
+                : query.OrderBy(Booking.ContactNameExpression),
             _ => query.OrderByDescending(b => b.Id), // default: newest first
         };
 
@@ -588,13 +590,13 @@ public sealed class BookingAdminService(
             .AsNoTracking()
             .Skip(request.Skip)
             .Take(request.Take)
-            .Select(b => new
+            .Select(QueryRule.Inline((Booking b) => new
             {
                 b.Id,
                 b.BookingNumber,
                 b.CheckIn,
                 b.CheckOut,
-                GuestName = b.Guest.Name,
+                GuestName = Booking.ContactNameExpression.Apply(b),
                 Rooms = b.Rooms
                     .Where(r => !r.IsDeleted)
                     .Select(r => new
@@ -609,7 +611,7 @@ public sealed class BookingAdminService(
                     .ToList(),
                 IsBillSettled = b.SettledAt != null,
                 HasSettledPayment = b.Payments.AsQueryable().Any(BookingStatusRule.IsSettled),
-            })
+            }))
             .ToListAsync(ctx);
 
         // PriceCalculator can't be translated to SQL, so the total is calculated after loading
@@ -674,18 +676,18 @@ public sealed class BookingAdminService(
         var overlapping = await dbContext.BookingRooms
             .AsNoTracking()
             .Overlapping(request.WindowStart, windowEnd)
-            .Select(br => new
+            .Select(QueryRule.Inline((BookingRoom br) => new
             {
                 RoomId = br.Room.Id,
                 br.Booking.Id,
                 br.Booking.BookingNumber,
-                GuestName = br.Booking.Guest.Name,
+                GuestName = Booking.ContactNameExpression.Apply(br.Booking),
                 br.Booking.CheckIn,
                 br.Booking.CheckOut,
                 br.Booking.Adults,
                 IsPaid = br.Booking.Payments.Any(p => p.PaidAt != null),
                 IsBillSettled = br.Booking.SettledAt != null,
-            })
+            }))
             .ToListAsync(ctx);
 
         // Group bookings by room and build the response

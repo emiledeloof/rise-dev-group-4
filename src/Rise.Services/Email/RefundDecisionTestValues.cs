@@ -17,7 +17,7 @@ public sealed class RefundDecisionTestValues : IBookingEmailValues
         var email = cancelled.Count > 0
             ? new RefundDecisionEmail
             {
-                GuestName = booking.Guest.Name,
+                GuestName = booking.ContactName,
                 GuestEmail = booking.Guest.Email,
                 BookingNumber = booking.BookingNumber,
                 CheckIn = booking.CheckIn,
@@ -30,7 +30,7 @@ public sealed class RefundDecisionTestValues : IBookingEmailValues
             // nothing cancelled yet: as if the whole booking was cancelled without refund
             : new RefundDecisionEmail
             {
-                GuestName = booking.Guest.Name,
+                GuestName = booking.ContactName,
                 GuestEmail = booking.Guest.Email,
                 BookingNumber = booking.BookingNumber,
                 CheckIn = booking.CheckIn,

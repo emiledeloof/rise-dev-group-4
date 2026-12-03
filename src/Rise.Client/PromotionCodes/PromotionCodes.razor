@@ -14,15 +14,7 @@
         </Button>
     </div>
 
-    @if (_successMessage is not null)
-    {
-        <p class="notification is-success is-light" role="status">@_successMessage</p>
-    }
-
-    @if (_loadErrorMessage is not null)
-    {
-        <p class="notification is-danger is-light" role="alert">@_loadErrorMessage</p>
-    }
+    <InlineAlert Message="@_loadErrorMessage" />
 
     @if (_promotionCodes is null)
     {
@@ -174,10 +166,7 @@
                         </Button>
                         <Button Variant="ButtonVariant.Secondary" OnClick="CloseForm">Cancel</Button>
                     </div>
-                    @if (_errorMessage is not null)
-                    {
-                        <p class="notification is-danger is-light mt-3">@_errorMessage</p>
-                    }
+                    <InlineAlert Message="@_errorMessage" />
                 </section>
             </EditForm>
         </AdminDialog>

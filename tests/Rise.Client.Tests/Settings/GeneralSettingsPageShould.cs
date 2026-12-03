@@ -1,4 +1,5 @@
 using Ardalis.Result;
+using Rise.Client.Common;
 using Rise.Client.Rates;
 using Rise.Client.VatRates;
 using Rise.Shared.Identity;
@@ -17,6 +18,7 @@ public class GeneralSettingsPageShould : BunitContext
 {
     private readonly FakeRatePricingService _ratePricingService = new();
     private readonly FakeSiteSettingsService _siteSettingsService = new();
+    private readonly ToastService _toasts = new();
 
     public GeneralSettingsPageShould(ITestOutputHelper outputHelper)
     {
@@ -24,6 +26,7 @@ public class GeneralSettingsPageShould : BunitContext
         Services.AddSingleton<IRatePricingService>(_ratePricingService);
         Services.AddSingleton<IVatRateService>(new FakeVatRateService());
         Services.AddSingleton<ISiteSettingsAdminService>(_siteSettingsService);
+        Services.AddSingleton(_toasts);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
@@ -74,7 +77,9 @@ public class GeneralSettingsPageShould : BunitContext
             request.MaxBookingNights.ShouldBe(21);
             request.BookingWindowMonths.ShouldBe(18);
         });
-        cut.Find(".notification.is-success").TextContent.ShouldBe("General settings saved.");
+        var toast = _toasts.Items.ShouldHaveSingleItem();
+        toast.Kind.ShouldBe(FeedbackKind.Success);
+        toast.Message.ShouldBe("General settings saved.");
     }
 
     [Theory]
@@ -120,7 +125,7 @@ public class GeneralSettingsPageShould : BunitContext
 
         var cut = Render<GeneralSettings>();
 
-        cut.Find(".notification.is-danger").TextContent.ShouldBe("The general settings could not be loaded.");
+        cut.Find(".inline-alert.is-error").TextContent.Trim().ShouldBe("The general settings could not be loaded.");
         cut.FindAll("form").ShouldBeEmpty();
     }
 
@@ -142,8 +147,7 @@ public class GeneralSettingsPageShould : BunitContext
 
         var cut = Render<GeneralSettings>();
 
-        cut.Find("#settings-cin-status").ClassList.ShouldContain("is-danger");
-        cut.Find("#settings-cin-status").TextContent.ShouldBe("CIN could not be loaded.");
+        cut.Find(".settings-card-spaced .inline-alert.is-error").TextContent.Trim().ShouldBe("CIN could not be loaded.");
     }
 
     [Fact]
@@ -158,8 +162,9 @@ public class GeneralSettingsPageShould : BunitContext
         request.Cin.ShouldBe("  IT090036C2000NEW01  ");
         _siteSettingsService.Cin.ShouldBe("IT090036C2000NEW01");
         cut.Find("#settings-cin").GetAttribute("value").ShouldBe("IT090036C2000NEW01");
-        cut.Find("#settings-cin-status").ClassList.ShouldContain("is-success");
-        cut.Find("#settings-cin-status").TextContent.ShouldBe("CIN saved.");
+        var toast = _toasts.Items.ShouldHaveSingleItem();
+        toast.Kind.ShouldBe(FeedbackKind.Success);
+        toast.Message.ShouldBe("CIN saved.");
     }
 
     [Theory]
@@ -185,7 +190,6 @@ public class GeneralSettingsPageShould : BunitContext
         cut.Find("#settings-cin").Change("IT090036C2000FAIL");
         cut.Find("#cin-settings-form").Submit();
 
-        cut.Find("#settings-cin-status").ClassList.ShouldContain("is-danger");
-        cut.Find("#settings-cin-status").TextContent.ShouldBe("Server rejected CIN.");
+        cut.Find(".settings-card-spaced .inline-alert.is-error").TextContent.Trim().ShouldBe("Server rejected CIN.");
     }
 }

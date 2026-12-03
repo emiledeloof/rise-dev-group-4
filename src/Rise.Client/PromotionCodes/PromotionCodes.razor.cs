@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Rise.Client.Common;
 using Rise.Shared.PromotionCodes;
 
 namespace Rise.Client.PromotionCodes;
@@ -8,11 +9,13 @@ public partial class PromotionCodes : ComponentBase
     [Inject]
     public required IPromotionCodeService PromotionCodeService { get; set; }
 
+    [Inject]
+    public required ToastService Toasts { get; set; }
+
     private List<PromotionCodeDto.Index>? _promotionCodes;
     private string? _loadErrorMessage;
     private PromotionCodeRequest.Form? _formModel;
     private string? _errorMessage;
-    private string? _successMessage;
     private bool _isSaving;
 
     protected override async Task OnInitializedAsync()
@@ -37,7 +40,6 @@ public partial class PromotionCodes : ComponentBase
 
     private void ToggleCreateForm()
     {
-        _successMessage = null;
         if (_formModel is PromotionCodeRequest.Create)
         {
             CloseForm();
@@ -51,7 +53,6 @@ public partial class PromotionCodes : ComponentBase
     {
         _formModel = new PromotionCodeRequest.Create();
         _errorMessage = null;
-        _successMessage = null;
     }
 
     private void OpenEditForm(PromotionCodeDto.Index promo)
@@ -69,7 +70,6 @@ public partial class PromotionCodes : ComponentBase
             IsActive = promo.IsActive,
         };
         _errorMessage = null;
-        _successMessage = null;
     }
 
     private void CloseForm()
@@ -101,9 +101,9 @@ public partial class PromotionCodes : ComponentBase
             if (result.Status == ResultStatus.Ok)
             {
                 CloseForm();
-                _successMessage = isEdit
+                Toasts.Success(isEdit
                     ? $"Promotion code '{targetCode}' updated successfully."
-                    : $"Promotion code '{targetCode}' created successfully.";
+                    : $"Promotion code '{targetCode}' created successfully.");
                 await LoadPromotionCodesAsync();
                 return;
             }
@@ -142,9 +142,7 @@ public partial class PromotionCodes : ComponentBase
 
             if (!result.IsSuccess)
             {
-                var error = result.Errors.FirstOrDefault() ?? "The promotion code status could not be changed.";
-                _loadErrorMessage = error;
-                _successMessage = null;
+                Toasts.Error(result.FirstError("The promotion code status could not be changed."));
                 return;
             }
 
@@ -154,15 +152,13 @@ public partial class PromotionCodes : ComponentBase
                 edit.IsActive = targetActive;
             }
 
-            _loadErrorMessage = null;
-            _successMessage = targetActive
+            Toasts.Success(targetActive
                 ? $"Promotion code '{promo.Code}' activated."
-                : $"Promotion code '{promo.Code}' deactivated.";
+                : $"Promotion code '{promo.Code}' deactivated.");
         }
         catch (Exception)
         {
-            _loadErrorMessage = "An unexpected error occurred while updating the promotion code.";
-            _successMessage = null;
+            Toasts.Error("An unexpected error occurred while updating the promotion code.");
         }
     }
 }

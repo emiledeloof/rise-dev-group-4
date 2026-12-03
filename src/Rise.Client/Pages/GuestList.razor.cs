@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Rise.Client.Common;
 using Rise.Shared.Bookings;
 using Rise.Shared.Common;
 using Rise.Shared.Guests;
@@ -42,7 +43,6 @@ public partial class GuestList
     // the guest of the confirmation popup, null while it is closed
     private GuestDto.Index? _guestToErase;
     private string? _eraseError;
-    private string? _erasedMessage;
     private bool _isErasing;
 
     // a stay now or later blocks the erasure, the server refuses it too
@@ -52,7 +52,6 @@ public partial class GuestList
     {
         _guestToErase = guest;
         _eraseError = null;
-        _erasedMessage = null;
     }
 
     private void CancelErase()
@@ -76,12 +75,12 @@ public partial class GuestList
         if (!result.IsSuccess)
         {
             // the server says why, e.g. a stay booked since the list was loaded
-            _eraseError = result.Errors.FirstOrDefault() ?? "The personal data could not be deleted.";
+            _eraseError = result.FirstError("The personal data could not be deleted.");
             return;
         }
 
         _guestToErase = null;
-        _erasedMessage = $"The personal data of {guest.Name} is deleted.";
+        Toasts.Success($"The personal data of {guest.Name} is deleted.");
         await LoadPageAsync();
     }
 
@@ -94,14 +93,20 @@ public partial class GuestList
             CanPayOnSite = canPayOnSite,
         });
 
-        if (result.IsSuccess)
+        var success = canPayOnSite
+            ? $"{guest.Name} can pay on site."
+            : $"{guest.Name} can no longer pay on site.";
+
+        if (Toasts.FromResult(result, success, $"Pay on site could not be changed for {guest.Name}."))
             guest.CanPayOnSite = canPayOnSite;
-        _onSiteError = result.IsSuccess ? null : $"Pay on site could not be changed for {guest.Name}.";
     }
 
-    private string? _onSiteError;
-
     [Inject] public required IGuestService GuestService { get; set; }
+
+    /// <summary>
+    /// feedback after the personal data of a guest was deleted or pay on site was changed
+    /// </summary>
+    [Inject] public required ToastService Toasts { get; set; }
 
     [Inject] public required IBookingAdminService BookingAdminService { get; set; }
 

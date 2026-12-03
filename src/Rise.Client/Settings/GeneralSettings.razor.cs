@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Components;
+using Rise.Client.Common;
 using Rise.Client.VatRates;
 using Rise.Shared.RatePricing;
 using Rise.Shared.Settings;
@@ -19,9 +20,8 @@ public partial class GeneralSettings : ComponentBase
     private string? _loadError;
     private IReadOnlyList<VatRateDto.Index> _vatRates = [];
 
-    // feedback above the form after a save
-    private string? _message;
-    private bool _messageIsError;
+    // shown above the form when the save failed, a success is a toast
+    private string? _saveError;
     private bool _isSaving;
 
     // accommodation identification (CIN) card
@@ -29,14 +29,18 @@ public partial class GeneralSettings : ComponentBase
     private string _savedCin = string.Empty;
     private bool _cinLoaded;
     private bool _cinLoadFailed;
-    private string? _cinMessage;
-    private bool _cinMessageIsError;
+    private string? _cinError;
     private bool _isSavingCin;
 
     [Inject] public required IRatePricingService RatePricingService { get; set; }
     [Inject] public required IVatRateService VatRateService { get; set; }
     [Inject] public required ISiteSettingsAdminService SiteSettingsAdminService { get; set; }
     [Inject] public required ILogger<GeneralSettings> Logger { get; set; }
+
+    /// <summary>
+    /// feedback after a save
+    /// </summary>
+    [Inject] public required ToastService Toasts { get; set; }
 
     // the form differs from the saved settings
     private bool IsDirty =>
@@ -85,8 +89,7 @@ public partial class GeneralSettings : ComponentBase
             if (!siteSettingsResult.IsSuccess)
             {
                 _cinLoadFailed = true;
-                _cinMessage = "CIN could not be loaded.";
-                _cinMessageIsError = true;
+                _cinError = "CIN could not be loaded.";
                 return;
             }
 
@@ -98,8 +101,7 @@ public partial class GeneralSettings : ComponentBase
             Logger.LogError(ex, "Could not load the site CIN.");
             _cinLoaded = true;
             _cinLoadFailed = true;
-            _cinMessage = "Could not contact the server to load the CIN. Please try again.";
-            _cinMessageIsError = true;
+            _cinError = "Could not contact the server to load the CIN. Please try again.";
         }
     }
 
@@ -109,24 +111,24 @@ public partial class GeneralSettings : ComponentBase
     private async Task SaveAsync()
     {
         _isSaving = true;
-        _message = null;
+        _saveError = null;
 
         try
         {
             var result = await RatePricingService.UpdateGeneralSettingsAsync(_model!);
             if (!result.IsSuccess)
             {
-                ShowMessage(FirstError(result, "The general settings could not be saved."), isError: true);
+                _saveError = result.FirstError("The general settings could not be saved.");
                 return;
             }
 
             SetModel(result.Value);
-            ShowMessage("General settings saved.", isError: false);
+            Toasts.Success("General settings saved.");
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException)
         {
             Logger.LogError(ex, "Could not save the general settings.");
-            ShowMessage("Could not contact the server to save the general settings. Please try again.", isError: true);
+            _saveError = "Could not contact the server to save the general settings. Please try again.";
         }
         finally
         {
@@ -137,28 +139,25 @@ public partial class GeneralSettings : ComponentBase
     private async Task SaveCinAsync()
     {
         _isSavingCin = true;
-        _cinMessage = null;
+        _cinError = null;
 
         try
         {
             var result = await SiteSettingsAdminService.UpdateCinAsync(_cinModel);
             if (!result.IsSuccess)
             {
-                _cinMessage = FirstError(result, "CIN could not be saved.");
-                _cinMessageIsError = true;
+                _cinError = result.FirstError("CIN could not be saved.");
                 return;
             }
 
             _savedCin = result.Value.Cin;
             _cinModel.Cin = result.Value.Cin;
-            _cinMessage = "CIN saved.";
-            _cinMessageIsError = false;
+            Toasts.Success("CIN saved.");
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException)
         {
             Logger.LogError(ex, "Could not save the site CIN.");
-            _cinMessage = "Could not contact the server to save the CIN. Please try again.";
-            _cinMessageIsError = true;
+            _cinError = "Could not contact the server to save the CIN. Please try again.";
         }
         finally
         {
@@ -178,20 +177,6 @@ public partial class GeneralSettings : ComponentBase
         _snapshot = Snapshot(_model);
     }
 
-    private void ShowMessage(string message, bool isError)
-    {
-        _message = message;
-        _messageIsError = isError;
-    }
-
     // json of the form, compared to know if the admin changed something
     private static string Snapshot(GeneralSettingsRequest.Update model) => JsonSerializer.Serialize(model);
-
-    /// <summary>
-    /// message of the server, eg a VAT rate that does not exist anymore, or the fallback when there is none
-    /// </summary>
-    private static string FirstError(Ardalis.Result.IResult result, string fallback)
-        => result.Errors.FirstOrDefault(error => !string.IsNullOrWhiteSpace(error))
-           ?? result.ValidationErrors.Select(error => error.ErrorMessage).FirstOrDefault(message => !string.IsNullOrWhiteSpace(message))
-           ?? fallback;
 }

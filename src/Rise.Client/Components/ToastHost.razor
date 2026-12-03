@@ -1,0 +1,7 @@
+@* stack of the toasts of the ToastService, placed once in the layout, styles in ToastHost.razor.css *@
+<div class="toast-stack">
+    @foreach (var toast in Toasts.Items)
+    {
+        <InlineAlert @key="toast.Id" Message="@toast.Message" Kind="toast.Kind" OnClose="() => Toasts.Dismiss(toast.Id)" />
+    }
+</div>

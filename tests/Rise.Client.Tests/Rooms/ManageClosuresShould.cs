@@ -1,6 +1,7 @@
 using Ardalis.Result;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
+using Rise.Client.Common;
 using Rise.Client.Rooms;
 using Rise.Shared.Identity;
 using Rise.Shared.Rooms;
@@ -13,12 +14,14 @@ public class ManageClosuresShould : BunitContext
 {
     private readonly FakeRoomClosureService _closureService = new();
     private readonly FakeRoomAdminService _roomAdminService = new();
+    private readonly ToastService _toasts = new();
 
     public ManageClosuresShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IRoomClosureService>(_closureService);
         Services.AddSingleton<IRoomAdminService>(_roomAdminService);
+        Services.AddSingleton(_toasts);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
@@ -119,7 +122,7 @@ public class ManageClosuresShould : BunitContext
         cut.Find(".closure-status input").Change(false);
 
         cut.Find(".closure-status input").HasAttribute("checked").ShouldBeTrue();
-        cut.Markup.ShouldContain("Closure overlaps a booking.");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldBe("Closure overlaps a booking.");
     }
 
     private class FakeRoomClosureService : IRoomClosureService
