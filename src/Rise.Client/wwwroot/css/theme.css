@@ -129,6 +129,8 @@ h1, h2, h3 {
 .button {
     font-family: var(--font-body);
     font-weight: 500;
+    /* bulma btns are flex boxes, they drop the space between an icon and the label, the gap puts it back */
+    gap: 0.5em;
 }
 
 /* flat btns like the mockup, the focus ring is kept for keyboard users */

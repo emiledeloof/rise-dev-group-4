@@ -42,19 +42,19 @@
     <div class="cancel-actions">
         @if (_booking is not null && !_booking.IsPaid)
         {
-            <Button Variant="ButtonVariant.Primary"
+            <Button Icon="fa-rotate-right" Variant="ButtonVariant.Primary"
                     OnClick="RetryPaymentAsync"
                     IsLoading="_isRetrying"
                     Class="btn-retry">
-                <i class="fas fa-redo-alt" aria-hidden="true"></i> @Text["RetryPayment"]
+                @Text["RetryPayment"]
             </Button>
         }
         else if (Draft.HasRooms)
         {
-            <Button Variant="ButtonVariant.Primary"
+            <Button Icon="fa-rotate-right" Variant="ButtonVariant.Primary"
                     Href="/booking/overview"
                     Class="btn-retry">
-                <i class="fas fa-redo-alt" aria-hidden="true"></i> @Text["RetryPayment"]
+                @Text["RetryPayment"]
             </Button>
         }
 
