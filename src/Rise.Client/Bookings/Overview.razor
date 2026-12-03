@@ -106,8 +106,8 @@
                                                            step="0.01"
                                                            inputmode="decimal"
                                                            @bind="_overrideNetPriceInput" />
-                                                    <button type="button" class="button is-small is-primary overview-override-apply" @onclick="() => ApplyPriceOverrideAsync(room.RoomId)">Apply</button>
-                                                    <button type="button" class="button is-small is-light overview-override-cancel" @onclick="CancelPriceOverride">Cancel</button>
+                                                    <Button Icon="fa-check" Class="is-small overview-override-apply" OnClick="() => ApplyPriceOverrideAsync(room.RoomId)">Apply</Button>
+                                                    <Button Variant="ButtonVariant.Secondary" Icon="fa-xmark" Class="is-small overview-override-cancel" OnClick="CancelPriceOverride">Cancel</Button>
                                                     @if (customNet is not null)
                                                     {
                                                         <button type="button" class="overview-override-link overview-override-reset" @onclick="() => ResetPriceOverrideAsync(room.RoomId)">Reset</button>
