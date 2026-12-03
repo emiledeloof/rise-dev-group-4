@@ -92,10 +92,16 @@ public static class AdminApi
         Country = "Belgium",
     };
 
+    /// <summary>A guest email no other test uses.</summary>
+    public static string UniqueEmail() => $"{UniqueName("guest").ToLowerInvariant()}@integration.test";
+
     /// <summary>Books the rooms as an anonymous guest.</summary>
-    public static async Task<BookingResponse.Create> BookAsync(this HttpClient client, DateOnly checkIn, DateOnly checkOut, params TestRoom[] rooms)
-        => await (await client.PostAsJsonAsync("/api/bookings",
-            BookingRequestFor(checkIn, checkOut, $"{UniqueName("guest").ToLowerInvariant()}@integration.test", rooms)))
+    public static Task<BookingResponse.Create> BookAsync(this HttpClient client, DateOnly checkIn, DateOnly checkOut, params TestRoom[] rooms)
+        => client.BookAsync(checkIn, checkOut, UniqueEmail(), rooms);
+
+    /// <summary>Books the rooms as an anonymous guest with this email.</summary>
+    public static async Task<BookingResponse.Create> BookAsync(this HttpClient client, DateOnly checkIn, DateOnly checkOut, string email, params TestRoom[] rooms)
+        => await (await client.PostAsJsonAsync("/api/bookings", BookingRequestFor(checkIn, checkOut, email, rooms)))
             .ReadValueAsync<BookingResponse.Create>();
 
     /// <summary>The ids of the rooms the guest search shows for the stay.</summary>
