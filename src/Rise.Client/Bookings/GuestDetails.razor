@@ -7,7 +7,7 @@
 @* only opens from the link in the confirmation, /booking/details/{token}, then the guest types the email they booked with *@
 @* one box at a time: the error without a valid link, the email form, then the booking *@
 
-<PageTitle>@(_booking is null ? Text["Booking"] : $"{Text["Booking"]} {_booking.BookingNumber}")</PageTitle>
+<AppPageTitle Title="@(_booking is null ? Text["Booking"] : $"{Text["Booking"]} {_booking.BookingNumber}")" />
 
 <div class="page guest-booking">
     <span class="eyebrow">@Text["YourBooking"]</span>

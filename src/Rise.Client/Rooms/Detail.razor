@@ -4,7 +4,7 @@
 @* the 1st photo is the static hero on top, the other photos are in the slider of the gallery *@
 @* TODO: translate the texts with the languages task *@
 
-<PageTitle>@(_room?.Name ?? Text["Room"])</PageTitle>
+<AppPageTitle Title="@(_room?.Name ?? Text["RoomLabel"])" />
 
 @if (_isLoading)
 {

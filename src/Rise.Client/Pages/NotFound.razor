@@ -1,6 +1,11 @@
 @page "/404"
+@inherits LocalizedComponentBase
 @layout MainLayout
 
-<PageTitle>Not found</PageTitle>
+<AppPageTitle Title="@Text["PageNotFound"]" />
 
 <p role="alert">Sorry, there's nothing at this address.</p>
+
+@code {
+    protected override Task OnInitializedAsync() => LoadTextAsync();
+}
