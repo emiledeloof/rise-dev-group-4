@@ -190,13 +190,11 @@ public class Review : Entity
 
     /// <summary>
     /// clears the personal data of a review deleted by the admin, or hidden by the admin and left out by Google (gdpr art. 5(1)(c)),
-    /// only the source, the external id, the rating and the date stay, so the sync remembers the choice of the admin
+    /// only the source, the external id, the booking, the rating and the date stay, so the row remembers the choice of the admin:
+    /// the sync does not add a Google review again, the guest does not review the same stay again
     /// </summary>
     public void Redact()
     {
-        if (Source == ReviewSource.Direct)
-            throw new InvalidOperationException("A direct review is deleted for real, it is never redacted.");
-
         AuthorName = RedactedPlaceholder;
         Text = RedactedPlaceholder;
         AuthorUrl = null;

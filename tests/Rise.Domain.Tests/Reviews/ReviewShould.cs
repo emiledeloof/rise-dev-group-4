@@ -141,11 +141,16 @@ public class ReviewShould
     }
 
     [Fact]
-    public void NeverRedactADirectReview()
+    public void KeepTheStayOfARedactedGuestReview()
     {
-        var review = new Review(ReviewSource.Direct, "Anna", 5, "Lovely stay.", PublishedAt);
+        var review = Review.ForStay(Stay(), CheckOutDay, "Jan", 5, "Un sogno.", PublishedAt);
 
-        Should.Throw<InvalidOperationException>(review.Redact);
+        review.Redact();
+
+        review.IsRedacted.ShouldBeTrue();
+        review.LanguageCode.ShouldBeNull();
+        // * the booking stays, so the guest can't review the same stay again
+        review.Booking.ShouldNotBeNull();
     }
 
     // 2 nights at 100 in october 2026, in italian
