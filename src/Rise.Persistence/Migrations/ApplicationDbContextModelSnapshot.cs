@@ -596,6 +596,9 @@ namespace Rise.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
 
+                    b.Property<DateTime?>("LinkExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Method")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -638,6 +641,8 @@ namespace Rise.Persistence.Migrations
                     b.HasIndex("BookingId");
 
                     b.HasIndex("InvoiceNumber");
+
+                    b.HasIndex("LinkExpiresAt");
 
                     b.HasIndex("PaidAt");
 

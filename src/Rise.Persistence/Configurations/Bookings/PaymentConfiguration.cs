@@ -34,5 +34,8 @@ internal class PaymentConfiguration : EntityConfiguration<Payment>
         builder.Property(x => x.CardLast4).HasMaxLength(4);
         builder.Ignore(x => x.IsPaid);
         builder.Ignore(x => x.IsOnSite);
+        builder.Ignore(x => x.HasOpenLink);
+        // the expiry worker looks for the sent links that ran out every minute
+        builder.HasIndex(x => x.LinkExpiresAt);
     }
 }
