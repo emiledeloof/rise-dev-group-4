@@ -1,3 +1,5 @@
+using Destructurama.Attributed;
+
 namespace Rise.Shared.Reviews;
 
 /// <summary>
@@ -67,6 +69,28 @@ public static class ReviewDto
         public required DateTime PublishedAt { get; set; }
 
         // shown on the homepage and the reviews page
+        public required bool IsPublished { get; set; }
+
+        // the stay a guest reviewed from their booking page, null for a Google review
+        public string? BookingNumber { get; set; }
+    }
+
+    /// <summary>
+    /// the review a guest wrote about their stay, shown back on their booking page
+    /// </summary>
+    public class Guest
+    {
+        // 1 to 5 stars
+        public required int Rating { get; set; }
+
+        [LogMasked]
+        public required string Text { get; set; }
+
+        // the name the guest chose to be shown with
+        [LogMasked]
+        public required string AuthorName { get; set; }
+
+        // false while the admin did not publish it yet
         public required bool IsPublished { get; set; }
     }
 }

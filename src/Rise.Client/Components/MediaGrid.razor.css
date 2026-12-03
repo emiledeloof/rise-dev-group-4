@@ -1,0 +1,153 @@
+/* mobile first, 2 columns on phones, as many 10rem tiles as fit from tablets on */
+.media-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-md);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+@media (min-width: 641px) {
+    .media-grid {
+        grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+    }
+}
+
+.media-tile {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    min-width: 0;
+}
+
+/* square frame, the thumb, the check, the trash and the confirmation are stacked in it */
+.media-frame {
+    position: relative;
+    aspect-ratio: 1 / 1;
+}
+
+/* square crop with a soft shadow, like the photo cards of the site */
+.media-thumb {
+    display: block;
+    overflow: hidden;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 2px solid transparent;
+    border-radius: var(--radius-card);
+    background: var(--color-bg-alt);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+button.media-thumb {
+    cursor: pointer;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+button.media-thumb:hover,
+button.media-thumb:focus-visible {
+    border-color: var(--color-gold);
+    outline: none;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.media-tile.is-selected .media-thumb {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 25%, transparent);
+}
+
+.media-thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* round olive check in the top left corner of the picked image */
+.media-check {
+    position: absolute;
+    top: var(--space-sm);
+    left: var(--space-sm);
+    display: inline-flex;
+    width: 1.75rem;
+    height: 1.75rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--color-primary);
+    color: #fff;
+    font-size: 0.8rem;
+    pointer-events: none;
+}
+
+/* round trash btn in the top right corner, 2.25rem so a finger hits it */
+.media-delete {
+    position: absolute;
+    top: var(--space-xs);
+    right: var(--space-xs);
+    display: inline-flex;
+    width: 2.25rem;
+    height: 2.25rem;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+    color: var(--color-accent);
+    cursor: pointer;
+}
+
+.media-delete:hover,
+.media-delete:focus-visible {
+    background: var(--color-accent);
+    color: #fff;
+    outline: none;
+}
+
+/* dark veil over the image with the question and 2 full width btns, fits the smallest tile */
+.media-confirm {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    justify-content: center;
+    padding: var(--space-sm);
+    border-radius: var(--radius-card);
+    background: rgba(36, 36, 40, 0.82);
+    text-align: center;
+}
+
+.media-confirm-text {
+    margin-bottom: var(--space-xs);
+    color: #fff;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.media-confirm .button {
+    width: 100%;
+}
+
+.media-meta {
+    display: flex;
+    gap: var(--space-sm);
+    justify-content: space-between;
+    min-width: 0;
+    font-size: 0.8rem;
+}
+
+/* ! long names are cut with ..., the full name is in the title */
+.media-name {
+    overflow: hidden;
+    color: var(--color-text);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.media-size {
+    flex-shrink: 0;
+    color: var(--color-text-muted);
+}

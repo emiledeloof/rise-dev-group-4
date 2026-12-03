@@ -6,7 +6,7 @@ namespace Rise.Domain.Reviews;
 public enum ReviewSource
 {
     /// <summary>
-    /// written for the estate itself, eg the demo reviews of the seeder
+    /// written for the estate itself: by a guest on their booking page after the stay, or the demo reviews of the seeder
     /// </summary>
     Direct,
 

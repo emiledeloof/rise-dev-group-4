@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using Rise.Client.Common;
 using Rise.Shared.Reviews;
 
@@ -52,5 +53,15 @@ public class ReviewService(HttpClient httpClient) : IReviewService
     {
         var response = await httpClient.DeleteAsync($"/api/reviews/{reviewId}", ctx);
         return await ResultReader.ReadAsync(response, ctx);
+    }
+
+    /// <summary>
+    /// post of the review the guest wrote on their booking page
+    /// </summary>
+    public async Task<Result<ReviewDto.Guest>> CreateGuestReviewAsync(ReviewRequest.GuestCreate request, CancellationToken ctx = default)
+    {
+        // POST, the token and the email address stay out of the url
+        var response = await httpClient.PostAsJsonAsync("/api/reviews/guest", request, ctx);
+        return await ResultReader.ReadAsync<ReviewDto.Guest>(response, ctx);
     }
 }

@@ -30,4 +30,11 @@ public interface IReviewService
     /// removes the review from the website for good, a Google review stays on Google
     /// </summary>
     Task<Result> DeleteAsync(int reviewId, CancellationToken ctx = default);
+
+    /// <summary>
+    /// the guest reviews their stay from the booking page, once it is over and fully paid, one review per booking
+    /// the review stays hidden until an admin publishes it
+    /// not found for a wrong link or email, conflict when the stay can't be reviewed (anymore)
+    /// </summary>
+    Task<Result<ReviewDto.Guest>> CreateGuestReviewAsync(ReviewRequest.GuestCreate request, CancellationToken ctx = default);
 }

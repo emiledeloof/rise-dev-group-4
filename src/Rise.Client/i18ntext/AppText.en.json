@@ -401,5 +401,22 @@
   "LocationMapConsentText": "Loading the embedded map connects to Google Maps and shares your IP address with Google.",
   "LocationShowMapCta": "Show map",
   "MobileNavigation": "Mobile navigation",
-  "NavBook": "Book"
+  "NavBook": "Book",
+  "YourReview": "Your review",
+  "ThankYouForYourReview": "Thank you for sharing your stay",
+  "StarsOutOf": "{0} out of {1} stars",
+  "ReviewPublished": "Your review is shown on our website.",
+  "ReviewAwaitingApproval": "We will read your review personally before it appears on our website.",
+  "AfterYourStay": "After your stay",
+  "ShareYourExperience": "Share your experience",
+  "ShareYourExperienceHint": "We hope you enjoyed your time with us. Your impressions help us and future guests.",
+  "YourRating": "Your rating",
+  "YourReviewPlaceholder": "What made your stay memorable?",
+  "ShownName": "Name shown with your review",
+  "ShownNameHint": "Your first name is enough.",
+  "ReviewConsent": "I agree that my review and the name above are shown on this website.",
+  "SendReview": "Send my review",
+  "ReviewAfterYourStay": "From {0}, after your stay, you can share your experience here.",
+  "ReviewNotPossible": "This stay can no longer be reviewed. It may already have a review.",
+  "ReviewError": "Your review could not be sent. Please try again."
 }

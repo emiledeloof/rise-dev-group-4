@@ -126,6 +126,9 @@
             </dl>
         </section>
 
+        @* after the stay: the review form or the review already written, before it a short note *@
+        <GuestReview Booking="_booking" Token="@_form.Token" Email="@_form.Email" />
+
         @if (CancellableRooms.Count > 0)
         {
             <section class="box guest-booking-card guest-booking-cancel" aria-labelledby="guest-booking-cancel-title">

@@ -398,5 +398,22 @@
   "LocationMapConsentText": "Le chargement de la carte intégrée établit une connexion avec Google Maps et transmet votre adresse IP à Google.",
   "LocationShowMapCta": "Afficher la carte",
   "MobileNavigation": "Navigation mobile",
-  "NavBook": "Réserver"
+  "NavBook": "Réserver",
+  "YourReview": "Votre avis",
+  "ThankYouForYourReview": "Merci d'avoir partagé votre séjour",
+  "StarsOutOf": "{0} étoiles sur {1}",
+  "ReviewPublished": "Votre avis est affiché sur notre site.",
+  "ReviewAwaitingApproval": "Nous lirons personnellement votre avis avant qu'il n'apparaisse sur notre site.",
+  "AfterYourStay": "Après votre séjour",
+  "ShareYourExperience": "Partagez votre expérience",
+  "ShareYourExperienceHint": "Nous espérons que vous avez apprécié votre séjour. Vos impressions nous aident, ainsi que nos futurs hôtes.",
+  "YourRating": "Votre note",
+  "YourReviewPlaceholder": "Qu'est-ce qui a rendu votre séjour inoubliable ?",
+  "ShownName": "Nom affiché avec votre avis",
+  "ShownNameHint": "Votre prénom suffit.",
+  "ReviewConsent": "J'accepte que mon avis et le nom ci-dessus soient affichés sur ce site.",
+  "SendReview": "Envoyer mon avis",
+  "ReviewAfterYourStay": "À partir du {0}, après votre séjour, vous pourrez partager votre expérience ici.",
+  "ReviewNotPossible": "Ce séjour ne peut plus recevoir d'avis. Il en a peut-être déjà un.",
+  "ReviewError": "Votre avis n'a pas pu être envoyé. Veuillez réessayer."
 }

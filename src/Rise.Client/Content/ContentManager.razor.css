@@ -64,3 +64,58 @@
     color: var(--color-text-muted);
     font-size: 0.9rem;
 }
+
+/* ---------- image slots, one per image of the page ---------- */
+
+/* mobile first, one slot per row, two from large screens on */
+.cm-images {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-md);
+    margin-top: var(--space-md);
+}
+
+@media (min-width: 1100px) {
+    .cm-images {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.cm-image {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    padding: var(--space-md);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+}
+
+.cm-image-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+    align-items: center;
+    justify-content: space-between;
+}
+
+.cm-image-label {
+    color: var(--color-primary-dark);
+    font-family: var(--font-title);
+    font-size: 1.15rem;
+    font-weight: 600;
+}
+
+.cm-image-tag {
+    font-size: 0.75rem;
+}
+
+/* ! the logo of the hero is white, on the cream preview it would be invisible */
+.cm-image.is-logo ::deep .media-picker-preview {
+    background: var(--color-footer);
+}
+
+.cm-image.is-logo ::deep .media-picker-preview img {
+    padding: var(--space-md);
+    object-fit: contain;
+}

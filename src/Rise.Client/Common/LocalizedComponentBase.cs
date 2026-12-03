@@ -1,11 +1,17 @@
 using Microsoft.AspNetCore.Components;
 using Rise.Client.I18nText;
+using Rise.Shared.Common;
 
 namespace Rise.Client.Common;
 
 public interface IAppTextProvider
 {
     Task<AppText> GetTextAsync(ComponentBase component);
+
+    /// <summary>
+    /// code of the language picked by the guest, one of <see cref="Languages.Supported"/>, eg fr for fr-BE
+    /// </summary>
+    Task<string> GetCurrentLanguageAsync();
 
     /// <summary>
     /// raised after the guest picked an other language, pages with texts from the api load them again
@@ -28,6 +34,13 @@ public sealed class AppTextProvider : IAppTextProvider
 
     public Task<AppText> GetTextAsync(ComponentBase component) =>
         _i18nText.GetTextTableAsync<AppText>(component);
+
+    public async Task<string> GetCurrentLanguageAsync()
+    {
+        // ! the browser can give a region, eg fr-BE, the content of the site only knows fr
+        var code = (await _i18nText.GetCurrentLanguageAsync()).Split('-', 2)[0].Trim().ToLowerInvariant();
+        return Languages.IsSupported(code) ? code : Languages.Default;
+    }
 }
 
 public abstract class LocalizedComponentBase : ComponentBase

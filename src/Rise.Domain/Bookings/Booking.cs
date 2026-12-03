@@ -205,6 +205,20 @@ public class Booking : Entity
     public decimal OnSitePaidAmount => _payments.Where(x => x.IsPaid && !x.IsDeleted && x.IsOnSite).Sum(x => x.Amount);
 
     /// <summary>
+    /// True when what was paid, minus the refunds, covers the rooms still booked and the bill lines,
+    /// the same balance as the final bill, the rooms, the payments and the bill lines must be loaded.
+    /// A cancelled booking is never fully paid, there is no stay to pay for.
+    /// </summary>
+    public bool IsFullyPaid => !IsCancelled && PaidAmount - RefundedAmount >= AmountDue;
+
+    /// <summary>
+    /// The guest can review the stay from the check-out day on (estate time), once it is fully paid and not cancelled.
+    /// One review per booking is checked by the caller, the review is not part of the booking.
+    /// The rooms, the payments and the bill lines must be loaded.
+    /// </summary>
+    public bool CanBeReviewed(DateOnly today) => !IsDeleted && today >= CheckOut && IsFullyPaid;
+
+    /// <summary>
     /// Entity Framework Core Constructor
     /// </summary>
     private Booking()

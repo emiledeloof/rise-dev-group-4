@@ -35,6 +35,13 @@ internal sealed class TestAppTextProvider : IAppTextProvider
     /// </summary>
     public void RaiseLanguageChanged() => LanguageChanged?.Invoke(this, EventArgs.Empty);
 
+    /// <summary>
+    /// language the guest picked, a test changes it then calls <see cref="RaiseLanguageChanged"/>
+    /// </summary>
+    public string Language { get; set; } = "en";
+
+    public Task<string> GetCurrentLanguageAsync() => Task.FromResult(Language);
+
     public Task<AppText> GetTextAsync(Microsoft.AspNetCore.Components.ComponentBase component)
     {
         var path = Path.GetFullPath(Path.Combine(

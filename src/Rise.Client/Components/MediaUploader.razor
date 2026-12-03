@@ -1,0 +1,17 @@
+@using Rise.Shared.Media
+@* drop zone of the media library, a click opens the file picker of the device, files can also be dropped on it *@
+<div class="media-uploader">
+    <div class="media-drop @(_isUploading ? "is-busy" : null)">
+        @* ! the input covers the whole zone, so a drop of files lands on it without any javascript *@
+        <InputFile id="@InputId" class="media-file-input" multiple accept="@ImageSignature.AcceptedExtensions"
+                   disabled="@_isUploading" OnChange="UploadAsync" aria-describedby="@($"{InputId}-hint")" />
+        <i class="fas @(_isUploading ? "fa-spinner fa-spin" : "fa-cloud-arrow-up") media-drop-icon" aria-hidden="true"></i>
+        <span class="media-drop-title">@(_isUploading ? "Uploading..." : "Upload images")</span>
+        <span id="@($"{InputId}-hint")" class="media-drop-hint">JPG, PNG or WebP, up to 10 MB each. Tap or drop files here.</span>
+    </div>
+
+    @foreach (var error in _errors)
+    {
+        <div class="media-upload-error"><InlineAlert Message="@error" /></div>
+    }
+</div>

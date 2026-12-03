@@ -121,17 +121,18 @@
                         @* ---------- photos, the first one is shown on the room card ---------- *@
                         <fieldset class="room-type-characteristics room-type-photos">
                             <legend>Photos</legend>
-                            <p class="room-type-help">The first photo is shown on the room card. Use a path like images/rooms/deluxe-room-1.jpg.</p>
+                            <p class="room-type-help">The first photo is shown on the room card. Tap a photo to upload a new image, or choose one already in the library.</p>
 
                             @for (var i = 0; i < _formModel.PhotoUrls.Count; i++)
                             {
                                 // ! copy of the index, the lambdas run after the loop has moved on
                                 var index = i;
-                                <div class="room-type-photo is-flex is-align-items-center mb-2" @key="index">
-                                    <input id="room-type-photo-@index" class="input" aria-label="Photo @(index + 1)"
-                                           value="@_formModel.PhotoUrls[index]"
-                                           @oninput="e => _formModel.PhotoUrls[index] = e.Value?.ToString() ?? string.Empty" />
-                                    <Button Icon="fa-trash-can" Variant="ButtonVariant.Secondary" OnClick="() => RemovePhoto(index)" Class="room-type-remove-photo ml-2">Remove</Button>
+                                <div class="room-type-photo mb-3" @key="index">
+                                    <MediaPicker Id="@($"room-type-photo-{index}")" Label="@($"photo {index + 1}")" AllowClear="false"
+                                                 Value="@_formModel.PhotoUrls[index]"
+                                                 ValueChanged="url => _formModel.PhotoUrls[index] = url ?? string.Empty">
+                                        <Button Icon="fa-trash-can" Variant="ButtonVariant.Secondary" OnClick="() => RemovePhoto(index)" Class="room-type-remove-photo">Remove</Button>
+                                    </MediaPicker>
                                 </div>
                             }
 

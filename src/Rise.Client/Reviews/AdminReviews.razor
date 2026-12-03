@@ -38,7 +38,7 @@
                     <div class="review-admin-top">
                         <div class="review-admin-author">
                             <span class="review-admin-name">@review.AuthorName</span>
-                            <span class="review-admin-source">@(review.Source == ReviewDto.Origin.Google ? "Google" : "Direct")</span>
+                            <span class="review-admin-source">@SourceLabel(review)</span>
                             @if (!review.IsPublished)
                             {
                                 <span class="review-admin-hidden-badge"><i class="fas fa-eye-slash" aria-hidden="true"></i> Hidden</span>
@@ -52,7 +52,14 @@
                         </span>
                     </div>
 
-                    <time class="review-admin-date" datetime="@review.PublishedAt.ToString("yyyy-MM-dd")">@FormatDate(review.PublishedAt)</time>
+                    <p class="review-admin-date">
+                        <time datetime="@review.PublishedAt.ToString("yyyy-MM-dd")">@FormatDate(review.PublishedAt)</time>
+                        @if (review.BookingNumber is not null)
+                        {
+                            @* the stay the guest reviewed from their booking page *@
+                            <span class="review-admin-booking"> · Booking @review.BookingNumber</span>
+                        }
+                    </p>
 
                     <p class="review-admin-text @(isLong && !isExpanded ? "is-clamped" : null)" lang="@review.LanguageCode">@review.Text</p>
                     @if (isLong)
@@ -104,6 +111,11 @@
                 @if (reviewToDelete.Source == ReviewDto.Origin.Google)
                 {
                     <p>The review is removed from this website for good and never comes back with the Google sync. It stays on Google, only its author can delete it there.</p>
+                }
+                else if (reviewToDelete.BookingNumber is not null)
+                {
+                    @* the redacted row keeps the booking, see ReviewService.DeleteAsync *@
+                    <p>The review is removed from this website for good. The guest can't write a new review of this stay. This can't be undone.</p>
                 }
                 else
                 {

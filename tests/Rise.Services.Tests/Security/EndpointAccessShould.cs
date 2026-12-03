@@ -12,6 +12,7 @@ using Rise.Shared.Identity;
 using Rise.Shared.Invoice;
 using Rise.Shared.RatePricing;
 using Rise.Shared.Rates;
+using Rise.Shared.Reviews;
 using Rise.Shared.RefundPolicies;
 using Rise.Shared.Rooms;
 using Rise.Shared.RoomTypes;
@@ -26,6 +27,7 @@ using InvoicesEndpoints = Rise.Server.Endpoints.Invoice;
 using PaymentsEndpoints = Rise.Server.Endpoints.Payments;
 using RatePricingEndpoints = Rise.Server.Endpoints.RatePricing;
 using RatesEndpoints = Rise.Server.Endpoints.Rates;
+using ReviewsEndpoints = Rise.Server.Endpoints.Reviews;
 using RefundPoliciesEndpoints = Rise.Server.Endpoints.RefundPolicies;
 using RoomsEndpoints = Rise.Server.Endpoints.Rooms;
 using RoomTypesEndpoints = Rise.Server.Endpoints.RoomTypes;
@@ -124,6 +126,7 @@ public class EndpointAccessShould
             ["booking of a guest"] = Configured<BookingsEndpoints.GuestDetail>(Substitute.For<IBookingService>()),
             ["confirmation without stripe"] = Configured<BookingsEndpoints.Confirmation>(Substitute.For<IBookingService>()),
             ["cancel by a guest"] = Configured<BookingsEndpoints.GuestCancel>(Substitute.For<IBookingService>()),
+            ["review by a guest"] = Configured<ReviewsEndpoints.GuestCreate>(Substitute.For<IReviewService>()),
             ["content get page"] = Configured<ContentEndpoints.GetPage>(Substitute.For<IContentService>()),
             ["contact request create"] = Configured<ContactEndpoints.Create>(Substitute.For<IContactService>()),
             ["site settings read"] = Configured<SettingsEndpoints.GetSiteSettings>(Substitute.For<ISiteSettingsService>()),

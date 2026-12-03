@@ -1,0 +1,59 @@
+@using Rise.Shared.Media
+@* thumbnails of the media library, 2 columns on phones and more on bigger screens *@
+<ul class="media-grid" aria-label="Images of the media library">
+    @foreach (var file in Files)
+    {
+        var current = file;
+        var isSelected = SelectedUrl == current.Url;
+        var isConfirming = _confirmingId == current.Id;
+        <li class="media-tile @(isSelected ? "is-selected" : null)" @key="current.Id">
+            <div class="media-frame">
+                @if (OnSelect.HasDelegate)
+                {
+                    <button type="button" class="media-thumb" aria-pressed="@(isSelected ? "true" : "false")"
+                            aria-label="Select @current.FileName" @onclick="() => OnSelect.InvokeAsync(current)">
+                        <img src="@current.Url" alt="" loading="lazy" />
+                    </button>
+                }
+                else
+                {
+                    <div class="media-thumb">
+                        <img src="@current.Url" alt="@current.FileName" loading="lazy" />
+                    </div>
+                }
+
+                @if (isSelected)
+                {
+                    <span class="media-check" aria-hidden="true"><i class="fas fa-check"></i></span>
+                }
+
+                @if (OnDelete.HasDelegate && !isConfirming)
+                {
+                    <button type="button" class="media-delete" aria-label="Delete @current.FileName"
+                            disabled="@(_deletingId is not null)" @onclick="() => _confirmingId = current.Id">
+                        <i class="fas fa-trash-can" aria-hidden="true"></i>
+                    </button>
+                }
+
+                @* ! the confirmation covers the image, so it fits in a tile of half a phone screen *@
+                @if (isConfirming)
+                {
+                    <div class="media-confirm" role="group" aria-label="Delete @current.FileName?">
+                        <span class="media-confirm-text">Delete this image?</span>
+                        <button type="button" class="button is-danger is-small media-confirm-delete"
+                                disabled="@(_deletingId is not null)" @onclick="() => DeleteAsync(current)">
+                            @(_deletingId == current.Id ? "Deleting..." : "Delete")
+                        </button>
+                        <button type="button" class="button is-small media-confirm-cancel"
+                                disabled="@(_deletingId is not null)" @onclick="() => _confirmingId = null">Cancel</button>
+                    </div>
+                }
+            </div>
+
+            <div class="media-meta">
+                <span class="media-name" title="@current.FileName">@current.FileName</span>
+                <span class="media-size">@FormatSize(current.SizeInBytes)</span>
+            </div>
+        </li>
+    }
+</ul>
