@@ -9,7 +9,7 @@
 @* admin final bill of a booking, opened from the booking detail, styles in Bill.razor.css *@
 @* all amounts include VAT, the VAT is only split out in the summary *@
 
-<PageTitle>@(_bill is null ? "Final bill" : $"Bill {_bill.BookingNumber}")</PageTitle>
+<AppPageTitle Admin="true" Title="@(_bill is null ? "Final bill" : $"Bill {_bill.BookingNumber}")" />
 
 <div class="page bill">
     @* back to the page the admin came from, the invoice list or the booking *@

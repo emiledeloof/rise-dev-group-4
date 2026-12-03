@@ -6,7 +6,7 @@
 @using Rise.Shared.Email
 @using Rise.Shared.Identity
 
-<PageTitle>Edit email template - @_template?.Name</PageTitle>
+<AppPageTitle Admin="true" Title="@(_template is null ? "Edit email template" : $"Edit email template {_template.Name}")" />
 <UnsavedChangesGuard @ref="_guard" IsDirty="IsDirty" />
 
 <div class="page email-template-edit-page">

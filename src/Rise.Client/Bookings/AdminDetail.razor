@@ -8,7 +8,7 @@
 @* admin booking detail, opened from the booking list and the invoice list, styles in AdminDetail.razor.css *@
 @* missing values show "Not provided", never made up data *@
 
-<PageTitle>@(_booking is null ? "Booking" : $"Booking {_booking.BookingNumber}")</PageTitle>
+<AppPageTitle Admin="true" Title="@(_booking is null ? "Booking" : $"Booking {_booking.BookingNumber}")" />
 
 <div class="page booking-detail">
     <a class="booking-detail-back" href="admin/booking-list">
