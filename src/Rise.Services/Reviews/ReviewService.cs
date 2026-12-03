@@ -116,7 +116,8 @@ public class ReviewService(ApplicationDbContext dbContext) : IReviewService
         => ChangePublishedAsync(reviewId, false, ctx);
 
     /// <summary>
-    /// a direct review is deleted for real, a Google review is redacted and soft deleted so the sync knows it and does not add it again
+    /// redacts and soft deletes the review: the personal data goes, the row stays so the choice of the admin holds,
+    /// the sync does not add a Google review again and the guest can't review the same stay again
     /// </summary>
     public async Task<Result> DeleteAsync(int reviewId, CancellationToken ctx = default)
     {
@@ -126,19 +127,11 @@ public class ReviewService(ApplicationDbContext dbContext) : IReviewService
         if (review is null)
             return Result.NotFound($"Review with id '{reviewId}' was not found.");
 
-        if (review.Source == ReviewSource.Direct)
-        {
-            // ! ExecuteDelete skips the trigger, so no soft deleted row keeps the text of the guest
-            await dbContext.Reviews.Where(r => r.Id == reviewId).ExecuteDeleteAsync(ctx);
-        }
-        else
-        {
-            // ! only the external id is needed to keep the sync from adding it again, the personal data goes
-            review.Redact();
-            // the trigger turns the remove into IsDeleted = true and saves the redacted columns with it
-            dbContext.Reviews.Remove(review);
-            await dbContext.SaveChangesAsync(ctx);
-        }
+        // ! only the external id or the booking is needed to remember it, the name and the text go
+        review.Redact();
+        // the trigger turns the remove into IsDeleted = true and saves the redacted columns with it
+        dbContext.Reviews.Remove(review);
+        await dbContext.SaveChangesAsync(ctx);
 
         Log.Information("Review {ReviewId} ({Source}) deleted by an admin", reviewId, review.Source);
         return Result.Success();
