@@ -339,7 +339,7 @@ Each namespace starts from **default deny**, in and out, and opens only what Ris
 | `default-deny` | all | nothing (in and out) |
 | `allow-dns` | all | out to CoreDNS in `kube-system`, port 53 UDP/TCP |
 | `allow-from-traefik` | `app: rise`, `app: rise-maintenance` | in from Traefik in `kube-system`, port 8080 |
-| `rise-egress` | `app: rise`, `app: rise-migrate` | out to PostgreSQL `10.11.2.113:5432`, Loki in `monitoring` port 3100, and any **public** address on 443 (Stripe) and 587/465 (SMTP) |
+| `rise-egress` | `app: rise`, `app: rise-migrate` | out to PostgreSQL `10.11.2.113:5432`, Loki in `monitoring` port 3100, Alloy (OTLP collector) in `monitoring` ports 4317/4318, and any **public** address on 443 (Stripe) and 587/465 (SMTP) |
 | `allow-from-smoke-test` | `app: rise` | in from the `rise-smoke-test` Job, port 8080 |
 | `smoke-test-egress` | `app: rise-smoke-test` | out to the `app: rise` pods, port 8080 |
 
