@@ -1,11 +1,11 @@
 using Ardalis.Result;
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Reviews;
-using Rise.Services.IntegrationTests.Infrastructure;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Services.Reviews;
 using Rise.Shared.Reviews;
 
-namespace Rise.Services.IntegrationTests.Reviews;
+namespace Rise.Services.Tests.Reviews;
 
 [Collection(DatabaseCollection.Name)]
 public class ReviewServiceShould(PostgresFixture database) : IAsyncLifetime
@@ -156,7 +156,7 @@ public class ReviewServiceShould(PostgresFixture database) : IAsyncLifetime
     // with the trigger of the server, a delete is a soft delete like in production
     private async Task<Result> ActAsync(Func<ReviewService, Task<Result>> act)
     {
-        await using var dbContext = database.CreateDbContext(softDelete: true);
+        await using var dbContext = database.CreateDbContext();
         return await act(new ReviewService(dbContext));
     }
 
@@ -270,17 +270,20 @@ public class ReviewServiceShould(PostgresFixture database) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task DeleteADirectReviewForReal()
+    public async Task RedactAndSoftDeleteADirectReview()
     {
         var review = Direct("Anna", 1);
         await ArrangeAsync(review);
 
         var result = await ActAsync(s => s.DeleteAsync(review.Id));
 
-        // ! no soft deleted row keeps the text of the guest
+        // ! the row stays, but not the name and the text of the guest
         result.IsSuccess.ShouldBeTrue();
+        (await ListAsync()).Reviews.ShouldBeEmpty();
         await using var dbContext = database.CreateDbContext();
-        (await dbContext.Reviews.IgnoreQueryFilters().AnyAsync()).ShouldBeFalse();
+        var saved = await dbContext.Reviews.SingleAsync();
+        saved.IsDeleted.ShouldBeTrue();
+        saved.IsRedacted.ShouldBeTrue();
     }
 
     [Fact]

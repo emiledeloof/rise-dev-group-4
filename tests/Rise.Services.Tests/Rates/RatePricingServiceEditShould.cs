@@ -3,19 +3,22 @@ using Rise.Domain.ExtraServices;
 using Rise.Domain.Rooms;
 using Rise.Persistence;
 using Rise.Services.RatePricing;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.RatePricing;
 using Shouldly;
 
 namespace Rise.Services.Tests.Rates;
 
-public class RatePricingServiceEditShould
+[Collection(DatabaseCollection.Name)]
+public class RatePricingServiceEditShould(PostgresFixture database) : IAsyncLifetime
 {
-    private static async Task<(ApplicationDbContext dbContext, Rate rate, ExtraService service1, ExtraService service2)> SetupTestDbAsync(string dbName)
+    public Task InitializeAsync() => database.ResetAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    private async Task<(ApplicationDbContext dbContext, Rate rate, ExtraService service1, ExtraService service2)> SetupTestDbAsync()
     {
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(dbName)
-            .Options;
-        var dbContext = new ApplicationDbContext(options);
+        var dbContext = database.CreateDbContext();
 
         var room = new Room("101", new RoomType("Deluxe Room"));
         var service1 = new ExtraService("Breakfast", 15m, ChargeCadence.PerNight, isPerPerson: true);
@@ -36,7 +39,8 @@ public class RatePricingServiceEditShould
     [Fact]
     public async Task PreserveIncludedServicesWhenIncludedServiceIdsIsNull()
     {
-        var (dbContext, rate, service1, _) = await SetupTestDbAsync(nameof(PreserveIncludedServicesWhenIncludedServiceIdsIsNull));
+        var (dbContext, rate, service1, _) = await SetupTestDbAsync();
+        dbContext.ChangeTracker.Clear();
         var sut = new RatePricingService(dbContext);
 
         var request = new RatePricingRequest.Edit
@@ -63,7 +67,8 @@ public class RatePricingServiceEditShould
     [Fact]
     public async Task ClearIncludedServicesWhenIncludedServiceIdsIsEmpty()
     {
-        var (dbContext, rate, _, _) = await SetupTestDbAsync(nameof(ClearIncludedServicesWhenIncludedServiceIdsIsEmpty));
+        var (dbContext, rate, _, _) = await SetupTestDbAsync();
+        dbContext.ChangeTracker.Clear();
         var sut = new RatePricingService(dbContext);
 
         var request = new RatePricingRequest.Edit
@@ -88,7 +93,8 @@ public class RatePricingServiceEditShould
     [Fact]
     public async Task UpdateIncludedServicesWhenIncludedServiceIdsIsProvided()
     {
-        var (dbContext, rate, _, service2) = await SetupTestDbAsync(nameof(UpdateIncludedServicesWhenIncludedServiceIdsIsProvided));
+        var (dbContext, rate, _, service2) = await SetupTestDbAsync();
+        dbContext.ChangeTracker.Clear();
         var sut = new RatePricingService(dbContext);
 
         var request = new RatePricingRequest.Edit
@@ -114,10 +120,11 @@ public class RatePricingServiceEditShould
     [Fact]
     public async Task MakeARateRefundableWithThePickedPolicy()
     {
-        var (dbContext, rate, _, _) = await SetupTestDbAsync(nameof(MakeARateRefundableWithThePickedPolicy));
+        var (dbContext, rate, _, _) = await SetupTestDbAsync();
         var policy = new RefundPolicy("Flexible", 30, 7, 50);
         dbContext.RefundPolicies.Add(policy);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var result = await new RatePricingService(dbContext).EditAsync(new RatePricingRequest.Edit
         {
@@ -129,16 +136,18 @@ public class RatePricingServiceEditShould
         });
 
         result.IsSuccess.ShouldBeTrue();
-        rate.CancellationPolicy.ShouldBe(CancellationPolicy.Refundable);
-        rate.RefundPolicy.ShouldBe(policy);
+        var saved = await dbContext.Rates.Include(r => r.RefundPolicy).SingleAsync(r => r.Id == rate.Id);
+        saved.CancellationPolicy.ShouldBe(CancellationPolicy.Refundable);
+        saved.RefundPolicy.ShouldBe(policy);
     }
 
     [Fact]
     public async Task DropThePolicyWhenARateBecomesNonRefundable()
     {
-        var (dbContext, rate, _, _) = await SetupTestDbAsync(nameof(DropThePolicyWhenARateBecomesNonRefundable));
+        var (dbContext, rate, _, _) = await SetupTestDbAsync();
         rate.MakeRefundable(new RefundPolicy("Flexible", 30, 7, 50));
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var result = await new RatePricingService(dbContext).EditAsync(new RatePricingRequest.Edit
         {
@@ -149,14 +158,16 @@ public class RatePricingServiceEditShould
         });
 
         result.IsSuccess.ShouldBeTrue();
-        rate.CancellationPolicy.ShouldBe(CancellationPolicy.NonRefundable);
-        rate.RefundPolicy.ShouldBeNull();
+        var saved = await dbContext.Rates.Include(r => r.RefundPolicy).SingleAsync(r => r.Id == rate.Id);
+        saved.CancellationPolicy.ShouldBe(CancellationPolicy.NonRefundable);
+        saved.RefundPolicy.ShouldBeNull();
     }
 
     [Fact]
     public async Task NotMakeARateRefundableWithAnUnknownPolicy()
     {
-        var (dbContext, rate, _, _) = await SetupTestDbAsync(nameof(NotMakeARateRefundableWithAnUnknownPolicy));
+        var (dbContext, rate, _, _) = await SetupTestDbAsync();
+        dbContext.ChangeTracker.Clear();
 
         var result = await new RatePricingService(dbContext).EditAsync(new RatePricingRequest.Edit
         {

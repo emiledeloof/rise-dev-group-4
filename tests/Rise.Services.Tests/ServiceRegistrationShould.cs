@@ -79,8 +79,11 @@ public class ServiceRegistrationShould
     {
         var services = new ServiceCollection().AddApplicationServices(EmptyConfiguration);
 
-        services
+        var appServices = services
             .Where(descriptor => descriptor.ServiceType.Name.EndsWith("Service", StringComparison.Ordinal))
-            .ShouldAllBe(descriptor => descriptor.Lifetime == ServiceLifetime.Scoped);
+            .ToList();
+
+        appServices.ShouldNotBeEmpty();
+        appServices.ShouldAllBe(descriptor => descriptor.Lifetime == ServiceLifetime.Scoped);
     }
 }

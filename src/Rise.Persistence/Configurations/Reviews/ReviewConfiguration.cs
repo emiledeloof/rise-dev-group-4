@@ -24,5 +24,13 @@ internal class ReviewConfiguration : EntityConfiguration<Review>
         builder.HasIndex(x => x.ExternalId).IsUnique();
         // the pages only read the published reviews, newest first
         builder.HasIndex(x => new { x.IsPublished, x.PublishedAt });
+
+        // a guest reviews their stay once, the index also stops 2 requests sent at the same time
+        // ! a booking is never deleted for real (soft delete), restrict keeps a review from losing its stay
+        builder.HasOne(x => x.Booking)
+            .WithMany()
+            .HasForeignKey(x => x.BookingId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.BookingId).IsUnique();
     }
 }

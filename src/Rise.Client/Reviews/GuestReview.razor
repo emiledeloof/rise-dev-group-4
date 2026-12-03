@@ -1,0 +1,98 @@
+@inherits LocalizedComponentBase
+@using Rise.Client.Common
+@using Rise.Shared.Bookings
+@* the review of the stay on the booking page of the guest, styles in GuestReview.razor.css *@
+@* one of: the review already written, the form once the stay is over and paid, a note before the stay ends, or nothing *@
+
+@if (ShownReview is not null)
+{
+    <section class="box guest-review guest-review-done" role="status" aria-labelledby="guest-review-done-title">
+        <span class="guest-review-eyebrow">@Text["YourReview"]</span>
+        <h2 id="guest-review-done-title" class="guest-review-title">@Text["ThankYouForYourReview"]</h2>
+
+        <div class="guest-review-stars" role="img" aria-label="@string.Format(Text["StarsOutOf"], ShownReview.Rating, ReviewRequest.GuestCreate.MaxRating)">
+            @for (var i = 1; i <= ReviewRequest.GuestCreate.MaxRating; i++)
+            {
+                <span class="guest-review-star @(i <= ShownReview.Rating ? "is-filled" : null)" aria-hidden="true">★</span>
+            }
+        </div>
+        <blockquote class="guest-review-quote">@ShownReview.Text</blockquote>
+        <p class="guest-review-author">— @ShownReview.AuthorName</p>
+
+        <p class="guest-review-muted guest-review-state">
+            @(ShownReview.IsPublished ? Text["ReviewPublished"] : Text["ReviewAwaitingApproval"])
+        </p>
+    </section>
+}
+else if (Booking.CanReview)
+{
+    <section class="box guest-review guest-review-form" aria-labelledby="guest-review-form-title">
+        <span class="guest-review-eyebrow">@Text["AfterYourStay"]</span>
+        <h2 id="guest-review-form-title" class="guest-review-title">@Text["ShareYourExperience"]</h2>
+        <p class="guest-review-muted">@Text["ShareYourExperienceHint"]</p>
+
+        <EditForm Model="_form" OnValidSubmit="SendAsync">
+            <FluentValidationValidator />
+
+            <fieldset class="field guest-review-rating">
+                <legend class="label">@Text["YourRating"]</legend>
+                @* radio buttons drawn as stars: arrow keys, tab and screen readers work like any radio group *@
+                <div class="guest-review-star-input">
+                    @for (var i = 1; i <= ReviewRequest.GuestCreate.MaxRating; i++)
+                    {
+                        var stars = i;
+                        <label class="guest-review-star-option @(stars <= _form.Rating ? "is-filled" : null)">
+                            <input type="radio" name="guest-review-rating" value="@stars"
+                                   checked="@(_form.Rating == stars)" @onchange="() => _form.Rating = stars" />
+                            <span class="guest-review-star" aria-hidden="true">★</span>
+                            <span class="is-sr-only">@string.Format(Text["StarsOutOf"], stars, ReviewRequest.GuestCreate.MaxRating)</span>
+                        </label>
+                    }
+                </div>
+                <ValidationMessage For="() => _form.Rating" class="help is-danger" />
+            </fieldset>
+
+            <div class="field">
+                <label class="label" for="guest-review-text">@Text["YourReview"]</label>
+                <div class="control">
+                    <InputTextArea @bind-Value="_form.Text" @oninput="CountCharacters" id="guest-review-text" class="textarea" rows="6"
+                                   maxlength="@ReviewRequest.GuestCreate.TextMaxLength" placeholder="@Text["YourReviewPlaceholder"]" />
+                </div>
+                <p class="help guest-review-counter" aria-live="polite">@_textLength / @ReviewRequest.GuestCreate.TextMaxLength</p>
+                <ValidationMessage For="() => _form.Text" class="help is-danger" />
+            </div>
+
+            <div class="field">
+                <label class="label" for="guest-review-name">@Text["ShownName"]</label>
+                <div class="control">
+                    <InputText @bind-Value="_form.AuthorName" id="guest-review-name" class="input" autocomplete="given-name"
+                               maxlength="@ReviewRequest.GuestCreate.AuthorNameMaxLength" />
+                </div>
+                <p class="help">@Text["ShownNameHint"]</p>
+                <ValidationMessage For="() => _form.AuthorName" class="help is-danger" />
+            </div>
+
+            <div class="field">
+                <label class="checkbox guest-review-consent">
+                    <InputCheckbox @bind-Value="_form.ConsentToPublish" id="guest-review-consent" />
+                    <span>@Text["ReviewConsent"]</span>
+                </label>
+                <ValidationMessage For="() => _form.ConsentToPublish" class="help is-danger" />
+            </div>
+
+            @if (_errorMessage is not null)
+            {
+                <p class="notification is-danger guest-review-error" role="alert">@_errorMessage</p>
+            }
+
+            <div class="guest-review-actions">
+                <Button Type="submit" IsFullWidth="true" IsLoading="_isSending">@Text["SendReview"]</Button>
+            </div>
+        </EditForm>
+    </section>
+}
+else if (IsStayToCome)
+{
+    @* without this the guest does not know the review comes later *@
+    <p class="guest-review-muted guest-review-later">@string.Format(Text["ReviewAfterYourStay"], Format.Date(Booking.CheckOut))</p>
+}

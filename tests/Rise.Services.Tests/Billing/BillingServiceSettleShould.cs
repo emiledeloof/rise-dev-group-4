@@ -5,11 +5,12 @@ using Rise.Domain.Guests;
 using Rise.Domain.Rooms;
 using Rise.Services.Billing;
 using Rise.Services.Bookings;
-using Rise.Services.IntegrationTests.Infrastructure;
+using Rise.Services.Tests.Fakers;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.Billing;
 using Rise.Shared.Bookings;
 
-namespace Rise.Services.IntegrationTests.Billing;
+namespace Rise.Services.Tests.Billing;
 
 [Collection(DatabaseCollection.Name)]
 public class BillingServiceSettleShould(PostgresFixture database) : IAsyncLifetime

@@ -2,18 +2,22 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Rise.Persistence;
 using Rise.Services.Email;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.Email;
 
 namespace Rise.Services.Tests.Email;
 
-public class SmtpEmailServiceIntegrationShould
+[Collection(DatabaseCollection.Name)]
+public class SmtpEmailServiceIntegrationShould(PostgresFixture database) : IAsyncLifetime
 {
-    [Fact]
+    public Task InitializeAsync() => database.ResetAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    [MailpitFact]
     public async Task SendRealEmailToMailpitIfRunning()
     {
-        var host = Environment.GetEnvironmentVariable("MAILPIT_HOST");
-        if (string.IsNullOrWhiteSpace(host))
-            return; // Mailpit not available – skip silently on CI
+        var host = Environment.GetEnvironmentVariable(MailpitFactAttribute.HostVariable)!;
 
         var options = Options.Create(new EmailOptions
         {
@@ -24,9 +28,7 @@ public class SmtpEmailServiceIntegrationShould
             FromName = "Rise Hotel",
         });
 
-        await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(nameof(SendRealEmailToMailpitIfRunning))
-            .Options);
+        await using var db = database.CreateDbContext();
         var service = new SmtpEmailService(options, new StoredEmailTemplateRenderer(db));
 
         var email = new BookingConfirmationEmail
@@ -52,6 +54,20 @@ public class SmtpEmailServiceIntegrationShould
             }
         };
 
-        await service.SendBookingConfirmationAsync(email);
+        await Should.NotThrowAsync(() => service.SendBookingConfirmationAsync(email));
+    }
+}
+
+/// <summary>
+/// ! a test that returns early is reported as passed, so without mailpit it is reported as skipped instead
+/// </summary>
+public sealed class MailpitFactAttribute : FactAttribute
+{
+    public const string HostVariable = "MAILPIT_HOST";
+
+    public MailpitFactAttribute()
+    {
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(HostVariable)))
+            Skip = $"needs a running mailpit, set {HostVariable} to run it";
     }
 }

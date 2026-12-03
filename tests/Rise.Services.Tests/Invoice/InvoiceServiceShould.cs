@@ -4,19 +4,21 @@ using Rise.Domain.Guests;
 using Rise.Domain.Rooms;
 using Rise.Persistence;
 using Rise.Services.Invoice;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.Common;
 
 namespace Rise.Services.Tests.Invoice;
 
-public class InvoiceServiceShould
+[Collection(DatabaseCollection.Name)]
+public class InvoiceServiceShould(PostgresFixture database) : IAsyncLifetime
 {
-    private static async Task<ApplicationDbContext> CreateSeededDbContextAsync(string databaseName)
-    {
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(databaseName: databaseName) // Do NOT use InMemoryDatabase... it's not reliable. Use a real database and come up with a strategy to clean up the database between tests.
-            .Options;
+    public Task InitializeAsync() => database.ResetAsync();
 
-        var dbContext = new ApplicationDbContext(options);
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    private async Task<ApplicationDbContext> CreateSeededDbContextAsync()
+    {
+        var dbContext = database.CreateDbContext();
 
         var guest = new Guest("Jan Janssens", "jan.janssens@example.com", "+32 470 12 34 56",
             new GuestAddress("Koningstraat 12", null, "Belgium"));
@@ -38,7 +40,8 @@ public class InvoiceServiceShould
     public async Task ReturnPaymentsWithBookingNumberAndGuestName()
     {
         // Arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnPaymentsWithBookingNumberAndGuestName));
+        await using var dbContext = await CreateSeededDbContextAsync();
+        dbContext.ChangeTracker.Clear();
         var service = new InvoiceService(dbContext);
 
         // Act
@@ -59,7 +62,8 @@ public class InvoiceServiceShould
     public async Task ReturnStripePaymentDetails()
     {
         // Arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnStripePaymentDetails));
+        await using var dbContext = await CreateSeededDbContextAsync();
+        dbContext.ChangeTracker.Clear();
         var service = new InvoiceService(dbContext);
 
         // Act
@@ -84,10 +88,7 @@ public class InvoiceServiceShould
     public async Task ReturnTheCancelledRoomsAndRefundOfTheBooking()
     {
         // Arrange
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(databaseName: nameof(ReturnTheCancelledRoomsAndRefundOfTheBooking))
-            .Options;
-        await using var dbContext = new ApplicationDbContext(options);
+        await using var dbContext = database.CreateDbContext();
 
         var guest = new Guest("Jan Janssens", "jan.janssens@example.com", "+32 470 12 34 56",
             new GuestAddress("Koningstraat 12", null, "Belgium"));
@@ -102,6 +103,7 @@ public class InvoiceServiceShould
         booking.CancelRooms([new RoomCancellation(cancelledRoom, 150m)], DateTime.UtcNow, "Guest is ill");
         dbContext.Bookings.Add(booking);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
         var service = new InvoiceService(dbContext);
 
         // Act
@@ -120,7 +122,8 @@ public class InvoiceServiceShould
     public async Task ReturnTotalCountOfPayments()
     {
         // Arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnTotalCountOfPayments));
+        await using var dbContext = await CreateSeededDbContextAsync();
+        dbContext.ChangeTracker.Clear();
         var service = new InvoiceService(dbContext);
 
         // Act

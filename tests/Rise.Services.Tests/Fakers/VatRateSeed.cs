@@ -4,7 +4,7 @@ using Rise.Persistence;
 namespace Rise.Services.Tests.Fakers;
 
 /// <summary>
-/// the Italian VAT rates the migration adds, the in memory db of a test starts without them
+/// the Italian VAT rates the migration adds, respawn empties the table before each test so a test adds them again
 /// </summary>
 public static class VatRateSeed
 {

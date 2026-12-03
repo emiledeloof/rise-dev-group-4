@@ -2,13 +2,14 @@ using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
 using Rise.Services.Common;
-using Rise.Services.IntegrationTests.Infrastructure;
+using Rise.Services.Tests.Fakers;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Services.Rooms;
 using Rise.Shared.Rooms;
 using Rise.Shared.Search;
 using Shouldly;
 
-namespace Rise.Services.IntegrationTests.Rooms;
+namespace Rise.Services.Tests.Rooms;
 
 [Collection(DatabaseCollection.Name)]
 public class RoomClosureIntegrationShould(PostgresFixture database) : IAsyncLifetime

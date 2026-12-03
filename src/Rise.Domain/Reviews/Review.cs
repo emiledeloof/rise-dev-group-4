@@ -1,3 +1,5 @@
+using Rise.Domain.Bookings;
+
 namespace Rise.Domain.Reviews;
 
 /// <summary>
@@ -24,6 +26,14 @@ public class Review : Entity
     /// the sync finds the review back with it
     /// </summary>
     public string? ExternalId { get; private set; }
+
+    /// <summary>
+    /// the stay a guest reviewed from their booking page, null for a Google review or a review of the seeder
+    /// one review per booking, the database has a unique index on it
+    /// </summary>
+    public int? BookingId { get; private set; }
+
+    public Booking? Booking { get; private set; }
 
     private string _authorName = string.Empty;
 
@@ -119,6 +129,30 @@ public class Review : Entity
     }
 
     /// <summary>
+    /// a review the guest wrote on their booking page after the stay, hidden until an admin publishes it
+    /// the rooms, the payments and the bill lines of the booking must be loaded
+    /// </summary>
+    /// <param name="booking">the reviewed stay, it must be over and fully paid, see <see cref="Booking.CanBeReviewed"/></param>
+    /// <param name="today">today in estate time</param>
+    /// <param name="authorName">the name the guest wants to be shown with</param>
+    /// <param name="writtenAt">now, utc</param>
+    public static Review ForStay(Booking booking, DateOnly today, string authorName, int rating, string text, DateTime writtenAt)
+    {
+        Guard.Against.Null(booking);
+
+        if (!booking.CanBeReviewed(today))
+            throw new InvalidOperationException("Only a stay that is over and fully paid can be reviewed.");
+
+        var review = new Review(ReviewSource.Direct, authorName, rating, text, writtenAt, languageCode: booking.Language)
+        {
+            Booking = booking,
+            // ! the admin decides which guest reviews are shown on the website
+            IsPublished = false,
+        };
+        return review;
+    }
+
+    /// <summary>
     /// takes the latest version of the review from its source, eg when the author edited it on Google
     /// </summary>
     public void UpdateContent(string authorName, int rating, string text, DateTime publishedAt,
@@ -156,13 +190,11 @@ public class Review : Entity
 
     /// <summary>
     /// clears the personal data of a review deleted by the admin, or hidden by the admin and left out by Google (gdpr art. 5(1)(c)),
-    /// only the source, the external id, the rating and the date stay, so the sync remembers the choice of the admin
+    /// only the source, the external id, the booking, the rating and the date stay, so the row remembers the choice of the admin:
+    /// the sync does not add a Google review again, the guest does not review the same stay again
     /// </summary>
     public void Redact()
     {
-        if (Source == ReviewSource.Direct)
-            throw new InvalidOperationException("A direct review is deleted for real, it is never redacted.");
-
         AuthorName = RedactedPlaceholder;
         Text = RedactedPlaceholder;
         AuthorUrl = null;

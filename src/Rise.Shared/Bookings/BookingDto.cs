@@ -134,6 +134,17 @@ public static class BookingDto
         /// Paid and not refunded yet, the most the guest can get back for all rooms together.
         /// </summary>
         public decimal RefundableAmount { get; set; }
+
+        /// <summary>
+        /// True when the guest may review the stay now: it is over, fully paid and not reviewed yet.
+        /// The server decides with Booking.CanBeReviewed in estate time.
+        /// </summary>
+        public bool CanReview { get; set; }
+
+        /// <summary>
+        /// The review the guest already wrote about this stay, null when there is none.
+        /// </summary>
+        public Reviews.ReviewDto.Guest? Review { get; set; }
     }
 
     /// <summary>

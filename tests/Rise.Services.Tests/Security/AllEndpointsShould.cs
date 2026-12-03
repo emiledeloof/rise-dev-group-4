@@ -38,6 +38,7 @@ public class AllEndpointsShould
         typeof(BookingsEndpoints.GuestDetail),
         typeof(BookingsEndpoints.Confirmation),
         typeof(BookingsEndpoints.GuestCancel),
+        typeof(ReviewsEndpoints.GuestCreate),
         typeof(PromotionCodesEndpoints.Validate),
         typeof(ContentEndpoints.GetPage),
         typeof(MediaEndpoints.Image),

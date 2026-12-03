@@ -1,7 +1,10 @@
+using Destructurama.Attributed;
+using Rise.Shared.Bookings;
+
 namespace Rise.Shared.Reviews;
 
 /// <summary>
-/// requests sent by the landing page, the reviews page and the admin reviews page
+/// requests sent by the landing page, the reviews page, the admin reviews page and the booking page of the guest
 /// </summary>
 public static class ReviewRequest
 {
@@ -82,6 +85,65 @@ public static class ReviewRequest
                 RuleFor(x => x.Take)
                     .InclusiveBetween(1, MaxTake)
                     .WithMessage($"Take must be between 1 and {MaxTake}.");
+            }
+        }
+    }
+
+    /// <summary>
+    /// the guest reviews their stay on the booking page, guests have no account,
+    /// so the link and the email are the proof like for <see cref="BookingRequest.GuestDetail"/>
+    /// </summary>
+    public sealed class GuestCreate : BookingRequest.GuestDetail
+    {
+        public const int AuthorNameMaxLength = 100;
+        public const int TextMaxLength = 4000;
+        public const int MinRating = 1;
+        public const int MaxRating = 5;
+
+        /// <summary>
+        /// nb of stars, 1 to 5, 0 until the guest picks one
+        /// </summary>
+        public int Rating { get; set; }
+
+        /// <summary>
+        /// what the guest thought of the stay, shown on the website once an admin publishes it
+        /// </summary>
+        [LogMasked]
+        public string Text { get; set; } = string.Empty;
+
+        /// <summary>
+        /// the name the guest wants to be shown with, eg only the first name
+        /// </summary>
+        [LogMasked]
+        public string AuthorName { get; set; } = string.Empty;
+
+        /// <summary>
+        /// the guest agrees that the review and the name are shown on the website, a review is never sent without it
+        /// </summary>
+        public bool ConsentToPublish { get; set; }
+
+        public new class Validator : AbstractValidator<GuestCreate>
+        {
+            public Validator()
+            {
+                // token and email are checked the same way as when the guest opens the booking
+                Include(new BookingRequest.GuestDetail.Validator());
+                RuleFor(x => x.Rating)
+                    .InclusiveBetween(MinRating, MaxRating)
+                    .WithMessage("Please choose between 1 and 5 stars.");
+                RuleFor(x => x.Text)
+                    .NotEmpty()
+                    .WithMessage("Please tell us about your stay.")
+                    .MaximumLength(TextMaxLength)
+                    .WithMessage($"Your review can be at most {TextMaxLength} characters.");
+                RuleFor(x => x.AuthorName)
+                    .NotEmpty()
+                    .WithMessage("Please enter the name to show with your review.")
+                    .MaximumLength(AuthorNameMaxLength)
+                    .WithMessage($"The name can be at most {AuthorNameMaxLength} characters.");
+                RuleFor(x => x.ConsentToPublish)
+                    .Equal(true)
+                    .WithMessage("Please agree that your review may be shown on our website.");
             }
         }
     }
