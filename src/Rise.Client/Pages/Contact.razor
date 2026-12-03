@@ -3,7 +3,7 @@
 @using Rise.Client.Contact
 @using Rise.Shared.Contact
 
-<PageTitle>@Text["ContactPageTitle"]</PageTitle>
+<AppPageTitle Title="@Text["Contact"]" />
 
 <section class="contact-header">
     <div class="contact-inner">
@@ -126,7 +126,7 @@
                     }
 
                     <div class="contact-actions">
-                        <Button Type="submit" IsLoading="_isSubmitting" Class="contact-submit">
+                        <Button Icon="fa-paper-plane" Type="submit" IsLoading="_isSubmitting" Class="contact-submit">
                             @(_isSubmitting ? Text["ContactSending"] : Text["ContactSendMessage"])
                         </Button>
                     </div>

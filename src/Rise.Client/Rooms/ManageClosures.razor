@@ -4,14 +4,14 @@
 @using Rise.Shared.Identity
 @using Rise.Shared.Rooms
 
-<PageTitle>Room closures</PageTitle>
+<AppPageTitle Admin="true" Title="Room closures" />
 
 <div class="page">
     <div class="closure-heading">
         <h1 class="title">Room closures</h1>
         @if (_loadError is null)
         {
-            <Button OnClick="OpenForm">New closure</Button>
+            <Button Icon="fa-plus" OnClick="OpenForm">New closure</Button>
         }
     </div>
 
@@ -118,8 +118,8 @@
                         <InlineAlert Message="@_formError" />
 
                         <div class="closure-form-actions">
-                            <Button Type="submit" IsDisabled="_isSaving">Save closure</Button>
-                            <Button Variant="ButtonVariant.Secondary" OnClick="CloseForm">Cancel</Button>
+                            <Button Icon="fa-floppy-disk" Type="submit" IsDisabled="_isSaving">Save closure</Button>
+                            <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="CloseForm">Cancel</Button>
                         </div>
                     </EditForm>
                 </section>

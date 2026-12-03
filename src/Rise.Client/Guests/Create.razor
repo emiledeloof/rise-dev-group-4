@@ -3,7 +3,7 @@
 @page "/guest-registration"
 @* 3rd step of the booking, the guest fills in the details, styles in Create.razor.css, mobile first *@
 
-<PageTitle>@PageHeading</PageTitle>
+<AppPageTitle Title="@PageHeading" />
 
 @* centered frame, see .page in theme.css *@
 <div class="page guest-form-page">
@@ -105,7 +105,7 @@
 
         @* back on the left and continue on the right, stacked with continue on top on phones *@
         <div class="guest-actions">
-            <Button Variant="ButtonVariant.Secondary" Href="/booking/extras">@Text["BackToExtras"]</Button>
+            <Button Icon="fa-arrow-left" Variant="ButtonVariant.Secondary" Href="/booking/extras">@Text["BackToExtras"]</Button>
             <Button Type="submit">@Text["Continue"]</Button>
         </div>
     </EditForm>

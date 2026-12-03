@@ -134,6 +134,16 @@
         min-height: 30rem;
         padding: var(--space-lg) var(--space-md);
     }
+
+    /*
+      no blur on phones, the photos behind the bar zoom all the time so the phone would redraw the blur every frame
+      a less transparent glass keeps the dark text of the bar readable instead
+    */
+    .hero ::deep .search-bar {
+        background: rgba(255, 255, 255, 0.6);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+    }
 }
 
 /* ---------- home page: sections ---------- */

@@ -2,7 +2,7 @@
 @page "/estate"
 @* Static, curated accommodation and destination information. Replace with published estate content when an API is available. *@
 
-<PageTitle>@Text["EstatePageTitle"]</PageTitle>
+<AppPageTitle Title="@Text["EstatePageTitle"]" />
 
 <section class="estate-hero">
     <img class="estate-hero-photo" src="images/home/hero-1-house.jpg" alt="" aria-hidden="true" />
@@ -14,7 +14,7 @@
         </p>
         <div class="estate-hero-actions">
             <Button Href="search" Class="estate-hero-cta">@Text["CheckAvailability"]</Button>
-            <a class="estate-hero-link" href="estate#surroundings">@Text["EstateExploreSurroundings"] <i class="fas fa-arrow-down" aria-hidden="true"></i></a>
+            <AnchorLink Class="estate-hero-link" Href="estate#surroundings">@Text["EstateExploreSurroundings"] <i class="fas fa-arrow-down" aria-hidden="true"></i></AnchorLink>
         </div>
     </div>
 </section>

@@ -11,6 +11,7 @@ The site can be installed on a phone or a computer like an app, and it still ope
 | [5. Updates](#5-updates) | How a new version reaches the guest |
 | [6. Test it](#6-test-it) | Install the app and go offline |
 | [7. Rules for developers](#7-rules-for-developers) | What to keep in mind when adding a feature |
+| [8. Why Rise is not offline first](#8-why-rise-is-not-offline-first) | The offline first idea and why we left it out |
 
 ---
 
@@ -30,7 +31,7 @@ What the guest gets:
 - **Offline start**: the app itself (the Blazor framework, our DLLs, styles, translations and images) is stored on the device, so it opens without a network.
 - **Faster loads**: after the first visit, the app files come from the cache instead of the server.
 
-> A PWA does **not** make the data available offline. Prices, availability and bookings always come from the server (see [section 3](#3-how-a-page-loads)).
+> A PWA does **not** make the data available offline. Prices, availability and bookings always come from the server (see [section 3](#3-how-a-page-loads)). Why we chose this is explained in [section 8](#8-why-rise-is-not-offline-first).
 
 ```mermaid
 flowchart LR
@@ -202,7 +203,47 @@ Then open http://localhost:8080 in Chrome or Edge.
 
 When the app is reloaded offline, `CookieAuthenticationStateProvider` cannot reach `/api/identity/accounts/info`, so the user is shown as logged out until the network is back. The admin pages are therefore only reachable offline if the admin was already logged in before the connection dropped.
 
-### Further reading
+---
+
+## 8. Why Rise is not offline first
+
+### The offline first principle
+
+An **offline first** app treats the network as optional. It keeps its own copy of the data on the device and works with that copy first:
+
+1. **Local cache**: the data the user needs (eg rooms, prices, own bookings) is stored on the device, in IndexedDB or the Cache Storage.
+2. **Read locally**: a page shows the local copy right away, and refreshes it in the background when the network is there.
+3. **Write locally**: changes (eg a new booking) are saved on the device first and put in a queue.
+4. **Sync**: when the connection comes back, the queue is sent to the server (eg with Background Sync) and conflicts are resolved.
+
+```mermaid
+flowchart LR
+    Page[Page] -->|read / write| Local[(Local data<br/>on the device)]
+    Local -->|sync when online| Server[Server]
+    Server -->|updates| Local
+```
+
+This fits apps where the user works with their **own** data and conflicts are rare, eg notes, to-do lists or a field service app.
+
+### Why we left it out
+
+Rise only uses the PWA for the **look and feel**: installable, own window, own icon and colours, and the app shell (layout, menu, styles) opens without a network. The **offline functionality for data** was left out on purpose:
+
+| Reason | Explanation |
+| --- | --- |
+| **Not required** | The customer did not ask for offline use. The requirements only ask for a responsive, mobile first site that can be installed as an app |
+| **Data must be live** | Availability and prices change all the time and are shared by every guest. A cached answer could show a room as free that was just booked by someone else |
+| **Bookings need the server** | A booking must be checked against the other bookings and paid with Stripe. A booking queued offline could fail later, after the guest already thinks the room is theirs |
+| **Little benefit** | A guest books a stay a few times a year and is online while doing it. There is no work that has to go on without a network |
+| **Cost and risk** | Local storage, a sync queue, conflict handling and cache invalidation are a lot of extra code to build and test, and personal data on the device is an extra GDPR concern |
+
+So offline, the guest sees the site's layout and a clear "you seem to be offline" message (see [section 4](#4-offline-api-calls)), instead of old or wrong data.
+
+> If offline use is ever needed, a safe first step would be read only: cache public, rarely changing data (eg room descriptions and photos) with a *stale while revalidate* strategy, and keep availability, prices and bookings online only.
+
+---
+
+## Further reading
 
 - [Blazor PWA, Microsoft docs](https://learn.microsoft.com/aspnet/core/blazor/progressive-web-app)
 - [Offline caveats for Blazor](https://aka.ms/blazor-offline-considerations)

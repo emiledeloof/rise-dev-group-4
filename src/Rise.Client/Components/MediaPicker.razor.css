@@ -119,7 +119,6 @@
     height: auto;
     min-height: 2.5rem;
     white-space: normal;
-    gap: var(--space-sm);
     justify-content: center;
     margin: 0;
 }

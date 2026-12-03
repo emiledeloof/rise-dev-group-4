@@ -96,11 +96,8 @@
     line-height: 1.5;
 }
 
-.location-show-map-btn {
-    display: inline-flex;
-    gap: var(--space-xs);
-    align-items: center;
-    justify-content: center;
+/* ::deep, the btn is rendered by the Button component; spacing of its icon comes from theme.css */
+.location-map-placeholder ::deep .location-show-map-btn {
     min-height: 44px;
     margin-top: var(--space-xs);
 }
@@ -154,11 +151,7 @@
     color: var(--color-primary);
 }
 
-.location-directions-link {
-    display: inline-flex;
-    gap: var(--space-xs);
-    align-items: center;
-    justify-content: center;
+.location-info-card ::deep .location-directions-link {
     align-self: flex-start;
     margin-top: auto;
     min-height: 44px;

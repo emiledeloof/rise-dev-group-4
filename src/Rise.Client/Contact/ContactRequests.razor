@@ -3,7 +3,7 @@
 @attribute [Authorize(Policy = AppPolicies.AdministratorsOnly)]
 @using Rise.Shared.Identity
 
-<PageTitle>Contact requests</PageTitle>
+<AppPageTitle Admin="true" Title="Contact requests" />
 
 <div class="page">
     <div class="contact-admin-heading">
@@ -72,11 +72,11 @@
                             @if (_confirmDeleteId == request.Id)
                             {
                                 <span class="contact-admin-confirm">Permanently delete this request?</span>
-                                <Button Variant="ButtonVariant.Danger"
+                                <Button Icon="fa-trash-can" Variant="ButtonVariant.Danger"
                                         IsLoading="_isDeleting"
                                         OnClick="() => DeleteAsync(request)"
                                         Class="contact-delete-confirm">Delete</Button>
-                                <Button Variant="ButtonVariant.Secondary"
+                                <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary"
                                         OnClick="CancelDelete"
                                         Class="contact-delete-cancel">Keep</Button>
                             }
@@ -84,12 +84,12 @@
                             {
                                 @if (isUnread)
                                 {
-                                    <Button Variant="ButtonVariant.Secondary"
+                                    <Button Icon="fa-envelope-open" Variant="ButtonVariant.Secondary"
                                             IsLoading="_markingReadId == request.Id"
                                             OnClick="() => MarkAsReadAsync(request)"
                                             Class="contact-mark-read">Mark as read</Button>
                                 }
-                                <Button Variant="ButtonVariant.Danger"
+                                <Button Icon="fa-trash-can" Variant="ButtonVariant.Danger"
                                         OnClick="() => AskDelete(request)"
                                         Class="contact-delete">Delete</Button>
                             }

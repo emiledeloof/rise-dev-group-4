@@ -3,7 +3,7 @@
 @using Rise.Shared.ExtraServices
 @* 2nd step of the booking, optional extras like breakfast, styles in Extras.razor.css *@
 
-<PageTitle>@Text["Extras"]</PageTitle>
+<AppPageTitle Title="@Text["Extras"]" />
 
 <div class="page">
     <SimulationBanner />
@@ -109,7 +109,7 @@
                 </p>
                 <Button IsFullWidth="true" OnClick="Continue">@Text["Continue"]</Button>
                 @* back to the results of the same stay, to pick other rooms or rates *@
-                <Button Variant="ButtonVariant.Secondary" IsFullWidth="true" Href="@Draft.ResultsUrl" Class="extras-back-btn">@Text["BackToAvailableRooms"]</Button>
+                <Button Icon="fa-arrow-left" Variant="ButtonVariant.Secondary" IsFullWidth="true" Href="@Draft.ResultsUrl" Class="extras-back-btn">@Text["BackToAvailableRooms"]</Button>
             </aside>
         </div>
     }

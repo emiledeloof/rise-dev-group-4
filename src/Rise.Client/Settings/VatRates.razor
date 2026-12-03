@@ -5,7 +5,7 @@
 @using Rise.Shared.VatRates
 @* the VAT pcts the admin can pick for the rooms, the extra services and the free bill lines, styles in VatRates.razor.css *@
 
-<PageTitle>VAT rates</PageTitle>
+<AppPageTitle Admin="true" Title="VAT rates" />
 <UnsavedChangesGuard @ref="_guard" IsDirty="IsDirty" />
 
 <div class="page">
@@ -14,7 +14,7 @@
             <h1 class="title">VAT rates</h1>
             <p class="vat-intro">The rates you can pick for the rooms, the extra services and the free lines of a bill. Existing bills keep their VAT.</p>
         </div>
-        <Button OnClick="OpenCreateFormAsync">New VAT rate</Button>
+        <Button Icon="fa-plus" OnClick="OpenCreateFormAsync">New VAT rate</Button>
     </div>
 
     @if (_rates is null)
@@ -94,8 +94,8 @@
                         <InlineAlert Message="@_formError" />
 
                         <div class="vat-form-actions">
-                            <Button Type="submit" IsLoading="_isSaving" Class="vat-save">Save</Button>
-                            <Button Variant="ButtonVariant.Secondary" OnClick="CancelFormAsync" Class="vat-cancel">Cancel</Button>
+                            <Button Icon="fa-floppy-disk" Type="submit" IsLoading="_isSaving" Class="vat-save">Save</Button>
+                            <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="CancelFormAsync" Class="vat-cancel">Cancel</Button>
                         </div>
                     </EditForm>
                 </section>

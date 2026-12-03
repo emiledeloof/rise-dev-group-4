@@ -1,0 +1,2 @@
+@* link to a section of the same page, scrolls smoothly instead of letting blazor route the #hash *@
+<a href="@Href" class="@Class" @onclick="ScrollAsync" @onclick:preventDefault>@ChildContent</a>

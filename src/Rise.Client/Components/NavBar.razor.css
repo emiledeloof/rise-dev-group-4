@@ -81,16 +81,38 @@
         padding: 0 var(--space-md);
     }
 
-    /* open menu, a cream panel under the bar with a thin gold line, like the cards of the site */
-    .site-menu.is-active {
-        /* edge to edge, the bar has a side padding */
-        margin-inline: calc(-1 * var(--space-md));
+    /*
+      menu, a cream panel over the page under the bar with a thin gold line, like the cards of the site
+      always rendered (bulma would switch display, which can't animate), it fades and slides in on is-active
+      only opacity and transform move, so the phone animates it on the gpu without layout work
+      ! visibility waits for the fade out, a closed menu can't be tabbed to or read by screen readers
+    */
+    .site-menu {
+        display: block;
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
         max-height: calc(100dvh - 4rem);
         overflow-y: auto;
+        overscroll-behavior: contain;
         padding: var(--space-sm) 0 calc(var(--mobile-bottom-nav-height) + env(safe-area-inset-bottom) + var(--space-md));
         background-color: var(--color-bg);
         border-top: 1px solid var(--color-gold);
         box-shadow: 0 12px 24px rgba(43, 43, 43, 0.08);
+        opacity: 0;
+        visibility: hidden;
+        transform: translateY(-0.75rem);
+        transition: opacity var(--duration-menu) var(--ease-soft),
+                    transform var(--duration-menu) var(--ease-soft),
+                    visibility 0s linear var(--duration-menu);
+    }
+
+    .site-menu.is-active {
+        opacity: 1;
+        visibility: visible;
+        transform: none;
+        transition-delay: 0s;
     }
 
     /* big title font links, separated by thin lines, each one easy to tap */
@@ -113,5 +135,12 @@
     /* the book btn takes the full width, the main action of the site */
     .site-menu ::deep .navbar-end > div.navbar-item:last-child .button {
         width: 100%;
+    }
+}
+
+/* guests who asked for less motion get a plain fade, no slide */
+@media (prefers-reduced-motion: reduce) {
+    .site-menu {
+        transform: none;
     }
 }
