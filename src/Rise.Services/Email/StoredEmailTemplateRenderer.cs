@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using Rise.Domain.Email;
+using Rise.Persistence.Seeding;
 using Rise.Persistence;
 
 namespace Rise.Services.Email;

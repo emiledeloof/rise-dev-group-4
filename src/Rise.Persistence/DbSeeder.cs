@@ -9,6 +9,7 @@ using Rise.Domain.Common;
 using Rise.Domain.Guests;
 using Rise.Domain.Reviews;
 using Rise.Domain.Rooms;
+using Rise.Persistence.Seeding;
 
 namespace Rise.Persistence;
 /// <summary>
@@ -355,7 +356,7 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         // per key and language, a database that was seeded before still gets the templates and translations added later
         var existing = await dbContext.EmailTemplates.ToListAsync();
 
-        foreach (var template in Rise.Domain.Email.DefaultEmailTemplates.All())
+        foreach (var template in DefaultEmailTemplates.All())
         {
             var stored = existing.SingleOrDefault(x => x.Key == template.Key);
             if (stored is null)

@@ -1,10 +1,9 @@
-using Ardalis.GuardClauses;
-using Rise.Domain.Common;
+using Rise.Domain.Email;
 
-namespace Rise.Domain.Email;
+namespace Rise.Persistence.Seeding;
 
 /// <summary>
-/// Default email template contents and constants for domain and persistence seeding.
+/// Seed data: the default email templates the DbSeeder adds, and the fallback when a template is missing in the database.
 /// English is here, the other languages are in the DefaultEmailTemplates.{Language}.cs files.
 /// </summary>
 public static partial class DefaultEmailTemplates

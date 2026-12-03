@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Email;
 using Rise.Persistence;
+using Rise.Persistence.Seeding;
 using Rise.Services.Email;
 using Shouldly;
 using Xunit;

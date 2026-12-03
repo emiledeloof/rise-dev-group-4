@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Email;
 using Rise.Persistence;
+using Rise.Persistence.Seeding;
 using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.Email;
 
