@@ -20,7 +20,7 @@
 
     @* the details are kept in the booking draft, nothing is saved before "Pay now" on the overview *@
     @* id, name and autocomplete follow the html autofill tokens so browsers and password managers (eg Bitwarden identities) fill every field *@
-    <EditForm Model="@Model" OnValidSubmit="@Continue" OnInvalidSubmit="@ShowErrorSummary">
+    <EditForm EditContext="@EditContext" OnValidSubmit="@Continue" OnInvalidSubmit="@ShowErrorSummary">
         @* Validates form fields against FluentValidation validator defined in Rise.Shared.Guests.GuestRequest.Create.Validator *@
         <FluentValidationValidator />
 
