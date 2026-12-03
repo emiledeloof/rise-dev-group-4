@@ -47,11 +47,25 @@ public class DefaultContentTranslationsShould
             .ToList();
 
         var translated = DefaultContentTranslations.All
-            .Where(t => t.Language == "fr")
+            .Where(t => t.PageKey == "estate" && t.Language == "fr")
             .Select(t => t.FieldKey);
 
         // ! the eyebrow of the hero is the name of the estate, the same in every language
         estateTexts.Except(translated).ShouldBe(["hero.eyebrow"]);
+    }
+
+    [Fact]
+    public void TranslateEveryRoomsText()
+    {
+        var roomsTexts = DefaultContentEntries.FieldsForPage("rooms")
+            .Where(f => f.Type == ContentType.Text)
+            .Select(f => f.FieldKey);
+
+        var translated = DefaultContentTranslations.All
+            .Where(t => t.PageKey == "rooms" && t.Language == "pl")
+            .Select(t => t.FieldKey);
+
+        translated.ShouldBe(roomsTexts, ignoreOrder: true);
     }
 
     [Fact]
