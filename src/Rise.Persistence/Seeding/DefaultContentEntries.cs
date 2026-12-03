@@ -1,8 +1,11 @@
-namespace Rise.Domain.Content;
+using Rise.Domain.Content;
+
+namespace Rise.Persistence.Seeding;
 
 /// <summary>
 /// Catalog of editable page slots and their default English/media values.
 /// Keeps the page structure fixed while allowing admins to customize texts and images per language.
+/// Seed data for the DbSeeder, and the page catalog the ContentService reads at runtime.
 /// </summary>
 public static class DefaultContentEntries
 {

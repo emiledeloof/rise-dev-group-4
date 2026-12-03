@@ -1,4 +1,4 @@
-namespace Rise.Domain.Content;
+namespace Rise.Persistence.Seeding;
 
 /// <summary>
 /// Translations shipped with the site for the default English texts of <see cref="DefaultContentEntries"/>.

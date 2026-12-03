@@ -386,7 +386,7 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
             .Select(x => $"{x.PageKey}:{x.FieldKey}")
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var toAdd = Rise.Domain.Content.DefaultContentEntries.Fields
+        var toAdd = DefaultContentEntries.Fields
             .Where(f => !existingSet.Contains($"{f.PageKey}:{f.FieldKey}"))
             .Select(f => new Rise.Domain.Content.ContentEntry(
                 f.PageKey,
@@ -417,7 +417,7 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
                 .ToListAsync())
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var toAdd = Rise.Domain.Content.DefaultContentTranslations.All
+        var toAdd = DefaultContentTranslations.All
             .Where(t => !everSeeded.Contains($"{t.PageKey}:{t.FieldKey}:{t.Language}"))
             .Select(t => new Rise.Domain.Content.ContentEntry(
                 t.PageKey,
