@@ -28,9 +28,13 @@ public class StripeWebhookServiceShould(PostgresFixture database) : IAsyncLifeti
     private readonly IStripePaymentGateway paymentGateway = Substitute.For<IStripePaymentGateway>();
     private readonly IEmailService emailService = Substitute.For<IEmailService>();
 
-    private async Task<(ApplicationDbContext DbContext, Payment Payment)> CreateSeededDbContextAsync()
+    /// <summary>
+    /// seeds in its own context, so the service loads the guest, rooms and rates itself like in production
+    /// and a missing Include fails a test, the returned payment is detached, only use its ids and token
+    /// </summary>
+    private async Task<Payment> SeedAsync(Action<Payment>? tweak = null)
     {
-        var dbContext = database.CreateDbContext();
+        await using var dbContext = database.CreateDbContext();
 
         var guest = new Guest("Jan Janssens", "jan.janssens@example.com", "+32 470 12 34 56",
             new GuestAddress("Koningstraat 12", null, "Belgium"));
@@ -40,13 +44,20 @@ public class StripeWebhookServiceShould(PostgresFixture database) : IAsyncLifeti
         booking.AddRoom(doubleRoom, doubleRoom.RoomType.AddRate("Flexible", 30m));
         booking.AddRoom(singleRoom, singleRoom.RoomType.AddRate("Flexible", 20m));
         var payment = booking.AddPayment(100m, SessionId);
+        tweak?.Invoke(payment);
 
         dbContext.Rooms.AddRange(doubleRoom, singleRoom);
         dbContext.Guests.Add(guest);
         dbContext.Bookings.Add(booking);
         await dbContext.SaveChangesAsync();
 
-        return (dbContext, payment);
+        return payment;
+    }
+
+    private async Task<Payment> ReadPaymentAsync(int paymentId)
+    {
+        await using var dbContext = database.CreateDbContext();
+        return await dbContext.Payments.AsNoTracking().SingleAsync(x => x.Id == paymentId);
     }
 
     private StripeWebhookService CreateService(ApplicationDbContext dbContext, string? successUrl = null)
@@ -58,8 +69,8 @@ public class StripeWebhookServiceShould(PostgresFixture database) : IAsyncLifeti
     public async Task StoreStripePaymentDetails()
     {
         // Arrange
-        var (dbContext, payment) = await CreateSeededDbContextAsync();
-        await using var _ = dbContext;
+        var payment = await SeedAsync();
+        await using var dbContext = database.CreateDbContext();
         paymentGateway.GetPaymentDetailsAsync(SessionId, Arg.Any<CancellationToken>())
             .Returns(new StripePaymentDetails("pi_test_1", "https://pay.stripe.com/receipts/test_1", "visa", "4242", ChargeCreated));
         var service = CreateService(dbContext);
@@ -70,20 +81,21 @@ public class StripeWebhookServiceShould(PostgresFixture database) : IAsyncLifeti
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
-        payment.IsPaid.ShouldBeTrue();
-        payment.PaidAt.ShouldBe(ChargeCreated);
-        payment.StripePaymentIntent.ShouldBe("pi_test_1");
-        payment.StripeReceiptUrl.ShouldBe("https://pay.stripe.com/receipts/test_1");
-        payment.CardBrand.ShouldBe("visa");
-        payment.CardLast4.ShouldBe("4242");
+        var saved = await ReadPaymentAsync(payment.Id);
+        saved.IsPaid.ShouldBeTrue();
+        saved.PaidAt.ShouldBe(ChargeCreated);
+        saved.StripePaymentIntent.ShouldBe("pi_test_1");
+        saved.StripeReceiptUrl.ShouldBe("https://pay.stripe.com/receipts/test_1");
+        saved.CardBrand.ShouldBe("visa");
+        saved.CardLast4.ShouldBe("4242");
     }
 
     [Fact]
     public async Task MarkAsPaidWhenStripeDetailsCannotBeLoaded()
     {
         // Arrange
-        var (dbContext, payment) = await CreateSeededDbContextAsync();
-        await using var _ = dbContext;
+        var payment = await SeedAsync();
+        await using var dbContext = database.CreateDbContext();
         paymentGateway.GetPaymentDetailsAsync(SessionId, Arg.Any<CancellationToken>())
             .ThrowsAsync(new StripeException("Stripe is unreachable."));
         var service = CreateService(dbContext);
@@ -94,14 +106,14 @@ public class StripeWebhookServiceShould(PostgresFixture database) : IAsyncLifeti
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
-        payment.IsPaid.ShouldBeTrue();
-        payment.PaidAt.ShouldBe(SessionCreated);
-        payment.StripePaymentIntent.ShouldBeNull();
+        var saved = await ReadPaymentAsync(payment.Id);
+        saved.IsPaid.ShouldBeTrue();
+        saved.PaidAt.ShouldBe(SessionCreated);
+        saved.StripePaymentIntent.ShouldBeNull();
     }
 
     /// <summary>
-    /// ! the webhook runs in a fresh DbContext like in production, the shared one of the seed would hide a missing Include of the rooms,
-    /// without them a cancelled booking looks active and the warning for the admin is skipped
+    /// ! without the rooms included a cancelled booking looks active and the warning for the admin is skipped
     /// </summary>
     [Theory]
     [InlineData(1, false, true)]
@@ -109,24 +121,16 @@ public class StripeWebhookServiceShould(PostgresFixture database) : IAsyncLifeti
     public async Task MarkPaymentAsPaidAfterRoomsWereCancelled(int cancelledRooms, bool expectedCancelled, bool expectedPartial)
     {
         // Arrange
-        var (seedContext, seededPayment) = await CreateSeededDbContextAsync();
-        var paymentId = seededPayment.Id;
-        await using (seedContext)
-        {
-            var booking = seededPayment.Booking;
-            booking.CancelRooms(
-                booking.Rooms.OrderBy(x => x.Room.RoomType.MaxGuests).Take(cancelledRooms).Select(x => new RoomCancellation(x, 0m)).ToList(),
-                SessionCreated,
-                "Guest asked to cancel by phone");
-            await seedContext.SaveChangesAsync();
-        }
-
+        var seeded = await SeedAsync(payment => payment.Booking.CancelRooms(
+            payment.Booking.Rooms.OrderBy(x => x.Room.RoomType.MaxGuests).Take(cancelledRooms).Select(x => new RoomCancellation(x, 0m)).ToList(),
+            SessionCreated,
+            "Guest asked to cancel by phone"));
         await using var dbContext = database.CreateDbContext();
         var service = CreateService(dbContext);
 
         // Act
         var result = await service.HandleCheckoutSessionCompletedAsync(
-            new StripeCheckoutSessionCompleted(SessionId, paymentId, ChargeCreated));
+            new StripeCheckoutSessionCompleted(SessionId, seeded.Id, ChargeCreated));
 
         // Assert
         result.IsSuccess.ShouldBeTrue();
@@ -140,10 +144,8 @@ public class StripeWebhookServiceShould(PostgresFixture database) : IAsyncLifeti
     public async Task NotLoadStripeDetailsWhenAlreadyPaid()
     {
         // Arrange
-        var (dbContext, payment) = await CreateSeededDbContextAsync();
-        await using var _ = dbContext;
-        payment.MarkAsPaid(SessionCreated);
-        await dbContext.SaveChangesAsync();
+        var payment = await SeedAsync(x => x.MarkAsPaid(SessionCreated));
+        await using var dbContext = database.CreateDbContext();
         var service = CreateService(dbContext);
 
         // Act
@@ -161,8 +163,8 @@ public class StripeWebhookServiceShould(PostgresFixture database) : IAsyncLifeti
     public async Task SendConfirmationEmailWhenPaymentSucceeds()
     {
         // Arrange
-        var (dbContext, payment) = await CreateSeededDbContextAsync();
-        await using var _ = dbContext;
+        var payment = await SeedAsync();
+        await using var dbContext = database.CreateDbContext();
         var service = CreateService(dbContext);
 
         // Act
@@ -180,8 +182,8 @@ public class StripeWebhookServiceShould(PostgresFixture database) : IAsyncLifeti
     public async Task SendConfirmationEmailWithCorrectGuestAndRoomData()
     {
         // Arrange
-        var (dbContext, payment) = await CreateSeededDbContextAsync();
-        await using var _ = dbContext;
+        var payment = await SeedAsync();
+        await using var dbContext = database.CreateDbContext();
         var service = CreateService(dbContext);
 
         // Act
@@ -220,8 +222,8 @@ public class StripeWebhookServiceShould(PostgresFixture database) : IAsyncLifeti
     public async Task LinkToTheGuestBookingPageInTheEmail(string? successUrl, string? expectedPage)
     {
         // Arrange
-        var (dbContext, payment) = await CreateSeededDbContextAsync();
-        await using var _ = dbContext;
+        var payment = await SeedAsync();
+        await using var dbContext = database.CreateDbContext();
         var service = CreateService(dbContext, successUrl);
         var expectedUrl = expectedPage is null ? null : expectedPage + payment.Booking.AccessToken;
 
@@ -239,10 +241,8 @@ public class StripeWebhookServiceShould(PostgresFixture database) : IAsyncLifeti
     public async Task NotSendEmailWhenPaymentWasAlreadyPaid()
     {
         // Arrange — the payment is already paid (idempotency path returns early)
-        var (dbContext, payment) = await CreateSeededDbContextAsync();
-        await using var _ = dbContext;
-        payment.MarkAsPaid(SessionCreated);
-        await dbContext.SaveChangesAsync();
+        var payment = await SeedAsync(x => x.MarkAsPaid(SessionCreated));
+        await using var dbContext = database.CreateDbContext();
         var service = CreateService(dbContext);
 
         // Act
@@ -258,8 +258,8 @@ public class StripeWebhookServiceShould(PostgresFixture database) : IAsyncLifeti
     public async Task NotFailWebhookWhenEmailServiceThrows()
     {
         // Arrange — the email service throws a transient error
-        var (dbContext, payment) = await CreateSeededDbContextAsync();
-        await using var _ = dbContext;
+        var payment = await SeedAsync();
+        await using var dbContext = database.CreateDbContext();
         emailService
             .SendBookingConfirmationAsync(Arg.Any<BookingConfirmationEmail>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidOperationException("SMTP server unreachable."));
@@ -271,6 +271,6 @@ public class StripeWebhookServiceShould(PostgresFixture database) : IAsyncLifeti
 
         // Assert — the payment is still marked as paid, the webhook returns success
         result.IsSuccess.ShouldBeTrue();
-        payment.IsPaid.ShouldBeTrue();
+        (await ReadPaymentAsync(payment.Id)).IsPaid.ShouldBeTrue();
     }
 }
