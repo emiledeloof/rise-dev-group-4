@@ -134,8 +134,8 @@
     font-size: 0.75rem;
 }
 
-.media-picker-error {
-    margin: 0;
+.media-picker-error:empty {
+    display: none;
 }
 
 .media-picker-dialog-actions {

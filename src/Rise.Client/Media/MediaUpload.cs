@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components.Forms;
+using Rise.Client.Common;
 using Rise.Shared.Media;
 
 namespace Rise.Client.Media;
@@ -31,11 +32,7 @@ public static class MediaUpload
 
         var result = await mediaService.UploadAsync(request);
         if (!result.IsSuccess)
-        {
-            return new(null, result.ValidationErrors.FirstOrDefault()?.ErrorMessage
-                ?? result.Errors.FirstOrDefault()
-                ?? "The image could not be uploaded, please try again.");
-        }
+            return new(null, result.FirstError("The image could not be uploaded, please try again."));
 
         return new(result.Value.File, null);
     }

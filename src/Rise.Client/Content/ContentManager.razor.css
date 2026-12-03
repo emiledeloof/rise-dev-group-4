@@ -119,9 +119,3 @@
     padding: var(--space-md);
     object-fit: contain;
 }
-
-.cm-status {
-    margin: var(--space-sm) 0 0;
-    padding: var(--space-sm) var(--space-md);
-    font-size: 0.875rem;
-}

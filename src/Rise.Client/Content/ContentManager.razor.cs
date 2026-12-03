@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Rise.Client.Common;
 using Rise.Shared.Common;
 using Rise.Shared.Content;
 
@@ -14,6 +15,8 @@ public partial class ContentManager
 
     [Inject] public required IContentService ContentService { get; set; }
 
+    [Inject] public required ToastService Toasts { get; set; }
+
     private IReadOnlyList<ContentDto.PageSummary>? _pages;
     private string _selectedPageKey = "home";
     private string _selectedLanguage = Languages.Default;
@@ -26,10 +29,8 @@ public partial class ContentManager
     // ! a quick switch of language can answer out of order, only the last load is kept
     private int _loadVersion;
 
-    // image being saved and the result of the last save
+    // image being saved, its slot shows saving...
     private string? _savingField;
-    private string? _status;
-    private bool _statusIsError;
 
     private ContentDto.PageSummary? SelectedPage
         => _pages?.FirstOrDefault(p => string.Equals(p.PageKey, _selectedPageKey, StringComparison.OrdinalIgnoreCase));
@@ -78,7 +79,6 @@ public partial class ContentManager
         var version = ++_loadVersion;
         _content = null;
         _contentError = null;
-        _status = null;
 
         if (!HasImageSlots)
             return;
@@ -106,7 +106,6 @@ public partial class ContentManager
     {
         var language = _selectedLanguage;
         _savingField = entry.FieldKey;
-        _status = null;
         try
         {
             var result = await ContentService.UpdatePageAsync(new ContentRequest.UpdatePage
@@ -116,19 +115,13 @@ public partial class ContentManager
                 Entries = [new ContentRequest.UpdateEntry { FieldKey = entry.FieldKey, Value = url ?? string.Empty }],
             });
 
-            if (!result.IsSuccess)
-            {
-                _status = $"{entry.Label} could not be saved, please try again.";
-                _statusIsError = true;
-                return;
-            }
+            var saved = Toasts.FromResult(result,
+                $"{entry.Label} saved for {Languages.Names[language]}.",
+                $"{entry.Label} could not be saved, please try again.");
 
             // ! the admin may have switched language meanwhile, the screen then already shows the other one
-            if (language == _selectedLanguage)
+            if (saved && language == _selectedLanguage)
                 _content = result.Value;
-
-            _status = $"{entry.Label} saved for {Languages.Names[language]}.";
-            _statusIsError = false;
         }
         finally
         {

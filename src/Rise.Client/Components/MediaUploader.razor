@@ -12,6 +12,6 @@
 
     @foreach (var error in _errors)
     {
-        <p class="notification is-danger is-light media-upload-error" role="alert">@error</p>
+        <div class="media-upload-error"><InlineAlert Message="@error" /></div>
     }
 </div>

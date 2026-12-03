@@ -1,5 +1,6 @@
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
+using Rise.Client.Common;
 using Rise.Client.Content;
 using Rise.Client.Media;
 using Microsoft.AspNetCore.Components.Forms;
@@ -14,11 +15,13 @@ public class ContentManagerShould : BunitContext
 {
     private readonly FakeContentService _contentService = new();
     private readonly FakeMediaService _mediaService = new();
+    private readonly ToastService _toasts = new();
 
     public ContentManagerShould()
     {
         Services.AddSingleton<IContentService>(_contentService);
         Services.AddSingleton<IMediaService>(_mediaService);
+        Services.AddSingleton(_toasts);
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
@@ -126,7 +129,8 @@ public class ContentManagerShould : BunitContext
         update.Language.ShouldBe("fr");
         update.Entries.Single().FieldKey.ShouldBe("hero.image.1");
         update.Entries.Single().Value.ShouldBe("api/media/101");
-        cut.WaitForAssertion(() => cut.Find(".cm-status").TextContent.ShouldBe("hero.image.1 saved for French."));
+        cut.WaitForAssertion(() => _toasts.Items.ShouldHaveSingleItem().Message.ShouldBe("hero.image.1 saved for French."));
+        _toasts.Items.Single().Kind.ShouldBe(FeedbackKind.Success);
     }
 
     [Fact]
@@ -187,5 +191,17 @@ public class ContentManagerShould : BunitContext
 
         cut.Find(".inline-alert.is-error .inline-alert-message").TextContent.ShouldBe("Could not load editable pages.");
         cut.FindAll(".cm-tab").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ShowAnInlineAlertWhenTheImagesCouldNotBeLoaded()
+    {
+        _contentService.FailPageContent = true;
+
+        var cut = Render<ContentManager>();
+
+        cut.Find(".inline-alert.is-error .inline-alert-message").TextContent
+            .ShouldBe("The images of this page could not be loaded, please try again.");
+        cut.FindAll(".cm-image").ShouldBeEmpty();
     }
 }

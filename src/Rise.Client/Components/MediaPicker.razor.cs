@@ -30,6 +30,8 @@ public partial class MediaPicker
 
     [Inject] private IMediaService MediaService { get; set; } = default!;
 
+    [Inject] private ToastService Toasts { get; set; } = default!;
+
     /// <summary>url of the current image, empty when none, an older path like images/rooms/x.jpg also works</summary>
     [Parameter] public string? Value { get; set; }
 
@@ -117,13 +119,15 @@ public partial class MediaPicker
         if (!result.IsSuccess)
         {
             // eg conflict, a room type or a page still shows it
-            _libraryMessage = result.Errors.FirstOrDefault() ?? "The image could not be deleted, please try again.";
+            _libraryMessage = result.FirstError("The image could not be deleted, please try again.");
             return;
         }
 
         _files?.Remove(file);
         if (_selectedUrl == file.Url)
             _selectedUrl = null;
+
+        Toasts.Success($"{file.FileName} was deleted from the library.");
     }
 
     private async Task ConfirmAsync()

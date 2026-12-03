@@ -2,6 +2,7 @@ using Ardalis.Result;
 using Bunit;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.Extensions.DependencyInjection;
+using Rise.Client.Common;
 using Rise.Client.Components;
 using Rise.Shared.Media;
 using Shouldly;
@@ -15,12 +16,14 @@ namespace Rise.Client.Media;
 public class MediaPickerShould : BunitContext
 {
     private readonly FakeMediaService _mediaService = new();
+    private readonly ToastService _toasts = new();
     private string? _value;
 
     public MediaPickerShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IMediaService>(_mediaService);
+        Services.AddSingleton(_toasts);
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
@@ -83,7 +86,7 @@ public class MediaPickerShould : BunitContext
 
         Drop(cut, [.. "%PDF-1.7"u8], "menu.jpg");
 
-        cut.WaitForAssertion(() => cut.Find(".media-picker-error").TextContent.ShouldBe(MediaRequest.NotAnImageMessage));
+        cut.WaitForAssertion(() => cut.Find(".media-picker-error .inline-alert.is-error .inline-alert-message").TextContent.ShouldBe(MediaRequest.NotAnImageMessage));
         _value.ShouldBe("images/home/hero-1-house.jpg");
         _mediaService.Uploads.ShouldBeEmpty();
     }
@@ -157,6 +160,7 @@ public class MediaPickerShould : BunitContext
 
         _mediaService.Deleted.ShouldBe([2]);
         cut.FindAll(".media-tile").Count.ShouldBe(1);
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldBe("pool.jpg was deleted from the library.");
     }
 
     [Fact]
@@ -185,6 +189,7 @@ public class MediaPickerShould : BunitContext
 
         cut.FindAll(".media-tile").Count.ShouldBe(2);
         cut.Find(".media-picker-message .inline-alert-message").TextContent.ShouldContain("Deluxe Room");
+        _toasts.Items.ShouldBeEmpty();
     }
 
     [Fact]

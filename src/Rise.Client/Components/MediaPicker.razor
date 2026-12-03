@@ -54,10 +54,7 @@
 
         <span class="media-picker-hint">JPG, PNG or WebP, up to 10 MB.</span>
 
-        @if (_uploadError is not null)
-        {
-            <p class="help is-danger media-picker-error" role="alert">@_uploadError</p>
-        }
+        <div class="media-picker-error"><InlineAlert Message="@_uploadError" /></div>
     </div>
 </div>
 
