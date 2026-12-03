@@ -2,7 +2,7 @@
 @page "/payment/cancel"
 @* Stripe sends the guest here when checkout fails or is cancelled, see Stripe:CancelUrl *@
 
-<PageTitle>@Text["PaymentFailedOrCancelled"]</PageTitle>
+<AppPageTitle Title="@Text["PaymentFailedOrCancelled"]" />
 
 <div class="page payment-cancel-page">
     <header class="cancel-header">
@@ -42,23 +42,23 @@
     <div class="cancel-actions">
         @if (_booking is not null && !_booking.IsPaid)
         {
-            <Button Variant="ButtonVariant.Primary"
+            <Button Icon="fa-rotate-right" Variant="ButtonVariant.Primary"
                     OnClick="RetryPaymentAsync"
                     IsLoading="_isRetrying"
                     Class="btn-retry">
-                <i class="fas fa-redo-alt" aria-hidden="true"></i> @Text["RetryPayment"]
+                @Text["RetryPayment"]
             </Button>
         }
         else if (Draft.HasRooms)
         {
-            <Button Variant="ButtonVariant.Primary"
+            <Button Icon="fa-rotate-right" Variant="ButtonVariant.Primary"
                     Href="/booking/overview"
                     Class="btn-retry">
-                <i class="fas fa-redo-alt" aria-hidden="true"></i> @Text["RetryPayment"]
+                @Text["RetryPayment"]
             </Button>
         }
 
-        <Button Variant="ButtonVariant.Secondary" Href="" Class="btn-home">
+        <Button Icon="fa-arrow-left" Variant="ButtonVariant.Secondary" Href="" Class="btn-home">
             @Text["BackToHome"]
         </Button>
     </div>

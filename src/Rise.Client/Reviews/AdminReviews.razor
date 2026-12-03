@@ -4,7 +4,7 @@
 @using Rise.Shared.Identity
 @* admin list of all the reviews, the switch decides which ones the guests see, styles in AdminReviews.razor.css *@
 
-<PageTitle>Reviews</PageTitle>
+<AppPageTitle Admin="true" Title="Reviews" />
 
 <div class="page">
     <div class="review-admin-heading">
@@ -87,9 +87,8 @@
                         </label>
 
                         @* no delete while the switch of the same review still waits for the server *@
-                        <Button Variant="ButtonVariant.Secondary" Class="review-admin-delete" IsDisabled="_pendingChanges.Contains(review.Id)" OnClick="() => AskDelete(review)">
-                            <i class="fas fa-trash-can" aria-hidden="true"></i>
-                            <span>Delete</span>
+                        <Button Icon="fa-trash-can" Variant="ButtonVariant.Secondary" Class="review-admin-delete" IsDisabled="_pendingChanges.Contains(review.Id)" OnClick="() => AskDelete(review)">
+                            Delete
                         </Button>
                     </div>
                 </li>
@@ -99,7 +98,7 @@
         @if (_reviews.Count < _totalCount)
         {
             <div class="review-admin-load-more">
-                <Button Variant="ButtonVariant.Secondary" IsLoading="_isLoadingMore" OnClick="LoadMoreAsync">Load more</Button>
+                <Button Icon="fa-chevron-down" Variant="ButtonVariant.Secondary" IsLoading="_isLoadingMore" OnClick="LoadMoreAsync">Load more</Button>
             </div>
         }
     }
@@ -127,8 +126,8 @@
                 <InlineAlert Message="@_deleteError" />
 
                 <div class="review-delete-actions">
-                    <Button Variant="ButtonVariant.Danger" IsLoading="_isDeleting" Class="review-delete-confirm" OnClick="DeleteAsync">Delete review</Button>
-                    <Button Variant="ButtonVariant.Secondary" Class="review-delete-cancel" OnClick="CancelDelete">Cancel</Button>
+                    <Button Icon="fa-trash-can" Variant="ButtonVariant.Danger" IsLoading="_isDeleting" Class="review-delete-confirm" OnClick="DeleteAsync">Delete review</Button>
+                    <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" Class="review-delete-cancel" OnClick="CancelDelete">Cancel</Button>
                 </div>
             </section>
         </AdminDialog>

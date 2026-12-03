@@ -1,7 +1,12 @@
 @page "/privacy"
+@inherits LocalizedComponentBase
 
-<PageTitle>Privacy statement</PageTitle>
+<AppPageTitle Title="@Text["PrivacyStatement"]" />
 
 <PlaceholderPage Eyebrow="Information"
-                 Title="Privacy statement"
+                 Title="@Text["PrivacyStatement"]"
                  Message="The privacy statement will be available here soon." />
+
+@code {
+    protected override Task OnInitializedAsync() => LoadTextAsync();
+}

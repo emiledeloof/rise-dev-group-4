@@ -14,6 +14,17 @@
     --rz-carousel-border-radius: 0;
 }
 
+/*
+  radzen slides with the native smooth scroll and scroll snap, so a swipe follows the finger on the gpu
+  ! radzen sets touch-action pan-y (none with one photo), which blocks the horizontal swipe and, with one photo,
+  scrolling the page from the photo, manipulation allows both and drops the double tap zoom delay
+  contain stops a swipe past the last photo from going back in the browser history
+*/
+.carousel ::deep .rz-carousel-items {
+    touch-action: manipulation;
+    overscroll-behavior-x: contain;
+}
+
 /* photo fills the frame without being stretched */
 .carousel-photo {
     display: block;
@@ -75,11 +86,23 @@
     background: rgba(255, 255, 255, 0.32);
 }
 
-/* touch screens have no hover, so the arrows are always visible */
+/*
+  touch screens have no hover, so the arrows are always visible
+  no blur there, phones would redraw it on every frame of a swipe, a darker glass keeps the white arrows readable
+*/
 @media (hover: none) {
     .carousel ::deep .rz-carousel-prev,
     .carousel ::deep .rz-carousel-next {
         opacity: 1;
+        background: rgba(0, 0, 0, 0.28);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+    }
+
+    .carousel ::deep .rz-carousel-pager {
+        background: rgba(0, 0, 0, 0.32);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
     }
 }
 
@@ -135,4 +158,16 @@
 .carousel-zoom:focus-visible {
     outline: 2px solid #fff;
     outline-offset: -4px;
+}
+
+/* guests who asked for less motion get the next photo at once, without the sliding */
+@media (prefers-reduced-motion: reduce) {
+    .carousel ::deep .rz-carousel-items {
+        scroll-behavior: auto;
+    }
+
+    .carousel ::deep .rz-carousel-prev,
+    .carousel ::deep .rz-carousel-next {
+        transition: none;
+    }
 }

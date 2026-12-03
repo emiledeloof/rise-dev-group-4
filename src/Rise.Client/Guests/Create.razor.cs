@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Forms;
 using Rise.Client.Bookings;
 using Rise.Client.Common;
 using Rise.Client.I18nText;
@@ -10,7 +11,7 @@ namespace Rise.Client.Guests;
 /// Code-behind class for the guest details page (<see cref="Create"/>), a step of the booking flow.
 /// The details are kept in the <see cref="BookingDraft"/>; they are only saved with the booking on "Pay now".
 /// </summary>
-public partial class Create : LocalizedComponentBase
+public partial class Create : LocalizedComponentBase, IDisposable
 {
 
     /// <summary>
@@ -29,6 +30,16 @@ public partial class Create : LocalizedComponentBase
     /// The form model bound to the EditForm. Validated by FluentValidation.
     /// </summary>
     protected GuestRequest.Create Model { get; set; } = new();
+
+    /// <summary>
+    /// Form state of <see cref="Model"/>, every changed field is kept in the draft so a detour doesn't lose it.
+    /// </summary>
+    protected EditContext EditContext { get; private set; } = default!;
+
+    protected override void OnInitialized()
+    {
+        UseModel(new GuestRequest.Create());
+    }
 
     /// <summary>
     /// True once the guest tried to continue with invalid fields, shows the error summary next to the button.
@@ -54,10 +65,11 @@ public partial class Create : LocalizedComponentBase
             return;
         }
 
-        if (Draft.Guest is { } guest)
+        // what was typed after the last "Continue" wins, eg the guest came back to change the e-mail
+        if ((Draft.GuestInProgress ?? Draft.Guest) is { } guest)
         {
-            // a copy, so unsaved edits don't change the draft
-            Model = new GuestRequest.Create
+            // a copy, so unsaved edits don't change the submitted details
+            UseModel(new GuestRequest.Create
             {
                 FirstName = guest.FirstName,
                 LastName = guest.LastName,
@@ -66,8 +78,26 @@ public partial class Create : LocalizedComponentBase
                 AddressLine1 = guest.AddressLine1,
                 AddressLine2 = guest.AddressLine2,
                 Country = guest.Country,
-            };
+            });
         }
+    }
+
+    private void UseModel(GuestRequest.Create model)
+    {
+        if (EditContext is not null)
+            EditContext.OnFieldChanged -= KeepForm;
+
+        Model = model;
+        EditContext = new EditContext(Model);
+        EditContext.OnFieldChanged += KeepForm;
+    }
+
+    private void KeepForm(object? sender, FieldChangedEventArgs e) => Draft.KeepGuestForm(Model);
+
+    public void Dispose()
+    {
+        if (EditContext is not null)
+            EditContext.OnFieldChanged -= KeepForm;
     }
 
     /// <summary>

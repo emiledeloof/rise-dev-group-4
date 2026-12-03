@@ -11,6 +11,7 @@ namespace Rise.Client.Components;
 /// &lt;Button OnClick="SearchAsync"&gt;Search&lt;/Button&gt;
 /// &lt;Button Variant="ButtonVariant.Secondary" Href="/"&gt;Back to home&lt;/Button&gt;
 /// &lt;Button Type="submit" IsFullWidth="true"&gt;Continue&lt;/Button&gt;
+/// &lt;Button Icon="fa-plus" OnClick="Add"&gt;New room&lt;/Button&gt;
 /// </code>
 /// </example>
 public partial class Button
@@ -24,6 +25,11 @@ public partial class Button
     /// visual style, primary by default
     /// </summary>
     [Parameter] public ButtonVariant Variant { get; set; } = ButtonVariant.Primary;
+
+    /// <summary>
+    /// font awesome icon shown before the label, eg fa-plus, so every btn spaces its icon the same way
+    /// </summary>
+    [Parameter] public string? Icon { get; set; }
 
     /// <summary>
     /// when set the btn is rendered as a link to this url

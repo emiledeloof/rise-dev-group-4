@@ -1,6 +1,12 @@
-# Authentication
+# Authentication and authorization
 
-This page explains how users log in to RISE, how the session cookie works and why it is safe.
+This page explains how users log in to RISE, how the session cookie works and why it is safe, and how the Blazor client protects the admin area.
+
+The website has two kinds of users. **Guests** search rooms and book without an account. The **administrator** manages bookings, rooms, rates and emails in the admin area under `/admin`. The Blazor WebAssembly client knows who is logged in, protects every admin page, and sends the login cookie with every admin request to the API.
+
+The server checks the same rules again for every API call. The client checks only decide what the user sees, so hiding a page in the client never replaces the check on the server.
+
+All code links point to commit [`aa195d6`](https://github.com/emiledeloof/rise-dev-group-4/tree/aa195d69823d77dac179cb91251ff798e64d134a), so the line numbers stay correct when the code changes later.
 
 ## Overview
 
@@ -15,6 +21,20 @@ RISE uses the standard ASP.NET Core Identity library for authentication. We do n
 | Registration | None. There is no self-registration; admins are created by the team |
 
 Guests do not log in. The public booking flow (search, booking, payment) is anonymous. Only administrators log in, to reach the admin area.
+
+```
+Login.razor ──LoginAsync──▶ CookieAuthenticationStateProvider ──POST /api/identity/accounts/login──▶ server sets auth cookie
+                                     │
+                                     └─ GetAuthenticationStateAsync ──GET /api/identity/accounts/info──▶ email + roles
+                                                │
+                                                ▼  ClaimsPrincipal (Name, Email, Role = Administrator)
+App.razor  CascadingAuthenticationState ─▶ AuthorizeRouteView ─▶ page with [Authorize(Policy = AdministratorsOnly)]
+                                                │ not allowed
+                                                ▼
+                                          RedirectToLogin ─▶ /login?returnUrl=...
+
+every admin service ─ HttpClient + CookieHandler (sends the cookie) ─▶ endpoint with Policies(AppPolicies.AdministratorsOnly)
+```
 
 ## Login flow
 
@@ -50,6 +70,107 @@ The relevant code:
 | Password change (`ChangePassword.cs`) | Information | `Admin password changed for {Email} from {RemoteIp}` |
 
 Every successful login is an admin login, because Administrator is the only role. Identity also reports a lockout for each further attempt while the account is still locked, so one lockout can produce several entries. In Grafana, filter for example with `{app="rise"} |= "Failed login"`.
+
+## The client: who is logged in?
+
+### Setup in `Program.cs`
+
+[Client/Program.cs#L52-L79](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Program.cs#L52-L79) registers everything the client needs for auth:
+
+- [L67](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Program.cs#L67): `AddAuthorizationCore()` enables `[Authorize]`, `<AuthorizeView>` and `<AuthorizeRouteView>` in Blazor and registers the `AdministratorsOnly` policy (requires the Administrator role), the same way the server does.
+- [L70](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Program.cs#L70): our own `CookieAuthenticationStateProvider` replaces Blazor's default `AuthenticationStateProvider`. Blazor asks it who the current user is.
+- [L72](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Program.cs#L72): the same instance is also registered as `IAccountManager`, so the login page and the state provider share one object. After a login, Blazor is told about the new user straight away.
+- [L53](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Program.cs#L53) and [L78-L79](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Program.cs#L78-L79): the named `"SecureApi"` `HttpClient` used for login, logout, user info and password change goes through the `CookieHandler`.
+
+### The cookie is sent with every request
+
+[CookieHandler.cs#L17-L24](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/CookieHandler.cs#L17-L24): in the browser, `HttpClient` becomes a `fetch` call. By default, `fetch` does not always send cookies.
+
+- [L20](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/CookieHandler.cs#L20) sets `credentials: include`, so the ASP.NET Identity cookie goes with every request.
+- [L21](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/CookieHandler.cs#L21) adds `X-Requested-With: XMLHttpRequest`. With this header, the server answers an unauthenticated call with `401` instead of a redirect to an HTML login page, which the client could not read as JSON.
+
+The cookie itself is set by the server (`HttpOnly`, see [Cookie settings](#cookie-settings)), so JavaScript in the page cannot read or steal it. The client never stores a password or a token.
+
+### Logging in
+
+- **Form** [Login.razor#L22-L62](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/Login.razor#L22-L62): only shown to users who are not logged in (`<NotAuthorized>`). [L33](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/Login.razor#L33) uses the shared FluentValidation validator [Shared/Identity/Accounts/Login.cs#L36-L43](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Shared/Identity/Accounts/Login.cs#L36-L43), so an empty or invalid email is rejected before any request is sent. [L24-L27](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/Login.razor#L24-L27) shows the errors of a failed login.
+- **Code-behind** [Login.razor.cs#L14-L22](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/Login.razor.cs#L14-L22): calls `IAccountManager.LoginAsync`. On success, the admin goes back to the page they wanted to open (`returnUrl`) or to the dashboard `/admin`.
+- **No open redirect** [Login.razor.cs#L24-L30](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/Login.razor.cs#L24-L30): `returnUrl` comes from the query string, so anyone can put any value in a link. `IsLocalUrl` only accepts relative paths inside the app. A link like `/login?returnUrl=https://evil.example` therefore cannot send the admin to another site after the login.
+- **Request** [CookieAuthenticationStateProvider.cs#L39-L63](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/CookieAuthenticationStateProvider.cs#L39-L63): posts email and password to `/api/identity/accounts/login`. If the login works, [L52](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/CookieAuthenticationStateProvider.cs#L52) calls `NotifyAuthenticationStateChanged`, and every `<AuthorizeView>` and protected page renders again with the new user. If the server cannot be reached, the catch block logs the error and returns an error result instead of crashing the page.
+- **Server side, for context** [Server/Endpoints/Identity/Accounts/Login.cs#L16-L64](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Server/Endpoints/Identity/Accounts/Login.cs#L16-L64): the endpoint is anonymous and rate-limited ([L19-L20](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Server/Endpoints/Identity/Accounts/Login.cs#L19-L20)). `PasswordSignInAsync` checks the password with lockout enabled ([L29](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Server/Endpoints/Identity/Accounts/Login.cs#L29)), writes the security log ([L43-L59](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Server/Endpoints/Identity/Accounts/Login.cs#L43-L59)) and sets the cookie on success.
+
+### Turning the cookie into a user in Blazor
+
+[CookieAuthenticationStateProvider.cs#L73-L114](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/CookieAuthenticationStateProvider.cs#L73-L114): Blazor calls `GetAuthenticationStateAsync` when it needs to know the user. The client cannot read the `HttpOnly` cookie, so it asks the server.
+
+- [L81](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/CookieAuthenticationStateProvider.cs#L81): `GET /api/identity/accounts/info`. This endpoint ([Info.cs#L16-L43](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Server/Endpoints/Identity/Accounts/Info.cs#L16-L43)) requires a valid cookie and returns the email, the claims and the roles of the user. It leaves out the security stamp ([L37-L40](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Server/Endpoints/Identity/Accounts/Info.cs#L37-L40)), which is only needed on the server.
+- [L85-L97](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/CookieAuthenticationStateProvider.cs#L85-L97): the answer becomes a list of claims. Each role becomes a `ClaimTypes.Role` claim, which is what the `AdministratorsOnly` policy checks. [L93](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/CookieAuthenticationStateProvider.cs#L93) skips name, email and role claims in the claim list, so they are never added twice.
+- [L99-L101](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/CookieAuthenticationStateProvider.cs#L99-L101): a `ClaimsIdentity` **with** an authentication type counts as authenticated.
+- [L75-L77](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/CookieAuthenticationStateProvider.cs#L75-L77) and [L104-L113](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/CookieAuthenticationStateProvider.cs#L104-L113): the default is the anonymous user. A `401`, an unreachable server or an unexpected answer all end as "not logged in", never as "logged in by mistake".
+
+### Logging out
+
+- **Link** [AdminLayout.razor#L97-L100](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Layout/AdminLayout.razor#L97-L100): every admin page has a "Log out" link at the bottom of the sidebar, next to "Change password".
+- **Page** [Logout.razor.cs#L8-L14](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/Logout.razor.cs#L8-L14): logs out only when someone is logged in. [Logout.razor#L10-L26](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/Logout.razor#L10-L26) shows "Logging you out…" while the request runs and then offers to go back to the site or to log in again.
+- **Request** [CookieAuthenticationStateProvider.cs#L116-L120](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/CookieAuthenticationStateProvider.cs#L116-L120): the server deletes the cookie ([Logout.cs#L18-L24](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Server/Endpoints/Identity/Accounts/Logout.cs#L18-L24)), then `NotifyAuthenticationStateChanged` makes Blazor forget the user. The admin pages are no longer reachable without a new login.
+
+## The client: what may the user see?
+
+### Role and policy names are shared with the server
+
+[Shared/Identity/Roles.cs#L8-L11](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Shared/Identity/Roles.cs#L8-L11) (`AppRoles.Administrator`) and [Shared/Identity/Policies.cs#L7-L11](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Shared/Identity/Policies.cs#L7-L11) (`AppPolicies.AdministratorsOnly`) live in `Rise.Shared`. The client pages and the server endpoints use the same constants, so a typo in a role or policy name is a compile error and not a silent security hole.
+
+### Every admin page requires the AdministratorsOnly policy
+
+Each admin page declares the policy it needs at the top of the file, for example:
+
+- [BookingMatrix.razor#L3](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Pages/BookingMatrix.razor#L3) (`/admin`, the dashboard)
+- [ManageRooms.razor#L3](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Rooms/ManageRooms.razor#L3) (`/admin/rooms`)
+- [Rates.razor#L3](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Rates/Rates.razor#L3) (`/admin/rates`)
+- [AdminDetail.razor#L3](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Bookings/AdminDetail.razor#L3) (`/admin/bookings/{id}`)
+
+```razor
+@attribute [Authorize(Policy = AppPolicies.AdministratorsOnly)]
+```
+
+All 18 pages under `/admin/...` have this attribute: booking matrix, booking list, booking detail, bill, invoices, guests, room types, rooms, amenities, closures, rates, refund policies, extra services, promotion codes, VAT rates, change password, and both email template pages. The guest pages (home, search, room detail, booking flow, payment) have no attribute, because guests book without an account.
+
+### The router enforces the attribute
+
+[App.razor#L1-L13](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/App.razor#L1-L13):
+
+- `CascadingAuthenticationState` ([L1](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/App.razor#L1)) passes the current user to every component.
+- `AuthorizeRouteView` ([L5](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/App.razor#L5)) reads the `[Authorize]` attribute of the page before rendering it. If the user is not allowed, it renders `<NotAuthorized>` ([L6-L8](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/App.razor#L6-L8)) instead. The protected page never runs, so it does not even load its data.
+
+### Not logged in vs. wrong role
+
+[RedirectToLogin.razor.cs#L13-L24](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/RedirectToLogin.razor.cs#L13-L24) handles the two cases differently:
+
+- **Not logged in** ([L19-L23](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/RedirectToLogin.razor.cs#L19-L23)): redirect to `/login?returnUrl=<current page>`. `replace: true` replaces the history entry, so the back button does not lead to the blocked page again. After the login, the admin lands on the page they wanted (see [Logging in](#logging-in)).
+- **Logged in without the role**: no redirect, otherwise the user would loop between the page and the login. [RedirectToLogin.razor#L1-L4](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/RedirectToLogin.razor#L1-L4) shows "You don't have permission to view this page."
+
+The entry point for the admin is a discreet link in the footer ([Footer.razor#L15-L16](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Layout/Footer.razor#L15-L16)). It goes to `/admin`, not `/login`: a logged-in admin lands on the dashboard straight away, and everyone else is sent to the login page by the mechanism above.
+
+### Showing content depending on the user
+
+`<AuthorizeView>` renders a different part of a page depending on the user, without a separate route:
+
+- [Login.razor#L5-L22](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/Login.razor#L5-L22): a logged-in user sees who they are logged in as instead of the form.
+- [Logout.razor#L10-L26](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/Logout.razor#L10-L26): "Logging you out…" while logged in, the "Logged out" message afterwards.
+
+## Authorization is checked on the server
+
+Hiding a page is not enough: the data comes from the API, and the API must check the user too. Being logged in is not enough either: every admin endpoint requires the `AdministratorsOnly` policy (which requires the Administrator role) in its `Configure` method:
+
+```csharp
+Policies(AppPolicies.AdministratorsOnly);
+```
+
+- **Client** [Client/Program.cs#L87-L175](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Program.cs#L87-L175): every service that calls admin endpoints (bookings, billing, guests, invoices, rates, rate pricing, refund policies, extras, room types, promotion codes, amenities, VAT rates, rooms, closures, email templates) gets its typed `HttpClient` with `.AddHttpMessageHandler<CookieHandler>()`, so the cookie goes with each admin request. The public room search ([L81-L85](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Program.cs#L81-L85)) does not need it.
+- **Server** for example [Server/Endpoints/Bookings/Index.cs#L12-L16](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Server/Endpoints/Bookings/Index.cs#L12-L16): `Policies(AppPolicies.AdministratorsOnly)` with the same shared constant. Every endpoint either requires the policy or is explicitly marked `AllowAnonymous()` (e.g. [Rooms/Detail.cs#L20](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Server/Endpoints/Rooms/Detail.cs#L20) for the public room page). FastEndpoints requires a logged-in user by default, so a forgotten line fails closed.
+- [Server/Program.cs#L76](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Server/Program.cs#L76) registers the `AdministratorsOnly` policy, and [L198-L199](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Server/Program.cs#L198-L199): `UseAuthentication()` reads the cookie, `UseAuthorization()` checks the policy.
+
+The `[Authorize]` attributes in the Blazor client only hide UI. They are not a security boundary, because anyone can change code that runs in their own browser. Someone who does so can open the page layout of `/admin/rooms`, but every request for data or every change is rejected with `401`/`403`. The server always makes the decision.
 
 ## Why the cookie is safe
 
@@ -115,16 +236,6 @@ The Blazor client and the API are served from the same origin, so every legitima
 
 Identity stores passwords as salted hashes, never in plain text. The hash is in `AspNetUsers.PasswordHash` and uses PBKDF2 with HMAC-SHA512 and 100,000 iterations. Every password gets its own random salt, which is stored in the same value, so equal passwords get different hashes. We do not use a pepper. Login uses `lockoutOnFailure: true`. After 5 failed attempts the account is locked for 5 minutes, which makes guessing the password impractical. On top of that, the built-in ASP.NET Core rate limiter (`AddRateLimiter` in `Program.cs`) limits login to 5 requests per minute per IP, and the anonymous write endpoints (`POST /api/guests`, `POST /api/bookings`, `POST /api/bookings/{id}/checkout-session`, `POST /api/bookings/guest-detail`, `POST /api/promotion-codes/validate`) to 40 per minute per IP. The last two also stop guessing a guest's email or a promotion code. Over the limit the server answers with `429 Too Many Requests`; the client has no special UI for it.
 
-### Authorization is checked on the server
-
-Being logged in is not enough to use the admin API. Every admin endpoint requires the `AdministratorsOnly` policy (which requires the Administrator role) in its `Configure` method:
-
-```csharp
-Policies(AppPolicies.AdministratorsOnly);
-```
-
-Public endpoints are marked `AllowAnonymous()`. The `[Authorize]` attributes in the Blazor client only hide UI. They are not a security boundary, because anyone can change code that runs in their own browser. The server always makes the decision.
-
 ### Swagger only in Development
 
 The Swagger UI and the OpenAPI document (`/swagger`) are only registered in Development (`IsDevelopment()` in `Program.cs`). In deployed environments the full API map is not public.
@@ -140,3 +251,25 @@ The Swagger UI and the OpenAPI document (`/swagger`) are only registered in Deve
 ## Known limitations
 
 - Data Protection keys are not configured. By default they are stored in the container's own file system, so they are lost whenever the container is recreated (every deploy), which logs out all admins. With several replicas, each one has its own keys and a cookie from one replica is rejected by another. Persisting the keys in a shared place (for example the database or a mounted volume) fixes both.
+
+## Tests
+
+The bUnit tests render pages with a fake user via `this.AddAuthorization()`:
+
+- [LogoutShould.cs](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/tests/Rise.Client.Tests/Identity/LogoutShould.cs): logs out a logged-in admin ([L14-L23](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/tests/Rise.Client.Tests/Identity/LogoutShould.cs#L14-L23)), does nothing when already logged out ([L25-L34](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/tests/Rise.Client.Tests/Identity/LogoutShould.cs#L25-L34)) and shows the waiting message ([L47-L56](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/tests/Rise.Client.Tests/Identity/LogoutShould.cs#L47-L56)).
+- [AdminLayoutShould.cs#L11-L19](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/tests/Rise.Client.Tests/Layout/AdminLayoutShould.cs#L11-L19): the admin sidebar links to the logout page.
+- The admin page tests log in a fake administrator first, e.g. [AmenitiesPageShould.cs#L23](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/tests/Rise.Client.Tests/Amenities/AmenitiesPageShould.cs#L23): `SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly)`.
+
+## Summary
+
+| Requirement | Where you can see it |
+| --- | --- |
+| The client knows who is logged in | `CookieAuthenticationStateProvider` asks `/api/identity/accounts/info` and builds the claims ([L73-L114](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/CookieAuthenticationStateProvider.cs#L73-L114)) |
+| Login and logout | [Login.razor.cs](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/Login.razor.cs#L14-L22), [Logout.razor.cs](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/Logout.razor.cs#L8-L14), state change via `NotifyAuthenticationStateChanged` |
+| The cookie goes with every admin request | `CookieHandler` ([L17-L24](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/CookieHandler.cs#L17-L24)) on every admin `HttpClient` |
+| The cookie is safe | Encrypted ticket, `HttpOnly`, `Secure`, `SameSite=Strict`, 8-hour sliding expiry (see [Cookie settings](#cookie-settings)) |
+| Admin pages need the Administrator role | `@attribute [Authorize(Policy = AppPolicies.AdministratorsOnly)]` on all 18 `/admin` pages, enforced by `AuthorizeRouteView` ([App.razor](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/App.razor#L5-L9)) |
+| Unauthenticated users are sent to the login and back | `RedirectToLogin` + `returnUrl` ([L13-L24](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/RedirectToLogin.razor.cs#L13-L24)), checked against open redirects ([Login.razor.cs#L24-L30](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/Login.razor.cs#L24-L30)) |
+| UI depends on the user | `<AuthorizeView>` in [Login.razor](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/Login.razor#L5-L22) and [Logout.razor](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Client/Identity/Logout.razor#L10-L26) |
+| The server checks again | `Policies(AppPolicies.AdministratorsOnly)` on the endpoints ([Bookings/Index.cs](https://github.com/emiledeloof/rise-dev-group-4/blob/aa195d69823d77dac179cb91251ff798e64d134a/src/Rise.Server/Endpoints/Bookings/Index.cs#L12-L16)) |
+| Brute force is slowed down | Lockout after 5 failed attempts and 5 login requests per minute per IP (see [Passwords and brute force](#passwords-and-brute-force)) |

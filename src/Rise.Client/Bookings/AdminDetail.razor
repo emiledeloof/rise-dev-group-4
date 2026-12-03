@@ -8,7 +8,7 @@
 @* admin booking detail, opened from the booking list and the invoice list, styles in AdminDetail.razor.css *@
 @* missing values show "Not provided", never made up data *@
 
-<PageTitle>@(_booking is null ? "Booking" : $"Booking {_booking.BookingNumber}")</PageTitle>
+<AppPageTitle Admin="true" Title="@(_booking is null ? "Booking" : $"Booking {_booking.BookingNumber}")" />
 
 <div class="page booking-detail">
     <a class="booking-detail-back" href="admin/booking-list">
@@ -24,7 +24,7 @@
         @* unknown or deleted booking, or the api call failed, msg set in the code-behind *@
         <div class="box booking-detail-card booking-detail-empty-state">
             <InlineAlert Message="@_errorMessage" />
-            <Button Variant="ButtonVariant.Secondary" Href="admin/booking-list" Class="mt-3">Back to the bookings</Button>
+            <Button Icon="fa-arrow-left" Variant="ButtonVariant.Secondary" Href="admin/booking-list" Class="mt-3">Back to the bookings</Button>
         </div>
     }
     else
@@ -113,8 +113,8 @@
                                                         <InlineAlert Message="@_refundError" />
 
                                                         <div class="booking-refund-actions">
-                                                            <Button Variant="ButtonVariant.Secondary" OnClick="CloseDecisionForm" IsDisabled="_isSavingRefund">Cancel</Button>
-                                                            <Button Type="submit" Variant="ButtonVariant.Primary" IsLoading="_isSavingRefund" Class="booking-decision-confirm">Confirm decision</Button>
+                                                            <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="CloseDecisionForm" IsDisabled="_isSavingRefund">Cancel</Button>
+                                                            <Button Icon="fa-check" Type="submit" Variant="ButtonVariant.Primary" IsLoading="_isSavingRefund" Class="booking-decision-confirm">Confirm decision</Button>
                                                         </div>
                                                     </div>
                                                 </EditForm>
@@ -128,7 +128,7 @@
                                                         <span class="booking-detail-muted is-block">@RecommendationReason(room)</span>
                                                     </span>
                                                 </p>
-                                                <Button Variant="ButtonVariant.Primary" IsFullWidth="true" OnClick="() => OpenDecisionForm(room)" Class="booking-detail-refund-decide">
+                                                <Button Icon="fa-scale-balanced" Variant="ButtonVariant.Primary" IsFullWidth="true" OnClick="() => OpenDecisionForm(room)" Class="booking-detail-refund-decide">
                                                     Decide refund
                                                 </Button>
                                             }
@@ -208,8 +208,8 @@
                                                         <InlineAlert Message="@_refundError" />
 
                                                         <div class="booking-refund-actions">
-                                                            <Button Variant="ButtonVariant.Secondary" OnClick="CloseRefundForm" IsDisabled="_isSavingRefund">Cancel</Button>
-                                                            <Button Type="submit" Variant="ButtonVariant.Primary" IsLoading="_isSavingRefund" Class="booking-refund-confirm">Confirm payment</Button>
+                                                            <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="CloseRefundForm" IsDisabled="_isSavingRefund">Cancel</Button>
+                                                            <Button Icon="fa-check" Type="submit" Variant="ButtonVariant.Primary" IsLoading="_isSavingRefund" Class="booking-refund-confirm">Confirm payment</Button>
                                                         </div>
                                                     </div>
                                                 </EditForm>
@@ -220,7 +220,7 @@
                                                     <i class="fas fa-hourglass-half" aria-hidden="true"></i>
                                                     <span>Not paid back yet</span>
                                                 </p>
-                                                <Button Variant="ButtonVariant.Primary" IsFullWidth="true" OnClick="() => OpenRefundForm(room)" Class="booking-detail-refund-mark">
+                                                <Button Icon="fa-money-bill-wave" Variant="ButtonVariant.Primary" IsFullWidth="true" OnClick="() => OpenRefundForm(room)" Class="booking-detail-refund-mark">
                                                     Mark refund as paid
                                                 </Button>
                                             }
@@ -510,14 +510,14 @@
                     </div>
                 </section>
 
-                <Button Variant="ButtonVariant.Primary" IsFullWidth="true" Href="@($"admin/bookings/{_booking.Id}/bill")" Class="booking-detail-bill-open">
+                <Button Icon="fa-file-invoice" Variant="ButtonVariant.Primary" IsFullWidth="true" Href="@($"admin/bookings/{_booking.Id}/bill")" Class="booking-detail-bill-open">
                     Final bill
                 </Button>
 
                 @* a settled bill is final, the booking can not be cancelled anymore *@
                 @if (ActiveRooms.Count > 0 && _booking.Status != BookingStatus.Settled)
                 {
-                    <Button Variant="ButtonVariant.Danger" IsFullWidth="true" OnClick="OpenCancelDialog" Class="booking-detail-cancel-open">
+                    <Button Icon="fa-ban" Variant="ButtonVariant.Danger" IsFullWidth="true" OnClick="OpenCancelDialog" Class="booking-detail-cancel-open">
                         @(ActiveRooms.Count == 1 ? "Cancel booking" : "Cancel rooms")
                     </Button>
                 }
@@ -639,8 +639,8 @@
                         <InlineAlert Message="@_cancelError" />
 
                         <div class="booking-cancel-actions">
-                            <Button Variant="ButtonVariant.Secondary" OnClick="CloseCancelDialog" IsDisabled="_isCancelling">Keep booking</Button>
-                            <Button Type="submit" Variant="ButtonVariant.Danger" IsLoading="_isCancelling" IsDisabled="IsRefundAboveLimit" Class="booking-cancel-confirm">
+                            <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="CloseCancelDialog" IsDisabled="_isCancelling">Keep booking</Button>
+                            <Button Icon="fa-ban" Type="submit" Variant="ButtonVariant.Danger" IsLoading="_isCancelling" IsDisabled="IsRefundAboveLimit" Class="booking-cancel-confirm">
                                 @(_cancelForm.Rooms.Count > 0 && AllActiveRoomsSelected ? "Cancel booking" : _cancelForm.Rooms.Count == 1 ? "Cancel 1 room" : $"Cancel {_cancelForm.Rooms.Count} rooms")
                             </Button>
                         </div>

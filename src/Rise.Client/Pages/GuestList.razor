@@ -6,7 +6,7 @@
 @using Rise.Shared.Bookings
 @using Rise.Shared.Guests
 
-<PageTitle>Guests</PageTitle>
+<AppPageTitle Admin="true" Title="Guests" />
 
 <div class="page">
     <h1 class="title">Guests</h1>
@@ -17,14 +17,14 @@
             <span>Search</span>
             <input type="search" id="guest-search" placeholder="Name, email or phone" maxlength="@GuestRequest.Index.MaxSearchLength" @bind="_searchInput" />
         </label>
-        <Button Type="submit" Class="guest-search-btn">Search</Button>
+        <Button Icon="fa-magnifying-glass" Type="submit" Class="guest-search-btn">Search</Button>
         @* every guest of the search, not only this page, the pdf opens in a new tab to print it *@
-        <Button Variant="ButtonVariant.Secondary" Href="@PrintUrl" target="_blank" IsDisabled="@(_guests is not { Count: > 0 })" Class="guest-print">
-            <i class="fas fa-print mr-2" aria-hidden="true"></i> Print guest list
+        <Button Icon="fa-print" Variant="ButtonVariant.Secondary" Href="@PrintUrl" target="_blank" IsDisabled="@(_guests is not { Count: > 0 })" Class="guest-print">
+            Print guest list
         </Button>
         @* a link, the login cookie goes with it and the server names the file, every guest of the search, not only this page *@
-        <Button Variant="ButtonVariant.Secondary" Href="@ExcelUrl" IsDisabled="@(_guests is not { Count: > 0 })" Class="guest-export" download>
-            <i class="fas fa-file-excel mr-2" aria-hidden="true"></i> Export Excel
+        <Button Icon="fa-file-excel" Variant="ButtonVariant.Secondary" Href="@ExcelUrl" IsDisabled="@(_guests is not { Count: > 0 })" Class="guest-export" download>
+            Export Excel
         </Button>
     </form>
 
@@ -43,8 +43,8 @@
                 <InlineAlert Message="@_eraseError" />
 
                 <div class="guest-erase-actions">
-                    <Button Variant="ButtonVariant.Secondary" OnClick="CancelErase">Cancel</Button>
-                    <Button Variant="ButtonVariant.Danger" OnClick="EraseAsync" IsLoading="_isErasing" Class="guest-erase-confirm">
+                    <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="CancelErase">Cancel</Button>
+                    <Button Icon="fa-trash-can" Variant="ButtonVariant.Danger" OnClick="EraseAsync" IsLoading="_isErasing" Class="guest-erase-confirm">
                         Delete for good
                     </Button>
                 </div>
@@ -121,12 +121,10 @@
                                 </td>
                                 @* GDPR art. 17, only once the guest has no stay now or later, the server checks it again *@
                                 <td class="guest-actions">
-                                    <button type="button" class="button is-small is-danger is-outlined guest-erase"
-                                            disabled="@HasStayToCome(guest)"
+                                    <Button Variant="ButtonVariant.Danger" Icon="fa-user-slash" Class="is-small guest-erase"
+                                            IsDisabled="HasStayToCome(guest)"
                                             title="@(HasStayToCome(guest) ? "This guest has a stay now or later" : null)"
-                                            @onclick="() => AskErase(guest)">
-                                        <i class="fas fa-user-slash mr-2" aria-hidden="true"></i> Delete personal data
-                                    </button>
+                                            OnClick="() => AskErase(guest)">Delete personal data</Button>
                                 </td>
                             </tr>
                         }

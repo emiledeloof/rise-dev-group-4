@@ -4,7 +4,7 @@
 @* first a showcase of the rooms, then a list of every room with a link to its detail page *@
 @* TODO: translate the texts with the languages task *@
 
-<PageTitle>@Text["OurRoomsEyebrow"]</PageTitle>
+<AppPageTitle Title="@Text["OurRoomsEyebrow"]" />
 
 @* ---------- hero, a photo of a room with the title on it ---------- *@
 <section class="rooms-hero">
@@ -17,8 +17,8 @@
 
         <div class="rooms-hero-actions">
             <Button Href="search" Class="rooms-hero-cta">@Text["CheckAvailability"]</Button>
-            @* same page with the anchor, a bare #all-rooms would go to the home because of the base href *@
-            <a class="rooms-hero-link" href="rooms#all-rooms">@Text["SeeAllRooms"] <i class="fas fa-arrow-down" aria-hidden="true"></i></a>
+            @* page in the href too, a bare #all-rooms would go to the home because of the base href *@
+            <AnchorLink Class="rooms-hero-link" Href="rooms#all-rooms">@Text["SeeAllRooms"] <i class="fas fa-arrow-down" aria-hidden="true"></i></AnchorLink>
         </div>
     </div>
 </section>

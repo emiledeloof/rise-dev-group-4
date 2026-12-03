@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Rise.Domain.Content;
 using Rise.Domain.Email;
 using Rise.Persistence;
 using Rise.Services.Tests.Infrastructure;
@@ -106,5 +107,57 @@ public class DbSeederShould(PostgresFixture database) : IAsyncLifetime
         var seeded = await check.EmailTemplates.SingleAsync(t => t.Key == DefaultEmailTemplates.BookingConfirmationKey);
         seeded.TranslationIn("en").Subject.ShouldBe("Edited subject");
         seeded.TranslationIn("nl").Subject.ShouldBe(DefaultEmailTemplates.BookingConfirmationSubjectNl);
+    }
+
+    private static string ShippedTranslation(string fieldKey, string language)
+        => DefaultContentTranslations.All.Single(t => t.PageKey == "estate" && t.FieldKey == fieldKey && t.Language == language).Value;
+
+    private async Task<ContentEntry?> EstateTextAsync(string fieldKey, string language)
+    {
+        await using var dbContext = database.CreateDbContext();
+        return await dbContext.ContentEntries.SingleOrDefaultAsync(x =>
+            !x.IsDeleted && x.PageKey == "estate" && x.FieldKey == fieldKey && x.Language == language);
+    }
+
+    [Fact]
+    public async Task SeedTheShippedTranslationsOfTheEstateTexts()
+    {
+        await SeedAsync(includeDemoData: false);
+
+        (await EstateTextAsync("hero.title", "fr")).ShouldNotBeNull().Value.ShouldBe(ShippedTranslation("hero.title", "fr"));
+        (await EstateTextAsync("closing.text", "pl")).ShouldNotBeNull().Value.ShouldBe(ShippedTranslation("closing.text", "pl"));
+    }
+
+    [Fact]
+    public async Task KeepATranslationTheAdminEdited()
+    {
+        await SeedAsync(includeDemoData: false);
+        await using (var dbContext = database.CreateDbContext())
+        {
+            var title = await dbContext.ContentEntries.SingleAsync(x => x.PageKey == "estate" && x.FieldKey == "hero.title" && x.Language == "fr");
+            title.UpdateValue("Un séjour hors du temps");
+            await dbContext.SaveChangesAsync();
+        }
+
+        await SeedAsync(includeDemoData: false);
+
+        (await EstateTextAsync("hero.title", "fr")).ShouldNotBeNull().Value.ShouldBe("Un séjour hors du temps");
+    }
+
+    [Fact]
+    public async Task NotBringBackATranslationTheAdminRemoved()
+    {
+        await SeedAsync(includeDemoData: false);
+        await using (var dbContext = database.CreateDbContext())
+        {
+            // the trigger turns the remove into a soft delete, like a reset of the language in the content manager
+            dbContext.ContentEntries.Remove(await dbContext.ContentEntries
+                .SingleAsync(x => x.PageKey == "estate" && x.FieldKey == "hero.title" && x.Language == "fr"));
+            await dbContext.SaveChangesAsync();
+        }
+
+        await SeedAsync(includeDemoData: false);
+
+        (await EstateTextAsync("hero.title", "fr")).ShouldBeNull();
     }
 }
