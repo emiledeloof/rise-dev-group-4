@@ -15,6 +15,14 @@ public interface IStripePaymentGateway
     Task<StripePaymentDetails?> GetPaymentDetailsAsync(
         string sessionId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Stops an open Checkout Session so its link can't be paid anymore.
+    /// </summary>
+    /// <returns>false when the guest already completed it, the webhook then marks the payment as paid</returns>
+    Task<bool> ExpireCheckoutSessionAsync(
+        string sessionId,
+        CancellationToken cancellationToken = default);
 }
 
 /// <summary>
