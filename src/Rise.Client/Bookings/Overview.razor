@@ -31,7 +31,7 @@
             @* a room was booked by someone else while the guest filled in the form *@
             <div class="overview-error">
                 <InlineAlert Message="@_conflictMessage" />
-                <Button Variant="ButtonVariant.Secondary" Href="@Draft.ResultsUrl" Class="mt-3">@Text["ChooseOtherRooms"]</Button>
+                <Button Icon="fa-arrow-left" Variant="ButtonVariant.Secondary" Href="@Draft.ResultsUrl" Class="mt-3">@Text["ChooseOtherRooms"]</Button>
             </div>
         }
         else if (_errors.Count > 0)
@@ -329,8 +329,8 @@
                 @if (Draft.IsSimulation)
                 {
                     <p class="overview-muted overview-simulation-note">@Text["SimulationNoBookingSaved"]</p>
-                    <Button IsFullWidth="true" OnClick="StartNewSimulation" Class="simulation-new-btn">@Text["StartNewSimulation"]</Button>
-                    <Button Variant="ButtonVariant.Secondary" IsFullWidth="true" OnClick="EndSimulation" Class="simulation-end-btn">@Text["EndSimulation"]</Button>
+                    <Button Icon="fa-flask" IsFullWidth="true" OnClick="StartNewSimulation" Class="simulation-new-btn">@Text["StartNewSimulation"]</Button>
+                    <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" IsFullWidth="true" OnClick="EndSimulation" Class="simulation-end-btn">@Text["EndSimulation"]</Button>
                 }
                 else
                 {
@@ -389,11 +389,11 @@
                         </div>
                     }
 
-                    <Button IsFullWidth="true" IsLoading="_isPaying" OnClick="PayAsync" Class="pay-btn">@SubmitButtonLabel</Button>
+                    <Button Icon="@SubmitButtonIcon" IsFullWidth="true" IsLoading="_isPaying" OnClick="PayAsync" Class="pay-btn">@SubmitButtonLabel</Button>
                 }
 
                 @* the step before, the guest details, or the extras for a simulation which skips the details *@
-                <Button Variant="ButtonVariant.Secondary" IsFullWidth="true" IsDisabled="_isPaying" Href="@BackUrl" Class="overview-back-btn">@BackLabel</Button>
+                <Button Icon="fa-arrow-left" Variant="ButtonVariant.Secondary" IsFullWidth="true" IsDisabled="_isPaying" Href="@BackUrl" Class="overview-back-btn">@BackLabel</Button>
             </aside>
         </div>
     </div>

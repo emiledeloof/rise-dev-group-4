@@ -18,7 +18,7 @@ else if (_room is null)
     @* unknown or deleted room, or the api call failed, msg set in the code-behind *@
     <div class="page">
         <p class="room-detail-empty">@_errorMessage</p>
-        <Button Variant="ButtonVariant.Secondary" Href="@BackUrl" Class="back-btn mt-3">@BackText</Button>
+        <Button Icon="fa-arrow-left" Variant="ButtonVariant.Secondary" Href="@BackUrl" Class="back-btn mt-3">@BackText</Button>
     </div>
 }
 else

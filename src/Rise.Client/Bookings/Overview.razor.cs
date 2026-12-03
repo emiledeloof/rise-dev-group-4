@@ -70,6 +70,9 @@ public partial class Overview : LocalizedComponentBase
         ? Text["PayNow"]
         : Draft.IsManualBooking ? "Create booking" : Text["ConfirmBooking"];
 
+    // a lock before pay now says the payment is secure, a check for the bookings without online payment
+    private string SubmitButtonIcon => Draft.PaymentOption == BookingPaymentOptions.Stripe ? "fa-lock" : "fa-check";
+
     // true when the admin allowed the email of the guest to pay on site, then the guest gets the switch
     private bool _canPayOnSite;
 
