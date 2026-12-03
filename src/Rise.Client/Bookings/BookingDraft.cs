@@ -8,10 +8,30 @@ namespace Rise.Client.Bookings;
 /// the booking the guest is putting together, kept in the browser until "Pay now"
 /// filled step by step by the results page, the guest form and read by the overview
 /// registered as scoped in Program.cs, in wasm that means one per browser tab
-/// it lives in memory only, a page refresh empties it and the pages send the guest back to the search
+/// the guest's progress is also kept in the sessionStorage of the tab (<see cref="IBookingDraftStore"/>),
+/// so a reload or a detour to another page doesn't lose it, a closed tab does
+/// the admin flows (price simulation, manual booking) stay in memory only
 /// </summary>
 public class BookingDraft
 {
+    private readonly IBookingDraftStore? _store;
+
+    /// <summary>
+    /// a draft in memory only, eg for the tests
+    /// </summary>
+    public BookingDraft()
+    {
+    }
+
+    /// <summary>
+    /// picks up the progress saved in the browser tab, the one DI uses
+    /// </summary>
+    public BookingDraft(IBookingDraftStore store)
+    {
+        _store = store;
+        Restore(store.Load());
+    }
+
     /// <summary>
     /// raised when simulation mode starts or the draft is cleared so banners can update in place
     /// </summary>
@@ -46,6 +66,11 @@ public class BookingDraft
     /// details entered on the guest form, null until the form is submitted
     /// </summary>
     public GuestRequest.Create? Guest { get; private set; }
+
+    /// <summary>
+    /// what is typed in the guest form before it is submitted, so it is still there after a detour, null when nothing is typed
+    /// </summary>
+    public GuestRequest.Create? GuestInProgress { get; private set; }
 
     /// <summary>
     /// true when an admin is simulating a booking to calculate a price quote without creating a booking
@@ -162,6 +187,7 @@ public class BookingDraft
     {
         AppliedPromotionCode = code;
         PromotionDiscount = discount;
+        Persist();
     }
 
     /// <summary>
@@ -171,6 +197,7 @@ public class BookingDraft
     {
         AppliedPromotionCode = null;
         PromotionDiscount = 0m;
+        Persist();
     }
 
     /// <summary>
@@ -225,6 +252,7 @@ public class BookingDraft
             _netPriceOverrides.Remove(removedId);
 
         RemovePromotion();
+        Persist();
     }
 
     /// <summary>
@@ -323,6 +351,7 @@ public class BookingDraft
             throw new InvalidOperationException("Extras can only be added together with a room.");
 
         Extras = extras.Where(e => e.Quantity > 0).ToList();
+        Persist();
     }
 
     /// <summary>
@@ -331,6 +360,17 @@ public class BookingDraft
     public void SetGuest(GuestRequest.Create guest)
     {
         Guest = guest;
+        GuestInProgress = null;
+        Persist();
+    }
+
+    /// <summary>
+    /// keeps what is typed in the guest form while it is not submitted yet, called on every changed field
+    /// </summary>
+    public void KeepGuestForm(GuestRequest.Create form)
+    {
+        GuestInProgress = DraftGuest.From(form).ToRequest();
+        Persist();
     }
 
     /// <summary>
@@ -380,6 +420,7 @@ public class BookingDraft
     public void SetRemarks(string? remarks)
     {
         Remarks = remarks;
+        Persist();
     }
 
     /// <summary>
@@ -417,6 +458,7 @@ public class BookingDraft
         Rooms = [];
         Extras = [];
         Guest = null;
+        GuestInProgress = null;
         IsSimulation = false;
         _netPriceOverrides.Clear();
         _vatPercentage = null;
@@ -424,7 +466,69 @@ public class BookingDraft
         Source = null;
         PaymentOption = BookingPaymentOptions.Stripe;
         RemovePromotion();
+        // ! after the booking is saved the guest's details must not stay in the browser
+        _store?.Remove();
         Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// the progress worth keeping in the browser, null for the admin flows or when no room is picked yet
+    /// </summary>
+    public BookingDraftSnapshot? ToSnapshot()
+    {
+        if (IsSimulation || IsManualBooking || !HasRooms)
+            return null;
+
+        return new BookingDraftSnapshot(
+            BookingDraftSnapshot.CurrentVersion,
+            CheckIn!.Value,
+            CheckOut!.Value,
+            Adults,
+            Rooms,
+            Extras,
+            Guest is null ? null : DraftGuest.From(Guest),
+            GuestInProgress is null ? null : DraftGuest.From(GuestInProgress),
+            Remarks,
+            AppliedPromotionCode,
+            PromotionDiscount);
+    }
+
+    // a simulation or manual booking started in the same tab removes the guest's progress
+    private void Persist()
+    {
+        if (_store is null)
+            return;
+
+        if (ToSnapshot() is { } snapshot)
+            _store.Save(snapshot);
+        else
+            _store.Remove();
+    }
+
+    /// <summary>
+    /// a stay that already started can't be booked anymore, that progress is dropped
+    /// </summary>
+    private void Restore(BookingDraftSnapshot? snapshot)
+    {
+        if (snapshot is null)
+            return;
+
+        if (snapshot.CheckIn < DateOnly.FromDateTime(DateTime.Today) || snapshot.CheckOut <= snapshot.CheckIn || snapshot.Rooms.Count == 0)
+        {
+            _store?.Remove();
+            return;
+        }
+
+        CheckIn = snapshot.CheckIn;
+        CheckOut = snapshot.CheckOut;
+        Adults = snapshot.Adults;
+        Rooms = snapshot.Rooms.ToList();
+        Extras = snapshot.Extras.ToList();
+        Guest = snapshot.Guest?.ToRequest();
+        GuestInProgress = snapshot.GuestInProgress?.ToRequest();
+        Remarks = snapshot.Remarks;
+        AppliedPromotionCode = snapshot.PromotionCode;
+        PromotionDiscount = snapshot.PromotionDiscount;
     }
 
     /// <summary>
