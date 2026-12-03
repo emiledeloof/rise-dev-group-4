@@ -28,12 +28,13 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
     {
         // 1. Business constraint check: Check for existing guest with the same email.
         // A unique index is defined in GuestConfiguration; checking beforehand prevents raw database exceptions.
-        var emailNormalized = request.Email.Trim();
+        // same form as the stored email, else JAN@example.com would pass the check and break the unique index
+        var emailNormalized = Guest.NormalizeEmail(request.Email);
         if (await dbContext.Guests.AnyAsync(g => g.Email == emailNormalized, ctx))
         {
-            // ! no email in the logs (GDPR)
+            // ! no email in the message nor the log, it would tell who is a guest and keep personal data in the logs
             Log.Warning("A guest with this email already exists.");
-            return Result.Conflict($"A guest with email '{emailNormalized}' already exists.");
+            return Result.Conflict("A guest with this email already exists.");
         }
 
         // 2. Instantiate Value Object: GuestAddress encapsulates and validates address fields via Guard.Against.
@@ -160,8 +161,9 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
     /// </summary>
     public static Task<bool> IsOnSitePaymentEligibleAsync(ApplicationDbContext dbContext, string email, CancellationToken ctx)
     {
-        var trimmed = email.Trim();
-        return dbContext.Guests.AnyAsync(g => g.Email == trimmed && g.CanPayOnSite && !g.IsDeleted && g.AnonymizedAt == null, ctx);
+        // ! normalized like the stored email, Jan@Example.com must find the guest saved as jan@example.com
+        var normalized = Guest.NormalizeEmail(email);
+        return dbContext.Guests.AnyAsync(g => g.Email == normalized && g.CanPayOnSite && !g.IsDeleted && g.AnonymizedAt == null, ctx);
     }
 
     /// <inheritdoc />
@@ -205,8 +207,13 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
 
             // a bill still open or a payment of a cancelled booking must keep the guest 10 years, like a settled bill,
             // a settled bill already has its copy, the one of the bill that was issued
-            if (!booking.IsDeleted && !booking.IsSettled && booking.NeedsGuestForBilling)
-                booking.KeepGuestForBilling();
+            var keepForBilling = booking.IsSettled || (!booking.IsDeleted && booking.NeedsGuestForBilling);
+            if (keepForBilling && !booking.IsSettled)
+                booking.KeepGuestForBilling(); // ! only fills an empty copy, what was typed for the booking stays
+
+            // what was typed for the booking is personal data too: the phone always goes (it is not on a bill),
+            // the name and address only stay where the bill must be kept (art. 17(3)(b))
+            booking.ForgetBooker(keepForBilling);
         }
 
         guest.Anonymize(DateTime.UtcNow);

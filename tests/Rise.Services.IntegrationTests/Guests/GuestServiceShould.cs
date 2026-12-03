@@ -81,7 +81,8 @@ public class GuestServiceShould(PostgresFixture database) : IAsyncLifetime
 
         var bob = (await IndexAsync()).Guests.Single(g => g.Name == "Bob Maes");
 
-        bob.Email.ShouldBe("Bob.Maes@Example.com");
+        // typed with capitals, stored in lower case (Guest.NormalizeEmail)
+        bob.Email.ShouldBe("bob.maes@example.com");
         bob.Phone.ShouldBe("+39 333 111 2222");
         bob.StayCount.ShouldBe(2);
         bob.LastCheckIn.ShouldBe(Today.AddDays(-30));

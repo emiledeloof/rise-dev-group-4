@@ -27,6 +27,31 @@ public class GuestShould
         act.ShouldThrow<ArgumentException>();
     }
 
+    /// <summary>
+    /// one email is one guest whatever the guest typed, see <see cref="Guest.NormalizeEmail"/>
+    /// </summary>
+    [Theory]
+    [InlineData("Jan@Example.com")]
+    [InlineData("JAN@EXAMPLE.COM")]
+    [InlineData("  jan@example.com  ")]
+    public void StoreTheEmailTrimmedAndInLowerCase(string email)
+    {
+        var guest = new Guest("Jan Janssens", email, "+32 470 12 34 56", ValidAddress);
+
+        guest.Email.ShouldBe("jan@example.com");
+    }
+
+    /// <summary>
+    /// ! only the case and the spaces change, a +tag or a dot can be another mailbox at some providers
+    /// </summary>
+    [Theory]
+    [InlineData("Jan+Hotel@Gmail.com", "jan+hotel@gmail.com")]
+    [InlineData("Jan.Janssens@Gmail.com", "jan.janssens@gmail.com")]
+    public void KeepTagsAndDotsOfTheEmail(string email, string expected)
+    {
+        Guest.NormalizeEmail(email).ShouldBe(expected);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("   ")]

@@ -169,6 +169,44 @@ public class GuestServiceDeletePersonalDataShould
         (await db.Bookings.SingleAsync(x => x.Id == booking.Id)).BilledName.ShouldBeNull();
     }
 
+    /// <summary>
+    /// what was typed for a booking (here by someone else with the same email) is erased too, except the name and
+    /// address its bill must keep: the bill still names the person who booked it, not the first booker of the email
+    /// </summary>
+    [Fact]
+    public async Task EraseThePhoneTypedForABookingButKeepItsBill()
+    {
+        var (db, guest, booking) = await SeedAsync(nameof(EraseThePhoneTypedForABookingButKeepItsBill), Today.AddDays(-10), Today.AddDays(-8));
+        booking.RecordBooker("Marie Peeters", "+32 499 99 99 99", new GuestAddress("Stationsstraat 5", null, "Belgium"));
+        await db.SaveChangesAsync();
+
+        await new GuestService(db).DeletePersonalDataAsync(guest.Id);
+
+        var saved = await db.Bookings.SingleAsync(x => x.Id == booking.Id);
+        saved.ContactPhone.ShouldBeNull();
+        saved.BilledName.ShouldBe("Marie Peeters");
+        saved.BilledAddressLine1.ShouldBe("Stationsstraat 5");
+        // the admin screens show the erased guest, the copy is only for the bill
+        saved.ContactName.ShouldBe(Guest.AnonymizedName);
+    }
+
+    [Fact]
+    public async Task EraseEverythingTypedForACancelledBookingWithoutPayment()
+    {
+        var (db, guest, booking) = await SeedAsync(nameof(EraseEverythingTypedForACancelledBookingWithoutPayment), Today.AddDays(30), Today.AddDays(32));
+        booking.RecordBooker("Marie Peeters", "+32 499 99 99 99", new GuestAddress("Stationsstraat 5", null, "Belgium"));
+        booking.CancelRooms([new RoomCancellation(booking.Rooms.Single(), 0m)], DateTime.UtcNow, "Changed plans");
+        await db.SaveChangesAsync();
+
+        await new GuestService(db).DeletePersonalDataAsync(guest.Id);
+
+        var saved = await db.Bookings.SingleAsync(x => x.Id == booking.Id);
+        saved.ContactPhone.ShouldBeNull();
+        saved.BilledName.ShouldBeNull();
+        saved.BilledAddressLine1.ShouldBeNull();
+        saved.BilledCountry.ShouldBeNull();
+    }
+
     [Fact]
     public async Task RefuseAGuestWhoIsStayingNow()
     {

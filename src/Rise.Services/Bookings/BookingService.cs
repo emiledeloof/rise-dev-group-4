@@ -263,12 +263,14 @@ public sealed class BookingService(
                 $"{string.Join(", ", closedNames)} is not available for these dates.");
         }
 
-        var guest = await UpsertGuestAsync(request.Guest, ctx);
+        var guest = await GetOrCreateGuestAsync(request.Guest, ctx);
 
         var bookingNumber = await GenerateBookingNumberAsync(ctx);
         // the site language of the guest, from the Accept-Language header the client sends
         var booking = new Booking(bookingNumber, guest, request.CheckIn, request.CheckOut, request.Adults, languageProvider.Language, request.Source, paymentOption);
         booking.SetRemarks(request.Remarks);
+        // what was typed is kept on this booking, the guest found by the email stays as it is (see GetOrCreateGuestAsync)
+        booking.RecordBooker(BookerName(request.Guest), request.Guest.PhoneNumber, BookerAddress(request.Guest));
 
         var netPricePerNightByRoomId = new Dictionary<int, decimal>(selections.Count);
         foreach (var (room, rate, customNetPricePerNight) in selections)
@@ -430,26 +432,28 @@ public sealed class BookingService(
     }
 
     /// <summary>
-    /// Reuses the guest with the same email and updates the details with the latest ones, or creates a new guest.
+    /// Reuses the guest with the same email as it is, or creates a new guest with the details of the form.
     /// </summary>
-    private async Task<Guest> UpsertGuestAsync(GuestRequest.Create request, CancellationToken ctx)
+    private async Task<Guest> GetOrCreateGuestAsync(GuestRequest.Create request, CancellationToken ctx)
     {
-        var email = request.Email.Trim();
-        var name = $"{request.FirstName.Trim()} {request.LastName.Trim()}";
-        var phone = request.PhoneNumber.Trim();
-        var address = new GuestAddress(request.AddressLine1, request.AddressLine2, request.Country);
+        // same form as the stored email, so Jan@Example.com finds the guest saved as jan@example.com
+        var email = Guest.NormalizeEmail(request.Email);
 
+        // ! the booking form is anonymous and proves nobody owns the email, so it never changes an existing guest,
+        // else anyone could change the name, phone and address of someone else on all their bookings (gdpr accuracy)
         var guest = await dbContext.Guests.SingleOrDefaultAsync(x => x.Email == email, ctx);
-        if (guest is null)
+        if (guest is not null)
         {
-            return new Guest(name, email, phone, address);
+            return guest;
         }
 
-        guest.Name = name;
-        guest.Phone = phone;
-        guest.ChangeAddress(address);
-        return guest;
+        return new Guest(BookerName(request), email, request.PhoneNumber.Trim(), BookerAddress(request));
     }
+
+    private static string BookerName(GuestRequest.Create request) => $"{request.FirstName.Trim()} {request.LastName.Trim()}";
+
+    private static GuestAddress BookerAddress(GuestRequest.Create request)
+        => new(request.AddressLine1, request.AddressLine2, request.Country);
 
     /// <summary>
     /// Loads the booking for the guest who opened the link from the confirmation, by the access token in the link.
@@ -537,7 +541,9 @@ public sealed class BookingService(
     private IQueryable<Booking> GuestBooking(BookingRequest.GuestDetail request)
     {
         var token = request.Token.Trim().ToLowerInvariant();
-        var email = request.Email.Trim().ToLowerInvariant();
+        // the stored email is already lower case (Guest.NormalizeEmail + a check constraint), so a plain == is enough
+        // and can use the unique index, a ToLower() on the column could not
+        var email = Guest.NormalizeEmail(request.Email);
 
         return dbContext.Bookings
             .AsSplitQuery()
@@ -547,7 +553,7 @@ public sealed class BookingService(
                     .ThenInclude(x => x.RoomType)
             .Include(x => x.Payments)
             .Include(x => x.BillLines)
-            .Where(x => !x.IsDeleted && x.AccessToken == token && x.Guest.Email.ToLower() == email);
+            .Where(x => !x.IsDeleted && x.AccessToken == token && x.Guest.Email == email);
     }
 
     /// <summary>

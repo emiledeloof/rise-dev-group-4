@@ -32,6 +32,8 @@ internal class BookingConfiguration : EntityConfiguration<Booking>
         builder.Property(x => x.BilledAddressLine1).HasMaxLength(250);
         builder.Property(x => x.BilledAddressLine2).HasMaxLength(250);
         builder.Property(x => x.BilledCountry).HasMaxLength(100);
+        // same length as Guest.Phone, the phone typed for this booking
+        builder.Property(x => x.ContactPhone).HasMaxLength(50);
         // stored as text so the rows stay readable, existing bookings default to Stripe
         builder.Property(x => x.PaymentOption)
             .HasConversion<string>()

@@ -198,22 +198,97 @@ public class BookingServiceShould
     }
 
     [Fact]
-    public async Task ReuseExistingGuestAndUpdateDetails()
+    public async Task ReuseExistingGuestWithoutChangingTheirDetails()
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReuseExistingGuestAndUpdateDetails));
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReuseExistingGuestWithoutChangingTheirDetails));
         var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
 
-        // act, same email as the seeded guest with spaces around it
+        // act, the email of the seeded Jan with spaces around it, but Marie's name, phone and address
         var result = await CreateService(dbContext).CreateAsync(Request(20, 23, $" {ExistingEmail} ", single));
 
-        // assert, no 2nd guest and the details are the latest ones
+        // assert, no 2nd guest and the anonymous form did not overwrite Jan
         result.Status.ShouldBe(ResultStatus.Created);
         var guest = await dbContext.Guests.Include(x => x.Bookings).SingleAsync();
+        guest.Name.ShouldBe("Jan Janssens");
+        guest.Phone.ShouldBe("+32 470 12 34 56");
+        guest.Address.AddressLine1.ShouldBe("Koningstraat 12");
+        guest.Address.AddressLine2.ShouldBeNull();
+        guest.Address.Country.ShouldBe("Belgium");
+        guest.Bookings.Count.ShouldBe(2);
+
+        // what Marie typed is kept on her booking, for its bill and to reach her
+        var booking = await dbContext.Bookings.SingleAsync(x => x.Id == result.Value.BookingId);
+        booking.BilledName.ShouldBe("Marie Peeters");
+        booking.ContactPhone.ShouldBe("+32 499 99 99 99");
+        booking.BilledAddressLine1.ShouldBe("Stationsstraat 5");
+        booking.BilledAddressLine2.ShouldBe("Bus 1");
+        booking.BilledCountry.ShouldBe("Belgium");
+    }
+
+    /// <summary>
+    /// the admin sees who booked each booking: what was typed for it, or the guest for a booking made before
+    /// </summary>
+    [Fact]
+    public async Task ShowWhoBookedEachBookingToTheAdmin()
+    {
+        // arrange, the seeded booking of Jan was made before the booker was kept on the booking
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(ShowWhoBookedEachBookingToTheAdmin));
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+        var service = CreateService(dbContext);
+        var created = await service.CreateAsync(Request(20, 23, ExistingEmail, single));
+        var older = await dbContext.Bookings.SingleAsync(x => x.Id != created.Value.BookingId);
+
+        // act
+        var admin = CreateAdminService(dbContext);
+        var marie = await admin.GetDetailAsync(created.Value.BookingId);
+        var jan = await admin.GetDetailAsync(older.Id);
+
+        // assert, same guest and email, but each booking shows its own booker
+        marie.Value.Guest.Name.ShouldBe("Marie Peeters");
+        marie.Value.Guest.Phone.ShouldBe("+32 499 99 99 99");
+        marie.Value.Guest.AddressLine1.ShouldBe("Stationsstraat 5");
+        marie.Value.Guest.Email.ShouldBe(ExistingEmail);
+        jan.Value.Guest.Name.ShouldBe("Jan Janssens");
+        jan.Value.Guest.Phone.ShouldBe("+32 470 12 34 56");
+        jan.Value.Guest.AddressLine1.ShouldBe("Koningstraat 12");
+    }
+
+    [Fact]
+    public async Task ReuseExistingGuestWhenTheEmailIsWrittenWithOtherCapitals()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReuseExistingGuestWhenTheEmailIsWrittenWithOtherCapitals));
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+
+        // act, the seeded jan.janssens@example.com typed with capitals
+        var result = await CreateService(dbContext).CreateAsync(Request(20, 23, "Jan.Janssens@Example.COM", single));
+
+        // assert, the booking is linked to the same guest, so all their bookings are found from one email
+        result.Status.ShouldBe(ResultStatus.Created);
+        var guest = await dbContext.Guests.Include(x => x.Bookings).SingleAsync();
+        guest.Email.ShouldBe(ExistingEmail);
+        guest.Bookings.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task CreateNewGuestWithTheDetailsOfTheForm()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync(nameof(CreateNewGuestWithTheDetailsOfTheForm));
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+
+        // act
+        var result = await CreateService(dbContext).CreateAsync(Request(20, 23, " marie@example.com ", single));
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Created);
+        var guest = await dbContext.Guests.SingleAsync(x => x.Email == "marie@example.com");
         guest.Name.ShouldBe("Marie Peeters");
         guest.Phone.ShouldBe("+32 499 99 99 99");
         guest.Address.AddressLine1.ShouldBe("Stationsstraat 5");
-        guest.Bookings.Count.ShouldBe(2);
+        guest.Address.AddressLine2.ShouldBe("Bus 1");
+        (await dbContext.Guests.CountAsync()).ShouldBe(2);
     }
 
     [Fact]
