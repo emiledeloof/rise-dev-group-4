@@ -220,4 +220,52 @@ public class CreateGuestShould : BunitContext
         // Assert
         cut.Find("input[type='email']").GetAttribute("value").ShouldBe("marie@example.com");
     }
+
+    [Fact]
+    public void KeepWhatIsTypedBeforeContinuing()
+    {
+        // Arrange
+        var tab = new FakeBookingDraftStore();
+        var draft = new BookingDraft(tab);
+        draft.SetRooms(TestDrafts.CheckIn, TestDrafts.CheckOut, TestDrafts.Adults, [TestDrafts.DoubleRoom]);
+        var cut = RenderWith(draft);
+
+        // Act: the guest types the name and leaves the page without "Continue"
+        cut.Find("input[placeholder*='John']").Change("Marie");
+
+        // Assert
+        tab.Stored.ShouldNotBeNull().GuestInProgress.ShouldNotBeNull().FirstName.ShouldBe("Marie");
+        draft.Guest.ShouldBeNull();
+    }
+
+    [Fact]
+    public void PrefillWhatWasTypedBeforeTheDetour()
+    {
+        // Arrange: the guest typed the name, went to another page and came back
+        var draft = TestDrafts.WithRooms();
+        draft.KeepGuestForm(new() { FirstName = "Marie", Email = "marie@example.com" });
+
+        // Act
+        var cut = RenderWith(draft);
+
+        // Assert
+        cut.Find("input[placeholder*='John']").GetAttribute("value").ShouldBe("Marie");
+        cut.Find("input[type='email']").GetAttribute("value").ShouldBe("marie@example.com");
+    }
+
+    [Fact]
+    public void PrefillTheLatestTypingOverTheSubmittedDetails()
+    {
+        // Arrange: back from the overview with "Edit", the guest changed the e-mail, then went away
+        var draft = TestDrafts.WithRooms(withGuest: true);
+        var typed = TestDrafts.Guest;
+        typed.Email = "marie.peeters@example.com";
+        draft.KeepGuestForm(typed);
+
+        // Act
+        var cut = RenderWith(draft);
+
+        // Assert
+        cut.Find("input[type='email']").GetAttribute("value").ShouldBe("marie.peeters@example.com");
+    }
 }
