@@ -9,7 +9,7 @@ using Rise.Shared.Search;
 namespace Rise.Client.Rooms;
 
 /// <summary>
-/// room detail page, shows what the room offers, opened from the search results
+/// room detail page, shows what the room offers, opened from the search results, the home or the rooms overview
 /// </summary>
 public partial class Detail : LocalizedComponentBase, IDisposable
 {
@@ -51,12 +51,15 @@ public partial class Detail : LocalizedComponentBase, IDisposable
     // msg shown when there is no room to show
     private string? _errorMessage;
 
-    // came from the results with dates, so go back to the same results, otherwise to the search form
+    // came from the results with dates, so go back to the same results
     private bool HasSearchDates => CheckIn is not null && CheckOut is not null;
-    private string BackUrl => HasSearchDates
-        ? $"search/results?checkIn={CheckIn:yyyy-MM-dd}&checkOut={CheckOut:yyyy-MM-dd}{(Adults.HasValue ? $"&adults={Adults}" : "")}{(Rooms.HasValue ? $"&rooms={Rooms}" : "")}"
-        : "search";
-    private string BackText => HasSearchDates ? Text["BackToAvailableRooms"] : Text["SearchRooms"];
+    private string ResultsUrl =>
+        $"search/results?checkIn={CheckIn:yyyy-MM-dd}&checkOut={CheckOut:yyyy-MM-dd}{(Adults.HasValue ? $"&adults={Adults}" : "")}{(Rooms.HasValue ? $"&rooms={Rooms}" : "")}";
+
+    // without dates the page was opened from the home or the rooms overview, both lead back to the rooms
+    // a plain link instead of history.back, so it also works when this is the 1st page of a PWA window
+    private string BackUrl => HasSearchDates ? ResultsUrl : "rooms";
+    private string BackText => HasSearchDates ? Text["BackToAvailableRooms"] : Text["BackToRooms"];
 
     // dates of the url grouped in a stay period, to reuse its Nights calculation
     private SearchRequest.StayPeriod Stay => new()
@@ -74,8 +77,8 @@ public partial class Detail : LocalizedComponentBase, IDisposable
     private static CultureInfo DateDisplayCulture =>
         OperatingSystem.IsBrowser() ? CultureInfo.CurrentCulture : CultureInfo.InvariantCulture;
 
-    // main btn of the stay card, same target as the back link, with a text that invites to book
-    private string CtaUrl => BackUrl;
+    // main btn of the stay card, the results of the dates or the search form, with a text that invites to book
+    private string CtaUrl => HasSearchDates ? ResultsUrl : "search";
     private string CtaText => HasSearchDates ? Text["SeePricesForDates"] : Text["CheckAvailability"];
 
     // 1st photo is the static hero, null when the room has no photo
