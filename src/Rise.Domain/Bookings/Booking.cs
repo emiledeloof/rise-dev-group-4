@@ -583,8 +583,8 @@ public class Booking : Entity
 
     /// <summary>
     /// The e-mailed link of <paramref name="payment"/> ran out without being paid.
-    /// A booking with nothing paid yet only held its rooms for the link, so they are cancelled without refund and free again.
-    /// A booking that is already (partly) paid keeps its rooms, only the link stops.
+    /// When the link held the rooms (see <see cref="LinkHoldsRooms"/>) they are cancelled without refund and free again.
+    /// Any other booking keeps its rooms, only the link stops.
     /// Removing the payment and expiring the Stripe session is the caller's job.
     /// The rooms and the payments must be loaded.
     /// </summary>
@@ -602,13 +602,27 @@ public class Booking : Entity
         if (payment.LinkExpiresAt is not { } expiresAt || expiresAt > now)
             throw new InvalidOperationException("The link is still valid.");
 
-        // ! a single euro paid means the guest committed, the admin decides about those rooms
-        if (IsCancelled || IsSettled || PaidAmount > 0 || ActiveRooms.Count == 0)
+        if (!LinkHoldsRooms(now))
             return false;
 
         CancelRooms(ActiveRooms.Select(x => new RoomCancellation(x, 0m)).ToList(), now, PaymentLinkExpiredReason);
         return true;
     }
+
+    /// <summary>
+    /// True when the rooms only stay booked if an e-mailed payment link gets paid: an online booking (Stripe)
+    /// with nothing paid yet, whose stay hasn't started. The rooms are then freed when the link runs out.
+    /// A pay on site or not yet paid booking keeps its rooms, eg a link for an extra must not cancel the stay,
+    /// a single euro paid means the guest committed, and a started stay is never ended by a link.
+    /// The rooms and the payments must be loaded.
+    /// </summary>
+    public bool LinkHoldsRooms(DateTime now)
+        => PaymentOption == BookingPaymentOption.Stripe
+            && !IsCancelled
+            && !IsSettled
+            && PaidAmount == 0
+            && ActiveRooms.Count > 0
+            && CheckIn > DateOnly.FromDateTime(now);
 
     /// <summary>
     /// Records a payment the guest made on site, eg cash at the desk, it counts as paid right away.
