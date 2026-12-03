@@ -1,5 +1,6 @@
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
+using Rise.Client.Common;
 using Rise.Client.Amenities;
 using Rise.Client.Media;
 using Rise.Shared.Amenities;
@@ -19,6 +20,7 @@ public class RoomTypesPageShould : BunitContext
     private readonly FakeRoomTypeService _roomTypeService = new();
     private readonly FakeAmenityService _amenityService = new();
     private readonly FakeMediaService _mediaService = new();
+    private readonly ToastService _toasts = new();
 
     public RoomTypesPageShould(ITestOutputHelper outputHelper)
     {
@@ -26,6 +28,7 @@ public class RoomTypesPageShould : BunitContext
         Services.AddSingleton<IRoomTypeService>(_roomTypeService);
         Services.AddSingleton<IAmenityService>(_amenityService);
         Services.AddSingleton<IMediaService>(_mediaService);
+        Services.AddSingleton(_toasts);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
         // the navigation lock calls js to ask the browser before a reload
         JSInterop.Mode = JSRuntimeMode.Loose;
@@ -180,7 +183,7 @@ public class RoomTypesPageShould : BunitContext
         cut.Find(".room-type-status .toggle-switch input").Change(false);
 
         _roomTypeService.LastDeactivated.ShouldBe(7);
-        cut.Find(".notification.is-success").TextContent.ShouldContain("closed for sale");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldContain("closed for sale");
     }
 
     [Fact]
@@ -207,6 +210,8 @@ public class RoomTypesPageShould : BunitContext
 
         cut.Find(".room-type-status .toggle-switch input").Change(false);
 
-        cut.Find(".notification.is-danger").TextContent.ShouldContain("was not found");
+        var toast = _toasts.Items.ShouldHaveSingleItem();
+        toast.Kind.ShouldBe(FeedbackKind.Error);
+        toast.Message.ShouldContain("was not found");
     }
 }

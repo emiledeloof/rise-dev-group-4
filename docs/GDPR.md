@@ -9,7 +9,7 @@ The site is a hotel in the EU, so the GDPR applies to every guest. Guests do not
 | Data | Where | Why |
 |------|-------|-----|
 | Guest name, email, phone, address (street, line 2, country) | `Domain/Guests/Guest.cs`, `GuestAddress` | to book, to contact, to invoice |
-| Copy of name and address on a settled bill | `Booking.BilledName`, `BilledAddressLine1/2`, `BilledCountry` | a bill must stay as it was issued |
+| Name, phone and address typed for a booking | `Booking.BilledName`, `BilledAddressLine1/2`, `BilledCountry`, `ContactPhone` (`Booking.RecordBooker`) | the customer on its bill (VAT directive 2006/112/EC art. 226(5)), reaching the person who booked |
 | Booking access token + language | `Booking.AccessToken`, `Booking.Language` | the guest opens their booking from the e-mail link |
 | Payments | `Payment`, Stripe Checkout (`Services/Payments/`) | Stripe receives the guest email (`CustomerEmail`) and only ids in `Metadata` |
 | Admin users | ASP.NET Identity tables, `Domain/Admins/Admin` | login to the admin area |
@@ -27,18 +27,25 @@ Anything new on this list needs a reason (a purpose), a retention period and a l
 - `[Authorize]` in the Blazor client only hides UI. The server is the only security boundary.
 
 ### Anonymous input never changes existing data (art. 5(1)(d) accuracy, art. 32 integrity)
-- The booking form proves nobody owns the email. Booking with an email that already belongs to a guest attaches the booking to that guest **without** changing their name, phone or address (`BookingService.GetOrCreateGuestAsync`, branch `fix/guest-upsert-overwrite`; until it is merged, `UpsertGuestAsync` still overwrites them).
+- The booking form proves nobody owns the email. Booking with an email that already belongs to a guest attaches the booking to that guest **without** changing their name, phone or address (`BookingService.GetOrCreateGuestAsync`).
 - Anything anonymous that reads or changes a booking needs the access token **and** the email, compared on the server.
+
+- What was typed on the form is kept **on the booking** (`Booking.RecordBooker`), not on the guest: the bill must name the customer of that booking, and the admin must reach the person who booked. A record of what was given at booking time stays accurate even if the person moves later (it is a record of that booking).
+- `Booking.KeepGuestForBilling()` only fills an empty copy (older bookings). Never copy the guest over what was typed for a booking: it would put the first booker of the email on someone else's bill.
+- Admin screens and e-mails show `Booking.ContactName` / `ContactPhoneOrGuest` / `ContactAddress` (in EF queries: the same rule written out). Once the guest is erased they show the erased guest: the copy kept for the bill may only be used for the bill.
 
 ### One email = one guest
 - The unique index on `Guest.Email` is what lets us find every piece of data of a person for an access or erasure request. Do not create a guest per booking.
-- **Known gap**: PostgreSQL compares text with case, so `Jan@Example.com` and `jan@example.com` are two guests today (skipped test `ReuseTheGuestWhenTheEmailIsWrittenWithOtherCapitals`). The access-token lookup already ignores case. Fixing it means lower-casing the email in the domain and a migration that lower-cases existing rows. **Check for existing duplicates first**: merging two guests is irreversible, and an open bill would then show the name that was kept.
+- The email is always stored trimmed and in lower case (`Guest.NormalizeEmail`, used by the `Email` setter), and every lookup by email uses the same method. PostgreSQL compares text with case, so this is what makes `Jan@Example.com` and `jan@example.com` one guest. The check constraint `CK_Guest_Email_LowerCase` makes the database refuse anything else, even raw SQL.
+- Never compare a guest email with `ToLower()` on the column or with the raw input: call `Guest.NormalizeEmail` on the input and compare with `==`, which also uses the unique index.
+- The migration `NormalizeGuestEmail` merged the guests that only differed by case into the oldest one. A merge is irreversible: before writing another one, check the duplicates on staging and production first.
 - Do **not** merge `jan+hotel@gmail.com` with `jan@gmail.com`, and do not drop dots in Gmail addresses: at other providers those are different mailboxes, so this would mix the data of two people.
 
 ### Erasure, not deletion (art. 17)
 - A guest's personal data is erased with `Guest.Anonymize()` (admin endpoint `DELETE /api/guests/{guestId}/personal-data`): name and email replaced, phone and street cleared, country kept. The row and its bookings stay, so the statistics and the bills still add up.
 - Never `Remove` a guest: `EntityBeforeSaveTrigger` turns it into a soft delete and every personal field stays in the database.
 - Settled bills keep their `Billed*` copy: accounting law requires bills to be kept for 10 years (art. 17(3)(b) GDPR, a legal obligation). Code that shows a bill reads the copy first, then the guest.
+- What was typed for a booking is erased with the guest (`Booking.ForgetBooker`): the phone always (it is not on a bill), the name and address unless the bill of that booking must be kept (settled, open with rooms, or money paid).
 - Every new field holding personal data must be cleared by `Anonymize()` too, or have a documented reason to stay. Add it to the anonymization tests.
 - Code that sends e-mails must send nothing to an erased guest (see `Guest.IsAnonymizedEmail` in `SmtpEmailService`).
 
@@ -73,7 +80,6 @@ Anything new on this list needs a reason (a purpose), a retention period and a l
 ## 4. Open items
 
 - **Checkout session without token**: `BookingRequest.CreateCheckoutSession` only takes a `BookingId`, so it must require the booking `AccessToken` too, and answer `NotFound` when it does not match. The confirmation response should only hold what the page shows.
-- **Email case**: see "One email = one guest" above.
 - **Privacy statement**: `Pages/Privacy.razor` is a placeholder. It needs: data collected, purposes, legal bases, retention, recipients (Stripe, SMTP, hosting), the Google reviews we show, guest rights and a contact. Link it, with the terms, under the booking button.
 - **Retention**: no automatic purge yet of guests whose last booking is older than the legal period.
-- **Right of access / portability (art. 15, 20)**: no export of a guest's data yet.
+- **Right of access / portability (art. 15, 20)**: no export of a guest's data yet. When answering by hand: a booking made with the guest's email may hold what **someone else** typed (a partner sharing the email, or someone using it on purpose). Those are that other person's data: leave them out or redact them (art. 15(4), EDPB Guidelines 01/2022, case by case).

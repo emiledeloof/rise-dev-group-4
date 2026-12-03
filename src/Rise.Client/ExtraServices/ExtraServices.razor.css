@@ -120,7 +120,3 @@
     margin-top: 1rem;
 }
 
-/* Success / status message under the table, identical to Rates.razor */
-.rate-success {
-    margin-top: 1rem;
-}

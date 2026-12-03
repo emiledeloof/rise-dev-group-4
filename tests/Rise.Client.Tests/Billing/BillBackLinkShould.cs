@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Rise.Client.Common;
 using Rise.Client.Tests.ExtraServices;
 using Rise.Shared.Billing;
 using Rise.Shared.ExtraServices;
@@ -16,6 +17,7 @@ public class BillBackLinkShould : BunitContext
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IBillingService>(new FakeBillingService());
         Services.AddSingleton<IExtraServiceService>(new FakeExtraServiceService());
+        Services.AddSingleton(new ToastService());
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 

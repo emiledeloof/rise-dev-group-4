@@ -24,8 +24,8 @@ public class FakeContentService : IContentService
     /// <summary>languages asked with GetPageAsync, in order</summary>
     public List<string> RequestedLanguages { get; } = [];
 
-    /// <summary>makes GetPageAsync fail, like a server that is down</summary>
-    public bool FailPages { get; set; }
+    /// <summary>makes GetPageAsync fail, like a server that is down when a page loads its content</summary>
+    public bool FailPageContent { get; set; }
 
     public static ContentDto.Entry Image(string fieldKey, string value, bool isFallback = false, string? defaultValue = null) => new()
     {
@@ -37,8 +37,13 @@ public class FakeContentService : IContentService
         IsFallback = isFallback,
     };
 
+    // true to answer the list of pages with an error
+    public bool FailPages { get; set; }
+
     public Task<Result<ContentResponse.Pages>> GetPagesAsync(CancellationToken ctx = default)
-        => Task.FromResult(Result.Success(new ContentResponse.Pages { Items = Pages }));
+        => Task.FromResult(FailPages
+            ? Result<ContentResponse.Pages>.Error()
+            : Result.Success(new ContentResponse.Pages { Items = Pages }));
 
     public Task<Result<ContentDto.PageContent>> GetPageAsync(
         string pageKey,
@@ -49,7 +54,7 @@ public class FakeContentService : IContentService
         RequestedLanguages.Add(lang);
 
         var page = Pages.FirstOrDefault(p => p.PageKey == pageKey);
-        if (page is null || FailPages)
+        if (page is null || FailPageContent)
             return Task.FromResult(Result<ContentDto.PageContent>.NotFound());
 
         return Task.FromResult(Result.Success(new ContentDto.PageContent

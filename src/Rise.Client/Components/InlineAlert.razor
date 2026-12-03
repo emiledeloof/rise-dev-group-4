@@ -1,0 +1,17 @@
+@* shared message card, inline in a page or a form, the ToastHost uses it for the toasts, styles in InlineAlert.razor.css *@
+@if (!string.IsNullOrWhiteSpace(Message))
+{
+    <div class="inline-alert @KindClass" role="@Role">
+        <span class="inline-alert-icon" aria-hidden="true"><i class="fas @Icon"></i></span>
+        <div class="inline-alert-body">
+            <p class="inline-alert-message">@Message</p>
+            @ChildContent
+        </div>
+        @if (OnClose.HasDelegate)
+        {
+            <button type="button" class="inline-alert-close" aria-label="Close the message" @onclick="OnClose">
+                <i class="fas fa-xmark" aria-hidden="true"></i>
+            </button>
+        }
+    </div>
+}

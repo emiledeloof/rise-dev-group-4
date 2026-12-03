@@ -368,7 +368,7 @@ public class IndexShould : BunitContext
     [Fact]
     public void KeepTheDefaultPhotosWhenTheContentCannotBeLoaded()
     {
-        _contentService.FailPages = true;
+        _contentService.FailPageContent = true;
 
         var cut = Render<Index>();
 

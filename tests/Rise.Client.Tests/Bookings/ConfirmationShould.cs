@@ -183,7 +183,7 @@ public class ConfirmationShould : BunitContext
         var cut = RenderWith(null);
 
         // assert
-        cut.Find(".notification").TextContent.ShouldContain("missing");
+        cut.Find(".inline-alert").TextContent.ShouldContain("missing");
         _bookingService.DetailRequests.ShouldBe(0);
     }
 
@@ -218,7 +218,7 @@ public class ConfirmationShould : BunitContext
 
         // assert
         cut.WaitForAssertion(() => cut.Find(".confirmation-status").TextContent.ShouldBe("Confirmed"));
-        cut.FindAll(".notification").ShouldBeEmpty();
+        cut.FindAll(".inline-alert").ShouldBeEmpty();
         _bookingService.DetailRequests.ShouldBe(3);
     }
 

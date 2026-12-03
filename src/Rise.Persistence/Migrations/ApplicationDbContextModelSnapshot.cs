@@ -393,6 +393,10 @@ namespace Rise.Persistence.Migrations
                     b.Property<DateOnly>("CheckOut")
                         .HasColumnType("date");
 
+                    b.Property<string>("ContactPhone")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -916,7 +920,10 @@ namespace Rise.Persistence.Migrations
 
                     b.HasIndex("Name");
 
-                    b.ToTable("Guest", (string)null);
+                    b.ToTable("Guest", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Guest_Email_LowerCase", "\"Email\" = lower(\"Email\")");
+                        });
                 });
 
             modelBuilder.Entity("Rise.Domain.Media.MediaFile", b =>

@@ -72,12 +72,12 @@
             }
             else if (_settingsLoadErrorMessage is not null)
             {
-                <p class="notification is-danger is-light rate-vat-status">@_settingsLoadErrorMessage</p>
+                <InlineAlert Message="@_settingsLoadErrorMessage" />
             }
 
             @if (_errorMessage is not null)
             {
-                <p class="notification is-danger is-light">@_errorMessage</p>
+                <InlineAlert Message="@_errorMessage" />
             }
             else if (!_rates.Any())
             {
@@ -190,16 +190,6 @@
             }
         </div>
 
-        @* what the last save changed, hidden again when an other edit starts *@
-        @if (_successMessage is not null)
-        {
-            <p class="notification is-success is-light rate-success">@_successMessage</p>
-        }
-
-        @if (_activationErrorMessage is not null)
-        {
-            <p class="notification is-danger is-light rate-success">@_activationErrorMessage</p>
-        }
 
         @if (_isSettingsOpen)
         {
@@ -239,10 +229,7 @@
                                 <span aria-hidden="true"></span>
                             </span>
                         </label>
-                        @if (_settingsErrorMessage is not null)
-                        {
-                            <p class="notification is-danger is-light">@_settingsErrorMessage</p>
-                        }
+                        <InlineAlert Message="@_settingsErrorMessage" />
                         <div class="rate-create-actions">
                             <Button Type="submit" IsDisabled="_isSavingSettings">Save settings</Button>
                             <Button Variant="ButtonVariant.Secondary" OnClick="CloseSettingsForm">Cancel</Button>
@@ -358,10 +345,7 @@
                         </div>
 
                         @* the api refused or failed the save *@
-                        @if (_saveErrorMessage is not null)
-                        {
-                            <p class="notification is-danger is-light">@_saveErrorMessage</p>
-                        }
+                        <InlineAlert Message="@_saveErrorMessage" />
 
                         <div class="rate-create-actions">
                             <Button Type="submit">Save</Button>
@@ -506,10 +490,7 @@
                             }
                         </div>
 
-                        @if (_createErrorMessage is not null)
-                        {
-                            <p class="notification is-danger is-light">@_createErrorMessage</p>
-                        }
+                        <InlineAlert Message="@_createErrorMessage" />
 
                         <div class="rate-create-actions">
                             <Button Type="submit" IsDisabled="_isCreating">Save rate</Button>

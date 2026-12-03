@@ -31,7 +31,7 @@ public sealed class BookingCancellationMailer(StoredEmailTemplateRenderer render
                 BookingCancellationEmailContent.BodyValues(booking, cancelledRooms, booking.ActiveRooms),
                 timeout.Token);
 
-            await emailSender.SendAsync(booking.Guest.Email, booking.Guest.Name, email.Subject, email.HtmlBody, timeout.Token);
+            await emailSender.SendAsync(booking.Guest.Email, booking.ContactName, email.Subject, email.HtmlBody, timeout.Token);
         }
         catch (Exception ex)
         {

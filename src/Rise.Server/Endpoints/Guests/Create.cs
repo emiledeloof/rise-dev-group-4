@@ -1,5 +1,6 @@
 using FastEndpoints;
 using Rise.Shared.Guests;
+using Rise.Shared.Identity;
 
 namespace Rise.Server.Endpoints.Guests;
 
@@ -17,8 +18,9 @@ public class Create(IGuestService guestService) : Endpoint<GuestRequest.Create, 
     public override void Configure()
     {
         Post("/api/guests");
-        AllowAnonymous(); // Guest registration is publicly accessible (no authentication required).
-        Options(x => x.RequireRateLimiting("anonymous-write"));
+        // ! admin only, an anonymous caller could learn from the conflict whether an email is a guest,
+        // the booking form does not call it, the guest is created with the booking
+        Policies(AppPolicies.AdministratorsOnly);
     }
 
     /// <summary>

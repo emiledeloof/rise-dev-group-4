@@ -54,9 +54,10 @@ public class EndpointAccessShould
             ["bill delete line"] = Configured<BillingEndpoints.DeleteLine>(Substitute.For<IBillingService>()),
             ["bill payment link"] = Configured<BillingEndpoints.CreatePaymentLink>(Substitute.For<IBillingService>()),
             ["booking list"] = Configured<BookingsEndpoints.Index>(Substitute.For<IBookingAdminService>()),
-            // ! same url as the public guest create, only the get is for the admin
             ["guest list"] = Configured<GuestsEndpoints.Index>(Substitute.For<IGuestService>()),
             ["guest on site payment"] = Configured<GuestsEndpoints.SetOnSitePayment>(Substitute.For<IGuestService>()),
+            // ! its 409 would tell an anonymous caller whether an email is a guest
+            ["guest create"] = Configured<GuestsEndpoints.Create>(Substitute.For<IGuestService>()),
             ["booking detail"] = Configured<BookingsEndpoints.Detail>(Substitute.For<IBookingAdminService>()),
             ["booking summary"] = Configured<BookingsEndpoints.Summary>(Substitute.For<IBookingAdminService>()),
             ["booking cancel"] = Configured<BookingsEndpoints.Cancel>(Substitute.For<IBookingAdminService>()),
@@ -116,7 +117,6 @@ public class EndpointAccessShould
             ["room list"] = Configured<RoomsEndpoints.List>(Substitute.For<IRoomService>()),
             ["room detail"] = Configured<RoomsEndpoints.Detail>(Substitute.For<IRoomService>()),
             ["room search"] = Configured<RoomsEndpoints.Available>(Substitute.For<IRoomService>()),
-            ["guest create"] = Configured<GuestsEndpoints.Create>(Substitute.For<IGuestService>()),
             ["on site payment eligibility"] = Configured<GuestsEndpoints.OnSitePaymentEligibility>(Substitute.For<IGuestService>()),
             ["booking create"] = Configured<BookingsEndpoints.Create>(Substitute.For<IBookingService>()),
             ["checkout session create"] = Configured<BookingsEndpoints.CreateCheckoutSession>(Substitute.For<IBookingService>()),

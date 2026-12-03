@@ -15,10 +15,6 @@ public partial class VatRates : ComponentBase
     private IReadOnlyList<VatRateDto.Index>? _rates;
     private bool _loadFailed;
 
-    // feedback above the table, after a save or a delete
-    private string? _message;
-    private bool _messageIsError;
-
     // create or edit model, null when the form is closed
     private VatRateRequest.Form? _formModel;
     private string? _formSnapshot;
@@ -30,6 +26,11 @@ public partial class VatRates : ComponentBase
     private UnsavedChangesGuard _guard = default!;
 
     [Inject] public required IVatRateService VatRateService { get; set; }
+
+    /// <summary>
+    /// feedback after a save or a delete
+    /// </summary>
+    [Inject] public required ToastService Toasts { get; set; }
 
     // the form differs from what it was when it opened
     private bool IsDirty => _formModel is not null && Snapshot(_formModel) != _formSnapshot;
@@ -43,7 +44,6 @@ public partial class VatRates : ComponentBase
 
         if (_loadFailed)
         {
-            ShowMessage("The VAT rates could not be loaded.", isError: true);
             _rates = [];
             return;
         }
@@ -105,26 +105,19 @@ public partial class VatRates : ComponentBase
             // form stays open so the admin can fix it, for example a pct that already exists
             if (result.Status != ResultStatus.Ok)
             {
-                _formError = FirstError(result, "The VAT rate could not be saved.");
+                _formError = result.FirstError("The VAT rate could not be saved.");
                 return;
             }
 
             var percentage = _formModel!.Percentage;
             CloseForm();
-            ShowMessage($"VAT rate of {Format.Percent(percentage)} saved.", isError: false);
+            Toasts.Success($"VAT rate of {Format.Percent(percentage)} saved.");
             await LoadAsync();
         }
         finally
         {
             _isSaving = false;
         }
-    }
-
-    // the old message would be confusing next to the confirm btns
-    private Task<bool> AskDeleteAsync()
-    {
-        _message = null;
-        return Task.FromResult(true);
     }
 
     private async Task DeleteAsync(VatRateDto.Index rate)
@@ -138,11 +131,11 @@ public partial class VatRates : ComponentBase
             // eg still used by an extra service, the server names what uses it
             if (!result.IsSuccess)
             {
-                ShowMessage(FirstError(result, "The VAT rate could not be deleted."), isError: true);
+                Toasts.Error(result.FirstError("The VAT rate could not be deleted."));
                 return;
             }
 
-            ShowMessage($"VAT rate of {Format.Percent(rate.Percentage)} deleted.", isError: false);
+            Toasts.Success($"VAT rate of {Format.Percent(rate.Percentage)} deleted.");
             await LoadAsync();
         }
         finally
@@ -151,20 +144,6 @@ public partial class VatRates : ComponentBase
         }
     }
 
-    private void ShowMessage(string message, bool isError)
-    {
-        _message = message;
-        _messageIsError = isError;
-    }
-
     // json of the form, compared to know if the admin changed something
     private static string Snapshot(VatRateRequest.Form form) => JsonSerializer.Serialize(form, form.GetType());
-
-    /// <summary>
-    /// message of the server, for example the pct already exists, or the fallback when there is none
-    /// </summary>
-    private static string FirstError(Ardalis.Result.IResult result, string fallback)
-        => result.Errors.FirstOrDefault(error => !string.IsNullOrWhiteSpace(error))
-           ?? result.ValidationErrors.Select(error => error.ErrorMessage).FirstOrDefault(message => !string.IsNullOrWhiteSpace(message))
-           ?? fallback;
 }

@@ -1,6 +1,7 @@
 using Ardalis.Result;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
+using Rise.Client.Common;
 using Rise.Shared.Identity;
 using Rise.Shared.RefundPolicies;
 using Shouldly;
@@ -12,11 +13,13 @@ namespace Rise.Client.RefundPolicies;
 public class PoliciesPageShould : BunitContext
 {
     private readonly FakeRefundPolicyService _service = new();
+    private readonly ToastService _toasts = new();
 
     public PoliciesPageShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IRefundPolicyService>(_service);
+        Services.AddSingleton(_toasts);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 
@@ -81,7 +84,7 @@ public class PoliciesPageShould : BunitContext
         cut.FindAll(".policy-table tbody tr")[1].QuerySelector(".admin-actions button")!.Click();
 
         _service.DeleteRequests.ShouldBe([2]);
-        cut.Find(".policy-message").TextContent.ShouldContain("Policy 'Strict' was deleted.");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldContain("Policy 'Strict' was deleted.");
         _service.IndexCalls.ShouldBe(2);
     }
 
@@ -97,9 +100,9 @@ public class PoliciesPageShould : BunitContext
 
         cut.FindAll(".policy-table tbody tr")[1].QuerySelector(".admin-actions button")!.Click();
 
-        var message = cut.Find(".policy-message");
-        message.ClassList.ShouldContain("is-danger");
-        message.TextContent.ShouldContain("still used by 1 rate(s)");
+        var toast = _toasts.Items.ShouldHaveSingleItem();
+        toast.Kind.ShouldBe(FeedbackKind.Error);
+        toast.Message.ShouldContain("still used by 1 rate(s)");
     }
 
     [Fact]
@@ -122,7 +125,7 @@ public class PoliciesPageShould : BunitContext
         request.PartialRefundDays.ShouldBe(7);
         request.PartialRefundPercent.ShouldBe(50);
         cut.FindAll(".policy-panel").ShouldBeEmpty();
-        cut.Find(".policy-message").TextContent.ShouldContain("Policy 'Semi-flexible' was created.");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldContain("Policy 'Semi-flexible' was created.");
     }
 
     [Fact]
@@ -160,7 +163,7 @@ public class PoliciesPageShould : BunitContext
 
         cut.Find(".policy-panel form").Submit();
 
-        cut.Find(".policy-panel .notification").TextContent.ShouldContain("A policy named 'Flexible' already exists.");
+        cut.Find(".policy-panel .inline-alert").TextContent.ShouldContain("A policy named 'Flexible' already exists.");
     }
 
     [Fact]
@@ -177,6 +180,6 @@ public class PoliciesPageShould : BunitContext
         var request = _service.EditRequests.ShouldHaveSingleItem();
         request.Id.ShouldBe(2);
         request.PartialRefundPercent.ShouldBe(30);
-        cut.Find(".policy-message").TextContent.ShouldContain("Policy 'Strict' was updated.");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldContain("Policy 'Strict' was updated.");
     }
 }

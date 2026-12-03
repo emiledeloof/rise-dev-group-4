@@ -177,4 +177,15 @@ public class ContentManagerShould : BunitContext
         cut.FindAll(".cm-image").ShouldBeEmpty();
         cut.Find(".cm-card .cm-muted").TextContent.ShouldContain("upcoming content stories");
     }
+
+    [Fact]
+    public void ShowAnInlineAlertWhenThePagesCouldNotBeLoaded()
+    {
+        _contentService.FailPages = true;
+
+        var cut = Render<ContentManager>();
+
+        cut.Find(".inline-alert.is-error .inline-alert-message").TextContent.ShouldBe("Could not load editable pages.");
+        cut.FindAll(".cm-tab").ShouldBeEmpty();
+    }
 }

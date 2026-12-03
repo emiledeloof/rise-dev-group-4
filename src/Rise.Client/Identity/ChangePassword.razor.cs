@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Rise.Client.Common;
 using Rise.Shared.Identity.Accounts;
 
 namespace Rise.Client.Identity;
@@ -6,12 +7,12 @@ namespace Rise.Client.Identity;
 public partial class ChangePassword
 {
     [Inject] public required IAccountManager AccountManager { get; set; }
+    [Inject] public required ToastService Toasts { get; set; }
 
     private AccountRequest.ChangePassword Model = new();
     private string? _typed;
     private bool _busy;
     private bool _show;
-    private bool _success;
     private IEnumerable<string> _errors = [];
 
     private IEnumerable<(string Label, bool Met)> Requirements =>
@@ -26,14 +27,13 @@ public partial class ChangePassword
     private async Task Submit()
     {
         _busy = true;
-        _success = false;
         var result = await AccountManager.ChangePasswordAsync(Model);
         _busy = false;
 
         _errors = result.Errors.Concat(result.ValidationErrors.Select(e => e.ErrorMessage));
         if (result.IsSuccess)
         {
-            _success = true;
+            Toasts.Success("Your password has been changed.");
             Model = new();
             _typed = null;
         }

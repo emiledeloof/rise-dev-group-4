@@ -19,10 +19,8 @@
     }
     else
     {
-        @if (_message is not null)
-        {
-            <p class="notification @(_messageIsError ? "is-danger" : "is-success") is-light" role="status">@_message</p>
-        }
+        @* stays on the page, a toast would be gone before the admin sees the empty list *@
+        <InlineAlert Message="@(_loadFailed ? "The contact requests could not be loaded." : null)" />
 
         @if (_requests.Count == 0 && !_loadFailed)
         {

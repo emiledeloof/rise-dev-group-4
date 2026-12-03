@@ -20,10 +20,8 @@
     }
     else
     {
-        @if (_message is not null)
-        {
-            <p class="notification @(_messageIsError ? "is-danger" : "is-success") is-light">@_message</p>
-        }
+        @* stays on the page, a toast would be gone before the admin sees the empty table *@
+        <InlineAlert Message="@(_loadFailed ? "The room types could not be loaded." : null)" />
 
         <div class="box admin-list">
             @* ! no empty state after a failed load, the list is not really empty *@
@@ -201,10 +199,7 @@
                             <ValidationMessage For="() => _formModel.AmenityIds" class="help is-danger" />
                         </fieldset>
 
-                        @if (_formError is not null)
-                        {
-                            <p class="notification is-danger is-light">@_formError</p>
-                        }
+                        <InlineAlert Message="@_formError" />
 
                         <div class="room-type-form-actions">
                             <Button Type="submit" IsLoading="_isSaving" Class="room-type-save">Save</Button>
