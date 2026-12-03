@@ -19,7 +19,9 @@ public static class TelemetryExtensions
     public const string ServiceName = "rise";
 
     /// <summary>
-    /// standard OpenTelemetry variable, the exporter also reads OTEL_EXPORTER_OTLP_PROTOCOL (grpc by default, http/protobuf for port 4318)
+    /// standard OpenTelemetry variable, eg http://alloy.monitoring:4318 in the cluster
+    /// the exporter also reads OTEL_EXPORTER_OTLP_PROTOCOL, set to http/protobuf in appsettings.json (Alloy listens on 4318),
+    /// it then adds /v1/traces and /v1/metrics to the endpoint itself
     /// </summary>
     public const string EndpointKey = "OTEL_EXPORTER_OTLP_ENDPOINT";
 
