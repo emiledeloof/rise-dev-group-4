@@ -71,21 +71,18 @@
 
                 <MediaUploader InputId="@($"{Id}-library-upload")" OnUploaded="SelectUploaded" />
 
-                @if (_libraryMessage is not null)
-                {
-                    <p class="notification is-danger is-light media-picker-message" role="alert">@_libraryMessage</p>
-                }
+                <div class="media-picker-message"><InlineAlert Message="@_libraryMessage" /></div>
 
                 <div class="media-picker-library">
-                    @if (_files is null)
+                    @if (_files is null && _libraryMessage is null)
                     {
                         <p class="admin-muted">Loading the library...</p>
                     }
-                    else if (_files.Count == 0)
+                    else if (_files is { Count: 0 })
                     {
                         <p class="admin-muted media-picker-no-files">The library is empty, upload a first image above.</p>
                     }
-                    else
+                    else if (_files is not null)
                     {
                         <MediaGrid Files="_files" SelectedUrl="@_selectedUrl" OnSelect="Select" OnDelete="DeleteAsync" />
                     }

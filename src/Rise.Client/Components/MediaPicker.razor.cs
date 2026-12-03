@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
+using Rise.Client.Common;
 using Rise.Client.Media;
 using Rise.Shared.Media;
 
@@ -18,7 +19,7 @@ namespace Rise.Client.Components;
 /// </example>
 public partial class MediaPicker
 {
-    // null until the library is opened for the first time, then kept for this picker
+    // loaded again at every open, an upload or a delete in an other slot is then seen too
     private List<MediaDto.Index>? _files;
     private string? _libraryMessage;
     private string? _selectedUrl;
@@ -70,7 +71,6 @@ public partial class MediaPicker
                 return;
             }
 
-            _files?.Insert(0, result.File);
             await ValueChanged.InvokeAsync(result.File.Url);
         }
         finally
@@ -83,11 +83,10 @@ public partial class MediaPicker
     {
         _selectedUrl = HasValue ? Value : null;
         _libraryMessage = null;
+        _files = null;
         _isOpen = true;
 
-        if (_files is not null)
-            return;
-
+        // ! only metadata, no image bytes, so asking again at each open stays cheap
         var result = await MediaService.GetIndexAsync();
         if (result.IsSuccess)
         {
@@ -95,8 +94,8 @@ public partial class MediaPicker
         }
         else
         {
-            _files = [];
-            _libraryMessage = "The media library could not be loaded, please try again.";
+            // * _files stays null, a failed load is not shown as an empty library and the next open tries again
+            _libraryMessage = result.FirstError("The media library could not be loaded, please try again.");
         }
     }
 

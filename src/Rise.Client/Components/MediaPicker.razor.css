@@ -147,9 +147,13 @@
     padding: var(--space-md);
 }
 
+/* the inline alert of the library, nothing takes room while there is no message */
 .media-picker-message {
-    margin: var(--space-md) 0 0;
-    padding: var(--space-sm) var(--space-md);
+    margin-top: var(--space-md);
+}
+
+.media-picker-message:empty {
+    display: none;
 }
 
 .media-picker-library {

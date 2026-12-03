@@ -184,7 +184,7 @@ public class MediaPickerShould : BunitContext
         cut.Find(".media-confirm-delete").Click();
 
         cut.FindAll(".media-tile").Count.ShouldBe(2);
-        cut.Find(".media-picker-message").TextContent.ShouldContain("Deluxe Room");
+        cut.Find(".media-picker-message .inline-alert-message").TextContent.ShouldContain("Deluxe Room");
     }
 
     [Fact]
@@ -195,5 +195,43 @@ public class MediaPickerShould : BunitContext
         cut.Find(".media-picker-clear").Click();
 
         _value.ShouldBeNull();
+    }
+
+    [Fact]
+    public void LoadTheLibraryAgainAtEveryOpen()
+    {
+        var cut = RenderPicker(null);
+        cut.Find(".media-picker-choose").Click();
+        cut.Find(".media-picker-cancel").Click();
+
+        // eg an image uploaded meanwhile in an other slot of the page
+        _mediaService.IndexAnswer = Result.Success(new MediaResponse.Index
+        {
+            Files = [FakeMediaService.File(3, "terrace.jpg"), FakeMediaService.File(2, "pool.jpg"), FakeMediaService.File(1, "garden.jpg")],
+        });
+        cut.Find(".media-picker-choose").Click();
+
+        _mediaService.IndexCalls.ShouldBe(2);
+        cut.FindAll(".media-tile").Count.ShouldBe(3);
+    }
+
+    [Fact]
+    public void ShowAFailedLoadAsAnErrorAndTryAgainAtTheNextOpen()
+    {
+        var files = _mediaService.IndexAnswer;
+        _mediaService.IndexAnswer = Result.Error();
+        var cut = RenderPicker(null);
+
+        cut.Find(".media-picker-choose").Click();
+
+        cut.Find(".inline-alert.is-error .inline-alert-message").TextContent.ShouldBe("The media library could not be loaded, please try again.");
+        cut.FindAll(".media-picker-no-files").ShouldBeEmpty();
+
+        _mediaService.IndexAnswer = files;
+        cut.Find(".media-picker-cancel").Click();
+        cut.Find(".media-picker-choose").Click();
+
+        cut.FindAll(".inline-alert").ShouldBeEmpty();
+        cut.FindAll(".media-tile").Count.ShouldBe(2);
     }
 }
