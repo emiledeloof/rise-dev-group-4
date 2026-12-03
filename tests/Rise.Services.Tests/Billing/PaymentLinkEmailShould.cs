@@ -93,7 +93,7 @@ public class PaymentLinkEmailShould(PostgresFixture database) : IAsyncLifetime
             "jeanne@example.com",
             "Jeanne Dupont",
             "Votre lien de paiement – 20261001-SVM-000001",
-            Arg.Is<string>(x => x.Contains(CheckoutUrl) && x.Contains("€50.00") && x.Contains("15 minutes") && x.Contains(">Payer maintenant<")),
+            Arg.Is<string>(x => x.Contains(CheckoutUrl) && x.Contains("€50.00") && x.Contains("15 minutes") && x.Contains(">Payer maintenant<") && x.Contains("nous gardons vos chambres")),
             Arg.Any<CancellationToken>());
         result.Value.LinkHoldsRooms.ShouldBeTrue();
 
@@ -190,6 +190,25 @@ public class PaymentLinkEmailShould(PostgresFixture database) : IAsyncLifetime
         ended.ShouldBe(1);
         (await LoadPaymentAsync(paymentId)).IsDeleted.ShouldBeTrue();
         (await LoadBookingAsync(bookingId)).Rooms.ShouldHaveSingleItem().IsCancelled.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(BookingPaymentOption.PayOnSite)]
+    [InlineData(BookingPaymentOption.NoPaymentYet)]
+    public async Task NotTellAGuestWhoDoesntPayOnlineThatTheRoomsAreHeld(BookingPaymentOption paymentOption)
+    {
+        var (bookingId, paymentId) = await SeedAsync(paymentOption: paymentOption);
+        await using var dbContext = database.CreateDbContext();
+
+        var result = await Billing(dbContext).SendPaymentLinkAsync(new BillingRequest.SendPaymentLink { BookingId = bookingId, PaymentId = paymentId });
+
+        result.IsSuccess.ShouldBeTrue();
+        await _emailSender.Received(1).SendAsync(
+            "jeanne@example.com",
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Is<string>(x => x.Contains("15 minutes") && !x.Contains("chambres") && !x.Contains("{RoomsHeld}")),
+            Arg.Any<CancellationToken>());
     }
 
     [Theory]

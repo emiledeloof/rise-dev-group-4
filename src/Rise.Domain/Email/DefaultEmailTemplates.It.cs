@@ -120,7 +120,7 @@ public static partial class DefaultEmailTemplates
 
   {PaymentLink}
 
-  <p>Il link è valido {ValidMinutes} minuti. Per questo tempo teniamo le camere per te, dopodiché il link non potrà più essere usato.</p>
+  <p>Il link è valido {ValidMinutes} minuti, dopodiché non potrà più essere usato. {RoomsHeld}</p>
   <p>Cordiali saluti,<br/><strong>La Vigna di Maria</strong></p>
 </body>
 </html>";

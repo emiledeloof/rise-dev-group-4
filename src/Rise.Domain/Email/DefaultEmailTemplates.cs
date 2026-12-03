@@ -141,7 +141,7 @@ public static partial class DefaultEmailTemplates
 
   {PaymentLink}
 
-  <p>The link is valid for {ValidMinutes} minutes. We hold your rooms for you during that time, afterwards the link can no longer be used.</p>
+  <p>The link is valid for {ValidMinutes} minutes, afterwards it can no longer be used. {RoomsHeld}</p>
   <p>Kind regards,<br/><strong>La Vigna di Maria</strong></p>
 </body>
 </html>";

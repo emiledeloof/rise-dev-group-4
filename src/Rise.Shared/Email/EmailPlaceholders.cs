@@ -94,6 +94,7 @@ public static class PaymentLinkPlaceholders
     public const string Amount = "{Amount}";
     public const string ValidMinutes = "{ValidMinutes}";
     public const string PaymentLink = "{PaymentLink}";
+    public const string RoomsHeld = "{RoomsHeld}";
 
     public static readonly IReadOnlyList<EmailPlaceholderDto> All =
     [
@@ -102,7 +103,8 @@ public static class PaymentLinkPlaceholders
         new EmailPlaceholderDto { Tag = CheckIn, Description = "Check-in date", Example = "15 July 2026" },
         new EmailPlaceholderDto { Tag = CheckOut, Description = "Check-out date", Example = "20 July 2026" },
         new EmailPlaceholderDto { Tag = Amount, Description = "Amount of the payment link with currency symbol", Example = "€130.00" },
-        new EmailPlaceholderDto { Tag = ValidMinutes, Description = "Minutes the link stays valid and the rooms are held", Example = "15" },
+        new EmailPlaceholderDto { Tag = ValidMinutes, Description = "Minutes the link stays valid", Example = "15" },
+        new EmailPlaceholderDto { Tag = RoomsHeld, Description = "Sentence saying the rooms are held until then, empty when the booking keeps its rooms anyway (pay on site, already paid, stay started)", Example = "We hold your rooms for you until then." },
         new EmailPlaceholderDto { Tag = PaymentLink, Description = "Button to the Stripe payment page, not for the subject", Example = "[Pay now]" }
     ];
 }

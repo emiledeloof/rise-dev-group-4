@@ -16,7 +16,8 @@ public static class PaymentLinkEmailContent
     /// <param name="booking">booking with its guest loaded</param>
     /// <param name="amount">what the link charges</param>
     /// <param name="checkoutUrl">the Stripe payment page</param>
-    public static IReadOnlyDictionary<string, string> BodyValues(Booking booking, decimal amount, string checkoutUrl)
+    /// <param name="roomsHeld">the rooms are freed when the link runs out, see <see cref="Booking.LinkHoldsRooms"/></param>
+    public static IReadOnlyDictionary<string, string> BodyValues(Booking booking, decimal amount, string checkoutUrl, bool roomsHeld)
         => new Dictionary<string, string>
         {
             [PaymentLinkPlaceholders.GuestName] = HtmlEncode(booking.Guest.Name),
@@ -26,6 +27,7 @@ public static class PaymentLinkEmailContent
             [PaymentLinkPlaceholders.Amount] = HtmlEncode(Euro(amount)),
             [PaymentLinkPlaceholders.ValidMinutes] = ValidMinutes(),
             [PaymentLinkPlaceholders.PaymentLink] = Button(checkoutUrl, booking.Language),
+            [PaymentLinkPlaceholders.RoomsHeld] = roomsHeld ? HtmlEncode(RoomsHeldSentence(booking.Language)) : string.Empty,
         };
 
     /// <summary>
@@ -52,6 +54,23 @@ public static class PaymentLinkEmailContent
         ["it"] = "Paga ora",
         ["pl"] = "Zapłać teraz",
     };
+
+    // only told when it's true, a guest who pays on site or already paid keeps the rooms whatever happens to the link
+    private static readonly IReadOnlyDictionary<string, string> RoomsHeldSentences = new Dictionary<string, string>
+    {
+        ["en"] = "We hold your rooms for you until then.",
+        ["nl"] = "Tot dan houden wij uw kamers voor u vast.",
+        ["fr"] = "D'ici là, nous gardons vos chambres pour vous.",
+        ["de"] = "Bis dahin halten wir Ihre Zimmer für Sie frei.",
+        ["it"] = "Fino ad allora teniamo le camere per te.",
+        ["pl"] = "Do tego czasu rezerwujemy dla Państwa pokoje.",
+    };
+
+    /// <summary>
+    /// Sentence of <see cref="PaymentLinkPlaceholders.RoomsHeld"/> for a booking language, english for a language without one.
+    /// </summary>
+    public static string RoomsHeldSentence(string language)
+        => RoomsHeldSentences.GetValueOrDefault(language, RoomsHeldSentences[Rise.Domain.Common.Language.Default]);
 
     /// <summary>
     /// Text of the pay button for a booking language, english for a language without one.

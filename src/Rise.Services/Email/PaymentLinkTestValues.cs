@@ -24,6 +24,6 @@ public sealed class PaymentLinkTestValues : IBookingEmailValues
 
         return new EmailValues(
             PaymentLinkEmailContent.SubjectValues(booking, amount),
-            PaymentLinkEmailContent.BodyValues(booking, amount, url));
+            PaymentLinkEmailContent.BodyValues(booking, amount, url, booking.LinkHoldsRooms(DateTime.UtcNow)));
     }
 }

@@ -29,7 +29,7 @@ public sealed class PaymentLinkMailer(StoredEmailTemplateRenderer renderer, IEma
                 EmailTemplateKeys.PaymentLink,
                 booking.Language,
                 PaymentLinkEmailContent.SubjectValues(booking, payment.Amount),
-                PaymentLinkEmailContent.BodyValues(booking, payment.Amount, payment.StripeCheckoutUrl!),
+                PaymentLinkEmailContent.BodyValues(booking, payment.Amount, payment.StripeCheckoutUrl!, booking.LinkHoldsRooms(DateTime.UtcNow)),
                 timeout.Token);
 
             await emailSender.SendAsync(booking.Guest.Email, booking.Guest.Name, email.Subject, email.HtmlBody, timeout.Token);
