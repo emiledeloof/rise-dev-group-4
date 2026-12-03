@@ -270,17 +270,20 @@ public class ReviewServiceShould(PostgresFixture database) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task DeleteADirectReviewForReal()
+    public async Task RedactAndSoftDeleteADirectReview()
     {
         var review = Direct("Anna", 1);
         await ArrangeAsync(review);
 
         var result = await ActAsync(s => s.DeleteAsync(review.Id));
 
-        // ! no soft deleted row keeps the text of the guest
+        // ! the row stays, but not the name and the text of the guest
         result.IsSuccess.ShouldBeTrue();
+        (await ListAsync()).Reviews.ShouldBeEmpty();
         await using var dbContext = database.CreateDbContext();
-        (await dbContext.Reviews.IgnoreQueryFilters().AnyAsync()).ShouldBeFalse();
+        var saved = await dbContext.Reviews.SingleAsync();
+        saved.IsDeleted.ShouldBeTrue();
+        saved.IsRedacted.ShouldBeTrue();
     }
 
     [Fact]
