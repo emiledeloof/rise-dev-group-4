@@ -30,7 +30,7 @@ public class ContentManagerShould : BunitContext
     {
         var cut = Render<ContentManager>();
 
-        cut.FindAll(".cm-tab").Select(t => t.TextContent.Trim()).ShouldBe(["Home", "Estate", "Legal"]);
+        cut.FindAll(".cm-tab").Select(t => t.TextContent.Trim()).ShouldBe(["Home", "Estate", "Rooms", "Legal"]);
         cut.FindAll(".language-switcher-btn").Select(b => b.TextContent.Trim())
             .ShouldBe(Languages.Supported.Select(l => l.ToUpperInvariant()));
         cut.Find(".language-switcher-btn.is-active").TextContent.Trim().ShouldBe("EN");
