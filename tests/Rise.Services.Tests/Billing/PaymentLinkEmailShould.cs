@@ -35,7 +35,9 @@ public class PaymentLinkEmailShould(PostgresFixture database) : IAsyncLifetime
     /// <summary>
     /// 1 booking in french of 2 nights in room 101 with an unpaid Stripe link of €50, nothing paid unless the tweak pays
     /// </summary>
-    private async Task<(int BookingId, int PaymentId)> SeedAsync(Action<Booking, Payment>? tweak = null)
+    private async Task<(int BookingId, int PaymentId)> SeedAsync(
+        Action<Booking, Payment>? tweak = null,
+        BookingPaymentOption paymentOption = BookingPaymentOption.Stripe)
     {
         await using var dbContext = database.CreateDbContext();
 
@@ -43,7 +45,9 @@ public class PaymentLinkEmailShould(PostgresFixture database) : IAsyncLifetime
         var rate = room.RoomType.AddRate("Standard", 100m);
         var guest = new Guest("Jeanne Dupont", "jeanne@example.com", "+33 6 12 34 56 78",
             new GuestAddress("Rue de Rivoli 1", null, "France"));
-        var booking = new Booking("20261001-SVM-000001", guest, new DateOnly(2026, 10, 10), new DateOnly(2026, 10, 12), 2, "fr");
+        // the stay is ahead, a link never frees the rooms of a stay that has started
+        var checkIn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(30);
+        var booking = new Booking("20261001-SVM-000001", guest, checkIn, checkIn.AddDays(2), 2, "fr", paymentOption: paymentOption);
         booking.AddRoom(room, rate, 110m, vatPercentage: 10m);
         var payment = booking.AddPayment(50m, "cs_test_link", CheckoutUrl);
 
@@ -89,8 +93,9 @@ public class PaymentLinkEmailShould(PostgresFixture database) : IAsyncLifetime
             "jeanne@example.com",
             "Jeanne Dupont",
             "Votre lien de paiement – 20261001-SVM-000001",
-            Arg.Is<string>(x => x.Contains(CheckoutUrl) && x.Contains("€50.00") && x.Contains("15 minutes")),
+            Arg.Is<string>(x => x.Contains(CheckoutUrl) && x.Contains("€50.00") && x.Contains("15 minutes") && x.Contains(">Payer maintenant<")),
             Arg.Any<CancellationToken>());
+        result.Value.LinkHoldsRooms.ShouldBeTrue();
 
         var sent = result.Value.Payments.ShouldHaveSingleItem();
         sent.LinkExpiresAt.ShouldNotBeNull();
@@ -170,6 +175,37 @@ public class PaymentLinkEmailShould(PostgresFixture database) : IAsyncLifetime
         (await LoadBookingAsync(bookingId)).Rooms.ShouldHaveSingleItem().IsCancelled.ShouldBeFalse();
     }
 
+    [Theory]
+    [InlineData(BookingPaymentOption.PayOnSite)]
+    [InlineData(BookingPaymentOption.NoPaymentYet)]
+    public async Task KeepTheRoomsOfABookingNotPaidOnlineWhenTheLinkRunsOut(BookingPaymentOption paymentOption)
+    {
+        // eg a link for the spa on a stay the guest pays on arrival
+        var (bookingId, paymentId) = await SeedAsync((_, payment) => payment.MarkLinkSent(DateTime.UtcNow.AddMinutes(-16)), paymentOption);
+        _stripe.ExpireCheckoutSessionAsync("cs_test_link", Arg.Any<CancellationToken>()).Returns(true);
+        await using var dbContext = database.CreateDbContext();
+
+        var ended = await Expiry(dbContext).ExpireDueLinksAsync(DateTime.UtcNow);
+
+        ended.ShouldBe(1);
+        (await LoadPaymentAsync(paymentId)).IsDeleted.ShouldBeTrue();
+        (await LoadBookingAsync(bookingId)).Rooms.ShouldHaveSingleItem().IsCancelled.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(BookingPaymentOption.Stripe, true)]
+    [InlineData(BookingPaymentOption.PayOnSite, false)]
+    [InlineData(BookingPaymentOption.NoPaymentYet, false)]
+    public async Task TellTheBillWhetherTheLinkHoldsTheRooms(BookingPaymentOption paymentOption, bool holds)
+    {
+        var (bookingId, _) = await SeedAsync(paymentOption: paymentOption);
+        await using var dbContext = database.CreateDbContext();
+
+        var bill = await Billing(dbContext).GetBillAsync(bookingId);
+
+        bill.Value.LinkHoldsRooms.ShouldBe(holds);
+    }
+
     [Fact]
     public async Task LeaveALinkPaidAtTheLastSecondToTheWebhook()
     {
@@ -180,8 +216,30 @@ public class PaymentLinkEmailShould(PostgresFixture database) : IAsyncLifetime
         var ended = await Expiry(dbContext).ExpireDueLinksAsync(DateTime.UtcNow);
 
         ended.ShouldBe(0);
-        (await LoadPaymentAsync(paymentId)).IsDeleted.ShouldBeFalse();
+        var payment = await LoadPaymentAsync(paymentId);
+        payment.IsDeleted.ShouldBeFalse();
         (await LoadBookingAsync(bookingId)).Rooms.ShouldHaveSingleItem().IsCancelled.ShouldBeFalse();
+        // the link no longer runs out, so the next run doesn't ask Stripe again, eg when the webhook is lost
+        payment.LinkExpiresAt.ShouldBeNull();
+        _stripe.ClearReceivedCalls();
+        await using var nextRun = database.CreateDbContext();
+        await Expiry(nextRun).ExpireDueLinksAsync(DateTime.UtcNow);
+        await _stripe.DidNotReceiveWithAnyArgs().ExpireCheckoutSessionAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task LeaveTheLinksOfADeletedBooking()
+    {
+        var (bookingId, paymentId) = await SeedAsync((_, payment) => payment.MarkLinkSent(DateTime.UtcNow.AddMinutes(-16)));
+        await using (var deleteContext = database.CreateDbContext())
+            await deleteContext.Bookings.Where(x => x.Id == bookingId).ExecuteUpdateAsync(x => x.SetProperty(b => b.IsDeleted, true));
+        await using var dbContext = database.CreateDbContext();
+
+        var ended = await Expiry(dbContext).ExpireDueLinksAsync(DateTime.UtcNow);
+
+        ended.ShouldBe(0);
+        await _stripe.DidNotReceiveWithAnyArgs().ExpireCheckoutSessionAsync(default!, default);
+        (await LoadPaymentAsync(paymentId)).IsDeleted.ShouldBeFalse();
     }
 
     [Fact]

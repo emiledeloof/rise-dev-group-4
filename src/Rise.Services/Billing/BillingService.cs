@@ -661,6 +661,7 @@ public class BillingService(
             // a fully cancelled booking owes nothing, the refund decision is shown instead
             OutstandingBalance = booking.IsCancelled ? 0m : total - (paidAmount - refundedAmount),
             SettledAt = booking.SettledAt,
+            LinkHoldsRooms = booking.LinkHoldsRooms(DateTime.UtcNow),
         };
     }
 

@@ -130,6 +130,13 @@ public class Payment : Entity
         LinkExpiresAt = sentAt + LinkValidity;
     }
 
+    /// <summary>
+    /// The guest completed the Stripe page just before the link ran out, but the payment isn't recorded yet
+    /// (the webhook is late, lost, or the payment method confirms later). The link no longer runs out,
+    /// so it isn't retried every minute; the webhook marks it as paid, otherwise the admin sees it open on the bill.
+    /// </summary>
+    public void StopLinkExpiry() => LinkExpiresAt = null;
+
     public void MarkAsPaid(DateTime paidAt, string? stripeInvoice = null, string? invoiceNumber = null)
     {
         if (IsPaid)

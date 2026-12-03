@@ -24,6 +24,7 @@ public sealed class PaymentLinkExpiryService(ApplicationDbContext dbContext, ISe
                     .ThenInclude(x => x.Room)
                         .ThenInclude(x => x.RoomType)
             .Where(x => !x.IsDeleted
+                && !x.Booking.IsDeleted
                 && x.PaidAt == null
                 && x.LinkExpiresAt != null
                 && x.LinkExpiresAt <= now)
@@ -44,7 +45,10 @@ public sealed class PaymentLinkExpiryService(ApplicationDbContext dbContext, ISe
                 if (payment.StripeCheckoutSession is { } session
                     && !await gateway.ExpireCheckoutSessionAsync(session, ct))
                 {
-                    Log.Information("Payment link {PaymentId} was paid just before it expired, the webhook records it.", payment.Id);
+                    // ! without this the complete session is tried again every minute, forever if the webhook never comes
+                    payment.StopLinkExpiry();
+                    await dbContext.SaveChangesAsync(ct);
+                    Log.Warning("Payment link {PaymentId} was completed on Stripe just before it expired, the webhook has to record it, the link no longer expires.", payment.Id);
                     continue;
                 }
 

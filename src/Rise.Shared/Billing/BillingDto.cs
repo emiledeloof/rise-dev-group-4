@@ -88,6 +88,12 @@ public static class BillingDto
         public bool IsClosed => IsCancelled || IsSettled;
 
         /// <summary>
+        /// An e-mailed payment link that runs out unpaid frees the rooms: an online booking with nothing paid
+        /// whose stay hasn't started. False for pay on site or not yet paid bookings, they keep their rooms.
+        /// </summary>
+        public bool LinkHoldsRooms { get; set; }
+
+        /// <summary>
         /// Some rooms are cancelled, the bill of the remaining rooms stays open.
         /// </summary>
         public bool IsPartiallyCancelled => !IsCancelled && Accommodation.Any(x => x.IsCancelled);
@@ -172,11 +178,6 @@ public static class BillingDto
         public DateTime? LinkExpiresAt { get; set; }
 
         public bool IsPaid => PaidAt is not null;
-
-        /// <summary>
-        /// An unpaid Stripe payment whose link can be opened or sent.
-        /// </summary>
-        public bool HasOpenLink => !IsPaid && !IsOnSite && !string.IsNullOrWhiteSpace(CheckoutUrl);
 
         /// <summary>
         /// Recorded by the admin, only these can be deleted.

@@ -25,7 +25,7 @@ public static class PaymentLinkEmailContent
             [PaymentLinkPlaceholders.CheckOut] = HtmlEncode(Date(booking.CheckOut)),
             [PaymentLinkPlaceholders.Amount] = HtmlEncode(Euro(amount)),
             [PaymentLinkPlaceholders.ValidMinutes] = ValidMinutes(),
-            [PaymentLinkPlaceholders.PaymentLink] = Button(checkoutUrl),
+            [PaymentLinkPlaceholders.PaymentLink] = Button(checkoutUrl, booking.Language),
         };
 
     /// <summary>
@@ -42,9 +42,26 @@ public static class PaymentLinkEmailContent
             [PaymentLinkPlaceholders.ValidMinutes] = ValidMinutes(),
         };
 
+    // text of the button in the language of the booking, the rest of the mail comes from the template of that language
+    private static readonly IReadOnlyDictionary<string, string> ButtonLabels = new Dictionary<string, string>
+    {
+        ["en"] = "Pay now",
+        ["nl"] = "Nu betalen",
+        ["fr"] = "Payer maintenant",
+        ["de"] = "Jetzt bezahlen",
+        ["it"] = "Paga ora",
+        ["pl"] = "Zapłać teraz",
+    };
+
+    /// <summary>
+    /// Text of the pay button for a booking language, english for a language without one.
+    /// </summary>
+    public static string ButtonLabel(string language)
+        => ButtonLabels.GetValueOrDefault(language, ButtonLabels[Rise.Domain.Common.Language.Default]);
+
     // the url comes from Stripe, still encoded so a quote can't break out of the attribute
-    private static string Button(string url)
-        => $"<p style='margin:1.5rem 0'><a href='{HtmlEncode(url)}' style='display:inline-block;padding:12px 24px;background:#2c5f8a;color:#fff;text-decoration:none'>Pay now</a></p>";
+    private static string Button(string url, string language)
+        => $"<p style='margin:1.5rem 0'><a href='{HtmlEncode(url)}' style='display:inline-block;padding:12px 24px;background:#2c5f8a;color:#fff;text-decoration:none'>{HtmlEncode(ButtonLabel(language))}</a></p>";
 
     private static string ValidMinutes()
         => ((int)Payment.LinkValidity.TotalMinutes).ToString(CultureInfo.InvariantCulture);
