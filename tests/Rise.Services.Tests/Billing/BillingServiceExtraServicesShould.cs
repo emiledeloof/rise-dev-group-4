@@ -6,9 +6,9 @@ using Rise.Domain.Guests;
 using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
 using Rise.Persistence;
-using Rise.Persistence.Triggers;
 using Rise.Services.Billing;
 using Rise.Services.Tests.Fakers;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.Billing;
 
 namespace Rise.Services.Tests.Billing;
@@ -19,17 +19,19 @@ namespace Rise.Services.Tests.Billing;
 /// breakfast 15 per person per night and wine tasting 45 per person once at 10 % VAT, an inactive spa,
 /// an excursion of 100 once at 22 % VAT
 /// </summary>
-public class BillingServiceExtraServicesShould
+[Collection(DatabaseCollection.Name)]
+public class BillingServiceExtraServicesShould(PostgresFixture database) : IAsyncLifetime
 {
+    public Task InitializeAsync() => database.ResetAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
     private sealed record Seed(ApplicationDbContext DbContext, BillingService Service, int BookingId,
         int BreakfastId, int WineId, int SpaId, int ExcursionId);
 
-    private static async Task<Seed> SeedAsync(string databaseName, Action<Booking>? tweak = null)
+    private async Task<Seed> SeedAsync(Action<Booking>? tweak = null)
     {
-        var dbContext = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(databaseName)
-            .UseTriggers(o => o.AddTrigger<EntityBeforeSaveTrigger>())
-            .Options);
+        var dbContext = database.CreateDbContext();
         dbContext.GeneralSettings.Add(new GeneralSettings(true, 10m));
 
         var room = new Room("101", new RoomType("Double Room"));
@@ -67,7 +69,7 @@ public class BillingServiceExtraServicesShould
     [Fact]
     public async Task UseTheVatOfTheExtraServiceItself()
     {
-        var seed = await SeedAsync(nameof(UseTheVatOfTheExtraServiceItself));
+        var seed = await SeedAsync();
         await using var _db = seed.DbContext;
 
         var result = await seed.Service.AddExtraServiceAsync(Add(seed, seed.ExcursionId, 1));
@@ -81,7 +83,7 @@ public class BillingServiceExtraServicesShould
     [Fact]
     public async Task PutTheExtraServiceOnTheBillWithVat()
     {
-        var seed = await SeedAsync(nameof(PutTheExtraServiceOnTheBillWithVat));
+        var seed = await SeedAsync();
         await using var _db = seed.DbContext;
 
         var result = await seed.Service.AddExtraServiceAsync(Add(seed, seed.BreakfastId, 2));
@@ -104,7 +106,7 @@ public class BillingServiceExtraServicesShould
     [Fact]
     public async Task KeepTheFreeLinesApartFromTheExtraServices()
     {
-        var seed = await SeedAsync(nameof(KeepTheFreeLinesApartFromTheExtraServices));
+        var seed = await SeedAsync();
         await using var _db = seed.DbContext;
         await seed.Service.AddLineAsync(new BillingRequest.AddLine
         {
@@ -132,7 +134,7 @@ public class BillingServiceExtraServicesShould
     [Fact]
     public async Task ShowTheSavedExtraServiceWhenTheBillIsOpenedAgain()
     {
-        var seed = await SeedAsync(nameof(ShowTheSavedExtraServiceWhenTheBillIsOpenedAgain));
+        var seed = await SeedAsync();
         await using var _db = seed.DbContext;
         await seed.Service.AddExtraServiceAsync(Add(seed, seed.BreakfastId, 1));
         var breakfast = await seed.DbContext.ExtraServices.SingleAsync(x => x.Id == seed.BreakfastId);
@@ -154,7 +156,7 @@ public class BillingServiceExtraServicesShould
     [Fact]
     public async Task RejectMoreNightsThanTheStay()
     {
-        var seed = await SeedAsync(nameof(RejectMoreNightsThanTheStay));
+        var seed = await SeedAsync();
         await using var _db = seed.DbContext;
 
         var result = await seed.Service.AddExtraServiceAsync(Add(seed, seed.BreakfastId, 3));
@@ -169,7 +171,7 @@ public class BillingServiceExtraServicesShould
     [Fact]
     public async Task RejectMoreGuestsThanTheBooking()
     {
-        var seed = await SeedAsync(nameof(RejectMoreGuestsThanTheBooking));
+        var seed = await SeedAsync();
         await using var _db = seed.DbContext;
 
         var result = await seed.Service.AddExtraServiceAsync(Add(seed, seed.WineId, 3));
@@ -181,7 +183,7 @@ public class BillingServiceExtraServicesShould
     [Fact]
     public async Task RejectAnInactiveExtraService()
     {
-        var seed = await SeedAsync(nameof(RejectAnInactiveExtraService));
+        var seed = await SeedAsync();
         await using var _db = seed.DbContext;
 
         var result = await seed.Service.AddExtraServiceAsync(Add(seed, seed.SpaId, 1));
@@ -196,7 +198,7 @@ public class BillingServiceExtraServicesShould
     [Fact]
     public async Task RejectTheSameExtraServiceTwice()
     {
-        var seed = await SeedAsync(nameof(RejectTheSameExtraServiceTwice));
+        var seed = await SeedAsync();
         await using var _db = seed.DbContext;
         await seed.Service.AddExtraServiceAsync(Add(seed, seed.BreakfastId, 1));
         seed.DbContext.ChangeTracker.Clear();
@@ -210,7 +212,7 @@ public class BillingServiceExtraServicesShould
     [Fact]
     public async Task AllowTheExtraServiceAgainAfterItWasDeleted()
     {
-        var seed = await SeedAsync(nameof(AllowTheExtraServiceAgainAfterItWasDeleted));
+        var seed = await SeedAsync();
         await using var _db = seed.DbContext;
         var added = await seed.Service.AddExtraServiceAsync(Add(seed, seed.BreakfastId, 1));
         seed.DbContext.ChangeTracker.Clear();
@@ -230,7 +232,7 @@ public class BillingServiceExtraServicesShould
     [Fact]
     public async Task RejectAnExtraServiceOnASettledBill()
     {
-        var seed = await SeedAsync(nameof(RejectAnExtraServiceOnASettledBill), x => x.Settle(DateTime.UtcNow));
+        var seed = await SeedAsync(x => x.Settle(DateTime.UtcNow));
         await using var _db = seed.DbContext;
 
         var result = await seed.Service.AddExtraServiceAsync(Add(seed, seed.BreakfastId, 1));
@@ -241,7 +243,7 @@ public class BillingServiceExtraServicesShould
     [Fact]
     public async Task ReturnNotFoundForAnUnknownBooking()
     {
-        var seed = await SeedAsync(nameof(ReturnNotFoundForAnUnknownBooking));
+        var seed = await SeedAsync();
         await using var _db = seed.DbContext;
 
         var result = await seed.Service.AddExtraServiceAsync(new BillingRequest.AddExtraService

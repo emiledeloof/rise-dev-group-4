@@ -4,22 +4,26 @@ using Rise.Domain.ExtraServices;
 using Rise.Domain.Rooms;
 using Rise.Persistence;
 using Rise.Services.Rates;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.Rates;
 
 namespace Rise.Services.Tests.Rates;
 
-public class RateServiceCreateShould
+[Collection(DatabaseCollection.Name)]
+public class RateServiceCreateShould(PostgresFixture database) : IAsyncLifetime
 {
+    public Task InitializeAsync() => database.ResetAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
     [Fact]
     public async Task CreateRateForAnExistingRoom()
     {
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(nameof(CreateRateForAnExistingRoom))
-            .Options;
-        await using var dbContext = new ApplicationDbContext(options);
+        await using var dbContext = database.CreateDbContext();
         var room = new Room("101", new RoomType("Single Room", maxGuests: 1));
         dbContext.Rooms.Add(room);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var result = await new RateService(dbContext).CreateAsync(new RateRequest.Create
         {
@@ -48,10 +52,7 @@ public class RateServiceCreateShould
     [Fact]
     public async Task ReturnNotFoundWhenCreatingRateForAnUnknownRoom()
     {
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(nameof(ReturnNotFoundWhenCreatingRateForAnUnknownRoom))
-            .Options;
-        await using var dbContext = new ApplicationDbContext(options);
+        await using var dbContext = database.CreateDbContext();
 
         var result = await new RateService(dbContext).CreateAsync(new RateRequest.Create
         {
@@ -65,12 +66,9 @@ public class RateServiceCreateShould
     }
 
     // empty db with 1 room, each test gives its own db name
-    private static async Task<ApplicationDbContext> CreateDbWithARoomAsync(string databaseName)
+    private async Task<ApplicationDbContext> CreateDbWithARoomAsync()
     {
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(databaseName)
-            .Options;
-        var dbContext = new ApplicationDbContext(options);
+        var dbContext = database.CreateDbContext();
         dbContext.Rooms.Add(new Room("101", new RoomType("Single Room", maxGuests: 1)));
         await dbContext.SaveChangesAsync();
         return dbContext;
@@ -82,7 +80,8 @@ public class RateServiceCreateShould
     [Fact]
     public async Task CreateANonRefundableRateByDefault()
     {
-        await using var dbContext = await CreateDbWithARoomAsync(nameof(CreateANonRefundableRateByDefault));
+        await using var dbContext = await CreateDbWithARoomAsync();
+        dbContext.ChangeTracker.Clear();
 
         await new RateService(dbContext).CreateAsync(new RateRequest.Create
         {
@@ -103,10 +102,11 @@ public class RateServiceCreateShould
     [Fact]
     public async Task CreateARefundableRateWithThePickedPolicy()
     {
-        await using var dbContext = await CreateDbWithARoomAsync(nameof(CreateARefundableRateWithThePickedPolicy));
+        await using var dbContext = await CreateDbWithARoomAsync();
         var policy = new RefundPolicy("Strict", 45, 10, 30);
         dbContext.RefundPolicies.Add(policy);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var result = await new RateService(dbContext).CreateAsync(new RateRequest.Create
         {
@@ -126,10 +126,11 @@ public class RateServiceCreateShould
     [Fact]
     public async Task NotCreateARefundableRateWithADeletedPolicy()
     {
-        await using var dbContext = await CreateDbWithARoomAsync(nameof(NotCreateARefundableRateWithADeletedPolicy));
+        await using var dbContext = await CreateDbWithARoomAsync();
         var policy = new RefundPolicy("Old", 30, 7, 50) { IsDeleted = true };
         dbContext.RefundPolicies.Add(policy);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var result = await new RateService(dbContext).CreateAsync(new RateRequest.Create
         {
@@ -147,11 +148,12 @@ public class RateServiceCreateShould
     [Fact]
     public async Task CreateRateWithIncludedExtraServices()
     {
-        await using var dbContext = await CreateDbWithARoomAsync(nameof(CreateRateWithIncludedExtraServices));
+        await using var dbContext = await CreateDbWithARoomAsync();
         var breakfast = new ExtraService("Breakfast", 15m, ChargeCadence.PerNight, isPerPerson: true);
         var parking = new ExtraService("Parking", 10m, ChargeCadence.PerNight, isPerPerson: false);
         dbContext.ExtraServices.AddRange(breakfast, parking);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var result = await new RateService(dbContext).CreateAsync(new RateRequest.Create
         {

@@ -1,11 +1,11 @@
 using Ardalis.Result;
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Reviews;
-using Rise.Services.IntegrationTests.Infrastructure;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Services.Reviews;
 using Rise.Shared.Reviews;
 
-namespace Rise.Services.IntegrationTests.Reviews;
+namespace Rise.Services.Tests.Reviews;
 
 [Collection(DatabaseCollection.Name)]
 public class ReviewServiceShould(PostgresFixture database) : IAsyncLifetime
@@ -156,7 +156,7 @@ public class ReviewServiceShould(PostgresFixture database) : IAsyncLifetime
     // with the trigger of the server, a delete is a soft delete like in production
     private async Task<Result> ActAsync(Func<ReviewService, Task<Result>> act)
     {
-        await using var dbContext = database.CreateDbContext(softDelete: true);
+        await using var dbContext = database.CreateDbContext();
         return await act(new ReviewService(dbContext));
     }
 

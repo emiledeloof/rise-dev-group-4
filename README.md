@@ -334,7 +334,7 @@ In Development you don't need `database update`: `Rise.Server` deletes the datab
 
 ## Build, Test and Format
 
-Run these from the repository root before you push. CI fails on unformatted code, build warnings and failing tests.
+Run these from the repository root before you push. CI fails on unformatted code, build warnings and failing tests. Docker must be running: the service tests start their own PostgreSQL container.
 
 ```bash
 dotnet format Rise.sln
