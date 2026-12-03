@@ -10,10 +10,10 @@ namespace Rise.Client.Content;
 public partial class ContentManager
 {
     // * pages whose public page already reads its images from the content, the others follow in their own stories
-    private static readonly HashSet<string> PagesWithImageSlots = new(StringComparer.OrdinalIgnoreCase) { "home", "estate" };
+    private static readonly HashSet<string> PagesWithImageSlots = new(StringComparer.OrdinalIgnoreCase) { "home", "estate", "rooms" };
 
     // * pages whose public page already reads its texts from the content
-    private static readonly HashSet<string> PagesWithTextFields = new(StringComparer.OrdinalIgnoreCase) { "estate" };
+    private static readonly HashSet<string> PagesWithTextFields = new(StringComparer.OrdinalIgnoreCase) { "estate", "rooms" };
 
     // white logo of the hero, shown on a dark preview so the admin can see it
     private const string LogoField = "hero.logo";
@@ -228,7 +228,7 @@ public partial class ContentManager
     private static string TextId(TextField field) => $"cm-text-{field.Entry.FieldKey.Replace('.', '-')}";
 
     // the paragraphs get a textarea, titles and eyebrows a single line
-    private static bool IsLongText(TextField field) => field.Entry.FieldKey.Split('.')[^1].StartsWith("text", StringComparison.Ordinal);
+    private static bool IsLongText(TextField field) => field.Entry.FieldKey.Split('.')[^1] is var last && (last.StartsWith("text", StringComparison.Ordinal) || last == "intro");
 
     private bool HasError(TextField field) => _textContext?.GetValidationMessages(() => field.Value).Any() == true;
 

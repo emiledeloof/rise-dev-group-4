@@ -205,6 +205,36 @@ public class ContentManagerShould : BunitContext
         cut.FindAll(".cm-image").ShouldBeEmpty();
     }
 
+    // ---------- rooms: photos and texts ----------
+
+    [Fact]
+    public void SaveARoomsTextForTheSelectedLanguageOnly()
+    {
+        foreach (var language in new[] { "en", "it" })
+        {
+            _contentService.Entries[$"rooms:{language}"] =
+            [
+                FakeContentService.Image("hero.image", "images/home/hero-2-room.jpg", isFallback: language == "it"),
+                FakeContentService.Image("welcome.emblem", "images/logo/emblem.png", isFallback: language == "it"),
+                FakeContentService.Text("hero.intro", language == "it" ? "Muri di granito." : "Granite walls.", label: "Rooms hero intro"),
+            ];
+        }
+        var cut = Render<ContentManager>();
+        cut.FindAll(".cm-tab").Single(t => t.TextContent.Trim() == "Rooms").Click();
+        SwitchTo(cut, "IT");
+        cut.WaitForAssertion(() => cut.Find(".cm-texts"));
+
+        cut.FindAll(".cm-image-label").Select(l => l.TextContent).ShouldBe(["hero.image", "welcome.emblem"]);
+        cut.Find("textarea#cm-text-hero-intro").Input("Muri di granito e lino.");
+        cut.Find(".cm-texts").Submit();
+
+        var update = _contentService.Updates.ShouldHaveSingleItem();
+        update.PageKey.ShouldBe("rooms");
+        update.Language.ShouldBe("it");
+        update.Entries.ShouldHaveSingleItem().Value.ShouldBe("Muri di granito e lino.");
+        _contentService.Entries["rooms:en"].Single(e => e.FieldKey == "hero.intro").Value.ShouldBe("Granite walls.");
+    }
+
     // ---------- estate: photos and texts ----------
 
     // the estate in English and German, a hero photo, two texts of the hero and a paragraph of the story
