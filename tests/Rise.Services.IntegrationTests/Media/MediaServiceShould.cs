@@ -83,12 +83,12 @@ public class MediaServiceShould(PostgresFixture database) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task DeleteAnUnusedImageSoItIsNoLongerServed()
+    public async Task DeleteAnUnusedImageWithItsBytes()
     {
         var file = new MediaFile("pool.jpg", "image/jpeg", Jpeg);
         await ArrangeAsync(file);
 
-        // the real trigger turns the remove into a soft delete
+        // with the soft delete trigger on, like the server, the row must still be gone
         await using (var dbContext = database.CreateDbContext(softDelete: true))
         {
             var result = await new MediaService(dbContext).DeleteAsync(file.Id);
@@ -96,7 +96,7 @@ public class MediaServiceShould(PostgresFixture database) : IAsyncLifetime
         }
 
         await using var assertContext = database.CreateDbContext();
-        (await assertContext.MediaFiles.SingleAsync()).IsDeleted.ShouldBeTrue();
+        (await assertContext.MediaFiles.AnyAsync()).ShouldBeFalse();
         (await new MediaFileReader(assertContext).GetAsync(file.Id)).Status.ShouldBe(ResultStatus.NotFound);
     }
 

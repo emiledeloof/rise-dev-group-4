@@ -66,7 +66,7 @@ public class MediaService(ApplicationDbContext dbContext) : IMediaService
     }
 
     /// <summary>
-    /// soft deletes the image, refused while a photo of a room type or an image of a page points to it
+    /// deletes the image and its bytes, refused while a photo of a room type or an image of a page points to it
     /// </summary>
     public async Task<Result> DeleteAsync(int mediaId, CancellationToken ctx = default)
     {
@@ -89,10 +89,10 @@ public class MediaService(ApplicationDbContext dbContext) : IMediaService
         if (isOnAPage)
             return Result.Conflict("This image is still used on a page of the website.");
 
-        // * the trigger turns the remove into IsDeleted = true, the image is then no longer served
-        var file = await dbContext.MediaFiles.SingleAsync(m => m.Id == mediaId, ctx);
-        dbContext.MediaFiles.Remove(file);
-        await dbContext.SaveChangesAsync(ctx);
+        // ! a real delete in the database, on purpose not the soft delete of the trigger:
+        // loading the entity would read up to 10 MB of bytes, and a soft deleted row would keep them forever,
+        // nothing points to the row, the photo and content fields only hold the url that was checked above
+        await dbContext.MediaFiles.Where(m => m.Id == mediaId).ExecuteDeleteAsync(ctx);
 
         Log.Information("Media file {MediaId} deleted", mediaId);
         return Result.Success();
