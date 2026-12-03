@@ -1,3 +1,4 @@
+using Rise.Services.Email;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using NSubstitute;
@@ -47,9 +48,9 @@ public class StripeWebhookServiceShould
     }
 
     private StripeWebhookService CreateService(ApplicationDbContext dbContext, string? successUrl = null)
-        => new(dbContext, paymentGateway, emailService, new ConfigurationBuilder()
+        => new(dbContext, paymentGateway, new BookingConfirmationMailer(emailService, new ConfigurationBuilder()
             .AddInMemoryCollection([new KeyValuePair<string, string?>("Stripe:SuccessUrl", successUrl)])
-            .Build());
+            .Build()));
 
     [Fact]
     public async Task StoreStripePaymentDetails()

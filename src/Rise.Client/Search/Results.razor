@@ -24,7 +24,7 @@
     else if (_errorMessage is not null)
     {
         @* api call failed, show the error msg *@
-        <p class="has-text-danger">@_errorMessage</p>
+        <InlineAlert Message="@_errorMessage" />
     }
     else if (_rooms.Count == 0)
     {
@@ -128,7 +128,7 @@
             </div>
 
             @* picked rooms and total, on the right on big screens, under the cards on phones *@
-            <SelectionSummary Rooms="@SelectedRooms" Nights="@Stay.Nights" OnContinue="Continue" />
+            <SelectionSummary Rooms="@SelectedRooms" Nights="@Stay.Nights" Guests="@Stay.Adults" Capacity="@SelectedCapacity" OnContinue="Continue" />
         </div>
     }
 </div>

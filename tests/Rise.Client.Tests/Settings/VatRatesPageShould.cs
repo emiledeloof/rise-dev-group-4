@@ -1,4 +1,5 @@
 using Ardalis.Result;
+using Rise.Client.Common;
 using Rise.Client.VatRates;
 using Rise.Shared.Identity;
 using Rise.Shared.VatRates;
@@ -13,11 +14,13 @@ namespace Rise.Client.Settings;
 public class VatRatesPageShould : BunitContext
 {
     private readonly FakeVatRateService _vatRateService = new();
+    private readonly ToastService _toasts = new();
 
     public VatRatesPageShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IVatRateService>(_vatRateService);
+        Services.AddSingleton(_toasts);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
@@ -41,7 +44,7 @@ public class VatRatesPageShould : BunitContext
 
         var cut = Render<VatRates>();
 
-        cut.Find(".notification.is-danger").TextContent.ShouldBe("The VAT rates could not be loaded.");
+        cut.Find(".inline-alert-message").TextContent.ShouldBe("The VAT rates could not be loaded.");
         cut.FindAll(".vat-table tbody tr").ShouldBeEmpty();
     }
 
@@ -59,7 +62,7 @@ public class VatRatesPageShould : BunitContext
         request.Percentage.ShouldBe(7.5m);
         request.Name.ShouldBe("Special");
         cut.FindAll(".vat-panel").ShouldBeEmpty();
-        cut.Find(".notification.is-success").TextContent.ShouldContain("saved");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldContain("saved");
     }
 
     [Fact]
@@ -86,7 +89,7 @@ public class VatRatesPageShould : BunitContext
         cut.Find("#vat-name").Change("Again");
         cut.Find(".vat-panel form").Submit();
 
-        cut.Find(".vat-panel [role='alert']").TextContent.ShouldBe("A VAT rate of 22% already exists.");
+        cut.Find(".vat-panel [role='alert'] .inline-alert-message").TextContent.ShouldBe("A VAT rate of 22% already exists.");
     }
 
     [Fact]
@@ -94,7 +97,7 @@ public class VatRatesPageShould : BunitContext
     {
         var cut = Render<VatRates>();
 
-        cut.FindAll(".vat-edit")[1].Click();
+        cut.FindButtons("Edit")[1].Click();
         cut.Find("#vat-percentage").GetAttribute("value").ShouldBe("10");
         cut.Find("#vat-name").Change("Ridotta");
         cut.Find(".vat-panel form").Submit();
@@ -110,9 +113,9 @@ public class VatRatesPageShould : BunitContext
     {
         var cut = Render<VatRates>();
 
-        cut.FindAll(".vat-delete")[3].Click();
+        cut.FindButtons("Delete")[3].Click();
 
-        cut.Find(".vat-confirm").TextContent.ShouldBe("Delete this rate?");
+        cut.FindAll(".vat-table tbody tr")[3].FindButton("Confirm delete").ShouldNotBeNull();
         _vatRateService.Deleted.ShouldBeEmpty();
     }
 
@@ -121,11 +124,11 @@ public class VatRatesPageShould : BunitContext
     {
         var cut = Render<VatRates>();
 
-        cut.FindAll(".vat-delete")[3].Click();
-        cut.Find(".vat-delete-confirm").Click();
+        cut.FindButtons("Delete")[3].Click();
+        cut.FindButton("Confirm delete").Click();
 
         _vatRateService.Deleted.ShouldBe([4]);
-        cut.Find(".notification.is-success").TextContent.ShouldBe("VAT rate of 4 % deleted.");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldBe("VAT rate of 4 % deleted.");
     }
 
     [Fact]
@@ -134,10 +137,12 @@ public class VatRatesPageShould : BunitContext
         _vatRateService.DeleteAnswer = Result.Conflict("The VAT rate of 10% is still used by Breakfast. Pick an other rate there first.");
         var cut = Render<VatRates>();
 
-        cut.FindAll(".vat-delete")[1].Click();
-        cut.Find(".vat-delete-confirm").Click();
+        cut.FindButtons("Delete")[1].Click();
+        cut.FindButton("Confirm delete").Click();
 
-        cut.Find(".notification.is-danger").TextContent.ShouldContain("still used by Breakfast");
+        var toast = _toasts.Items.ShouldHaveSingleItem();
+        toast.Kind.ShouldBe(FeedbackKind.Error);
+        toast.Message.ShouldContain("still used by Breakfast");
         cut.FindAll(".vat-table tbody tr").Count.ShouldBe(5);
     }
 }

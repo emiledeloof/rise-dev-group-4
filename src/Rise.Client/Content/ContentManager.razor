@@ -1,0 +1,60 @@
+@page "/admin/content"
+@layout AdminLayout
+@attribute [Authorize(Policy = AppPolicies.AdministratorsOnly)]
+@using Rise.Shared.Common
+@using Rise.Shared.Content
+@using Rise.Shared.Identity
+
+<PageTitle>Content Manager</PageTitle>
+
+<div class="page content-manager">
+    <div class="cm-header">
+        <div>
+            <h1 class="title">Content Manager</h1>
+            <p class="cm-subtitle">Manage website content per page and language.</p>
+        </div>
+
+        @if (SelectedPage?.IsLocalized != false)
+        {
+            <LanguageSwitcher Selected="@_selectedLanguage" OnSelect="SelectLanguage" />
+        }
+        else
+        {
+            <span class="tag is-light cm-shared-tag">Shared across all languages</span>
+        }
+    </div>
+
+    @if (_pages is null)
+    {
+        <p><em>Loading...</em></p>
+    }
+    else if (_errorMessage is not null)
+    {
+        <InlineAlert Message="@_errorMessage" />
+    }
+    else
+    {
+        <div class="cm-tabs-row">
+            <div class="cm-tabs" role="tablist" aria-label="Website pages">
+                @foreach (var pageItem in _pages)
+                {
+                    <button type="button"
+                            role="tab"
+                            class="cm-tab @(_selectedPageKey == pageItem.PageKey ? "is-active" : null)"
+                            aria-selected="@(_selectedPageKey == pageItem.PageKey ? "true" : "false")"
+                            @onclick="() => SelectPage(pageItem.PageKey)">
+                        @pageItem.Title
+                    </button>
+                }
+            </div>
+        </div>
+
+        <div class="box cm-card">
+            @if (SelectedPage is { } activePage)
+            {
+                <h2 class="cm-tab-title">@(activePage.IsLocalized ? $"{activePage.Title} — {Languages.Names[_selectedLanguage]}" : $"{activePage.Title} — All languages")</h2>
+                <p class="cm-muted">Editable fields for this page will be connected in the upcoming content stories.</p>
+            }
+        </div>
+    }
+</div>

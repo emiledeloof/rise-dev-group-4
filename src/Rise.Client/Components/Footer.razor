@@ -1,0 +1,23 @@
+@inherits LocalizedComponentBase
+@* site footer, styled after the ba mockup, styles in Footer.razor.css *@
+<footer class="site-footer">
+    <div class="site-footer-left">
+        <a href="/terms">@Text["GeneralTerms"]</a>
+        <a href="/privacy">@Text["PrivacyStatement"]</a>
+    </div>
+
+    <div class="site-footer-right">
+        <div class="site-footer-socials">
+            <a href="#">Facebook</a>
+            <a href="#">Instagram</a>
+            <a href="#">TikTok</a>
+        </div>
+        <LanguageSelector FooterStyle="true" />
+        <div class="site-footer-meta">
+            @* discreet entry point for the admin, there is no login link in the navbar *@
+            <span class="site-footer-cin">CIN: <strong>@_cin</strong></span>
+            @* ! goes to /admin, not /login, a logged in admin lands on the dashboard, the others are sent to the login page first *@
+            <a href="/admin" class="site-footer-admin" title="@Text["Admin"]">@Text["Admin"]</a>
+        </div>
+    </div>
+</footer>

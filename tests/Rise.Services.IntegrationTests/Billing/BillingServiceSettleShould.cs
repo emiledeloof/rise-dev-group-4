@@ -106,6 +106,26 @@ public class BillingServiceSettleShould(PostgresFixture database) : IAsyncLifeti
         saved.BilledCountry.ShouldBe("Belgium");
     }
 
+    /// <summary>
+    /// review: someone else booked with Jan's email (e.g. a partner sharing it), the bill must name who booked it,
+    /// an invoice names the customer of that sale (VAT directive art. 226(5)), not the first booker of the email
+    /// </summary>
+    [Fact]
+    public async Task PutWhoBookedOnTheBillNotTheFirstBookerOfTheEmail()
+    {
+        var bookingId = await SeedAsync(booking =>
+            booking.RecordBooker("Marie Peeters", "+32 499 99 99 99", new GuestAddress("Stationsstraat 5", "Bus 1", "Belgium")));
+
+        var result = await SettleAsync(bookingId);
+
+        result.Value.GuestName.ShouldBe("Marie Peeters");
+        var saved = await ReadBookingAsync(bookingId);
+        saved.BilledName.ShouldBe("Marie Peeters");
+        saved.BilledAddressLine1.ShouldBe("Stationsstraat 5");
+        saved.BilledAddressLine2.ShouldBe("Bus 1");
+        saved.ContactPhone.ShouldBe("+32 499 99 99 99");
+    }
+
     [Fact]
     public async Task RefuseASecondSettlement()
     {
@@ -294,8 +314,8 @@ public class BillingServiceSettleShould(PostgresFixture database) : IAsyncLifeti
 
         await using var dbContext = database.CreateDbContext();
         var bookingRoomId = await dbContext.BookingRooms.Where(x => x.Booking.Id == bookingId).Select(x => x.Id).SingleAsync();
-        // stripe, the configuration and the email are not used when the cancellation is refused
-        var result = await new BookingService(dbContext, null!, null!, new FakeLanguageProvider(), null!).CancelAsync(new BookingRequest.Cancel
+        // the email is not used when the cancellation is refused
+        var result = await new BookingAdminService(dbContext, null!).CancelAsync(new BookingRequest.Cancel
         {
             BookingId = bookingId,
             Reason = "Guest is ill",

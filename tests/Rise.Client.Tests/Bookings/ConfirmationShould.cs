@@ -66,6 +66,40 @@ public class ConfirmationShould : BunitContext
     }
 
     [Fact]
+    public void ConfirmAPayOnSiteBookingWithTheEmailOfTheHistoryState()
+    {
+        // arrange
+        var onSite = Booking(paid: false);
+        onSite.IsPayOnSite = true;
+        _bookingService.DetailAnswers.Enqueue(Result.Success(onSite));
+        Services.GetRequiredService<NavigationManager>().NavigateTo(
+            "booking/confirmation?booking=0123456789abcdef0123456789abcdef",
+            new NavigationOptions { HistoryEntryState = "marie@example.com" });
+
+        // act
+        var cut = Render<Confirmation>(p => p.Add(x => x.PollInterval, TimeSpan.Zero));
+
+        // assert, confirmed without polling Stripe
+        var request = _bookingService.ConfirmationRequests.ShouldHaveSingleItem();
+        request.Token.ShouldBe("0123456789abcdef0123456789abcdef");
+        request.Email.ShouldBe("marie@example.com");
+        cut.Find(".confirmation-status").TextContent.ShouldBe("Confirmed");
+        cut.Find(".confirmation-pay-on-site").TextContent.ShouldContain("during your stay");
+        _bookingService.DetailRequests.ShouldBe(0);
+    }
+
+    [Fact]
+    public void SendAPayOnSiteBookingWithoutEmailToTheBookingLink()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo("booking/confirmation?booking=0123456789abcdef0123456789abcdef");
+
+        Render<Confirmation>();
+
+        Services.GetRequiredService<NavigationManager>().Uri.ShouldEndWith("/booking/details/0123456789abcdef0123456789abcdef");
+        _bookingService.ConfirmationRequests.ShouldBeEmpty();
+    }
+
+    [Fact]
     public void LinkToTheGuestBookingPageByAccessToken()
     {
         // arrange
@@ -149,7 +183,7 @@ public class ConfirmationShould : BunitContext
         var cut = RenderWith(null);
 
         // assert
-        cut.Find(".notification").TextContent.ShouldContain("missing");
+        cut.Find(".inline-alert").TextContent.ShouldContain("missing");
         _bookingService.DetailRequests.ShouldBe(0);
     }
 
@@ -184,7 +218,7 @@ public class ConfirmationShould : BunitContext
 
         // assert
         cut.WaitForAssertion(() => cut.Find(".confirmation-status").TextContent.ShouldBe("Confirmed"));
-        cut.FindAll(".notification").ShouldBeEmpty();
+        cut.FindAll(".inline-alert").ShouldBeEmpty();
         _bookingService.DetailRequests.ShouldBe(3);
     }
 

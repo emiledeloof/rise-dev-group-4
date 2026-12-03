@@ -1,6 +1,7 @@
 using Ardalis.Result;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
+using Rise.Client.Common;
 using Rise.Shared.Identity;
 using Rise.Shared.RefundPolicies;
 using Shouldly;
@@ -12,17 +13,19 @@ namespace Rise.Client.RefundPolicies;
 public class PoliciesPageShould : BunitContext
 {
     private readonly FakeRefundPolicyService _service = new();
+    private readonly ToastService _toasts = new();
 
     public PoliciesPageShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IRefundPolicyService>(_service);
+        Services.AddSingleton(_toasts);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 
     // the Delete button of a row, the 2nd button next to Edit
     private static AngleSharp.Dom.IElement DeleteButton(IRenderedComponent<Policies> cut, int row)
-        => cut.FindAll(".policy-table tbody tr")[row].QuerySelectorAll(".policy-actions button")[1];
+        => cut.FindAll(".policy-table tbody tr")[row].QuerySelectorAll(".admin-actions button")[1];
 
     [Fact]
     public void ListThePoliciesWithTheirRulesAndUsage()
@@ -45,7 +48,7 @@ public class PoliciesPageShould : BunitContext
 
         var cut = Render<Policies>();
 
-        cut.Find(".policy-muted").TextContent.ShouldContain("No policies yet");
+        cut.Find(".admin-muted").TextContent.ShouldContain("No policies yet");
         cut.FindAll(".policy-table").ShouldBeEmpty();
     }
 
@@ -78,10 +81,10 @@ public class PoliciesPageShould : BunitContext
         var cut = Render<Policies>();
         DeleteButton(cut, 1).Click();
 
-        cut.FindAll(".policy-table tbody tr")[1].QuerySelector(".policy-actions button")!.Click();
+        cut.FindAll(".policy-table tbody tr")[1].QuerySelector(".admin-actions button")!.Click();
 
         _service.DeleteRequests.ShouldBe([2]);
-        cut.Find(".policy-message").TextContent.ShouldContain("Policy 'Strict' was deleted.");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldContain("Policy 'Strict' was deleted.");
         _service.IndexCalls.ShouldBe(2);
     }
 
@@ -95,11 +98,11 @@ public class PoliciesPageShould : BunitContext
         var cut = Render<Policies>();
         DeleteButton(cut, 1).Click();
 
-        cut.FindAll(".policy-table tbody tr")[1].QuerySelector(".policy-actions button")!.Click();
+        cut.FindAll(".policy-table tbody tr")[1].QuerySelector(".admin-actions button")!.Click();
 
-        var message = cut.Find(".policy-message");
-        message.ClassList.ShouldContain("is-danger");
-        message.TextContent.ShouldContain("still used by 1 rate(s)");
+        var toast = _toasts.Items.ShouldHaveSingleItem();
+        toast.Kind.ShouldBe(FeedbackKind.Error);
+        toast.Message.ShouldContain("still used by 1 rate(s)");
     }
 
     [Fact]
@@ -122,7 +125,7 @@ public class PoliciesPageShould : BunitContext
         request.PartialRefundDays.ShouldBe(7);
         request.PartialRefundPercent.ShouldBe(50);
         cut.FindAll(".policy-panel").ShouldBeEmpty();
-        cut.Find(".policy-message").TextContent.ShouldContain("Policy 'Semi-flexible' was created.");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldContain("Policy 'Semi-flexible' was created.");
     }
 
     [Fact]
@@ -160,14 +163,14 @@ public class PoliciesPageShould : BunitContext
 
         cut.Find(".policy-panel form").Submit();
 
-        cut.Find(".policy-panel .notification").TextContent.ShouldContain("A policy named 'Flexible' already exists.");
+        cut.Find(".policy-panel .inline-alert").TextContent.ShouldContain("A policy named 'Flexible' already exists.");
     }
 
     [Fact]
     public void EditAPolicyPrefilledWithItsRules()
     {
         var cut = Render<Policies>();
-        cut.FindAll(".policy-table tbody tr")[1].QuerySelector(".policy-actions button")!.Click();
+        cut.FindAll(".policy-table tbody tr")[1].QuerySelector(".admin-actions button")!.Click();
 
         cut.Find("#policy-name").GetAttribute("value").ShouldBe("Strict");
         cut.Find("#policy-full-refund-days").GetAttribute("value").ShouldBe("14");
@@ -177,6 +180,6 @@ public class PoliciesPageShould : BunitContext
         var request = _service.EditRequests.ShouldHaveSingleItem();
         request.Id.ShouldBe(2);
         request.PartialRefundPercent.ShouldBe(30);
-        cut.Find(".policy-message").TextContent.ShouldContain("Policy 'Strict' was updated.");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldContain("Policy 'Strict' was updated.");
     }
 }

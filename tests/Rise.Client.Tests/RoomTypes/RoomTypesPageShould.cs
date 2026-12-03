@@ -1,5 +1,6 @@
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
+using Rise.Client.Common;
 using Rise.Client.Amenities;
 using Rise.Shared.Amenities;
 using Rise.Shared.Identity;
@@ -16,12 +17,14 @@ public class RoomTypesPageShould : BunitContext
 {
     private readonly FakeRoomTypeService _roomTypeService = new();
     private readonly FakeAmenityService _amenityService = new();
+    private readonly ToastService _toasts = new();
 
     public RoomTypesPageShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IRoomTypeService>(_roomTypeService);
         Services.AddSingleton<IAmenityService>(_amenityService);
+        Services.AddSingleton(_toasts);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
         // the navigation lock calls js to ask the browser before a reload
         JSInterop.Mode = JSRuntimeMode.Loose;
@@ -30,7 +33,7 @@ public class RoomTypesPageShould : BunitContext
     private IRenderedComponent<RoomTypes> RenderAndEditDeluxe()
     {
         var cut = Render<RoomTypes>();
-        cut.Find(".room-type-edit").Click();
+        cut.FindButton("Edit").Click();
         return cut;
     }
 
@@ -161,8 +164,8 @@ public class RoomTypesPageShould : BunitContext
     {
         var cut = Render<RoomTypes>();
 
-        cut.Find(".room-type-status .rate-switch input").HasAttribute("checked").ShouldBeTrue();
-        cut.Find(".room-type-status-label").TextContent.ShouldBe("Open");
+        cut.Find(".room-type-status .toggle-switch input").HasAttribute("checked").ShouldBeTrue();
+        cut.Find(".room-type-status .admin-status > span").TextContent.ShouldBe("Open");
     }
 
     [Fact]
@@ -170,10 +173,10 @@ public class RoomTypesPageShould : BunitContext
     {
         var cut = Render<RoomTypes>();
 
-        cut.Find(".room-type-status .rate-switch input").Change(false);
+        cut.Find(".room-type-status .toggle-switch input").Change(false);
 
         _roomTypeService.LastDeactivated.ShouldBe(7);
-        cut.Find(".notification.is-success").TextContent.ShouldContain("closed for sale");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldContain("closed for sale");
     }
 
     [Fact]
@@ -185,9 +188,9 @@ public class RoomTypesPageShould : BunitContext
         });
         var cut = Render<RoomTypes>();
         cut.Find("tbody tr").ClassList.ShouldContain("is-inactive");
-        cut.Find(".room-type-status-label").TextContent.ShouldBe("Closed");
+        cut.Find(".room-type-status .admin-status > span").TextContent.ShouldBe("Closed");
 
-        cut.Find(".room-type-status .rate-switch input").Change(true);
+        cut.Find(".room-type-status .toggle-switch input").Change(true);
 
         _roomTypeService.LastActivated.ShouldBe(7);
     }
@@ -198,8 +201,10 @@ public class RoomTypesPageShould : BunitContext
         _roomTypeService.StatusAnswer = Ardalis.Result.Result.NotFound("Room type with id '7' was not found.");
         var cut = Render<RoomTypes>();
 
-        cut.Find(".room-type-status .rate-switch input").Change(false);
+        cut.Find(".room-type-status .toggle-switch input").Change(false);
 
-        cut.Find(".notification.is-danger").TextContent.ShouldContain("was not found");
+        var toast = _toasts.Items.ShouldHaveSingleItem();
+        toast.Kind.ShouldBe(FeedbackKind.Error);
+        toast.Message.ShouldContain("was not found");
     }
 }

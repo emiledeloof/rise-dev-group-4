@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Guests;
 using Rise.Persistence;
+using Rise.Shared.Common;
 using Rise.Shared.Guests;
 using Serilog;
 
@@ -27,12 +28,13 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
     {
         // 1. Business constraint check: Check for existing guest with the same email.
         // A unique index is defined in GuestConfiguration; checking beforehand prevents raw database exceptions.
-        var emailNormalized = request.Email.Trim();
+        // same form as the stored email, else JAN@example.com would pass the check and break the unique index
+        var emailNormalized = Guest.NormalizeEmail(request.Email);
         if (await dbContext.Guests.AnyAsync(g => g.Email == emailNormalized, ctx))
         {
-            // ! no email in the logs (GDPR)
+            // ! no email in the message nor the log, it would tell who is a guest and keep personal data in the logs
             Log.Warning("A guest with this email already exists.");
-            return Result.Conflict($"A guest with email '{emailNormalized}' already exists.");
+            return Result.Conflict("A guest with this email already exists.");
         }
 
         // 2. Instantiate Value Object: GuestAddress encapsulates and validates address fields via Guard.Against.
@@ -76,7 +78,7 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
     /// </summary>
     public async Task<Result<GuestResponse.Index>> GetIndexAsync(GuestRequest.Index request, CancellationToken ctx = default)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = EstateClock.Today();
         // an erased guest has nothing left to show
         var query = dbContext.Guests.AsNoTracking().Where(g => !g.IsDeleted && g.AnonymizedAt == null);
 
@@ -98,6 +100,7 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
             g.Name,
             g.Email,
             g.Phone,
+            g.CanPayOnSite,
             Bookings = g.Bookings.Where(b => !b.IsDeleted && b.Rooms.Any(r => !r.IsDeleted && r.CancelledAt == null)),
         });
 
@@ -112,6 +115,7 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
                 LastCheckIn = g.Bookings.Max(b => (DateOnly?)b.CheckIn),
                 LastCheckOut = g.Bookings.OrderByDescending(b => b.CheckIn).Select(b => (DateOnly?)b.CheckOut).FirstOrDefault(),
                 IsStaying = g.Bookings.Any(b => b.CheckIn <= today && b.CheckOut > today),
+                CanPayOnSite = g.CanPayOnSite,
             })
             .OrderByDescending(g => g.IsStaying)
             // ! postgres puts null first when sorting descending, the guests without a stay go last
@@ -130,6 +134,39 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
     }
 
     /// <inheritdoc />
+    public async Task<Result> SetOnSitePaymentAsync(GuestRequest.SetOnSitePayment request, CancellationToken ctx = default)
+    {
+        var guest = await dbContext.Guests
+            .SingleOrDefaultAsync(g => g.Id == request.GuestId && !g.IsDeleted && g.AnonymizedAt == null, ctx);
+        if (guest is null)
+            return Result.NotFound("This guest was not found.");
+
+        guest.CanPayOnSite = request.CanPayOnSite;
+        await dbContext.SaveChangesAsync(ctx);
+
+        Log.Information("On site payment of guest {GuestId} set to {CanPayOnSite}.", guest.Id, guest.CanPayOnSite);
+        return Result.Success();
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<GuestResponse.OnSitePaymentEligibility>> GetOnSitePaymentEligibilityAsync(
+        GuestRequest.OnSitePaymentEligibility request, CancellationToken ctx = default)
+        => Result.Success(new GuestResponse.OnSitePaymentEligibility
+        {
+            IsEligible = await IsOnSitePaymentEligibleAsync(dbContext, request.Email, ctx),
+        });
+
+    /// <summary>
+    /// same exact email match as the booking uses to find the guest, so the booking lands on the guest that was checked
+    /// </summary>
+    public static Task<bool> IsOnSitePaymentEligibleAsync(ApplicationDbContext dbContext, string email, CancellationToken ctx)
+    {
+        // ! normalized like the stored email, Jan@Example.com must find the guest saved as jan@example.com
+        var normalized = Guest.NormalizeEmail(email);
+        return dbContext.Guests.AnyAsync(g => g.Email == normalized && g.CanPayOnSite && !g.IsDeleted && g.AnonymizedAt == null, ctx);
+    }
+
+    /// <inheritdoc />
     public async Task<Result> DeletePersonalDataAsync(int guestId, CancellationToken ctx = default)
     {
         var guest = await dbContext.Guests
@@ -145,7 +182,8 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
             return Result.NotFound("This guest was not found or is already erased.");
 
         // ! erasing a guest who is here or still coming leaves a booking nobody can contact
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        // the day at the estate, the same day the guest list uses to show a stay now or later
+        var today = EstateClock.Today();
         var hasStayToCome = guest.Bookings.Any(b => !b.IsDeleted
             && b.CheckOut > today
             && b.Rooms.Any(r => !r.IsDeleted && r.CancelledAt == null));
@@ -169,8 +207,13 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
 
             // a bill still open or a payment of a cancelled booking must keep the guest 10 years, like a settled bill,
             // a settled bill already has its copy, the one of the bill that was issued
-            if (!booking.IsDeleted && !booking.IsSettled && booking.NeedsGuestForBilling)
-                booking.KeepGuestForBilling();
+            var keepForBilling = booking.IsSettled || (!booking.IsDeleted && booking.NeedsGuestForBilling);
+            if (keepForBilling && !booking.IsSettled)
+                booking.KeepGuestForBilling(); // ! only fills an empty copy, what was typed for the booking stays
+
+            // what was typed for the booking is personal data too: the phone always goes (it is not on a bill),
+            // the name and address only stay where the bill must be kept (art. 17(3)(b))
+            booking.ForgetBooker(keepForBilling);
         }
 
         guest.Anonymize(DateTime.UtcNow);

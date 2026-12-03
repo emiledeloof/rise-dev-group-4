@@ -1,5 +1,6 @@
 using Ardalis.Result;
 using Rise.Client.Bookings;
+using Rise.Client.Common;
 using Rise.Client.Pages;
 using Rise.Shared.Bookings;
 using Rise.Shared.Guests;
@@ -15,13 +16,15 @@ namespace Rise.Client.Guests;
 public class GuestListShould : BunitContext
 {
     private readonly FakeGuestService _guestService = new();
-    private readonly FakeBookingService _bookingService = new();
+    private readonly FakeBookingAdminService _bookingService = new();
+    private readonly ToastService _toasts = new();
 
     public GuestListShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IGuestService>(_guestService);
-        Services.AddSingleton<IBookingService>(_bookingService);
+        Services.AddSingleton<IBookingAdminService>(_bookingService);
+        Services.AddSingleton(_toasts);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetRoles(AppRoles.Administrator);
     }
 
@@ -35,6 +38,33 @@ public class GuestListShould : BunitContext
         rows[0].QuerySelector(".guest-name")!.TextContent.ShouldContain("Ann Peeters");
         rows[0].QuerySelector(".guest-email")!.TextContent.ShouldBe("ann@example.com");
         rows[0].QuerySelector(".guest-phone")!.TextContent.ShouldBe("+32 470 12 34 56");
+    }
+
+    [Fact]
+    public void SaveThePayOnSiteSwitchOfAGuest()
+    {
+        var cut = Render<GuestList>();
+
+        cut.FindAll(".guest-on-site input")[1].Change(true);
+
+        var request = _guestService.OnSitePaymentRequests.ShouldHaveSingleItem();
+        request.GuestId.ShouldBe(2);
+        request.CanPayOnSite.ShouldBeTrue();
+        cut.FindAll(".guest-on-site input")[1].HasAttribute("checked").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void KeepTheSwitchOffWhenSavingFails()
+    {
+        _guestService.OnSitePaymentAnswer = Result.Error();
+        var cut = Render<GuestList>();
+
+        cut.FindAll(".guest-on-site input")[1].Change(true);
+
+        cut.FindAll(".guest-on-site input")[1].HasAttribute("checked").ShouldBeFalse();
+        var toast = _toasts.Items.ShouldHaveSingleItem();
+        toast.Kind.ShouldBe(FeedbackKind.Error);
+        toast.Message.ShouldContain("Bob Maes");
     }
 
     [Fact]
@@ -108,6 +138,34 @@ public class GuestListShould : BunitContext
     }
 
     [Fact]
+    public void LinkThePrintAndExportButtonsToTheFilesOfTheSearch()
+    {
+        var cut = Render<GuestList>();
+
+        cut.Find("#guest-search").Change("bob & co");
+        cut.Find("form.guest-search").Submit();
+
+        cut.Find(".guest-print").GetAttribute("href").ShouldBe("/api/guests/pdf?searchTerm=bob%20%26%20co");
+        var export = cut.Find(".guest-export");
+        export.GetAttribute("href").ShouldBe("/api/guests/excel?searchTerm=bob%20%26%20co");
+        export.HasAttribute("download").ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(".guest-print")]
+    [InlineData(".guest-export")]
+    public void DisableTheFileButtonsWhenThereIsNoGuest(string button)
+    {
+        _guestService.IndexAnswer = Result.Success(new GuestResponse.Index { Guests = [], TotalCount = 0 });
+
+        var cut = Render<GuestList>();
+
+        var link = cut.Find(button);
+        link.HasAttribute("href").ShouldBeFalse();
+        link.GetAttribute("aria-disabled").ShouldBe("true");
+    }
+
+    [Fact]
     public void SayWhenNoGuestMatchesTheSearch()
     {
         var cut = Render<GuestList>();
@@ -126,7 +184,7 @@ public class GuestListShould : BunitContext
 
         var cut = Render<GuestList>();
 
-        cut.Find(".notification.is-danger").TextContent.ShouldBe("The guests could not be loaded.");
+        cut.Find(".inline-alert-message").TextContent.ShouldBe("The guests could not be loaded.");
     }
 
     [Fact]
@@ -194,7 +252,7 @@ public class GuestListShould : BunitContext
 
         cut.FindAll(".guest-open")[0].Click();
 
-        cut.Find(".guest-history .notification.is-danger").TextContent.ShouldBe("The bookings could not be loaded.");
+        cut.Find(".guest-history .inline-alert-message").TextContent.ShouldBe("The bookings could not be loaded.");
     }
 
     [Fact]
@@ -264,7 +322,7 @@ public class GuestListShould : BunitContext
 
         _guestService.ErasedGuestIds.ShouldBe([2]);
         cut.FindAll(".guest-erase-panel").ShouldBeEmpty();
-        cut.Find(".guest-erased").TextContent.ShouldBe("The personal data of Bob Maes is deleted.");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldBe("The personal data of Bob Maes is deleted.");
     }
 
     [Fact]
@@ -300,7 +358,7 @@ public class GuestListShould : BunitContext
 
         cut.Find(".guest-erase-confirm").Click();
 
-        cut.Find(".guest-erase-error").TextContent.ShouldBe("This guest has a stay now or later, cancel it before erasing the guest.");
+        cut.Find(".guest-erase-panel .inline-alert-message").TextContent.ShouldBe("This guest has a stay now or later, cancel it before erasing the guest.");
         cut.FindAll(".guest-erase-panel").Count.ShouldBe(1);
     }
 }

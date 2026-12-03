@@ -12,5 +12,5 @@ public class Detail(IEmailTemplateService templateService) : Endpoint<EmailTempl
     }
 
     public override Task<Result<EmailTemplateDto>> ExecuteAsync(EmailTemplateRequest.GetByKey req, CancellationToken ct)
-        => templateService.GetByKeyAsync(req.Key, ct);
+        => templateService.GetByKeyAsync(req.Key, req.Language, ct);
 }

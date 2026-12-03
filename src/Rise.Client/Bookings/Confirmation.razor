@@ -11,20 +11,28 @@
 else if (errorMessage is not null)
 {
     <div class="confirmation-page">
-        <p class="notification is-danger">@errorMessage</p>
+        <InlineAlert Message="@errorMessage" />
     </div>
 }
 else if (booking is not null)
 {
 <div class="confirmation-page">
     <header class="confirmation-header">
-        <span class="confirmation-status">@(IsPaid ? Text["Confirmed"] : Text["PaymentProcessing"])</span>
+        <span class="confirmation-status">@(IsConfirmed ? Text["Confirmed"] : Text["PaymentProcessing"])</span>
         <p class="booking-number">@Text["Booking"] @booking.BookingNumber</p>
         @if (IsPaid)
         {
             <h1 class="title">@Text["ThankYouStayConfirmed"]</h1>
             <p class="booking-email">
                 @Text["ConfirmationEmailOnItsWay"] @booking.Guest.Email.
+            </p>
+        }
+        else if (IsPayOnSite)
+        {
+            <h1 class="title">@Text["ThankYouStayConfirmed"]</h1>
+            <p class="booking-email">
+                @Text["ConfirmationEmailOnItsWay"] @booking.Guest.Email.
+                <span class="confirmation-pay-on-site">@Text["PayDuringYourStay"]</span>
             </p>
         }
         else
@@ -103,7 +111,7 @@ else if (booking is not null)
             </div>
             <div class="booking-detail-row">
                 <dt>@Text["Payment"]</dt>
-                <dd>@(IsPaid ? Text["Paid"] : Text["Pending"])</dd>
+                <dd>@(IsPaid ? Text["Paid"] : IsPayOnSite ? Text["PayOnSite"] : Text["Pending"])</dd>
             </div>
         </dl>
 

@@ -1,6 +1,7 @@
 using Ardalis.Result;
 using Microsoft.AspNetCore.Components;
 using Rise.Client.Bookings;
+using Rise.Client.Common;
 using Rise.Shared.Bookings;
 using Shouldly;
 
@@ -18,6 +19,7 @@ public class CancelShould : BunitContext
     {
         Services.AddSingleton<IBookingService>(_bookingService);
         Services.AddSingleton(_draft);
+        Services.AddSingleton(new ToastService());
     }
 
     private NavigationManager Navigation => Services.GetRequiredService<NavigationManager>();

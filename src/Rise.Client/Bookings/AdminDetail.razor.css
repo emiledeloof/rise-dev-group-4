@@ -97,10 +97,6 @@
     color: var(--color-text-muted);
 }
 
-.booking-detail-error {
-    color: var(--color-text-muted);
-}
-
 .booking-detail-subtitle {
     margin: var(--space-md) 0 var(--space-sm);
     font-family: var(--font-body);
@@ -536,10 +532,6 @@
 
 .booking-cancel-refund-hint {
     color: var(--color-text-muted);
-}
-
-.booking-cancel-error {
-    margin-top: var(--space-md);
 }
 
 /* main action on top when stacked on phones */

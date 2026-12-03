@@ -25,7 +25,7 @@
     {
         @* unknown or deleted booking, or the api call failed, msg set in the code-behind *@
         <div class="box bill-card bill-empty-state">
-            <p class="bill-error">@_errorMessage</p>
+            <InlineAlert Message="@_errorMessage" />
             <Button Variant="ButtonVariant.Secondary" Href="admin/booking-list" Class="mt-3">Back to the bookings</Button>
         </div>
     }
@@ -217,16 +217,13 @@
                                 <li @key="payment.Id" class="bill-line bill-payment @(payment.IsPaid ? null : "is-open")">
                                     @if (_confirmDeletePaymentId == payment.Id)
                                     {
-                                        <div class="bill-delete-confirm" role="alert">
+                                        <div class="bill-delete-confirm" role="group">
                                             <p>Delete the <strong>@PaymentMethods.Label(payment.Method).ToLowerInvariant()</strong> payment of <strong>@Format.Amount(payment.Amount)</strong>?</p>
                                             <div class="bill-delete-actions">
                                                 <Button Variant="ButtonVariant.Secondary" OnClick="KeepPayment" IsDisabled="_isDeletingPayment">Keep</Button>
                                                 <Button Variant="ButtonVariant.Danger" OnClick="() => DeletePaymentAsync(payment.Id)" IsLoading="_isDeletingPayment" Class="bill-delete-payment-yes">Delete</Button>
                                             </div>
-                                            @if (_deletePaymentError is not null)
-                                            {
-                                                <p class="help is-danger bill-delete-error">@_deletePaymentError</p>
-                                            }
+                                            <InlineAlert Message="@_deletePaymentError" />
                                         </div>
                                     }
                                     else
@@ -423,14 +420,15 @@
                             <div class="bill-print-row">
                                 @* with VAT off in the settings the switch is greyed out, a hovercard tells why, tapping it shows the card on phones *@
                                 <div class="bill-vat-field @(_bill.IsVatEnabled ? null : "is-disabled")" tabindex="@(_bill.IsVatEnabled ? null : "0")">
-                                    <label class="bill-vat-toggle">
-                                        <span class="bill-switch">
-                                            <input type="checkbox" role="switch" @bind="_withVatDetails" aria-label="VAT details"
-                                                   disabled="@(!_bill.IsVatEnabled)" aria-describedby="@(_bill.IsVatEnabled ? null : "bill-vat-off-hint")" />
-                                            <span aria-hidden="true"></span>
-                                        </span>
-                                        <span>VAT details</span>
-                                    </label>
+                                    @* ! a div, the switch brings its own label and labels cannot be nested *@
+                                    <div class="bill-vat-toggle">
+                                        <ToggleSwitch @bind-Checked="_withVatDetails"
+                                                      Label="VAT details"
+                                                      IsDisabled="@(!_bill.IsVatEnabled)"
+                                                      id="bill-vat-details"
+                                                      aria-describedby="@(_bill.IsVatEnabled ? null : "bill-vat-off-hint")" />
+                                        <label for="bill-vat-details">VAT details</label>
+                                    </div>
                                     @if (!_bill.IsVatEnabled)
                                     {
                                         <span class="bill-hovercard" id="bill-vat-off-hint" role="tooltip">
@@ -449,16 +447,6 @@
                                 <Button Variant="ButtonVariant.Secondary" Href="@($"/api/bookings/{BookingId}/bill/pdf/duplicate")" target="_blank" Class="bill-print-duplicate">
                                     <i class="fas fa-copy" aria-hidden="true"></i> Print duplicate
                                 </Button>
-                            }
-
-                            @if (_settleError is not null)
-                            {
-                                <p class="bill-error bill-settle-error">@_settleError</p>
-                            }
-
-                            @if (_undoSettlementError is not null)
-                            {
-                                <p class="bill-error bill-undo-settlement-error">@_undoSettlementError</p>
                             }
                         </div>
                     }
@@ -530,10 +518,7 @@
                             <span class="bill-sheet-total-amount">@Format.Amount(_lineForm.Quantity * _lineForm.UnitPrice)</span>
                         </p>
 
-                        @if (_lineError is not null)
-                        {
-                            <p class="help is-danger bill-line-error" role="alert">@_lineError</p>
-                        }
+                        <InlineAlert Message="@_lineError" />
 
                         <div class="bill-sheet-actions">
                             <Button Variant="ButtonVariant.Secondary" OnClick="CloseLineSheet" IsDisabled="_isSaving">Cancel</Button>
@@ -605,10 +590,7 @@
                             </div>
                         }
 
-                        @if (_extraError is not null)
-                        {
-                            <p class="help is-danger bill-extra-error" role="alert">@_extraError</p>
-                        }
+                        <InlineAlert Message="@_extraError" />
 
                         <div class="bill-sheet-actions">
                             <Button Variant="ButtonVariant.Secondary" OnClick="CloseExtraSheet" IsDisabled="_isSavingExtra">Cancel</Button>
@@ -673,10 +655,7 @@
                             <span class="bill-sheet-total-amount bill-balance-after">@Format.Amount(BalanceAfterPayment)</span>
                         </p>
 
-                        @if (_paymentError is not null)
-                        {
-                            <p class="help is-danger bill-line-error bill-payment-error" role="alert">@_paymentError</p>
-                        }
+                        <InlineAlert Message="@_paymentError" />
 
                         <div class="bill-sheet-actions">
                             <Button Variant="ButtonVariant.Secondary" OnClick="ClosePaymentSheet" IsDisabled="_isRecording">Cancel</Button>
@@ -724,10 +703,7 @@
                             </div>
                         }
 
-                        @if (_paymentLinkError is not null)
-                        {
-                            <p class="help is-danger bill-line-error bill-payment-link-error" role="alert">@_paymentLinkError</p>
-                        }
+                        <InlineAlert Message="@_paymentLinkError" />
 
                         <div class="bill-sheet-actions mt-4">
                             <Button Variant="ButtonVariant.Secondary" OnClick="ClosePaymentLinkSheet" IsDisabled="_isCreatingPaymentLink">@(_createdPaymentLinkUrl is not null ? "Done" : "Cancel")</Button>
@@ -752,16 +728,13 @@
                 @if (_confirmDeleteId == line.Id)
                 {
                     @* asked in the page, a browser confirm() would block the app *@
-                    <div class="bill-delete-confirm" role="alert">
+                    <div class="bill-delete-confirm" role="group">
                         <p>Delete <strong>@line.Description</strong>?</p>
                         <div class="bill-delete-actions">
                             <Button Variant="ButtonVariant.Secondary" OnClick="KeepLine" IsDisabled="_isDeleting">Keep</Button>
                             <Button Variant="ButtonVariant.Danger" OnClick="() => DeleteLineAsync(line.Id)" IsLoading="_isDeleting" Class="bill-delete-yes">Delete</Button>
                         </div>
-                        @if (_deleteError is not null)
-                        {
-                            <p class="help is-danger bill-delete-error">@_deleteError</p>
-                        }
+                        <InlineAlert Message="@_deleteError" />
                     </div>
                 }
                 else

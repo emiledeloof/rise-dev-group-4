@@ -30,6 +30,18 @@ public class ResultReaderShould
     }
 
     [Fact]
+    public async Task ReadTheValueOfACreatedResponse()
+    {
+        var response = Response(HttpStatusCode.Created, JsonContent.Create(new { value = 5, status = ResultStatus.Created }));
+
+        var result = await ResultReader.ReadAsync<int>(response);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Status.ShouldBe(ResultStatus.Created);
+        result.Value.ShouldBe(5);
+    }
+
+    [Fact]
     public async Task KeepTheReasonGivenByTheApi()
     {
         var response = Response(HttpStatusCode.Conflict,

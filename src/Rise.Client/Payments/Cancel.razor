@@ -39,13 +39,6 @@
         </ol>
     </section>
 
-    @if (!string.IsNullOrEmpty(_retryError))
-    {
-        <div class="cancel-error" role="alert">
-            <p>@_retryError</p>
-        </div>
-    }
-
     <div class="cancel-actions">
         @if (_booking is not null && !_booking.IsPaid)
         {

@@ -1,47 +1,8 @@
-.rate-list {
-    overflow: hidden;
-    padding: 0;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-card);
-    background: var(--color-surface);
-}
-
-/* ! relative so the hidden sr-only texts and the switches stay inside the scroll box, without it the whole page scrolled sideways on phones */
-.rate-table-scroll {
-    position: relative;
-    overflow-x: auto;
-}
-
-.rate-table {
-    width: 100%;
-    border-collapse: collapse;
-    text-align: left;
-    white-space: nowrap;
-}
-
-.rate-table th {
-    padding: 0.7rem 1rem;
-    background: var(--color-bg-alt);
-    color: var(--color-text-muted);
-    font-size: 0.7rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-}
-
-.rate-table td {
-    padding: 0.8rem 1rem;
-    border-bottom: 1px solid var(--color-border);
-    color: var(--color-text);
-    font-size: 0.875rem;
-}
-
-.rate-table tbody tr:last-child td {
-    border-bottom: 0;
-}
-
-.rate-table .rate-placeholder {
-    color: var(--color-text-muted);
+/* the table itself is the shared admin table of theme.css, a table row stays on one line from tablets on */
+@media (min-width: 768px) {
+    .rate-table {
+        white-space: nowrap;
+    }
 }
 
 .rate-price {
@@ -85,22 +46,13 @@
     font-weight: 600;
 }
 
-.rate-table tbody tr.rate-inactive-row td {
-    color: var(--color-text-muted);
-    background: var(--color-surface-inactive);
-}
-
-.rate-table tbody tr.rate-inactive-row td:last-child {
-    background: var(--color-surface-inactive);
-}
-
 .rate-table .rate-policy-fully,
 .rate-table .rate-policy-non {
     transition: opacity 180ms ease;
 }
 
-.rate-inactive-row .rate-policy-fully,
-.rate-inactive-row .rate-policy-non {
+.rate-table tr.is-inactive .rate-policy-fully,
+.rate-table tr.is-inactive .rate-policy-non {
     opacity: 0.55;
 }
 
@@ -113,14 +65,6 @@
 .rate-count {
     margin: 0;
     text-align: center;
-}
-
-@media (max-width: 640px) {
-    .rate-table th,
-    .rate-table td {
-        padding-right: 0.75rem;
-        padding-left: 0.75rem;
-    }
 }
 
 /* create new rate */
@@ -259,16 +203,6 @@
 }
 
 /* msg after a save, under the table */
-.rate-success {
-    margin-top: 1rem;
-}
-
-/* small edit btn at the end of each row, ::deep since it comes from the Button component */
-.rate-table ::deep .rate-edit-btn {
-    padding: 0.25rem 0.75rem;
-    height: auto;
-    font-size: 0.8rem;
-}
 
 /* min nights and refund fields of the create form, same grid as the other fields */
 .rate-create-policy {

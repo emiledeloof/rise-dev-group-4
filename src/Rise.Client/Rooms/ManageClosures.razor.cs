@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
+using Rise.Client.Common;
 using Rise.Shared.Rooms;
 
 namespace Rise.Client.Rooms;
@@ -15,13 +16,12 @@ public partial class ManageClosures : ComponentBase
     private EditContext _editContext = new(NewModel());
     private string? _formError;
     private bool _isSaving;
-    private string? _successMessage;
 
-    private int? _pendingDeleteId;
     private int? _pendingActionId;
 
     [Inject] public required IRoomClosureService RoomClosureService { get; set; }
     [Inject] public required IRoomAdminService RoomAdminService { get; set; }
+    [Inject] public required ToastService Toasts { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
@@ -68,7 +68,6 @@ public partial class ManageClosures : ComponentBase
         _editContext = new EditContext(_createModel);
         _editContext.OnFieldChanged += ClearApiFeedback;
         _formError = null;
-        _successMessage = null;
         _isFormOpen = true;
     }
 
@@ -95,63 +94,38 @@ public partial class ManageClosures : ComponentBase
 
         if (!result.IsSuccess)
         {
-            _formError = string.Join(" ", result.Errors);
-            if (string.IsNullOrWhiteSpace(_formError))
-                _formError = "Could not create the closure.";
+            _formError = result.FirstError("Could not create the closure.");
             return;
         }
 
         CloseForm();
-        _successMessage = "Closure created successfully.";
+        Toasts.Success("Closure created successfully.");
         await LoadClosuresAsync();
-    }
-
-    private void AskDelete(RoomClosureDto.Index closure)
-    {
-        _pendingDeleteId = closure.Id;
-    }
-
-    private void CancelDelete()
-    {
-        _pendingDeleteId = null;
     }
 
     private async Task DeleteAsync(RoomClosureDto.Index closure)
     {
         _pendingActionId = closure.Id;
-        _pendingDeleteId = null;
-        _successMessage = null;
-
         var result = await RoomClosureService.DeleteAsync(closure.Id);
         _pendingActionId = null;
 
-        if (!result.IsSuccess)
-        {
-            _loadError = string.Join(" ", result.Errors);
+        if (!Toasts.FromResult(result, "Closure deleted successfully.", "Could not delete the closure."))
             return;
-        }
 
-        _successMessage = "Closure deleted successfully.";
         await LoadClosuresAsync();
     }
 
-    private async Task ToggleActiveAsync(RoomClosureDto.Index closure)
+    private async Task SetActiveAsync(RoomClosureDto.Index closure, bool isActive)
     {
-        _pendingActionId = closure.Id;
-        _successMessage = null;
+        var result = isActive
+            ? await RoomClosureService.ActivateAsync(closure.Id)
+            : await RoomClosureService.DeactivateAsync(closure.Id);
 
-        var result = closure.IsActive
-            ? await RoomClosureService.DeactivateAsync(closure.Id)
-            : await RoomClosureService.ActivateAsync(closure.Id);
+        var success = isActive
+            ? $"Closure of {closure.RoomName} activated."
+            : $"Closure of {closure.RoomName} deactivated.";
 
-        _pendingActionId = null;
-
-        if (!result.IsSuccess)
-        {
-            _loadError = string.Join(" ", result.Errors);
-            return;
-        }
-
-        await LoadClosuresAsync();
+        if (Toasts.FromResult(result, success, "Could not change the closure."))
+            await LoadClosuresAsync();
     }
 }

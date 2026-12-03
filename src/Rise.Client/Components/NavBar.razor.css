@@ -1,0 +1,117 @@
+/* header styles, scoped to NavBar.razor by blazor css isolation */
+
+/* light bar with a thin bottom line, as in the mockup */
+.site-navbar {
+    background-color: var(--color-bg);
+    border-bottom: 1px solid var(--color-border);
+    min-height: 4rem;
+    padding: 0 var(--space-lg);
+}
+
+/* real logo on the left, the emblem next to the name in script */
+.site-brand {
+    gap: var(--space-sm);
+}
+
+/* bulma caps the imgs of the navbar at 1.75rem, too small for the emblem */
+.site-brand img {
+    max-height: none;
+    width: auto;
+}
+
+.site-brand-emblem {
+    height: 2.75rem;
+}
+
+/* a bit lower so the script lines up with the middle of the emblem */
+.site-brand-name {
+    height: 1.6rem;
+    margin-top: 0.3rem;
+}
+
+/*
+  menu links, olive green when active or hovered
+  ::deep is needed because NavLink is a child component and does not get this file scope
+*/
+.site-navbar ::deep .navbar-item {
+    color: var(--color-text);
+}
+
+.site-navbar ::deep .navbar-item:hover,
+.site-navbar ::deep .navbar-item.is-active {
+    background-color: transparent;
+    color: var(--color-primary);
+}
+
+/* smaller menu links, only in navbar-start so the site name keeps its size */
+.site-navbar ::deep .navbar-start .navbar-item {
+    font-size: 0.9375rem;
+}
+
+/* current language, small and bold like en in the mockup */
+.site-language {
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+/* burger btn, olive lines on the cream bar, a bit bigger than bulma so it is easy to tap */
+.site-burger {
+    width: 3rem;
+    height: 3rem;
+    margin-block: auto;
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    color: var(--color-primary-dark);
+    cursor: pointer;
+}
+
+.site-burger:hover {
+    background-color: var(--color-hover-tint);
+}
+
+.site-burger:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+/* bulma shows the burger and hides the menu under 1024px, desktop is not changed */
+@media (max-width: 1023px) {
+    .site-navbar {
+        padding: 0 var(--space-md);
+    }
+
+    /* open menu, a cream panel under the bar with a thin gold line, like the cards of the site */
+    .site-menu.is-active {
+        /* edge to edge, the bar has a side padding */
+        margin-inline: calc(-1 * var(--space-md));
+        max-height: calc(100dvh - 4rem);
+        overflow-y: auto;
+        padding: var(--space-sm) 0 calc(var(--mobile-bottom-nav-height) + env(safe-area-inset-bottom) + var(--space-md));
+        background-color: var(--color-bg);
+        border-top: 1px solid var(--color-gold);
+        box-shadow: 0 12px 24px rgba(43, 43, 43, 0.08);
+    }
+
+    /* big title font links, separated by thin lines, each one easy to tap */
+    .site-menu ::deep .navbar-end > a.navbar-item {
+        padding: 0.85rem calc(var(--space-md) + 0.75rem);
+        border-bottom: 1px solid var(--color-border);
+        font-family: var(--font-title);
+        font-size: 1.35rem;
+        letter-spacing: 0.02em;
+    }
+
+    .site-menu ::deep .navbar-end > a.navbar-item.active {
+        color: var(--color-primary);
+    }
+
+    .site-menu ::deep .navbar-end > div.navbar-item {
+        padding: var(--space-sm) calc(var(--space-md) + 0.75rem);
+    }
+
+    /* the book btn takes the full width, the main action of the site */
+    .site-menu ::deep .navbar-end > div.navbar-item:last-child .button {
+        width: 100%;
+    }
+}

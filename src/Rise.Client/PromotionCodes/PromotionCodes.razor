@@ -14,15 +14,7 @@
         </Button>
     </div>
 
-    @if (_successMessage is not null)
-    {
-        <p class="notification is-success is-light" role="status">@_successMessage</p>
-    }
-
-    @if (_loadErrorMessage is not null)
-    {
-        <p class="notification is-danger is-light" role="alert">@_loadErrorMessage</p>
-    }
+    <InlineAlert Message="@_loadErrorMessage" />
 
     @if (_promotionCodes is null)
     {
@@ -30,84 +22,65 @@
     }
     else
     {
-        <div class="box promotion-codes-list">
+        <div class="box admin-list">
             @if (_promotionCodes.Count == 0 && _loadErrorMessage is null)
             {
-                <p class="promotion-codes-empty">No promotion codes yet.</p>
+                <p class="admin-muted">No promotion codes yet.</p>
             }
             else if (_promotionCodes.Count > 0)
             {
-                <div class="promotion-codes-table-scroll">
-                    <table class="promotion-codes-table">
-                        <thead>
-                            <tr>
-                                <th scope="col">Code</th>
-                                <th scope="col">Discount</th>
-                                <th scope="col">Validity</th>
-                                <th scope="col">Restriction</th>
-                                <th scope="col">Applies to</th>
-                                <th scope="col">Status</th>
-                                <th scope="col"><span class="is-sr-only">Actions</span></th>
+                @* shared admin table of theme.css, one card per code on phones *@
+                <table class="admin-table promotion-codes-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Code</th>
+                            <th scope="col">Discount</th>
+                            <th scope="col">Validity</th>
+                            <th scope="col">Restriction</th>
+                            <th scope="col">Applies to</th>
+                            <th scope="col">Status</th>
+                            <th scope="col"><span class="is-sr-only">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var promo in _promotionCodes)
+                        {
+                            <tr @key="promo.Id" class="@(promo.IsActive ? null : "is-inactive")">
+                                <td class="admin-cell-title">
+                                    <span class="promotion-code-badge">@promo.Code</span>
+                                </td>
+                                <td data-label="Discount">
+                                    @(promo.DiscountType == PromotionCodeDiscountType.Percentage
+                                        ? Format.Percent(promo.Value)
+                                        : Format.Amount(promo.Value))
+                                </td>
+                                <td data-label="Validity">
+                                    @Format.Date(promo.ValidFrom) – @Format.Date(promo.ValidTo)
+                                </td>
+                                <td data-label="Restriction">
+                                    @(string.IsNullOrWhiteSpace(promo.EmailRestriction) ? "Anyone" : promo.EmailRestriction)
+                                </td>
+                                <td data-label="Applies to">
+                                    @(promo.AppliesTo == PromotionCodeAppliesTo.NonRefundable
+                                        ? "Non-refundable rate only"
+                                        : "All rates")
+                                </td>
+                                <td data-label="Status">
+                                    <div class="admin-status">
+                                        <ToggleSwitch Checked="@promo.IsActive"
+                                                      CheckedChanged="isActive => SetPromotionCodeActiveAsync(promo, isActive)"
+                                                      IsDisabled="@IsBeingEdited(promo.Id)"
+                                                      Label="@(promo.IsActive ? $"Deactivate {promo.Code}" : $"Activate {promo.Code}")" />
+                                        <span>@(promo.IsActive ? "Active" : "Inactive")</span>
+                                    </div>
+                                </td>
+                                <td class="admin-cell-actions">
+                                    <RowActions Name="@promo.Code" OnEdit="() => OpenEditForm(promo)" />
+                                </td>
                             </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var promo in _promotionCodes)
-                            {
-                                <tr @key="promo.Id" class="promotion-code-row @(promo.IsActive ? null : "is-inactive")">
-                                    <td class="promotion-code-name" data-label="Code">
-                                        <span class="promotion-code-badge">@promo.Code</span>
-                                    </td>
-                                    <td class="promotion-code-discount" data-label="Discount">
-                                        @(promo.DiscountType == PromotionCodeDiscountType.Percentage
-                                            ? Format.Percent(promo.Value)
-                                            : Format.Amount(promo.Value))
-                                    </td>
-                                    <td class="promotion-code-validity" data-label="Validity">
-                                        @Format.Date(promo.ValidFrom) – @Format.Date(promo.ValidTo)
-                                    </td>
-                                    <td class="promotion-code-restriction" data-label="Restriction">
-                                        @(string.IsNullOrWhiteSpace(promo.EmailRestriction) ? "Anyone" : promo.EmailRestriction)
-                                    </td>
-                                    <td class="promotion-code-applies" data-label="Applies to">
-                                        @(promo.AppliesTo == PromotionCodeAppliesTo.NonRefundable
-                                            ? "Non-refundable rate only"
-                                            : "All rates")
-                                    </td>
-                                    <td class="promotion-code-status" data-label="Status">
-                                        <div class="promotion-code-status-cell">
-                                            <label class="promotion-code-switch">
-                                                <input @key="(promo.Id, _switchVersion)"
-                                                       type="checkbox"
-                                                       role="switch"
-                                                       aria-label="@(promo.IsActive ? $"Deactivate {promo.Code}" : $"Activate {promo.Code}")"
-                                                       checked="@promo.IsActive"
-                                                       disabled="@IsSwitchDisabled(promo.Id)"
-                                                       @onchange="args => SetPromotionCodeActiveAsync(promo, args)" />
-                                                <span aria-hidden="true"></span>
-                                            </label>
-                                            @if (promo.IsActive)
-                                            {
-                                                <span class="tag is-success is-light">Active</span>
-                                            }
-                                            else
-                                            {
-                                                <span class="tag is-light">Inactive</span>
-                                            }
-                                        </div>
-                                    </td>
-                                    <td class="promotion-code-actions">
-                                        <Button Variant="ButtonVariant.Secondary"
-                                                OnClick="() => OpenEditForm(promo)"
-                                                Class="promotion-code-edit-btn"
-                                                aria-label="@($"Edit {promo.Code}")">
-                                            <i class="fas fa-pen" aria-hidden="true"></i>
-                                        </Button>
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
+                        }
+                    </tbody>
+                </table>
             }
         </div>
     }
@@ -193,10 +166,7 @@
                         </Button>
                         <Button Variant="ButtonVariant.Secondary" OnClick="CloseForm">Cancel</Button>
                     </div>
-                    @if (_errorMessage is not null)
-                    {
-                        <p class="notification is-danger is-light mt-3">@_errorMessage</p>
-                    }
+                    <InlineAlert Message="@_errorMessage" />
                 </section>
             </EditForm>
         </AdminDialog>

@@ -12,9 +12,11 @@ public static class BookingConfirmationEmailFactory
     /// <param name="bookingUrl">link to the guest booking page, null leaves it out of the email</param>
     public static BookingConfirmationEmail Create(Booking booking, string? bookingUrl) => new()
     {
-        GuestName = booking.Guest.Name,
+        GuestName = booking.ContactName,
         GuestEmail = booking.Guest.Email,
         BookingNumber = booking.BookingNumber,
+        Language = booking.Language,
+        IsPayOnSite = booking.PaymentOption == BookingPaymentOption.PayOnSite,
         CheckIn = booking.CheckIn,
         CheckOut = booking.CheckOut,
         Nights = booking.CheckOut.DayNumber - booking.CheckIn.DayNumber,

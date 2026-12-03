@@ -1,10 +1,21 @@
 using Microsoft.AspNetCore.Components;
+using Radzen;
+using Rise.Client.Common;
 using Shouldly;
 
 namespace Rise.Client.Layout;
 
 public class AdminLayoutShould : BunitContext
 {
+    public AdminLayoutShould()
+    {
+        // the layout hosts the radzen dialogs
+        Services.AddRadzenComponents();
+        // and the toast host of the admin pages
+        Services.AddSingleton(new ToastService());
+        JSInterop.Mode = JSRuntimeMode.Loose;
+    }
+
     private IRenderedComponent<AdminLayout> RenderLayout()
         => Render<AdminLayout>(p => p.Add(x => x.Body, (RenderFragment)(b => b.AddContent(0, "page"))));
 
@@ -31,7 +42,17 @@ public class AdminLayoutShould : BunitContext
     {
         var cut = RenderLayout();
 
-        cut.FindAll(".admin-nav-title").Select(x => x.TextContent.Trim()).ShouldBe(["Reservations", "Accommodation", "Pricing", "Emails", "Settings"]);
+        cut.FindAll(".admin-nav-title").Select(x => x.TextContent.Trim()).ShouldBe(["Reservations", "Accommodation", "Pricing", "Emails", "Website", "Settings"]);
+    }
+
+    [Fact]
+    public void LinkToTheReviewsInTheWebsiteGroup()
+    {
+        var cut = RenderLayout();
+
+        cut.FindAll(".admin-nav-title").Single(x => x.TextContent.Trim() == "Website").Click();
+
+        cut.FindAll(".admin-sidebar nav a").Select(x => x.GetAttribute("href")).ShouldBe(["/admin/reviews"]);
     }
 
     [Fact]
@@ -63,6 +84,33 @@ public class AdminLayoutShould : BunitContext
         cut.FindAll(".admin-nav-title")[0].Click();
 
         cut.FindAll(".admin-sidebar nav a").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void IncludeEmailTemplatesAndContactRequestsUnderEmails()
+    {
+        var cut = RenderLayout();
+
+        cut.FindAll(".admin-nav-title")[3].Click();
+
+        cut.FindAll(".admin-sidebar nav a")
+            .Select(a => a.GetAttribute("href"))
+            .ShouldBe(["/admin/email-templates", "/admin/contact-requests"]);
+    }
+
+    [Fact]
+    public void IncludeGeneralAndVatRatesUnderSettings()
+    {
+        var cut = RenderLayout();
+
+        cut.FindAll(".admin-nav-title").Single(x => x.TextContent.Trim() == "Settings").Click();
+
+        var settingsLinks = cut.FindAll(".admin-sidebar nav a")
+            .Select(a => a.GetAttribute("href"))
+            .ToList();
+
+        settingsLinks.ShouldContain("/admin/settings/general");
+        settingsLinks.ShouldContain("/admin/settings/vat-rates");
     }
 
     [Fact]

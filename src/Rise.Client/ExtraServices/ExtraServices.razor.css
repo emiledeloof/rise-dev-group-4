@@ -18,77 +18,20 @@
     gap: 0.75rem;
 }
 
-/* Table */
-.rate-list {
-    overflow: hidden;
-    padding: 0;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-card);
-    background: var(--color-surface);
-}
-
-.rate-muted {
-    padding: var(--space-md);
-    color: var(--color-text-muted);
-}
-
-/* ! relative so the hidden sr-only texts and the switches stay inside the scroll box, without it the whole page scrolled sideways on phones */
-.rate-table-scroll {
-    position: relative;
-    overflow-x: auto;
-}
-
-.rate-table {
-    width: 100%;
-    border-collapse: collapse;
-    text-align: left;
-    white-space: nowrap;
-}
-
-.rate-table th {
-    padding: 0.7rem 1rem;
-    background: var(--color-bg-alt);
-    color: var(--color-text-muted);
-    font-size: 0.7rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-}
-
-.rate-table td {
-    padding: 0.8rem 1rem;
-    border-bottom: 1px solid var(--color-border);
-    color: var(--color-text);
-    font-size: 0.875rem;
-    vertical-align: middle;
-}
-
-.rate-table tbody tr:last-child td {
-    border-bottom: 0;
-}
-
-/* Inactive Row: exact same styling as Rates.razor */
-.rate-table tbody tr.rate-inactive-row td {
-    color: var(--color-text-muted);
-    background: var(--color-surface-inactive);
-}
-
-.rate-name {
+/* list, the table itself is the shared admin table of theme.css */
+.service-price {
     font-weight: 600;
 }
 
-.service-description {
-    color: var(--color-text-muted);
-    max-width: 20rem;
-    white-space: normal;
-}
+@media (min-width: 768px) {
+    .service-table {
+        white-space: nowrap;
+    }
 
-.rate-price {
-    font-weight: 600;
-}
-
-.rate-table tbody tr.rate-inactive-row td:last-child {
-    background: var(--color-surface-inactive);
+    .service-description {
+        max-width: 20rem;
+        white-space: normal;
+    }
 }
 
 .rate-settings-toggle {
@@ -99,13 +42,6 @@
     margin-top: 1rem;
     color: var(--color-text);
     font-size: 0.875rem;
-}
-
-/* Small edit btn at the end of each row, identical to Rates.razor */
-.rate-table ::deep .rate-edit-btn {
-    padding: 0.25rem 0.75rem;
-    height: auto;
-    font-size: 0.8rem;
 }
 
 /* Create / Edit Panel identical to Rates.razor */
@@ -184,7 +120,3 @@
     margin-top: 1rem;
 }
 
-/* Success / status message under the table, identical to Rates.razor */
-.rate-success {
-    margin-top: 1rem;
-}

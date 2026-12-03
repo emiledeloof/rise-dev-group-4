@@ -1,4 +1,4 @@
-﻿/* guest booking detail, mobile first: one box at a time over the full width of the page */
+/* guest booking detail, mobile first: one box at a time over the full width of the page */
 
 .guest-booking-title {
     margin: 0 0 var(--space-lg);
@@ -29,10 +29,6 @@
 .guest-booking-muted {
     margin: var(--space-xs) 0 var(--space-md);
     font-size: 0.875rem;
-}
-
-.guest-booking-error {
-    margin: var(--space-sm) 0;
 }
 
 .guest-booking-header {

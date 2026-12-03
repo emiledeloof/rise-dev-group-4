@@ -29,4 +29,9 @@ public interface IAmenityService
     /// hides the amenity from the guests, it stays assigned to its room types
     /// </summary>
     Task<Result> DeactivateAsync(int amenityId, CancellationToken ctx = default);
+
+    /// <summary>
+    /// deletes an amenity no room type offers, conflict when a room type still offers it
+    /// </summary>
+    Task<Result> DeleteAsync(int amenityId, CancellationToken ctx = default);
 }

@@ -1,5 +1,6 @@
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
+using Rise.Client.Common;
 using Rise.Client.ExtraServices;
 using Rise.Shared.ExtraServices;
 using Rise.Shared.Identity;
@@ -12,11 +13,13 @@ namespace Rise.Client.Tests.ExtraServices;
 public class ExtraServicesPageShould : BunitContext
 {
     private readonly FakeExtraServiceService _service = new();
+    private readonly ToastService _toasts = new();
 
     public ExtraServicesPageShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IExtraServiceService>(_service);
+        Services.AddSingleton(_toasts);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 
@@ -58,8 +61,10 @@ public class ExtraServicesPageShould : BunitContext
         await cut.InvokeAsync(() => toggle.Change(false));
 
         _service.Services.First(s => s.Name == "Breakfast").IsActive.ShouldBeFalse();
-        cut.FindAll(".rate-success").ShouldBeEmpty();
-        cut.Find(".service-table tbody tr:first-child").ClassList.ShouldContain("rate-inactive-row");
+        var toast = _toasts.Items.ShouldHaveSingleItem();
+        toast.Kind.ShouldBe(FeedbackKind.Success);
+        toast.Message.ShouldBe("Extra service 'Breakfast' deactivated.");
+        cut.Find(".service-table tbody tr:first-child").ClassList.ShouldContain("is-inactive");
     }
 
     [Fact]
@@ -67,7 +72,7 @@ public class ExtraServicesPageShould : BunitContext
     {
         var cut = Render<Rise.Client.ExtraServices.ExtraServices>();
 
-        cut.FindAll(".rate-edit-btn")[0].Click();
+        cut.FindButtons("Edit")[0].Click();
 
         cut.Find(".service-panel").ShouldNotBeNull();
         cut.Find("#service-form-heading").TextContent.ShouldBe("Edit extra service");
@@ -115,7 +120,7 @@ public class ExtraServicesPageShould : BunitContext
     {
         var cut = Render<Rise.Client.ExtraServices.ExtraServices>();
 
-        cut.FindAll(".rate-edit-btn")[0].Click();
+        cut.FindButtons("Edit")[0].Click();
 
         cut.Find("#service-vat").GetAttribute("value").ShouldBe("10");
     }

@@ -118,12 +118,3 @@
     background-color: var(--color-primary);
     color: #fff;
 }
-
-.cancel-error {
-    margin-top: var(--space-md);
-    padding: var(--space-sm) var(--space-md);
-    background-color: #fde8e8;
-    color: var(--color-accent);
-    border-radius: var(--radius);
-    font-size: 0.9rem;
-}
