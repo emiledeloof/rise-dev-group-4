@@ -109,10 +109,10 @@
                 }
 
                 <div class="matrix-export-actions">
-                    <Button Variant="ButtonVariant.Secondary" OnClick="CloseExport">Close</Button>
+                    <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="CloseExport">Close</Button>
                     @* a link, the login cookie goes with it and the server names the file, the popup stays open for another export *@
-                    <Button Href="@ExcelUrl" IsDisabled="@(ExportError is not null)" Class="matrix-export-download" download>
-                        <i class="fas fa-file-excel mr-2" aria-hidden="true"></i> Download
+                    <Button Icon="fa-file-excel" Href="@ExcelUrl" IsDisabled="@(ExportError is not null)" Class="matrix-export-download" download>
+                        Download
                     </Button>
                 </div>
             </section>

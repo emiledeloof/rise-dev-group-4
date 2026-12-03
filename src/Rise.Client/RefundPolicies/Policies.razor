@@ -11,7 +11,7 @@
             <h1 class="title">Policies</h1>
             <p class="policy-intro">Refund rules a refundable rate can follow. Change a policy and every rate using it follows, existing bookings keep the rules they were booked with.</p>
         </div>
-        <Button OnClick="OpenCreateForm">New policy</Button>
+        <Button Icon="fa-plus" OnClick="OpenCreateForm">New policy</Button>
     </div>
 
     @if (_policies is null)
@@ -108,8 +108,8 @@
                         <InlineAlert Message="@_formError" />
 
                         <div class="policy-form-actions">
-                            <Button Type="submit" IsDisabled="_isSaving">Save policy</Button>
-                            <Button Variant="ButtonVariant.Secondary" OnClick="CloseForm">Cancel</Button>
+                            <Button Icon="fa-floppy-disk" Type="submit" IsDisabled="_isSaving">Save policy</Button>
+                            <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="CloseForm">Cancel</Button>
                         </div>
                     </EditForm>
                 </section>

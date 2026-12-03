@@ -133,6 +133,11 @@ h1, h2, h3 {
     gap: 0.5em;
 }
 
+/* admin btns a bit smaller, the admin pages are dense; an explicit is-small stays small */
+.admin-shell .button:not(.is-small) {
+    font-size: 0.875rem;
+}
+
 /* flat btns like the mockup, the focus ring is kept for keyboard users */
 .button:not(:focus-visible) {
     box-shadow: none;
@@ -533,8 +538,8 @@ h1, h2, h3 {
         height: auto;
     }
 
-    /* btns of the admin tables */
-    .admin-actions .button {
+    /* the smaller admin btns keep a finger sized tap area */
+    .admin-shell .button {
         min-height: 2.5rem;
     }
 

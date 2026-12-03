@@ -26,7 +26,7 @@
         @* unknown or deleted booking, or the api call failed, msg set in the code-behind *@
         <div class="box bill-card bill-empty-state">
             <InlineAlert Message="@_errorMessage" />
-            <Button Variant="ButtonVariant.Secondary" Href="admin/booking-list" Class="mt-3">Back to the bookings</Button>
+            <Button Icon="fa-arrow-left" Variant="ButtonVariant.Secondary" Href="admin/booking-list" Class="mt-3">Back to the bookings</Button>
         </div>
     }
     else
@@ -141,8 +141,8 @@
                         <span class="eyebrow">Extra services</span>
                         @if (!_bill.IsClosed)
                         {
-                            <Button Variant="ButtonVariant.Secondary" OnClick="OpenAddExtraAsync" Class="bill-add-extra">
-                                <i class="fas fa-plus" aria-hidden="true"></i><span>Add extra</span>
+                            <Button Icon="fa-plus" Variant="ButtonVariant.Secondary" OnClick="OpenAddExtraAsync" Class="bill-add-extra">
+                                Add extra
                             </Button>
                         }
                     </div>
@@ -168,8 +168,8 @@
                         <span class="eyebrow">Other services</span>
                         @if (!_bill.IsClosed)
                         {
-                            <Button Variant="ButtonVariant.Secondary" OnClick="OpenAddLine" Class="bill-add-line">
-                                <i class="fas fa-plus" aria-hidden="true"></i><span>Add line</span>
+                            <Button Icon="fa-plus" Variant="ButtonVariant.Secondary" OnClick="OpenAddLine" Class="bill-add-line">
+                                Add line
                             </Button>
                         }
                     </div>
@@ -196,14 +196,14 @@
                         <div class="bill-payment-header-actions">
                             @if (CanCreatePaymentLink)
                             {
-                                <Button Variant="ButtonVariant.Secondary" OnClick="OpenPaymentLink" Class="bill-create-payment-link">
-                                    <i class="fas fa-link" aria-hidden="true"></i><span>Create payment link</span>
+                                <Button Icon="fa-link" Variant="ButtonVariant.Secondary" OnClick="OpenPaymentLink" Class="bill-create-payment-link">
+                                    Create payment link
                                 </Button>
                             }
                             @if (CanRecordPayment)
                             {
-                                <Button Variant="ButtonVariant.Secondary" OnClick="OpenRecordPayment" Class="bill-record-payment">
-                                    <i class="fas fa-plus" aria-hidden="true"></i><span>Record payment</span>
+                                <Button Icon="fa-plus" Variant="ButtonVariant.Secondary" OnClick="OpenRecordPayment" Class="bill-record-payment">
+                                    Record payment
                                 </Button>
                             }
                         </div>
@@ -220,8 +220,8 @@
                                         <div class="bill-delete-confirm" role="group">
                                             <p>Delete the <strong>@PaymentMethods.Label(payment.Method).ToLowerInvariant()</strong> payment of <strong>@Format.Amount(payment.Amount)</strong>?</p>
                                             <div class="bill-delete-actions">
-                                                <Button Variant="ButtonVariant.Secondary" OnClick="KeepPayment" IsDisabled="_isDeletingPayment">Keep</Button>
-                                                <Button Variant="ButtonVariant.Danger" OnClick="() => DeletePaymentAsync(payment.Id)" IsLoading="_isDeletingPayment" Class="bill-delete-payment-yes">Delete</Button>
+                                                <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="KeepPayment" IsDisabled="_isDeletingPayment">Keep</Button>
+                                                <Button Icon="fa-trash-can" Variant="ButtonVariant.Danger" OnClick="() => DeletePaymentAsync(payment.Id)" IsLoading="_isDeletingPayment" Class="bill-delete-payment-yes">Delete</Button>
                                             </div>
                                             <InlineAlert Message="@_deletePaymentError" />
                                         </div>
@@ -391,29 +391,29 @@
                                 <div class="bill-settle-confirm" role="alert">
                                     <p>@SettleQuestion</p>
                                     <div class="bill-settle-buttons">
-                                        <Button Variant="ButtonVariant.Secondary" OnClick="KeepOpen" IsDisabled="_isSettling">Keep open</Button>
-                                        <Button Variant="ButtonVariant.Primary" OnClick="SettleAsync" IsDisabled="_isSettling">Settle</Button>
+                                        <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="KeepOpen" IsDisabled="_isSettling">Keep open</Button>
+                                        <Button Icon="fa-check" Variant="ButtonVariant.Primary" OnClick="SettleAsync" IsDisabled="_isSettling">Settle</Button>
                                     </div>
                                 </div>
                             }
                             else if (!_bill.IsSettled)
                             {
-                                <Button Variant="ButtonVariant.Primary" OnClick="AskSettle" Class="bill-settle">Settle bill</Button>
+                                <Button Icon="fa-check" Variant="ButtonVariant.Primary" OnClick="AskSettle" Class="bill-settle">Settle bill</Button>
                             }
                             else if (_confirmUndoSettlement)
                             {
                                 <div class="bill-settle-confirm bill-undo-settlement-confirm" role="alert">
                                     <p>Reopen this bill? It can be changed and settled again afterwards.</p>
                                     <div class="bill-settle-buttons">
-                                        <Button Variant="ButtonVariant.Secondary" OnClick="KeepSettled" IsDisabled="_isUndoingSettlement">Keep settled</Button>
-                                        <Button Variant="ButtonVariant.Danger" OnClick="UndoSettlementAsync" IsLoading="_isUndoingSettlement">Reopen</Button>
+                                        <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="KeepSettled" IsDisabled="_isUndoingSettlement">Keep settled</Button>
+                                        <Button Icon="fa-lock-open" Variant="ButtonVariant.Danger" OnClick="UndoSettlementAsync" IsLoading="_isUndoingSettlement">Reopen</Button>
                                     </div>
                                 </div>
                             }
                             else
                             {
                                 @* a settled bill can be reopened when a mistake was made *@
-                                <Button Variant="ButtonVariant.Secondary" OnClick="AskUndoSettlement" Class="bill-undo-settlement">Undo settlement</Button>
+                                <Button Icon="fa-rotate-left" Variant="ButtonVariant.Secondary" OnClick="AskUndoSettlement" Class="bill-undo-settlement">Undo settlement</Button>
                             }
 
                             @* the pdf opens in a new tab, the admin prints or saves it from there *@
@@ -436,16 +436,16 @@
                                         </span>
                                     }
                                 </div>
-                                <Button Variant="ButtonVariant.Secondary" Href="@PdfUrl" target="_blank" Class="bill-print">
-                                    <i class="fas fa-file-pdf" aria-hidden="true"></i> Print bill
+                                <Button Icon="fa-file-pdf" Variant="ButtonVariant.Secondary" Href="@PdfUrl" target="_blank" Class="bill-print">
+                                    Print bill
                                 </Button>
                             </div>
 
                             @* a settled bill can be printed again as a copy, without settling it again *@
                             @if (_bill.IsSettled)
                             {
-                                <Button Variant="ButtonVariant.Secondary" Href="@($"/api/bookings/{BookingId}/bill/pdf/duplicate")" target="_blank" Class="bill-print-duplicate">
-                                    <i class="fas fa-copy" aria-hidden="true"></i> Print duplicate
+                                <Button Icon="fa-copy" Variant="ButtonVariant.Secondary" Href="@($"/api/bookings/{BookingId}/bill/pdf/duplicate")" target="_blank" Class="bill-print-duplicate">
+                                    Print duplicate
                                 </Button>
                             }
                         </div>
@@ -521,8 +521,8 @@
                         <InlineAlert Message="@_lineError" />
 
                         <div class="bill-sheet-actions">
-                            <Button Variant="ButtonVariant.Secondary" OnClick="CloseLineSheet" IsDisabled="_isSaving">Cancel</Button>
-                            <Button Type="submit" Variant="ButtonVariant.Primary" IsLoading="_isSaving" Class="bill-line-save">@(IsNewLine ? "Add line" : "Save")</Button>
+                            <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="CloseLineSheet" IsDisabled="_isSaving">Cancel</Button>
+                            <Button Icon="fa-floppy-disk" Type="submit" Variant="ButtonVariant.Primary" IsLoading="_isSaving" Class="bill-line-save">@(IsNewLine ? "Add line" : "Save")</Button>
                         </div>
                     </EditForm>
                 </div>
@@ -593,8 +593,8 @@
                         <InlineAlert Message="@_extraError" />
 
                         <div class="bill-sheet-actions">
-                            <Button Variant="ButtonVariant.Secondary" OnClick="CloseExtraSheet" IsDisabled="_isSavingExtra">Cancel</Button>
-                            <Button Type="submit" Variant="ButtonVariant.Primary" IsLoading="_isSavingExtra" IsDisabled="_catalogue is not { Count: > 0 }" Class="bill-extra-save">Add extra</Button>
+                            <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="CloseExtraSheet" IsDisabled="_isSavingExtra">Cancel</Button>
+                            <Button Icon="fa-plus" Type="submit" Variant="ButtonVariant.Primary" IsLoading="_isSavingExtra" IsDisabled="_catalogue is not { Count: > 0 }" Class="bill-extra-save">Add extra</Button>
                         </div>
                     </EditForm>
                 </div>
@@ -658,8 +658,8 @@
                         <InlineAlert Message="@_paymentError" />
 
                         <div class="bill-sheet-actions">
-                            <Button Variant="ButtonVariant.Secondary" OnClick="ClosePaymentSheet" IsDisabled="_isRecording">Cancel</Button>
-                            <Button Type="submit" Variant="ButtonVariant.Primary" IsLoading="_isRecording" Class="bill-payment-save">Record payment</Button>
+                            <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="ClosePaymentSheet" IsDisabled="_isRecording">Cancel</Button>
+                            <Button Icon="fa-plus" Type="submit" Variant="ButtonVariant.Primary" IsLoading="_isRecording" Class="bill-payment-save">Record payment</Button>
                         </div>
                     </EditForm>
                 </div>
@@ -693,12 +693,8 @@
                                 <p class="has-text-weight-bold">Payment link created!</p>
                                 <p class="is-size-7 my-2 bill-link-text">@_createdPaymentLinkUrl</p>
                                 <div class="buttons mt-2">
-                                    <button type="button" class="button is-small is-primary bill-copy-link-btn" @onclick="() => CopyToClipboardAsync(_createdPaymentLinkUrl)">
-                                        <i class="fas fa-copy mr-1" aria-hidden="true"></i> @(_copiedLink ? "Copied!" : "Copy link")
-                                    </button>
-                                    <a href="@_createdPaymentLinkUrl" target="_blank" rel="noopener" class="button is-small is-link is-light bill-open-link-btn">
-                                        <i class="fas fa-arrow-up-right-from-square mr-1" aria-hidden="true"></i> Open in Stripe
-                                    </a>
+                                    <Button Icon="fa-copy" Class="is-small bill-copy-link-btn" OnClick="() => CopyToClipboardAsync(_createdPaymentLinkUrl)">@(_copiedLink ? "Copied!" : "Copy link")</Button>
+                                    <Button Variant="ButtonVariant.Secondary" Icon="fa-arrow-up-right-from-square" Href="@_createdPaymentLinkUrl" target="_blank" rel="noopener" Class="is-small bill-open-link-btn">Open in Stripe</Button>
                                 </div>
                             </div>
                         }
@@ -706,10 +702,10 @@
                         <InlineAlert Message="@_paymentLinkError" />
 
                         <div class="bill-sheet-actions mt-4">
-                            <Button Variant="ButtonVariant.Secondary" OnClick="ClosePaymentLinkSheet" IsDisabled="_isCreatingPaymentLink">@(_createdPaymentLinkUrl is not null ? "Done" : "Cancel")</Button>
+                            <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="ClosePaymentLinkSheet" IsDisabled="_isCreatingPaymentLink">@(_createdPaymentLinkUrl is not null ? "Done" : "Cancel")</Button>
                             @if (_createdPaymentLinkUrl is null)
                             {
-                                <Button Type="submit" Variant="ButtonVariant.Primary" IsLoading="_isCreatingPaymentLink" Class="bill-payment-link-submit">Create payment link</Button>
+                                <Button Icon="fa-link" Type="submit" Variant="ButtonVariant.Primary" IsLoading="_isCreatingPaymentLink" Class="bill-payment-link-submit">Create payment link</Button>
                             }
                         </div>
                     </EditForm>
@@ -731,8 +727,8 @@
                     <div class="bill-delete-confirm" role="group">
                         <p>Delete <strong>@line.Description</strong>?</p>
                         <div class="bill-delete-actions">
-                            <Button Variant="ButtonVariant.Secondary" OnClick="KeepLine" IsDisabled="_isDeleting">Keep</Button>
-                            <Button Variant="ButtonVariant.Danger" OnClick="() => DeleteLineAsync(line.Id)" IsLoading="_isDeleting" Class="bill-delete-yes">Delete</Button>
+                            <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="KeepLine" IsDisabled="_isDeleting">Keep</Button>
+                            <Button Icon="fa-trash-can" Variant="ButtonVariant.Danger" OnClick="() => DeleteLineAsync(line.Id)" IsLoading="_isDeleting" Class="bill-delete-yes">Delete</Button>
                         </div>
                         <InlineAlert Message="@_deleteError" />
                     </div>

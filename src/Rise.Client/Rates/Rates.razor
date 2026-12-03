@@ -9,11 +9,11 @@
 <div class="rate-page-heading">
     <h1 class="title">Rates</h1>
     <div class="rate-page-actions">
-        <Button OnClick="OpenCreateFormAsync">New Rate</Button>
-        <Button Variant="ButtonVariant.Secondary"
+        <Button Icon="fa-plus" OnClick="OpenCreateFormAsync">New rate</Button>
+        <Button Icon="fa-gear" Variant="ButtonVariant.Secondary"
                 OnClick="ToggleSettingsForm"
                 IsDisabled="@(!_settingsLoaded || _generalSettings is null)">
-            General Settings
+            General settings
         </Button>
     </div>
 </div>
@@ -195,7 +195,7 @@
         {
             <AdminDialog LabelledBy="general-settings-heading" OnClose="CloseSettingsForm">
                 <section class="rate-create-panel rate-settings-panel" aria-labelledby="general-settings-heading">
-                    <h3 id="general-settings-heading">General Settings</h3>
+                    <h3 id="general-settings-heading">General settings</h3>
                     <EditForm Model="_generalSettingsModel" OnValidSubmit="SaveGeneralSettingsAsync">
                         <FluentValidationValidator />
                         <div class="rate-create-fields">
@@ -231,8 +231,8 @@
                         </label>
                         <InlineAlert Message="@_settingsErrorMessage" />
                         <div class="rate-create-actions">
-                            <Button Type="submit" IsDisabled="_isSavingSettings">Save settings</Button>
-                            <Button Variant="ButtonVariant.Secondary" OnClick="CloseSettingsForm">Cancel</Button>
+                            <Button Icon="fa-floppy-disk" Type="submit" IsDisabled="_isSavingSettings">Save settings</Button>
+                            <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="CloseSettingsForm">Cancel</Button>
                         </div>
                     </EditForm>
                 </section>
@@ -271,7 +271,7 @@
                                                      ShowDuration="false"
                                                      AllowPastDates="true"
                                                      MonthsShown="1" />
-                                    <Button Variant="ButtonVariant.Secondary" OnClick="ClearEditDates">Clear dates</Button>
+                                    <Button Icon="fa-eraser" Variant="ButtonVariant.Secondary" OnClick="ClearEditDates">Clear dates</Button>
                                     <ValidationMessage For="@(() => _editModel.EndDate)" class="help is-danger" />
                                 </div>
                             </label>
@@ -348,8 +348,8 @@
                         <InlineAlert Message="@_saveErrorMessage" />
 
                         <div class="rate-create-actions">
-                            <Button Type="submit">Save</Button>
-                            <Button Variant="ButtonVariant.Secondary" OnClick="CancelEdit">Cancel</Button>
+                            <Button Icon="fa-floppy-disk" Type="submit">Save</Button>
+                            <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="CancelEdit">Cancel</Button>
                         </div>
                     </EditForm>
                 </section>
@@ -407,7 +407,7 @@
                                                      ShowDuration="false"
                                                      AllowPastDates="true"
                                                      MonthsShown="1" />
-                                    <Button Variant="ButtonVariant.Secondary" OnClick="ClearCreateDates">Clear dates</Button>
+                                    <Button Icon="fa-eraser" Variant="ButtonVariant.Secondary" OnClick="ClearCreateDates">Clear dates</Button>
                                     <ValidationMessage For="@(() => _createModel.EndDate)" class="help is-danger"/>
                                 </div>
                             </label>
@@ -493,8 +493,8 @@
                         <InlineAlert Message="@_createErrorMessage" />
 
                         <div class="rate-create-actions">
-                            <Button Type="submit" IsDisabled="_isCreating">Save rate</Button>
-                            <Button Variant="ButtonVariant.Secondary" OnClick="CloseCreateForm">Cancel</Button>
+                            <Button Icon="fa-floppy-disk" Type="submit" IsDisabled="_isCreating">Save rate</Button>
+                            <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="CloseCreateForm">Cancel</Button>
                         </div>
                     </EditForm>
                 </section>

@@ -15,7 +15,7 @@
             <h1 class="title">Amenities</h1>
             <p class="amenity-intro">A new amenity is shown to guests once it is ticked on a room type.</p>
         </div>
-        <Button OnClick="OpenCreateFormAsync">New amenity</Button>
+        <Button Icon="fa-plus" OnClick="OpenCreateFormAsync">New amenity</Button>
     </div>
 
     @if (_amenities is null)
@@ -129,8 +129,8 @@
                         <InlineAlert Message="@_formError" />
 
                         <div class="amenity-form-actions">
-                            <Button Type="submit" IsLoading="_isSaving" Class="amenity-save">Save</Button>
-                            <Button Variant="ButtonVariant.Secondary" OnClick="CancelFormAsync" Class="amenity-cancel">Cancel</Button>
+                            <Button Icon="fa-floppy-disk" Type="submit" IsLoading="_isSaving" Class="amenity-save">Save</Button>
+                            <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="CancelFormAsync" Class="amenity-cancel">Cancel</Button>
                         </div>
                     </EditForm>
                 </section>

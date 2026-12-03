@@ -11,7 +11,7 @@
     <div class="rate-page-heading service-heading">
         <h1 class="title">Extra Services</h1>
         <div class="rate-page-actions">
-            <Button OnClick="OpenCreateForm">New extra service</Button>
+            <Button Icon="fa-plus" OnClick="OpenCreateForm">New extra service</Button>
         </div>
     </div>
 
@@ -162,8 +162,8 @@
                         <InlineAlert Message="@_formError" />
 
                         <div class="rate-create-actions">
-                            <Button Type="submit" IsDisabled="_isSaving">Save extra service</Button>
-                            <Button Variant="ButtonVariant.Secondary" OnClick="CloseForm">Cancel</Button>
+                            <Button Icon="fa-floppy-disk" Type="submit" IsDisabled="_isSaving">Save extra service</Button>
+                            <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="CloseForm">Cancel</Button>
                         </div>
                     </EditForm>
                 </section>

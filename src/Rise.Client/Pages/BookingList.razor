@@ -11,10 +11,10 @@
     <div class="booking-list-heading">
         <h1 class="title">Bookings</h1>
         <div class="booking-list-actions">
-            <Button Variant="ButtonVariant.Secondary" OnClick="StartSimulation" Class="booking-simulate-btn">
+            <Button Icon="fa-flask" Variant="ButtonVariant.Secondary" OnClick="StartSimulation" Class="booking-simulate-btn">
                 Simulate booking
             </Button>
-            <Button OnClick="OpenManualBookingDialog" Class="booking-manual-open">New booking</Button>
+            <Button Icon="fa-plus" OnClick="OpenManualBookingDialog" Class="booking-manual-open">New booking</Button>
         </div>
     </div>
 
@@ -182,8 +182,8 @@
                     </label>
 
                     <div class="manual-booking-actions">
-                        <Button Type="submit" Class="manual-booking-start">Continue to search</Button>
-                        <Button Variant="ButtonVariant.Secondary" OnClick="CloseManualBookingDialog" Class="manual-booking-cancel">Cancel</Button>
+                        <Button Icon="fa-magnifying-glass" Type="submit" Class="manual-booking-start">Continue to search</Button>
+                        <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="CloseManualBookingDialog" Class="manual-booking-cancel">Cancel</Button>
                     </div>
                 </EditForm>
             </section>
