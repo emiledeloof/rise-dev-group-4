@@ -395,6 +395,37 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
                 f.DefaultValue))
             .ToList();
 
+        if (toAdd.Count > 0)
+        {
+            dbContext.ContentEntries.AddRange(toAdd);
+            await dbContext.SaveChangesAsync();
+        }
+
+        await ContentTranslationsAsync();
+    }
+
+    /// <summary>
+    /// Seeds the shipped translations of the default texts, once per language and field.
+    /// </summary>
+    private async Task ContentTranslationsAsync()
+    {
+        // ! deleted rows count too: a translation the admin removed must not come back at the next deploy
+        var everSeeded = (await dbContext.ContentEntries
+                .Where(x => x.Language != Language.Default)
+                .Select(x => x.PageKey + ":" + x.FieldKey + ":" + x.Language)
+                .ToListAsync())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var toAdd = Rise.Domain.Content.DefaultContentTranslations.All
+            .Where(t => !everSeeded.Contains($"{t.PageKey}:{t.FieldKey}:{t.Language}"))
+            .Select(t => new Rise.Domain.Content.ContentEntry(
+                t.PageKey,
+                t.FieldKey,
+                t.Language,
+                Rise.Domain.Content.ContentType.Text,
+                t.Value))
+            .ToList();
+
         if (toAdd.Count == 0)
             return;
 
