@@ -216,7 +216,7 @@ try
     app.MapFallbackToFile("index.html"); // Serves the Blazor app from the API, when no routes match.
     app.Run();
 }
-catch (Exception ex)
+catch (Exception ex) when (ex is not HostAbortedException) // WebApplicationFactory stops the app with it in the tests
 {
     Log.Fatal(ex, "An unhandled exception occured during bootstrapping");
     Environment.ExitCode = 1;
