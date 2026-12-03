@@ -106,6 +106,14 @@ public static class ServiceCollectionExtensions
             client.Timeout = TimeSpan.FromSeconds(15);
         });
         services.AddScoped<IReviewSyncService, ReviewSyncService>();
+        // the review e-mail the day after the stay, sent by the ReviewRequestWorker of the server
+        services
+            .AddOptions<ReviewRequestOptions>()
+            .BindConfiguration(ReviewRequestOptions.SectionName)
+            // ! an hour of 24 or more would silently never send, so the server refuses to start with it
+            .Validate(o => o.SendFromHour is >= 0 and <= 23, $"{ReviewRequestOptions.SectionName}:SendFromHour must be an hour between 0 and 23.")
+            .ValidateOnStart();
+        services.AddScoped<IReviewRequestService, ReviewRequestService>();
         services.AddScoped<Rise.Shared.Email.IEmailTemplateService, Rise.Services.Email.EmailTemplateService>();
         services.AddScoped<BookingCancellationMailer>();
         services.AddScoped<BookingConfirmationMailer>();
@@ -118,6 +126,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IBookingEmailValues, RefundDecisionTestValues>();
         services.AddSingleton<IBookingEmailValues, BookingCancellationTestValues>();
         services.AddSingleton<IBookingEmailValues, PaymentLinkTestValues>();
+        services.AddSingleton<IBookingEmailValues, ReviewRequestTestValues>();
         services.AddTransient<DbSeeder>();
 
         // Add other application services here.
