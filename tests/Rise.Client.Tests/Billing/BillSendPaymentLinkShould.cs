@@ -71,16 +71,46 @@ public class BillSendPaymentLinkShould : BunitContext
     }
 
     [Fact]
-    public void SayTheRoomsAreHeldWhenNothingIsPaid()
+    public void SayTheRoomsAreHeldWhenTheLinkHoldsThem()
     {
         var bill = WithOpenLink(DateTime.UtcNow.AddMinutes(10));
         bill.Payments.RemoveAll(x => x.IsPaid);
         bill.PaidAmount = 0m;
+        bill.LinkHoldsRooms = true;
         _billingService.BillAnswer = Result.Success(bill);
 
         var cut = RenderPage();
 
         cut.Find(".bill-link-sent").TextContent.ShouldContain("rooms held until");
+    }
+
+    [Fact]
+    public void NotSayTheRoomsAreHeldForAPayOnSiteBooking()
+    {
+        // nothing paid, but the server says the link doesn't hold the rooms, eg the guest pays on arrival
+        var bill = WithOpenLink(DateTime.UtcNow.AddMinutes(10));
+        bill.Payments.RemoveAll(x => x.IsPaid);
+        bill.PaidAmount = 0m;
+        bill.LinkHoldsRooms = false;
+        _billingService.BillAnswer = Result.Success(bill);
+
+        var cut = RenderPage();
+
+        cut.Find(".bill-link-sent").TextContent.ShouldContain("valid until");
+        cut.Find(".bill-link-sent").TextContent.ShouldNotContain("rooms held");
+    }
+
+    [Fact]
+    public void KeepTheSendButtonsUsableWhenTheServerCantBeReached()
+    {
+        _billingService.BillAnswer = Result.Success(WithOpenLink());
+        _billingService.SendPaymentLinkThrows = true;
+        var cut = RenderPage();
+
+        cut.Find(".bill-send-link").Click();
+
+        _toasts.Items.ShouldHaveSingleItem().Kind.ShouldBe(FeedbackKind.Error);
+        cut.Find(".bill-send-link").HasAttribute("disabled").ShouldBeFalse();
     }
 
     [Fact]

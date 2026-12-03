@@ -730,7 +730,10 @@
                                         }
                                     }
                                 </div>
-                                <p class="is-size-7 mt-2">Once e-mailed, the link is valid for 15 minutes. If nothing is paid on this booking by then, its rooms are released.</p>
+                                <p class="is-size-7 mt-2">
+                                    Once e-mailed, the link is valid for 15 minutes.
+                                    @(_bill!.LinkHoldsRooms ? "If it isn't paid by then, the rooms of this booking are released." : "If it isn't paid by then, only the link stops, the booking keeps its rooms.")
+                                </p>
                             </div>
                         }
 

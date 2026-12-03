@@ -439,12 +439,13 @@ public partial class Bill
     private bool IsLinkSent(BillingDto.Payment payment) => payment.LinkExpiresAt > DateTime.UtcNow;
 
     /// <summary>
-    /// "rooms held" only when nothing is paid, a paid booking keeps its rooms when the link runs out
+    /// "rooms held" only when the server says the link holds them (online booking, nothing paid, stay not started),
+    /// any other booking keeps its rooms when the link runs out
     /// </summary>
     private string HeldText(BillingDto.Payment payment)
     {
         var until = payment.LinkExpiresAt!.Value.ToLocalTime().ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
-        return _bill!.PaidAmount > 0 ? $"valid until {until}" : $"rooms held until {until}";
+        return _bill!.LinkHoldsRooms ? $"rooms held until {until}" : $"valid until {until}";
     }
 
     private async Task SendPaymentLinkAsync(int paymentId)
@@ -453,12 +454,25 @@ public partial class Bill
             return;
 
         _sendingPaymentId = paymentId;
-        var result = await BillingService.SendPaymentLinkAsync(new BillingRequest.SendPaymentLink
+        Result<BillingDto.Bill> result;
+        try
         {
-            BookingId = BookingId,
-            PaymentId = paymentId,
-        });
-        _sendingPaymentId = null;
+            result = await BillingService.SendPaymentLinkAsync(new BillingRequest.SendPaymentLink
+            {
+                BookingId = BookingId,
+                PaymentId = paymentId,
+            });
+        }
+        catch (HttpRequestException)
+        {
+            // the server can't be reached, the admin tries again
+            result = Result.Error();
+        }
+        finally
+        {
+            // ! also when the call throws, otherwise every send button stays disabled
+            _sendingPaymentId = null;
+        }
 
         if (!result.IsSuccess)
         {

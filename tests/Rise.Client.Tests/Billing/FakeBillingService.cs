@@ -107,9 +107,22 @@ public class FakeBillingService : IBillingService
     /// </summary>
     public Result<BillingDto.Bill>? SendPaymentLinkAnswer { get; set; }
 
+    /// <summary>
+    /// sending a link fails like a lost connection
+    /// </summary>
+    public bool SendPaymentLinkThrows { get; set; }
+
+    /// <summary>
+    /// the bill sent back says the link holds the rooms, see BillingDto.Bill.LinkHoldsRooms
+    /// </summary>
+    public bool SendPaymentLinkHoldsRooms { get; set; }
+
     public Task<Result<BillingDto.Bill>> SendPaymentLinkAsync(BillingRequest.SendPaymentLink request, CancellationToken ctx = default)
     {
         SendPaymentLinkRequests.Add(request);
+        if (SendPaymentLinkThrows)
+            throw new HttpRequestException("The server can't be reached.");
+
         if (SendPaymentLinkAnswer is not null)
             return Task.FromResult(SendPaymentLinkAnswer);
 
@@ -117,6 +130,7 @@ public class FakeBillingService : IBillingService
         var payment = bill.Payments.Single(x => x.Id == request.PaymentId);
         payment.CheckoutUrl = "https://checkout.stripe.com/c/pay/cs_test_fake";
         payment.LinkExpiresAt = DateTime.UtcNow.AddMinutes(15);
+        bill.LinkHoldsRooms = SendPaymentLinkHoldsRooms;
         return Task.FromResult(Result.Success(bill));
     }
 }
