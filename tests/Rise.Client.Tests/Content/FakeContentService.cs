@@ -47,6 +47,9 @@ public class FakeContentService : IContentService
         IsFallback = isFallback,
     };
 
+    /// <summary>answer of every update instead of saving, eg the refusal of the server</summary>
+    public Result<ContentDto.PageContent>? UpdateAnswer { get; set; }
+
     // true to answer the list of pages with an error
     public bool FailPages { get; set; }
 
@@ -82,6 +85,8 @@ public class FakeContentService : IContentService
         CancellationToken ctx = default)
     {
         Updates.Add(request);
+        if (UpdateAnswer is not null)
+            return Task.FromResult(UpdateAnswer);
 
         // * like the server, an empty value goes back to the fallback, here the default of the entry
         var key = $"{request.PageKey}:{request.Language}";

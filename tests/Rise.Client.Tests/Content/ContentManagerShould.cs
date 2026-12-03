@@ -176,7 +176,7 @@ public class ContentManagerShould : BunitContext
         ArrangeHome();
         var cut = Render<ContentManager>();
 
-        cut.FindAll(".cm-tab")[1].Click();
+        cut.FindAll(".cm-tab").Single(t => t.TextContent.Trim() == "Legal").Click();
 
         cut.FindAll(".cm-image").ShouldBeEmpty();
         cut.Find(".cm-card .cm-muted").TextContent.ShouldContain("upcoming content stories");
@@ -201,7 +201,143 @@ public class ContentManagerShould : BunitContext
         var cut = Render<ContentManager>();
 
         cut.Find(".inline-alert.is-error .inline-alert-message").TextContent
-            .ShouldBe("The images of this page could not be loaded, please try again.");
+            .ShouldBe("The content of this page could not be loaded, please try again.");
         cut.FindAll(".cm-image").ShouldBeEmpty();
+    }
+
+    // ---------- estate: photos and texts ----------
+
+    // the estate in English and German, a hero photo, two texts of the hero and a paragraph of the story
+    private void ArrangeEstate()
+    {
+        foreach (var language in new[] { "en", "de" })
+        {
+            var de = language == "de";
+            _contentService.Entries[$"estate:{language}"] =
+            [
+                FakeContentService.Image("hero.image", "images/home/hero-1-house.jpg", isFallback: de),
+                FakeContentService.Text("hero.eyebrow", "Stazzu La Vigna di Maria", isFallback: de, label: "Estate hero eyebrow"),
+                FakeContentService.Text("hero.title", de ? "Ein ruhiger Aufenthalt" : "A slower stay", label: "Estate hero title"),
+                FakeContentService.Text("story.text1", de ? "Das Stazzu ist ein Landhaus." : "The stazzu is a country house.", label: "Story paragraph 1"),
+            ];
+        }
+    }
+
+    private IRenderedComponent<ContentManager> RenderEstate(string language = "EN")
+    {
+        ArrangeEstate();
+        var cut = Render<ContentManager>();
+        cut.FindAll(".cm-tab").Single(t => t.TextContent.Trim() == "Estate").Click();
+        if (language != "EN")
+            SwitchTo(cut, language);
+        cut.WaitForAssertion(() => cut.Find(".cm-texts"));
+        return cut;
+    }
+
+    [Fact]
+    public void ShowThePhotosAndTheTextsOfTheEstatePerSection()
+    {
+        var cut = RenderEstate();
+
+        cut.FindAll(".cm-image-label").Select(l => l.TextContent).ShouldBe(["hero.image"]);
+        cut.FindAll(".cm-text-section-title").Select(l => l.TextContent).ShouldBe(["Hero", "Story"]);
+        cut.Find("input#cm-text-hero-title").GetAttribute("value").ShouldBe("A slower stay");
+        cut.Find("textarea#cm-text-story-text1").GetAttribute("value").ShouldBe("The stazzu is a country house.");
+    }
+
+    [Fact]
+    public void SaveTheChangedTextForTheSelectedLanguageOnly()
+    {
+        var cut = RenderEstate("DE");
+
+        cut.Find("#cm-text-hero-title").Input("Langsame Tage in der Gallura");
+        cut.Find(".cm-texts").Submit();
+
+        var update = _contentService.Updates.ShouldHaveSingleItem();
+        update.PageKey.ShouldBe("estate");
+        update.Language.ShouldBe("de");
+        var entry = update.Entries.ShouldHaveSingleItem();
+        entry.FieldKey.ShouldBe("hero.title");
+        entry.Value.ShouldBe("Langsame Tage in der Gallura");
+        var toast = _toasts.Items.ShouldHaveSingleItem();
+        toast.Kind.ShouldBe(FeedbackKind.Success);
+        toast.Message.ShouldBe("Estate texts saved for German.");
+        _contentService.Entries["estate:en"].Single(e => e.FieldKey == "hero.title").Value.ShouldBe("A slower stay");
+    }
+
+    [Fact]
+    public void RefuseAnEmptyTextWithoutSendingAnything()
+    {
+        var cut = RenderEstate();
+
+        cut.Find("#cm-text-hero-title").Input("   ");
+        cut.Find(".cm-texts").Submit();
+
+        _contentService.Updates.ShouldBeEmpty();
+        cut.Find(".cm-text .help.is-danger").TextContent.ShouldBe("Estate hero title is required.");
+        cut.Find("#cm-text-hero-title").ClassList.ShouldContain("is-danger");
+        cut.Find(".cm-texts .inline-alert.is-error .inline-alert-message").TextContent
+            .ShouldBe("Please fill in every text before saving, nothing was published.");
+    }
+
+    [Fact]
+    public void ShowTheRefusalOfTheServerUnderItsField()
+    {
+        _contentService.UpdateAnswer = Ardalis.Result.Result.Invalid(
+            new Ardalis.Result.ValidationError("story.text1", "Story paragraph 1 is required."));
+        var cut = RenderEstate();
+
+        cut.Find("#cm-text-story-text1").Input("A new story.");
+        cut.Find(".cm-texts").Submit();
+
+        cut.Find(".cm-text .help.is-danger").TextContent.ShouldBe("Story paragraph 1 is required.");
+        cut.Find(".cm-texts .inline-alert-message").TextContent.ShouldBe("Story paragraph 1 is required.");
+        _toasts.Items.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void KeepTheSaveButtonDisabledUntilATextChanges()
+    {
+        var cut = RenderEstate();
+        cut.Find(".cm-save").HasAttribute("disabled").ShouldBeTrue();
+
+        cut.Find("#cm-text-hero-title").Input("Slow days");
+
+        cut.Find(".cm-save").HasAttribute("disabled").ShouldBeFalse();
+        cut.Find(".cm-changed-tag").TextContent.ShouldBe("Not saved");
+    }
+
+    [Fact]
+    public void DiscardTheChangedTexts()
+    {
+        var cut = RenderEstate();
+        cut.Find("#cm-text-hero-title").Input("Slow days");
+
+        cut.Find(".cm-discard").Click();
+
+        cut.Find("#cm-text-hero-title").GetAttribute("value").ShouldBe("A slower stay");
+        cut.Find(".cm-save").HasAttribute("disabled").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void MarkTheTextsThatShowTheEnglishOne()
+    {
+        var cut = RenderEstate("DE");
+
+        var fallback = cut.Find(".cm-text .cm-fallback-tag");
+        fallback.ParentElement!.QuerySelector("label")!.TextContent.ShouldBe("Estate hero eyebrow");
+    }
+
+    [Fact]
+    public void AskBeforeLeavingTheUnsavedTexts()
+    {
+        var cut = RenderEstate();
+        cut.Find("#cm-text-hero-title").Input("Slow days");
+
+        SwitchTo(cut, "FR");
+
+        cut.Find(".unsaved-dialog").ShouldNotBeNull();
+        cut.Find(".language-switcher-btn.is-active").TextContent.Trim().ShouldBe("EN");
+        cut.Find("#cm-text-hero-title").GetAttribute("value").ShouldBe("Slow days");
     }
 }

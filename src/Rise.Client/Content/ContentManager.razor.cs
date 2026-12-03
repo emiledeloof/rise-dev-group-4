@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Forms;
 using Rise.Client.Common;
+using Rise.Client.Components;
 using Rise.Shared.Common;
 using Rise.Shared.Content;
 
@@ -8,7 +10,10 @@ namespace Rise.Client.Content;
 public partial class ContentManager
 {
     // * pages whose public page already reads its images from the content, the others follow in their own stories
-    private static readonly HashSet<string> PagesWithImageSlots = new(StringComparer.OrdinalIgnoreCase) { "home" };
+    private static readonly HashSet<string> PagesWithImageSlots = new(StringComparer.OrdinalIgnoreCase) { "home", "estate" };
+
+    // * pages whose public page already reads its texts from the content
+    private static readonly HashSet<string> PagesWithTextFields = new(StringComparer.OrdinalIgnoreCase) { "estate" };
 
     // white logo of the hero, shown on a dark preview so the admin can see it
     private const string LogoField = "hero.logo";
@@ -32,10 +37,24 @@ public partial class ContentManager
     // image being saved, its slot shows saving...
     private string? _savingField;
 
+    // asks before unsaved texts are lost by an other page, an other language or a link
+    private UnsavedChangesGuard _guard = default!;
+
+    // texts of the form, what the admin typed next to what is published, empty for a page without texts
+    private List<TextField> _texts = [];
+    private EditContext? _textContext;
+    private ValidationMessageStore? _textErrors;
+    private string? _textError;
+    private bool _isSavingTexts;
+
     private ContentDto.PageSummary? SelectedPage
         => _pages?.FirstOrDefault(p => string.Equals(p.PageKey, _selectedPageKey, StringComparison.OrdinalIgnoreCase));
 
     private bool HasImageSlots => PagesWithImageSlots.Contains(_selectedPageKey);
+
+    private bool HasTextFields => PagesWithTextFields.Contains(_selectedPageKey);
+
+    private bool HasContent => HasImageSlots || HasTextFields;
 
     private IEnumerable<ContentDto.Entry> ImageEntries
         => _content?.Entries.Where(e => e.Type == ContentDto.ImageType) ?? [];
@@ -44,6 +63,13 @@ public partial class ContentManager
 
     // the remove btn brings the slot back to its fallback, the English image or the photo shipped with the site
     private string ClearText => IsEnglish ? "Use the default image" : "Use the English image";
+
+    private bool HasUnsavedTexts => _texts.Any(t => t.IsChanged);
+
+    // the texts per section of the page, eg hero, story or places, in the order of the page
+    private IEnumerable<TextSection> TextSections => _texts
+        .GroupBy(t => t.Entry.FieldKey.Split('.')[0])
+        .Select(g => new TextSection(char.ToUpperInvariant(g.Key[0]) + g.Key[1..], g.ToList()));
 
     protected override async Task OnInitializedAsync()
     {
@@ -62,16 +88,22 @@ public partial class ContentManager
         await LoadContentAsync();
     }
 
-    private Task SelectPage(string pageKey)
+    private async Task SelectPage(string pageKey)
     {
+        if (pageKey == _selectedPageKey || !await _guard.ConfirmDiscardAsync())
+            return;
+
         _selectedPageKey = pageKey;
-        return LoadContentAsync();
+        await LoadContentAsync();
     }
 
-    private Task SelectLanguage(string language)
+    private async Task SelectLanguage(string language)
     {
+        if (language == _selectedLanguage || !await _guard.ConfirmDiscardAsync())
+            return;
+
         _selectedLanguage = language;
-        return LoadContentAsync();
+        await LoadContentAsync();
     }
 
     private async Task LoadContentAsync()
@@ -79,8 +111,9 @@ public partial class ContentManager
         var version = ++_loadVersion;
         _content = null;
         _contentError = null;
+        BuildTextForm();
 
-        if (!HasImageSlots)
+        if (!HasContent)
             return;
 
         var result = await ContentService.GetPageAsync(_selectedPageKey, _selectedLanguage);
@@ -88,9 +121,14 @@ public partial class ContentManager
             return;
 
         if (result.IsSuccess)
+        {
             _content = result.Value;
+            BuildTextForm();
+        }
         else
-            _contentError = "The images of this page could not be loaded, please try again.";
+        {
+            _contentError = "The content of this page could not be loaded, please try again.";
+        }
     }
 
     private bool IsSameAsEnglish(ContentDto.Entry entry) => !IsEnglish && entry.IsFallback;
@@ -120,6 +158,7 @@ public partial class ContentManager
                 $"{entry.Label} could not be saved, please try again.");
 
             // ! the admin may have switched language meanwhile, the screen then already shows the other one
+            // the texts keep what the admin typed, an image never touches them
             if (saved && language == _selectedLanguage)
                 _content = result.Value;
         }
@@ -128,4 +167,121 @@ public partial class ContentManager
             _savingField = null;
         }
     }
+
+    // ---------- texts ----------
+
+    // a new form with the published texts, after a load and after a save
+    private void BuildTextForm()
+    {
+        _texts = HasTextFields && _content is not null
+            ? _content.Entries.Where(e => e.Type == ContentDto.TextType).Select(e => new TextField(e)).ToList()
+            : [];
+        _textContext = new EditContext(_texts);
+        _textErrors = new ValidationMessageStore(_textContext);
+        _textError = null;
+    }
+
+    private static string TextId(TextField field) => $"cm-text-{field.Entry.FieldKey.Replace('.', '-')}";
+
+    // the paragraphs get a textarea, titles and eyebrows a single line
+    private static bool IsLongText(TextField field) => field.Entry.FieldKey.Split('.')[^1].StartsWith("text", StringComparison.Ordinal);
+
+    private bool HasError(TextField field) => _textContext?.GetValidationMessages(() => field.Value).Any() == true;
+
+    private void OnTextInput(TextField field, ChangeEventArgs e)
+    {
+        field.Value = e.Value?.ToString() ?? string.Empty;
+
+        // the msg of a filled in field goes as soon as the admin types
+        if (!string.IsNullOrWhiteSpace(field.Value) && HasError(field))
+        {
+            _textErrors!.Clear(FieldIdentifier.Create(() => field.Value));
+            _textContext!.NotifyValidationStateChanged();
+        }
+    }
+
+    private void DiscardTexts()
+    {
+        foreach (var field in _texts)
+            field.Value = field.Entry.Value;
+        _textErrors?.Clear();
+        _textContext?.NotifyValidationStateChanged();
+        _textError = null;
+    }
+
+    // * saves the changed texts of the selected language only, an empty text is refused before anything is sent
+    private async Task SaveTextsAsync()
+    {
+        if (_textContext is null || _textErrors is null || _isSavingTexts)
+            return;
+
+        _textErrors.Clear();
+        _textError = null;
+
+        var empty = _texts.Where(t => string.IsNullOrWhiteSpace(t.Value)).ToList();
+        foreach (var field in empty)
+            _textErrors.Add(() => field.Value, $"{field.Entry.Label} is required.");
+        _textContext.NotifyValidationStateChanged();
+
+        if (empty.Count > 0)
+        {
+            _textError = "Please fill in every text before saving, nothing was published.";
+            return;
+        }
+
+        // ! only the changed texts, an untouched text of an other language keeps following the English one
+        var changed = _texts.Where(t => t.IsChanged).ToList();
+        if (changed.Count == 0)
+            return;
+
+        var pageKey = _selectedPageKey;
+        var language = _selectedLanguage;
+        _isSavingTexts = true;
+        try
+        {
+            var result = await ContentService.UpdatePageAsync(new ContentRequest.UpdatePage
+            {
+                PageKey = pageKey,
+                Language = language,
+                Entries = changed.Select(t => new ContentRequest.UpdateEntry { FieldKey = t.Entry.FieldKey, Value = t.Value.Trim() }).ToList(),
+            });
+
+            if (result.IsSuccess)
+            {
+                Toasts.Success($"{SelectedPage?.Title} texts saved for {Languages.Names[language]}.");
+                if (pageKey == _selectedPageKey && language == _selectedLanguage)
+                {
+                    _content = result.Value;
+                    BuildTextForm();
+                }
+                return;
+            }
+
+            // the server names an empty text by its field key, its msg goes under that field
+            foreach (var error in result.ValidationErrors)
+            {
+                var field = _texts.FirstOrDefault(t => t.Entry.FieldKey == error.Identifier);
+                if (field is not null)
+                    _textErrors.Add(() => field.Value, error.ErrorMessage);
+            }
+            _textContext.NotifyValidationStateChanged();
+            _textError = result.FirstError("The texts could not be saved, please try again.");
+        }
+        finally
+        {
+            _isSavingTexts = false;
+        }
+    }
+
+    // one text of the form, Value is what the admin typed, Entry what the guests see
+    private sealed class TextField(ContentDto.Entry entry)
+    {
+        public ContentDto.Entry Entry { get; } = entry;
+
+        public string Value { get; set; } = entry.Value;
+
+        public bool IsChanged => Value.Trim() != Entry.Value;
+    }
+
+    private sealed record TextSection(string Title, List<TextField> Fields);
 }
