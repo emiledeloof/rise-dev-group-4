@@ -216,6 +216,27 @@ public class GuestReviewShould(PostgresFixture database) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task NotLetTheGuestReviewTheStayAgainOnceAnAdminDeletedTheReview()
+    {
+        // eg an abusive review: the admin deletes it and the guest must not send a new one
+        var (_, _, token) = await ArrangeStayAsync(checkOut: Today);
+        (await CreateAsync(Request(token))).IsSuccess.ShouldBeTrue();
+        await DeleteAsAdminAsync();
+
+        (await GuestDetailAsync(new BookingRequest.GuestDetail { Token = token, Email = Email })).ShouldSatisfyAllConditions(
+            x => x.CanReview.ShouldBeFalse(),
+            x => x.Review.ShouldBeNull());
+        (await CreateAsync(Request(token))).Status.ShouldBe(ResultStatus.Conflict);
+
+        await using var check = database.CreateDbContext();
+        // ! only the booking stays, not the name and the text the guest wrote
+        var saved = await check.Reviews.SingleAsync();
+        saved.IsDeleted.ShouldBeTrue();
+        saved.IsRedacted.ShouldBeTrue();
+        saved.BookingId.ShouldNotBeNull();
+    }
+
+    [Fact]
     public async Task NotOfferTheFormBeforeTheCheckOutDay()
     {
         var (_, _, token) = await ArrangeStayAsync(checkOut: Today.AddDays(1));
@@ -240,6 +261,29 @@ public class GuestReviewShould(PostgresFixture database) : IAsyncLifetime
         // ! gone for real, not a soft deleted row that still holds the text
         (await check.Reviews.IgnoreQueryFilters().AnyAsync()).ShouldBeFalse();
         (await check.Guests.SingleAsync()).AnonymizedAt.ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task AlsoDeleteTheReviewAnAdminDeletedWhenTheGuestIsErased()
+    {
+        var (_, guestId, token) = await ArrangeStayAsync(checkOut: Today.AddDays(-2));
+        (await CreateAsync(Request(token))).IsSuccess.ShouldBeTrue();
+        await DeleteAsAdminAsync();
+
+        await using (var dbContext = database.CreateDbContext())
+        {
+            (await new GuestService(dbContext).DeletePersonalDataAsync(guestId)).IsSuccess.ShouldBeTrue();
+        }
+
+        await using var check = database.CreateDbContext();
+        (await check.Reviews.IgnoreQueryFilters().AnyAsync()).ShouldBeFalse();
+    }
+
+    private async Task DeleteAsAdminAsync()
+    {
+        await using var dbContext = database.CreateDbContext();
+        var reviewId = await dbContext.Reviews.Select(x => x.Id).SingleAsync();
+        (await new ReviewService(dbContext).DeleteAsync(reviewId)).IsSuccess.ShouldBeTrue();
     }
 
     private async Task<BookingDto.GuestDetail> GuestDetailAsync(BookingRequest.GuestDetail request)

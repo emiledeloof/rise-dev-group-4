@@ -556,21 +556,26 @@ public sealed class BookingService(
     /// </summary>
     private async Task<BookingDto.GuestDetail> ToGuestDetailAsync(Booking booking, DateOnly today, CancellationToken ctx)
     {
+        // * also the review an admin deleted: it is redacted, never shown, but the stay stays reviewed
         var review = await dbContext.Reviews
             .AsNoTracking()
-            .Where(x => x.BookingId == booking.Id && !x.IsDeleted)
-            .Select(x => new ReviewDto.Guest
+            .Where(x => x.BookingId == booking.Id)
+            .Select(x => new
             {
-                Rating = x.Rating,
-                Text = x.Text,
-                AuthorName = x.AuthorName,
-                IsPublished = x.IsPublished,
+                x.IsDeleted,
+                Dto = new ReviewDto.Guest
+                {
+                    Rating = x.Rating,
+                    Text = x.Text,
+                    AuthorName = x.AuthorName,
+                    IsPublished = x.IsPublished,
+                },
             })
             .SingleOrDefaultAsync(ctx);
 
         var detail = ToGuestDetailDto(booking, today);
-        detail.Review = review;
-        // one review per booking, an existing one replaces the form
+        detail.Review = review is { IsDeleted: false } ? review.Dto : null;
+        // one review per booking, an existing one replaces the form, a deleted one leaves neither
         detail.CanReview = review is null && booking.CanBeReviewed(today);
         return detail;
     }
