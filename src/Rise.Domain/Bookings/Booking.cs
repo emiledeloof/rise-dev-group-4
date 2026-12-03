@@ -219,6 +219,57 @@ public class Booking : Entity
     public bool CanBeReviewed(DateOnly today) => !IsDeleted && today >= CheckOut && IsFullyPaid;
 
     /// <summary>
+    /// Nb of days after the check-out, or after the settlement when the bill was settled later,
+    /// the review e-mail can still go out, so a day the job didn't run is caught up.
+    /// </summary>
+    public const int ReviewRequestDays = 7;
+
+    /// <summary>
+    /// When the e-mail asking the guest for a review was sent, null while it wasn't. It goes out once per booking.
+    /// </summary>
+    public DateTime? ReviewRequestSentAt { get; private set; }
+
+    /// <summary>
+    /// True when the guest should get the review e-mail today: only once the bill is settled, from the day after
+    /// the check-out (estate time) up to <see cref="ReviewRequestDays"/> days after the check-out or the settlement,
+    /// whichever is later, so a bill settled late still sends it, while a stay settled long ago never does.
+    /// Never twice, never to an erased guest and only for a stay that can be reviewed.
+    /// Whether the stay already has a review is checked by the caller.
+    /// The guest, the rooms, the payments and the bill lines must be loaded.
+    /// </summary>
+    public bool IsDueForReviewRequest(DateOnly today)
+        => ReviewRequestSentAt is null
+           && SettledAt is { } settledAt
+           && today > CheckOut
+           && today.DayNumber - ReviewRequestFrom(settledAt).DayNumber <= ReviewRequestDays
+           && !Guest.IsAnonymized
+           && CanBeReviewed(today);
+
+    // * the UTC date of the settlement, a day off at most around midnight, which only moves the end of the window
+    private DateOnly ReviewRequestFrom(DateTime settledAt)
+    {
+        var settledOn = DateOnly.FromDateTime(settledAt);
+        return settledOn > CheckOut ? settledOn : CheckOut;
+    }
+
+    /// <summary>
+    /// Records that the review e-mail was sent.
+    /// </summary>
+    /// <param name="sentAt">UTC moment it was sent</param>
+    public void MarkReviewRequestSent(DateTime sentAt)
+    {
+        if (ReviewRequestSentAt is not null)
+            throw new InvalidOperationException("The review e-mail of this booking was already sent.");
+
+        ReviewRequestSentAt = sentAt;
+    }
+
+    /// <summary>
+    /// The review e-mail could not be sent after all, so the next run tries again.
+    /// </summary>
+    public void UndoReviewRequestSent() => ReviewRequestSentAt = null;
+
+    /// <summary>
     /// Entity Framework Core Constructor
     /// </summary>
     private Booking()
