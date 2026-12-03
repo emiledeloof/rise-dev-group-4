@@ -4,13 +4,13 @@ using Ardalis.Result;
 using Rise.Server.IntegrationTests.Infrastructure;
 using Rise.Shared.Bookings;
 using Rise.Shared.Guests;
-using Rise.Shared.Identity.Accounts;
 using Rise.Shared.Rooms;
 
 namespace Rise.Server.IntegrationTests.Bookings;
 
 /// <summary>The core workflow over http: a guest books a room, the admin sees and cancels it, the room is free again.</summary>
-public class BookingFlowShould(RiseApiFactory factory) : IClassFixture<RiseApiFactory>
+[Collection(ApiCollection.Name)]
+public class BookingFlowShould(RiseApiFactory factory)
 {
     private static readonly DateOnly CheckIn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(30);
     private static readonly DateOnly CheckOut = CheckIn.AddDays(3);
@@ -43,10 +43,7 @@ public class BookingFlowShould(RiseApiFactory factory) : IClassFixture<RiseApiFa
         (await guestClient.GetAsync($"/api/bookings/{booking.BookingId}")).IsSuccessStatusCode.ShouldBeFalse();
 
         // admin logs in and sees the booking
-        var adminClient = factory.CreateApiClient();
-        var loginResponse = await adminClient.PostAsJsonAsync("/api/identity/accounts/login",
-            new AccountRequest.Login { Email = RiseApiFactory.AdminEmail, Password = RiseApiFactory.AdminPassword });
-        loginResponse.IsSuccessStatusCode.ShouldBeTrue();
+        var adminClient = await factory.GetAdminClientAsync();
 
         var detail = (await adminClient.GetFromJsonAsync<Result<BookingDto.AdminDetail>>($"/api/bookings/{booking.BookingId}"))!.Value;
         detail.BookingNumber.ShouldBe(booking.BookingNumber);

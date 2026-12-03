@@ -1,5 +1,7 @@
+using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Rise.Shared.Identity.Accounts;
 using Testcontainers.PostgreSql;
 
 namespace Rise.Server.IntegrationTests.Infrastructure;
@@ -12,6 +14,9 @@ public class RiseApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     // same image as docker-compose so the tests run on the production engine
     private readonly PostgreSqlContainer container = new PostgreSqlBuilder("postgres:17-alpine").Build();
+
+    private readonly SemaphoreSlim adminLogin = new(1, 1);
+    private HttpClient? adminClient;
 
     public Task InitializeAsync() => container.StartAsync();
 
@@ -29,11 +34,45 @@ public class RiseApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     }
 
     /// <summary>A client that keeps cookies, https because the auth cookie is Secure.</summary>
-    public HttpClient CreateApiClient() =>
-        CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+    /// <param name="allowAutoRedirect">false to see the redirect to the login page instead of following it</param>
+    public HttpClient CreateApiClient(bool allowAutoRedirect = true) =>
+        CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            AllowAutoRedirect = allowAutoRedirect,
+        });
+
+    /// <summary>Logs a new client in as the seeded admin, the cookie stays on the client.</summary>
+    public async Task<HttpClient> LoginAsAdminAsync()
+    {
+        var client = CreateApiClient(allowAutoRedirect: false);
+        var response = await client.PostAsJsonAsync("/api/identity/accounts/login",
+            new AccountRequest.Login { Email = AdminEmail, Password = AdminPassword });
+        response.EnsureSuccessStatusCode();
+        return client;
+    }
+
+    /// <summary>
+    /// The logged in admin, shared by all tests.
+    /// ! the login endpoint allows 5 logins a minute per ip and every test client has the same ip, so log in only once
+    /// </summary>
+    public async Task<HttpClient> GetAdminClientAsync()
+    {
+        await adminLogin.WaitAsync();
+        try
+        {
+            return adminClient ??= await LoginAsAdminAsync();
+        }
+        finally
+        {
+            adminLogin.Release();
+        }
+    }
 
     async Task IAsyncLifetime.DisposeAsync()
     {
+        adminClient?.Dispose();
+        adminLogin.Dispose();
         await DisposeAsync();
         await container.DisposeAsync();
     }
