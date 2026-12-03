@@ -90,6 +90,7 @@ public class ContentService(ApplicationDbContext dbContext) : IContentService
             return Result.Invalid(new ValidationError(nameof(request.Language), $"Unsupported language '{request.Language}'."));
 
         var seenFieldKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var missingTexts = new List<ValidationError>();
         foreach (var item in request.Entries)
         {
             var def = DefaultContentEntries.FindField(page.PageKey, item.FieldKey);
@@ -106,7 +107,15 @@ public class ContentService(ApplicationDbContext dbContext) : IContentService
                     nameof(request.Entries),
                     $"Duplicate field '{def.FieldKey}' on page '{page.PageKey}'."));
             }
+
+            // * a text is required in every language, an empty image goes back to the English or the default one
+            if (def.Type == ContentType.Text && string.IsNullOrWhiteSpace(item.Value))
+                missingTexts.Add(new ValidationError(def.FieldKey, $"{def.Label} is required."));
         }
+
+        // ! nothing is saved, not even the valid fields of the same request
+        if (missingTexts.Count > 0)
+            return Result.Invalid(missingTexts);
 
         var existing = await dbContext.ContentEntries
             .Where(x => !x.IsDeleted && x.PageKey == page.PageKey && x.Language == normalizedLang)

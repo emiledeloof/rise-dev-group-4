@@ -150,4 +150,81 @@ public class ContentServiceShould(PostgresFixture database) : IAsyncLifetime
         result.Status.ShouldBe(ResultStatus.Invalid);
         db.ContentEntries.ShouldBeEmpty();
     }
+
+    [Fact]
+    public async Task RefuseAnEmptyTextAndSaveNothingOfTheRequest()
+    {
+        await using (var db = database.CreateDbContext())
+        {
+            var result = await new ContentService(db).UpdatePageAsync(new ContentRequest.UpdatePage
+            {
+                PageKey = "estate",
+                Language = "de",
+                Entries =
+                [
+                    new ContentRequest.UpdateEntry { FieldKey = "hero.title", Value = "Ein ruhiger Aufenthalt" },
+                    new ContentRequest.UpdateEntry { FieldKey = "story.title", Value = "   " },
+                ],
+            });
+
+            result.Status.ShouldBe(ResultStatus.Invalid);
+            var error = result.ValidationErrors.ShouldHaveSingleItem();
+            error.Identifier.ShouldBe("story.title");
+            error.ErrorMessage.ShouldBe("Story title is required.");
+        }
+
+        await using var check = database.CreateDbContext();
+        check.ContentEntries.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task KeepTheOtherLanguagesWhenOneLanguageIsSaved()
+    {
+        await using (var arrange = database.CreateDbContext())
+        {
+            arrange.ContentEntries.AddRange(
+                new ContentEntry("estate", "hero.title", "en", ContentType.Text, "A slower stay"),
+                new ContentEntry("estate", "hero.title", "de", ContentType.Text, "Ein ruhiger Aufenthalt"));
+            await arrange.SaveChangesAsync();
+        }
+
+        await using (var act = database.CreateDbContext())
+        {
+            var result = await new ContentService(act).UpdatePageAsync(new ContentRequest.UpdatePage
+            {
+                PageKey = "estate",
+                Language = "de",
+                Entries = [new ContentRequest.UpdateEntry { FieldKey = "hero.title", Value = "Langsame Tage in der Gallura" }],
+            });
+            result.IsSuccess.ShouldBeTrue();
+        }
+
+        await using var assert = database.CreateDbContext();
+        var service = new ContentService(assert);
+        (await service.GetPageAsync("estate", "en")).Value.Get("hero.title").ShouldBe("A slower stay");
+        (await service.GetPageAsync("estate", "de")).Value.Get("hero.title").ShouldBe("Langsame Tage in der Gallura");
+    }
+
+    [Fact]
+    public async Task StillAcceptAnEmptyImageToGoBackToTheEnglishOne()
+    {
+        await using (var arrange = database.CreateDbContext())
+        {
+            arrange.ContentEntries.Add(new ContentEntry("estate", "gallery.image.1", "fr", ContentType.Image, "api/media/4"));
+            await arrange.SaveChangesAsync();
+        }
+
+        await using var db = database.CreateDbContext();
+        var result = await new ContentService(db).UpdatePageAsync(new ContentRequest.UpdatePage
+        {
+            PageKey = "estate",
+            Language = "fr",
+            Entries = [new ContentRequest.UpdateEntry { FieldKey = "gallery.image.1", Value = string.Empty }],
+        });
+
+        result.IsSuccess.ShouldBeTrue();
+        var image = result.Value.Entries.Single(e => e.FieldKey == "gallery.image.1");
+        image.IsFallback.ShouldBeTrue();
+        image.Value.ShouldBe("images/home/estate.jpg");
+    }
 }
