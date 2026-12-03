@@ -37,6 +37,16 @@ public class FakeContentService : IContentService
         IsFallback = isFallback,
     };
 
+    public static ContentDto.Entry Text(string fieldKey, string value, bool isFallback = false, string? label = null) => new()
+    {
+        FieldKey = fieldKey,
+        Type = ContentDto.TextType,
+        Label = label ?? fieldKey,
+        Value = value,
+        DefaultValue = value,
+        IsFallback = isFallback,
+    };
+
     // true to answer the list of pages with an error
     public bool FailPages { get; set; }
 

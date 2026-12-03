@@ -1,16 +1,16 @@
 @inherits LocalizedComponentBase
 @page "/estate"
-@* Static, curated accommodation and destination information. Replace with published estate content when an API is available. *@
+@* texts and photos of the content manager, the translations of the site until they load *@
 
 <PageTitle>@Text["EstatePageTitle"]</PageTitle>
 
 <section class="estate-hero">
-    <img class="estate-hero-photo" src="images/home/hero-1-house.jpg" alt="" aria-hidden="true" />
+    <img class="estate-hero-photo" src="@Value("hero.image", DefaultHeroPhoto)" alt="" aria-hidden="true" />
     <div class="estate-hero-content">
-        <span class="eyebrow estate-hero-eyebrow">Stazzu La Vigna di Maria</span>
-        <h1>@Text["EstateHeroTitle"]</h1>
+        <span class="eyebrow estate-hero-eyebrow">@Value("hero.eyebrow", DefaultHeroEyebrow)</span>
+        <h1>@Content("hero.title", "EstateHeroTitle")</h1>
         <p>
-            @Text["EstateHeroText"]
+            @Content("hero.text", "EstateHeroText")
         </p>
         <div class="estate-hero-actions">
             <Button Href="search" Class="estate-hero-cta">@Text["CheckAvailability"]</Button>
@@ -22,17 +22,17 @@
 <section class="estate-section">
     <div class="estate-inner estate-story">
         <div class="estate-story-copy">
-            <span class="eyebrow">@Text["EstateStoryEyebrow"]</span>
-            <h2>@Text["EstateStoryTitle"]</h2>
+            <span class="eyebrow">@Content("story.eyebrow", "EstateStoryEyebrow")</span>
+            <h2>@Content("story.title", "EstateStoryTitle")</h2>
             <p>
-                @Text["EstateStoryText1"]
+                @Content("story.text1", "EstateStoryText1")
             </p>
             <p>
-                @Text["EstateStoryText2"]
+                @Content("story.text2", "EstateStoryText2")
             </p>
         </div>
         <div class="estate-story-photo">
-            <PhotoCarousel Photos="@EstatePhotos" Alt="@Text["EstatePhotosAlt"]" Zoomable="true" />
+            <PhotoCarousel Photos="@GalleryPhotos" Alt="@Text["EstatePhotosAlt"]" Zoomable="true" />
         </div>
     </div>
 </section>
@@ -40,17 +40,17 @@
 <section class="estate-section estate-section-alt">
     <div class="estate-inner">
         <div class="estate-heading">
-            <span class="eyebrow">@Text["EstateDetailsEyebrow"]</span>
-            <h2>@Text["EstateDetailsTitle"]</h2>
-            <p>@Text["EstateDetailsText"]</p>
+            <span class="eyebrow">@Content("details.eyebrow", "EstateDetailsEyebrow")</span>
+            <h2>@Content("details.title", "EstateDetailsTitle")</h2>
+            <p>@Content("details.text", "EstateDetailsText")</p>
         </div>
         <ul class="estate-highlights">
             @foreach (var highlight in Highlights)
             {
                 <li class="estate-highlight">
                     <span class="estate-highlight-icon"><i class="fas @highlight.Icon" aria-hidden="true"></i></span>
-                    <h3>@Text[highlight.TitleKey]</h3>
-                    <p>@Text[highlight.DescriptionKey]</p>
+                    <h3>@Content($"{highlight.Field}.title", highlight.TitleKey)</h3>
+                    <p>@Content($"{highlight.Field}.text", highlight.DescriptionKey)</p>
                 </li>
             }
         </ul>
@@ -60,10 +60,10 @@
 <section class="estate-section" id="surroundings">
     <div class="estate-inner">
         <div class="estate-heading">
-            <span class="eyebrow">@Text["EstateSurroundingsEyebrow"]</span>
-            <h2>@Text["EstateSurroundingsTitle"]</h2>
+            <span class="eyebrow">@Content("surroundings.eyebrow", "EstateSurroundingsEyebrow")</span>
+            <h2>@Content("surroundings.title", "EstateSurroundingsTitle")</h2>
             <p>
-                @Text["EstateSurroundingsText"]
+                @Content("surroundings.text", "EstateSurroundingsText")
             </p>
         </div>
         <div class="estate-places">
@@ -71,8 +71,8 @@
             {
                 <article class="estate-place">
                     <span class="estate-place-icon"><i class="fas @place.Icon" aria-hidden="true"></i></span>
-                    <h3>@Text[place.TitleKey]</h3>
-                    <p>@Text[place.DescriptionKey]</p>
+                    <h3>@Content($"{place.Field}.title", place.TitleKey)</h3>
+                    <p>@Content($"{place.Field}.text", place.DescriptionKey)</p>
                 </article>
             }
         </div>
@@ -81,9 +81,9 @@
 
 <section class="estate-closing">
     <div class="estate-inner">
-        <span class="eyebrow estate-closing-eyebrow">@Text["EstateClosingEyebrow"]</span>
-        <h2>@Text["EstateClosingTitle"]</h2>
-        <p>@Text["EstateClosingText"]</p>
+        <span class="eyebrow estate-closing-eyebrow">@Content("closing.eyebrow", "EstateClosingEyebrow")</span>
+        <h2>@Content("closing.title", "EstateClosingTitle")</h2>
+        <p>@Content("closing.text", "EstateClosingText")</p>
         <Button Href="search" Class="estate-closing-cta">@Text["CheckAvailability"]</Button>
     </div>
 </section>
