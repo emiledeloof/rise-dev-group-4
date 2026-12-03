@@ -102,6 +102,10 @@
                                     <MediaPicker Id="@SlotId(current)" Label="@current.Label" Value="@current.Value"
                                                  ValueChanged="url => SaveImageAsync(current, url)"
                                                  AllowClear="@CanClear(current)" ClearText="@ClearText" />
+                                    @if (IsEnglish && current.FollowedBy.Count > 0)
+                                    {
+                                        <p class="cm-followed"><i class="fas fa-language" aria-hidden="true"></i> Also shown in @LanguageNames(current.FollowedBy).</p>
+                                    }
                                 </div>
                             }
                         </div>
@@ -167,4 +171,37 @@
             }
         </div>
     }
+
+@if (_pendingImage is { } pending)
+{
+    <AdminDialog LabelledBy="cm-scope-title" OnClose="CancelImage">
+        <section class="cm-scope" aria-labelledby="cm-scope-title">
+            <h3 id="cm-scope-title" class="cm-scope-title">Change @pending.Entry.Label</h3>
+            <p class="cm-muted">@LanguageNames(pending.Entry.FollowedBy) have no image of their own here and show the English one.</p>
+
+            <fieldset class="cm-scope-options">
+                <legend class="is-sr-only">Languages to change</legend>
+                <label class="cm-scope-option @(!_englishOnly ? "is-selected" : null)">
+                    <input type="radio" name="cm-scope" class="cm-scope-all" checked="@(!_englishOnly)" @onchange="() => _englishOnly = false" />
+                    <span>
+                        <strong>Every language that follows English</strong>
+                        <small>English, @LanguageNames(pending.Entry.FollowedBy) get the new image.</small>
+                    </span>
+                </label>
+                <label class="cm-scope-option @(_englishOnly ? "is-selected" : null)">
+                    <input type="radio" name="cm-scope" class="cm-scope-english" checked="@_englishOnly" @onchange="() => _englishOnly = true" />
+                    <span>
+                        <strong>English only</strong>
+                        <small>The other languages keep the current image.</small>
+                    </span>
+                </label>
+            </fieldset>
+
+            <div class="cm-scope-actions">
+                <Button Variant="ButtonVariant.Secondary" OnClick="CancelImage" Class="cm-scope-cancel">Cancel</Button>
+                <Button OnClick="ConfirmImageAsync" Class="cm-scope-save">Save</Button>
+            </div>
+        </section>
+    </AdminDialog>
+}
 </div>

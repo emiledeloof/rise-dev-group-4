@@ -37,6 +37,10 @@ public partial class ContentManager
     // image being saved, its slot shows saving...
     private string? _savingField;
 
+    // English image waiting for the choice of the admin, null while no dialog is open
+    private PendingImage? _pendingImage;
+    private bool _englishOnly;
+
     // asks before unsaved texts are lost by an other page, an other language or a link
     private UnsavedChangesGuard _guard = default!;
 
@@ -139,10 +143,46 @@ public partial class ContentManager
 
     private static string SlotId(ContentDto.Entry entry) => $"cm-{entry.FieldKey.Replace('.', '-')}";
 
+    // * an English image that other languages follow asks first whether they change too
+    private Task SaveImageAsync(ContentDto.Entry entry, string? url)
+    {
+        if (IsEnglish && entry.FollowedBy.Count > 0)
+        {
+            _pendingImage = new PendingImage(entry, url);
+            // the languages that follow English change with it, as before, unless the admin says otherwise
+            _englishOnly = false;
+            return Task.CompletedTask;
+        }
+
+        return SaveImageCoreAsync(entry, url, englishOnly: false);
+    }
+
+    private Task ConfirmImageAsync()
+    {
+        if (_pendingImage is not { } pending)
+            return Task.CompletedTask;
+
+        _pendingImage = null;
+        return SaveImageCoreAsync(pending.Entry, pending.Url, _englishOnly);
+    }
+
+    // nothing is saved, the slot keeps showing the published image
+    private void CancelImage() => _pendingImage = null;
+
+    // eg Dutch, French and Polish
+    private static string LanguageNames(IEnumerable<string> languages)
+    {
+        var names = languages.Select(l => Languages.Names[l]).ToList();
+        return names.Count == 1 ? names[0] : $"{string.Join(", ", names[..^1])} and {names[^1]}";
+    }
+
     // * saves this image only, an empty value goes back to the English image or to the default one
-    private async Task SaveImageAsync(ContentDto.Entry entry, string? url)
+    private async Task SaveImageCoreAsync(ContentDto.Entry entry, string? url, bool englishOnly)
     {
         var language = _selectedLanguage;
+        var scope = englishOnly ? "English only"
+            : entry.FollowedBy.Count > 0 && language == Languages.Default ? $"English, {LanguageNames(entry.FollowedBy)}"
+            : Languages.Names[language];
         _savingField = entry.FieldKey;
         try
         {
@@ -150,11 +190,12 @@ public partial class ContentManager
             {
                 PageKey = _selectedPageKey,
                 Language = language,
+                EnglishOnly = englishOnly,
                 Entries = [new ContentRequest.UpdateEntry { FieldKey = entry.FieldKey, Value = url ?? string.Empty }],
             });
 
             var saved = Toasts.FromResult(result,
-                $"{entry.Label} saved for {Languages.Names[language]}.",
+                $"{entry.Label} saved for {scope}.",
                 $"{entry.Label} could not be saved, please try again.");
 
             // ! the admin may have switched language meanwhile, the screen then already shows the other one
@@ -167,6 +208,9 @@ public partial class ContentManager
             _savingField = null;
         }
     }
+
+    // image picked in English, waiting for the choice of the admin: English only or every language that follows it
+    private sealed record PendingImage(ContentDto.Entry Entry, string? Url);
 
     // ---------- texts ----------
 

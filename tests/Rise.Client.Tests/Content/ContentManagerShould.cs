@@ -340,4 +340,104 @@ public class ContentManagerShould : BunitContext
         cut.Find(".language-switcher-btn.is-active").TextContent.Trim().ShouldBe("EN");
         cut.Find("#cm-text-hero-title").GetAttribute("value").ShouldBe("Slow days");
     }
+
+    // ---------- English image: for English only or for the languages that follow it ----------
+
+    // the English hero photo of the estate, German and Dutch have none of their own and show it
+    private IRenderedComponent<ContentManager> RenderEnglishEstateWithFollowers()
+    {
+        _contentService.Entries["estate:en"] =
+        [
+            FakeContentService.Image("hero.image", "api/media/1", defaultValue: "images/home/hero-1-house.jpg", followedBy: ["nl", "de"]),
+        ];
+        var cut = Render<ContentManager>();
+        cut.FindAll(".cm-tab").Single(t => t.TextContent.Trim() == "Estate").Click();
+        cut.WaitForAssertion(() => cut.Find("#cm-hero-image"));
+        return cut;
+    }
+
+    // picks the first image of the library for the hero photo
+    private static void PickAnImage(IRenderedComponent<ContentManager> cut)
+    {
+        cut.Find("#cm-hero-image .media-picker-choose").Click();
+        cut.FindAll(".media-picker-panel .media-thumb")[0].Click();
+        cut.Find(".media-picker-confirm").Click();
+    }
+
+    [Fact]
+    public void ShowWhichLanguagesFollowAnEnglishImage()
+    {
+        var cut = RenderEnglishEstateWithFollowers();
+
+        cut.Find("#cm-hero-image").ParentElement!.QuerySelector(".cm-followed")!.TextContent.Trim()
+            .ShouldBe("Also shown in Dutch and German.");
+    }
+
+    [Fact]
+    public void AskWhichLanguagesANewEnglishImageIsFor()
+    {
+        var cut = RenderEnglishEstateWithFollowers();
+
+        PickAnImage(cut);
+
+        _contentService.Updates.ShouldBeEmpty();
+        cut.Find(".cm-scope-title").TextContent.ShouldBe("Change hero.image");
+        cut.Find(".cm-scope-all").HasAttribute("checked").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void ChangeAnImageForEnglishOnly()
+    {
+        var cut = RenderEnglishEstateWithFollowers();
+        PickAnImage(cut);
+
+        cut.Find(".cm-scope-english").Change(true);
+        cut.Find(".cm-scope-save").Click();
+
+        var update = _contentService.Updates.ShouldHaveSingleItem();
+        update.Language.ShouldBe("en");
+        update.EnglishOnly.ShouldBeTrue();
+        update.Entries.ShouldHaveSingleItem().FieldKey.ShouldBe("hero.image");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldBe("hero.image saved for English only.");
+        cut.FindAll(".cm-scope").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ChangeAnImageForTheLanguagesThatFollowEnglishByDefault()
+    {
+        var cut = RenderEnglishEstateWithFollowers();
+        PickAnImage(cut);
+
+        cut.Find(".cm-scope-save").Click();
+
+        _contentService.Updates.ShouldHaveSingleItem().EnglishOnly.ShouldBeFalse();
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldBe("hero.image saved for English, Dutch and German.");
+    }
+
+    [Fact]
+    public void SaveNothingWhenTheChoiceIsCancelled()
+    {
+        var cut = RenderEnglishEstateWithFollowers();
+        PickAnImage(cut);
+
+        cut.Find(".cm-scope-cancel").Click();
+
+        _contentService.Updates.ShouldBeEmpty();
+        cut.FindAll(".cm-scope").ShouldBeEmpty();
+        cut.Find("#cm-hero-image .media-picker-preview img").GetAttribute("src").ShouldBe("api/media/1");
+    }
+
+    [Fact]
+    public void AskBeforeGoingBackToTheDefaultImageInEnglish()
+    {
+        var cut = RenderEnglishEstateWithFollowers();
+
+        cut.Find("#cm-hero-image .media-picker-clear").Click();
+        cut.Find(".cm-scope-english").Change(true);
+        cut.Find(".cm-scope-save").Click();
+
+        var update = _contentService.Updates.ShouldHaveSingleItem();
+        update.EnglishOnly.ShouldBeTrue();
+        update.Entries.Single().Value.ShouldBeEmpty();
+    }
 }

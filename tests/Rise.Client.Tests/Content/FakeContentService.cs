@@ -27,7 +27,7 @@ public class FakeContentService : IContentService
     /// <summary>makes GetPageAsync fail, like a server that is down when a page loads its content</summary>
     public bool FailPageContent { get; set; }
 
-    public static ContentDto.Entry Image(string fieldKey, string value, bool isFallback = false, string? defaultValue = null) => new()
+    public static ContentDto.Entry Image(string fieldKey, string value, bool isFallback = false, string? defaultValue = null, List<string>? followedBy = null) => new()
     {
         FieldKey = fieldKey,
         Type = ContentDto.ImageType,
@@ -35,6 +35,7 @@ public class FakeContentService : IContentService
         Value = value,
         DefaultValue = defaultValue ?? value,
         IsFallback = isFallback,
+        FollowedBy = followedBy ?? [],
     };
 
     public static ContentDto.Entry Text(string fieldKey, string value, bool isFallback = false, string? label = null) => new()
