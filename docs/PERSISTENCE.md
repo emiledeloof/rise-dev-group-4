@@ -23,8 +23,8 @@ Rise stores its data in **PostgreSQL** and talks to it through **Entity Framewor
 
 | Project | Role in persistence |
 | --- | --- |
-| `Rise.Domain` | The entities (`Room`, `Booking`, …). No EF reference, the domain does not know it is stored. |
-| `Rise.Persistence` | `ApplicationDbContext`, one configuration class per entity, the migrations, the save trigger and the `DbSeeder`. |
+| `Rise.Domain` | The entities (`Room`, `Booking`, …). No EF reference, the domain does not know it is stored. No seed data either. |
+| `Rise.Persistence` | `ApplicationDbContext`, one configuration class per entity, the migrations, the save trigger, the `DbSeeder` and its seed data (`Seeding/`). |
 | `Rise.Services` | Uses `ApplicationDbContext` directly in the service implementations. There is **deliberately no repository layer**: a `DbSet` already is a repository and the `DbContext` is the unit of work. |
 | `Rise.Server` | Composition root: registers the `DbContext` with the connection string and decides at startup whether to migrate and seed. |
 
@@ -310,6 +310,20 @@ public async Task SeedAsync(bool includeDemoData)
 - **Demo data** (fake guests and bookings) is only added in Development.
 - Each step first checks whether data exists (`if (dbContext.Rooms.Any()) return;`), so seeding an existing database is safe and never duplicates rows.
 - The admin login comes from `Database:Admin:Email` / `Password`. It is only set in `appsettings.Development.json`; other environments that seed must supply it, otherwise the seeder stops with an error instead of creating an admin with a default password.
+
+### Where the seed data lives
+
+Default data the seeder adds lives in `src/Rise.Persistence/Seeding/` (namespace `Rise.Persistence.Seeding`), **never in `Rise.Domain`**. The domain only holds entities and their invariants; texts and default rows are not business rules.
+
+| File | Content | Also used by |
+| --- | --- | --- |
+| `Seeding/EmailTemplates/DefaultEmailTemplates*.cs` | The email templates, English in `DefaultEmailTemplates.cs`, one partial file per other language | `StoredEmailTemplateRenderer` falls back to it when a template is missing in the database |
+| `Seeding/DefaultContentEntries.cs` | The editable pages and fields with their default English text or image | `ContentService` reads it as the page catalog |
+| `Seeding/DefaultContentTranslations.cs` | The shipped translations of those default texts | — |
+
+- New default data (another email template, a new page field, …) goes into this folder and gets a step in `DbSeeder`. Entities are still created through their constructors, so the domain invariants apply to seed data as well.
+- `Rise.Services` references `Rise.Persistence`, so services can read this data; `Rise.Domain` and `Rise.Shared` cannot and must not.
+- Tests for the seed data live in `tests/Rise.Services.Tests/Seeding` (and `Email/EmailTemplateSeedShould`), not in `Rise.Domain.Tests`.
 
 ---
 
