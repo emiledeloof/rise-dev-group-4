@@ -1,13 +1,14 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Npgsql;
 using Respawn;
 using Rise.Persistence;
 using Rise.Persistence.Triggers;
 using Testcontainers.PostgreSql;
 
-namespace Rise.Services.IntegrationTests.Infrastructure;
+namespace Rise.Services.Tests.Infrastructure;
 
-/// <summary>Starts one real postgres container for all the integration tests and resets its data between tests.</summary>
+/// <summary>Starts one real postgres container for all the database tests and resets its data between tests.</summary>
 public class PostgresFixture : IAsyncLifetime
 {
     // same image as docker-compose so the tests run on the production engine
@@ -34,18 +35,22 @@ public class PostgresFixture : IAsyncLifetime
             SchemasToInclude = ["public"],
             // ! never empty this table, otherwise ef thinks no migration was applied
             TablesToIgnore = ["__EFMigrationsHistory"],
+            // ids restart at 1 for every test, so an unknown id like 42 never hits a row by accident
+            WithReseed = true,
         });
     }
 
     /// <summary>Creates a new short lived context, use one for arrange, one for act and one for assert.</summary>
-    /// <param name="softDelete">registers the before save trigger like the server does, so a remove becomes a soft delete</param>
-    public ApplicationDbContext CreateDbContext(bool softDelete = false)
+    /// <param name="interceptors">optional, eg to simulate another user saving at the same time</param>
+    public ApplicationDbContext CreateDbContext(params IInterceptor[] interceptors)
     {
-        var builder = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseNpgsql(container.GetConnectionString());
-        if (softDelete)
-            builder.UseTriggers(o => o.AddTrigger<EntityBeforeSaveTrigger>());
-        return new ApplicationDbContext(builder.Options);
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseNpgsql(container.GetConnectionString())
+            .AddInterceptors(interceptors)
+            // same trigger as the server, so CreatedAt, UpdatedAt and soft delete behave like in production
+            .UseTriggers(o => o.AddTrigger<EntityBeforeSaveTrigger>())
+            .Options;
+        return new ApplicationDbContext(options);
     }
 
     /// <summary>Empties every table so each test starts from a clean database.</summary>

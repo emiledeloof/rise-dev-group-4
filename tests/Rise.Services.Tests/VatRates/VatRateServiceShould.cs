@@ -6,8 +6,8 @@ using Rise.Domain.Guests;
 using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
 using Rise.Persistence;
-using Rise.Persistence.Triggers;
 using Rise.Services.Tests.Fakers;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Services.VatRates;
 using Rise.Shared.VatRates;
 
@@ -15,16 +15,18 @@ namespace Rise.Services.Tests.VatRates;
 
 /// <summary>
 /// tests for <see cref="VatRateService"/>, the VAT rates of the admin settings page
-/// an in memory db with the Italian rates, VAT on at 22 % for the rooms, breakfast at 10 % and an excursion at 22 %
+/// a postgres db with the Italian rates, VAT on at 22 % for the rooms, breakfast at 10 % and an excursion at 22 %
 /// </summary>
-public class VatRateServiceShould
+[Collection(DatabaseCollection.Name)]
+public class VatRateServiceShould(PostgresFixture database) : IAsyncLifetime
 {
-    private static async Task<ApplicationDbContext> SeedAsync(string databaseName)
+    public Task InitializeAsync() => database.ResetAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    private async Task<ApplicationDbContext> SeedAsync()
     {
-        var dbContext = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(databaseName)
-            .UseTriggers(o => o.AddTrigger<EntityBeforeSaveTrigger>())
-            .Options);
+        var dbContext = database.CreateDbContext();
 
         dbContext.AddItalianVatRates();
         dbContext.GeneralSettings.Add(new GeneralSettings(true, 22m));
@@ -32,6 +34,8 @@ public class VatRateServiceShould
             new ExtraService("Breakfast", 15m, ChargeCadence.PerNight, isPerPerson: true, vatPercentage: 10m),
             new ExtraService("Excursion", 100m, ChargeCadence.Once, vatPercentage: 22m));
         await dbContext.SaveChangesAsync();
+        // the service must load what it needs from the database, not reuse the tracked entities
+        dbContext.ChangeTracker.Clear();
         return dbContext;
     }
 
@@ -41,7 +45,7 @@ public class VatRateServiceShould
     [Fact]
     public async Task ListTheRatesHighestFirst()
     {
-        await using var dbContext = await SeedAsync(nameof(ListTheRatesHighestFirst));
+        await using var dbContext = await SeedAsync();
 
         var result = await new VatRateService(dbContext).GetIndexAsync();
 
@@ -53,7 +57,7 @@ public class VatRateServiceShould
     [Fact]
     public async Task NotListADeletedRate()
     {
-        await using var dbContext = await SeedAsync(nameof(NotListADeletedRate));
+        await using var dbContext = await SeedAsync();
         dbContext.VatRates.Remove(await RateAsync(dbContext, 4m));
         await dbContext.SaveChangesAsync();
 
@@ -65,7 +69,7 @@ public class VatRateServiceShould
     [Fact]
     public async Task CreateARate()
     {
-        await using var dbContext = await SeedAsync(nameof(CreateARate));
+        await using var dbContext = await SeedAsync();
 
         var result = await new VatRateService(dbContext).CreateAsync(new VatRateRequest.Create { Name = "Special", Percentage = 7.5m });
 
@@ -78,7 +82,7 @@ public class VatRateServiceShould
     [Fact]
     public async Task RefuseADuplicatePercentage()
     {
-        await using var dbContext = await SeedAsync(nameof(RefuseADuplicatePercentage));
+        await using var dbContext = await SeedAsync();
 
         var result = await new VatRateService(dbContext).CreateAsync(new VatRateRequest.Create { Name = "Again", Percentage = 22m });
 
@@ -89,19 +93,22 @@ public class VatRateServiceShould
     [Fact]
     public async Task AllowThePercentageOfADeletedRateAgain()
     {
-        await using var dbContext = await SeedAsync(nameof(AllowThePercentageOfADeletedRateAgain));
+        await using var dbContext = await SeedAsync();
         dbContext.VatRates.Remove(await RateAsync(dbContext, 4m));
         await dbContext.SaveChangesAsync();
 
         var result = await new VatRateService(dbContext).CreateAsync(new VatRateRequest.Create { Name = "Minima", Percentage = 4m });
 
         result.IsSuccess.ShouldBeTrue();
+        // the unique index only counts the rates that are not deleted
+        (await dbContext.VatRates.CountAsync(x => x.Percentage == 4m)).ShouldBe(2);
+        (await dbContext.VatRates.CountAsync(x => x.Percentage == 4m && !x.IsDeleted)).ShouldBe(1);
     }
 
     [Fact]
     public async Task MoveTheSettingsAndExtrasToTheNewPercentageButNotTheBills()
     {
-        await using var dbContext = await SeedAsync(nameof(MoveTheSettingsAndExtrasToTheNewPercentageButNotTheBills));
+        await using var dbContext = await SeedAsync();
         var guest = new Guest("Jan Janssens", "jan@example.com", "+32 470 12 34 56", new GuestAddress("Koningstraat 12", null, "Belgium"));
         var room = new Room("101", new RoomType("Double Room"));
         var booking = new Booking("20261001-SVM-000001", guest, new DateOnly(2026, 10, 10), new DateOnly(2026, 10, 12), 2);
@@ -129,7 +136,7 @@ public class VatRateServiceShould
     [Fact]
     public async Task RenameARateWithoutChangingItsPercentage()
     {
-        await using var dbContext = await SeedAsync(nameof(RenameARateWithoutChangingItsPercentage));
+        await using var dbContext = await SeedAsync();
         var reduced = await RateAsync(dbContext, 10m);
 
         var result = await new VatRateService(dbContext).EditAsync(new VatRateRequest.Edit
@@ -146,7 +153,7 @@ public class VatRateServiceShould
     [Fact]
     public async Task RefuseToEditIntoAnExistingPercentage()
     {
-        await using var dbContext = await SeedAsync(nameof(RefuseToEditIntoAnExistingPercentage));
+        await using var dbContext = await SeedAsync();
         var reduced = await RateAsync(dbContext, 10m);
 
         var result = await new VatRateService(dbContext).EditAsync(new VatRateRequest.Edit
@@ -163,7 +170,7 @@ public class VatRateServiceShould
     [Fact]
     public async Task ReturnNotFoundWhenEditingAnUnknownRate()
     {
-        await using var dbContext = await SeedAsync(nameof(ReturnNotFoundWhenEditingAnUnknownRate));
+        await using var dbContext = await SeedAsync();
 
         var result = await new VatRateService(dbContext).EditAsync(new VatRateRequest.Edit { VatRateId = 999, Name = "X", Percentage = 1m });
 
@@ -173,7 +180,7 @@ public class VatRateServiceShould
     [Fact]
     public async Task DeleteAnUnusedRateSoftly()
     {
-        await using var dbContext = await SeedAsync(nameof(DeleteAnUnusedRateSoftly));
+        await using var dbContext = await SeedAsync();
         var minima = await RateAsync(dbContext, 4m);
 
         var result = await new VatRateService(dbContext).DeleteAsync(minima.Id);
@@ -185,7 +192,7 @@ public class VatRateServiceShould
     [Fact]
     public async Task RefuseToDeleteTheRateOfTheRooms()
     {
-        await using var dbContext = await SeedAsync(nameof(RefuseToDeleteTheRateOfTheRooms));
+        await using var dbContext = await SeedAsync();
         var standard = await RateAsync(dbContext, 22m);
 
         var result = await new VatRateService(dbContext).DeleteAsync(standard.Id);
@@ -200,7 +207,7 @@ public class VatRateServiceShould
     [Fact]
     public async Task RefuseToDeleteARateAnExtraServiceUses()
     {
-        await using var dbContext = await SeedAsync(nameof(RefuseToDeleteARateAnExtraServiceUses));
+        await using var dbContext = await SeedAsync();
         var reduced = await RateAsync(dbContext, 10m);
 
         var result = await new VatRateService(dbContext).DeleteAsync(reduced.Id);
@@ -212,7 +219,7 @@ public class VatRateServiceShould
     [Fact]
     public async Task DeleteARateOnlyADeletedExtraServiceUsed()
     {
-        await using var dbContext = await SeedAsync(nameof(DeleteARateOnlyADeletedExtraServiceUsed));
+        await using var dbContext = await SeedAsync();
         dbContext.ExtraServices.Remove(await dbContext.ExtraServices.SingleAsync(x => x.Name == "Breakfast"));
         await dbContext.SaveChangesAsync();
         var reduced = await RateAsync(dbContext, 10m);
@@ -225,10 +232,19 @@ public class VatRateServiceShould
     [Fact]
     public async Task ReturnNotFoundWhenDeletingAnUnknownRate()
     {
-        await using var dbContext = await SeedAsync(nameof(ReturnNotFoundWhenDeletingAnUnknownRate));
+        await using var dbContext = await SeedAsync();
 
         var result = await new VatRateService(dbContext).DeleteAsync(999);
 
         result.Status.ShouldBe(ResultStatus.NotFound);
+    }
+
+    [Fact]
+    public async Task NotAllowTwoActiveRatesWithTheSamePercentageInTheDatabase()
+    {
+        await using var dbContext = await SeedAsync();
+        dbContext.VatRates.Add(new VatRate("Duplicate", 22m));
+
+        await Should.ThrowAsync<DbUpdateException>(() => dbContext.SaveChangesAsync());
     }
 }

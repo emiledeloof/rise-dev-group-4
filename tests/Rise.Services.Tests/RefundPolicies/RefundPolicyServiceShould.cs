@@ -3,23 +3,25 @@ using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Rooms;
 using Rise.Persistence;
 using Rise.Services.RefundPolicies;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.RefundPolicies;
 
 namespace Rise.Services.Tests.RefundPolicies;
 
-public class RefundPolicyServiceShould
+/// <summary>the policies page against a real postgres database, with the soft delete trigger and the foreign key</summary>
+[Collection(DatabaseCollection.Name)]
+public class RefundPolicyServiceShould(PostgresFixture database) : IAsyncLifetime
 {
-    private static ApplicationDbContext CreateContext(string databaseName)
-        => new(new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(databaseName)
-            .Options);
+    public Task InitializeAsync() => database.ResetAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
 
     /// <summary>
     /// Flexible used by a rate, Strict unused, Old deleted
     /// </summary>
-    private static async Task<(ApplicationDbContext DbContext, RefundPolicy Flexible, RefundPolicy Strict)> CreateSeededContextAsync(string databaseName)
+    private async Task<(ApplicationDbContext DbContext, RefundPolicy Flexible, RefundPolicy Strict)> CreateSeededContextAsync()
     {
-        var dbContext = CreateContext(databaseName);
+        var dbContext = database.CreateDbContext();
         var flexible = new RefundPolicy("Flexible", 30, 7, 50);
         var strict = new RefundPolicy("Strict", 14, 3, 25);
         var old = new RefundPolicy("Old", 60, 30, 50) { IsDeleted = true };
@@ -32,13 +34,15 @@ public class RefundPolicyServiceShould
         dbContext.RefundPolicies.AddRange(flexible, strict, old);
         dbContext.RoomTypes.Add(roomType);
         await dbContext.SaveChangesAsync();
+        // the service must load what it needs from the database, not reuse the tracked entities
+        dbContext.ChangeTracker.Clear();
         return (dbContext, flexible, strict);
     }
 
     [Fact]
     public async Task ListThePoliciesByNameWithTheirRateCount()
     {
-        var (dbContext, _, _) = await CreateSeededContextAsync(nameof(ListThePoliciesByNameWithTheirRateCount));
+        var (dbContext, _, _) = await CreateSeededContextAsync();
         await using var _ = dbContext;
 
         var result = await new RefundPolicyService(dbContext).GetIndexAsync();
@@ -57,7 +61,7 @@ public class RefundPolicyServiceShould
     [Fact]
     public async Task CreateAPolicy()
     {
-        await using var dbContext = CreateContext(nameof(CreateAPolicy));
+        await using var dbContext = database.CreateDbContext();
 
         var result = await new RefundPolicyService(dbContext).CreateAsync(new RefundPolicyRequest.Create
         {
@@ -79,9 +83,11 @@ public class RefundPolicyServiceShould
     [Theory]
     [InlineData("Flexible")]
     [InlineData(" flexible ")]
+    // ! postgres compares case sensitive, the service must not
+    [InlineData("FLEXIBLE")]
     public async Task NotCreateAPolicyWithANameInUse(string name)
     {
-        var (dbContext, _, _) = await CreateSeededContextAsync(nameof(NotCreateAPolicyWithANameInUse) + name);
+        var (dbContext, _, _) = await CreateSeededContextAsync();
         await using var _ = dbContext;
 
         var result = await new RefundPolicyService(dbContext).CreateAsync(new RefundPolicyRequest.Create { Name = name });
@@ -93,7 +99,7 @@ public class RefundPolicyServiceShould
     [Fact]
     public async Task ReuseTheNameOfADeletedPolicy()
     {
-        var (dbContext, _, _) = await CreateSeededContextAsync(nameof(ReuseTheNameOfADeletedPolicy));
+        var (dbContext, _, _) = await CreateSeededContextAsync();
         await using var _ = dbContext;
 
         var result = await new RefundPolicyService(dbContext).CreateAsync(new RefundPolicyRequest.Create { Name = "Old" });
@@ -104,7 +110,7 @@ public class RefundPolicyServiceShould
     [Fact]
     public async Task EditAPolicy()
     {
-        var (dbContext, flexible, _) = await CreateSeededContextAsync(nameof(EditAPolicy));
+        var (dbContext, flexible, _) = await CreateSeededContextAsync();
         await using var _ = dbContext;
 
         var result = await new RefundPolicyService(dbContext).EditAsync(new RefundPolicyRequest.Edit
@@ -117,15 +123,16 @@ public class RefundPolicyServiceShould
         });
 
         result.IsSuccess.ShouldBeTrue();
-        flexible.FullRefundDays.ShouldBe(45);
-        flexible.PartialRefundDays.ShouldBe(10);
-        flexible.PartialRefundPercent.ShouldBe(30);
+        var saved = await dbContext.RefundPolicies.SingleAsync(p => p.Id == flexible.Id);
+        saved.FullRefundDays.ShouldBe(45);
+        saved.PartialRefundDays.ShouldBe(10);
+        saved.PartialRefundPercent.ShouldBe(30);
     }
 
     [Fact]
     public async Task NotEditAPolicyToTheNameOfAnother()
     {
-        var (dbContext, flexible, _) = await CreateSeededContextAsync(nameof(NotEditAPolicyToTheNameOfAnother));
+        var (dbContext, flexible, _) = await CreateSeededContextAsync();
         await using var _ = dbContext;
 
         var result = await new RefundPolicyService(dbContext).EditAsync(new RefundPolicyRequest.Edit
@@ -135,13 +142,13 @@ public class RefundPolicyServiceShould
         });
 
         result.Status.ShouldBe(ResultStatus.Conflict);
-        flexible.Name.ShouldBe("Flexible");
+        (await dbContext.RefundPolicies.SingleAsync(p => p.Id == flexible.Id)).Name.ShouldBe("Flexible");
     }
 
     [Fact]
     public async Task NotEditAnUnknownPolicy()
     {
-        await using var dbContext = CreateContext(nameof(NotEditAnUnknownPolicy));
+        await using var dbContext = database.CreateDbContext();
 
         var result = await new RefundPolicyService(dbContext).EditAsync(new RefundPolicyRequest.Edit { Id = 42, Name = "Flexible" });
 
@@ -151,20 +158,20 @@ public class RefundPolicyServiceShould
     [Fact]
     public async Task DeleteAnUnusedPolicy()
     {
-        var (dbContext, _, strict) = await CreateSeededContextAsync(nameof(DeleteAnUnusedPolicy));
+        var (dbContext, _, strict) = await CreateSeededContextAsync();
         await using var _ = dbContext;
 
         var result = await new RefundPolicyService(dbContext).DeleteAsync(strict.Id);
 
         result.IsSuccess.ShouldBeTrue();
-        // soft deleted by the trigger in the app, removed by the in memory provider, gone for the page either way
-        (await dbContext.RefundPolicies.AnyAsync(p => p.Id == strict.Id && !p.IsDeleted)).ShouldBeFalse();
+        // * soft deleted by the trigger, the row stays
+        (await dbContext.RefundPolicies.SingleAsync(p => p.Id == strict.Id)).IsDeleted.ShouldBeTrue();
     }
 
     [Fact]
     public async Task NotDeleteAPolicyInUse()
     {
-        var (dbContext, flexible, _) = await CreateSeededContextAsync(nameof(NotDeleteAPolicyInUse));
+        var (dbContext, flexible, _) = await CreateSeededContextAsync();
         await using var _ = dbContext;
 
         var result = await new RefundPolicyService(dbContext).DeleteAsync(flexible.Id);
@@ -177,10 +184,26 @@ public class RefundPolicyServiceShould
     [Fact]
     public async Task NotDeleteAnUnknownPolicy()
     {
-        await using var dbContext = CreateContext(nameof(NotDeleteAnUnknownPolicy));
+        await using var dbContext = database.CreateDbContext();
 
         var result = await new RefundPolicyService(dbContext).DeleteAsync(42);
 
         result.Status.ShouldBe(ResultStatus.NotFound);
+    }
+
+    [Fact]
+    public async Task NotCountTheRatesOfADeletedRoomType()
+    {
+        var policy = new RefundPolicy("Flexible", 30, 7, 50);
+        var roomType = new RoomType("Old Room") { IsDeleted = true };
+        roomType.AddRate("Refundable", 195m).MakeRefundable(policy);
+        await using var dbContext = database.CreateDbContext();
+        dbContext.RoomTypes.Add(roomType);
+        await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
+
+        var result = await new RefundPolicyService(dbContext).GetIndexAsync();
+
+        result.Value.Policies.ShouldHaveSingleItem().RateCount.ShouldBe(0);
     }
 }

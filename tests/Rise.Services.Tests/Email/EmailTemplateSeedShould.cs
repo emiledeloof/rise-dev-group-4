@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Email;
 using Rise.Persistence;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.Email;
 
 namespace Rise.Services.Tests.Email;
@@ -9,14 +10,18 @@ namespace Rise.Services.Tests.Email;
 /// <summary>
 /// tests for the email templates of <see cref="DbSeeder"/>
 /// </summary>
-public class EmailTemplateSeedShould
+[Collection(DatabaseCollection.Name)]
+public class EmailTemplateSeedShould(PostgresFixture database) : IAsyncLifetime
 {
+    public Task InitializeAsync() => database.ResetAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
     [Fact]
     public async Task AddOnlyTheMissingTemplates()
     {
         // arrange, seeded before the cancellation template existed, and edited by the admin since
-        await using var dbContext = new ApplicationDbContext(
-            new DbContextOptionsBuilder<ApplicationDbContext>().UseInMemoryDatabase(nameof(AddOnlyTheMissingTemplates)).Options);
+        await using var dbContext = database.CreateDbContext();
         dbContext.EmailTemplates.Add(new EmailTemplate(EmailTemplateKeys.BookingConfirmation, "Booking Confirmation", "Edited", "Edited", "Edited"));
         await dbContext.SaveChangesAsync();
         var seeder = new DbSeeder(dbContext, null!, null!, null!);

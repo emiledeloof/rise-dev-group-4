@@ -1,5 +1,7 @@
 using Ardalis.Result;
+using Rise.Client.Reviews;
 using Rise.Shared.Bookings;
+using Rise.Shared.Reviews;
 using Shouldly;
 using Xunit.Abstractions;
 
@@ -16,6 +18,8 @@ public class GuestDetailsShould : BunitContext
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IBookingService>(_bookingService);
+        // the review of the stay is a part of the page
+        Services.AddSingleton<IReviewService>(new FakeReviewService());
     }
 
     private static BookingDto.GuestDetail Booking() => new()

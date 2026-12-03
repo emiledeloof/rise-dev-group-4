@@ -1,33 +1,33 @@
 using Ardalis.Result;
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Rooms;
-using Rise.Persistence;
 using Rise.Services.Rooms;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.Rooms;
 
 namespace Rise.Services.Tests.Rooms;
 
-public class RoomAdminServiceShould
+/// <summary>
+/// physical rooms on a real postgres, here the unique index on the room number really exists
+/// </summary>
+[Collection(DatabaseCollection.Name)]
+public class RoomAdminServiceShould(PostgresFixture database) : IAsyncLifetime
 {
-    // each test gives its own database name so the tests do not share data
-    private static ApplicationDbContext NewDbContext(string name)
-    {
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(name)
-            .Options;
-        return new ApplicationDbContext(options);
-    }
+    public Task InitializeAsync() => database.ResetAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
 
     [Fact]
     public async Task ListRoomsByNumberWithTheirType()
     {
-        await using var dbContext = NewDbContext(nameof(ListRoomsByNumberWithTheirType));
+        await using var dbContext = database.CreateDbContext();
         // the capacity comes from the type, shared by its rooms
         var deluxe = new RoomType("Deluxe Room", maxGuests: 3);
         dbContext.Rooms.AddRange(
             new Room("102", deluxe),
             new Room("101", deluxe));
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var result = await new RoomAdminService(dbContext).GetIndexAsync();
 
@@ -40,12 +40,13 @@ public class RoomAdminServiceShould
     [Fact]
     public async Task NotListDeletedRooms()
     {
-        await using var dbContext = NewDbContext(nameof(NotListDeletedRooms));
+        await using var dbContext = database.CreateDbContext();
         var deluxe = new RoomType("Deluxe Room");
         dbContext.Rooms.AddRange(
             new Room("101", deluxe),
             new Room("102", deluxe) { IsDeleted = true });
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var result = await new RoomAdminService(dbContext).GetIndexAsync();
 
@@ -55,10 +56,11 @@ public class RoomAdminServiceShould
     [Fact]
     public async Task CreateARoomWithItsType()
     {
-        await using var dbContext = NewDbContext(nameof(CreateARoomWithItsType));
+        await using var dbContext = database.CreateDbContext();
         var deluxe = new RoomType("Deluxe Room");
         dbContext.RoomTypes.Add(deluxe);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var result = await new RoomAdminService(dbContext).CreateAsync(new RoomRequest.Create
         {
@@ -76,10 +78,11 @@ public class RoomAdminServiceShould
     [Fact]
     public async Task RefuseARoomNumberThatAlreadyExists()
     {
-        await using var dbContext = NewDbContext(nameof(RefuseARoomNumberThatAlreadyExists));
+        await using var dbContext = database.CreateDbContext();
         var deluxe = new RoomType("Deluxe Room");
         dbContext.Rooms.Add(new Room("104", deluxe));
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var result = await new RoomAdminService(dbContext).CreateAsync(new RoomRequest.Create
         {
@@ -94,10 +97,11 @@ public class RoomAdminServiceShould
     [Fact]
     public async Task AllowTheNumberOfADeletedRoom()
     {
-        await using var dbContext = NewDbContext(nameof(AllowTheNumberOfADeletedRoom));
+        await using var dbContext = database.CreateDbContext();
         var deluxe = new RoomType("Deluxe Room");
         dbContext.Rooms.Add(new Room("104", deluxe) { IsDeleted = true });
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var result = await new RoomAdminService(dbContext).CreateAsync(new RoomRequest.Create
         {
@@ -111,7 +115,7 @@ public class RoomAdminServiceShould
     [Fact]
     public async Task ReturnNotFoundForAnUnknownRoomType()
     {
-        await using var dbContext = NewDbContext(nameof(ReturnNotFoundForAnUnknownRoomType));
+        await using var dbContext = database.CreateDbContext();
 
         var result = await new RoomAdminService(dbContext).CreateAsync(new RoomRequest.Create
         {

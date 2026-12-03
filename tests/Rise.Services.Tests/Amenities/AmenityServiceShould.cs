@@ -2,10 +2,10 @@ using Ardalis.Result;
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Rooms;
 using Rise.Services.Amenities;
-using Rise.Services.IntegrationTests.Infrastructure;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.Amenities;
 
-namespace Rise.Services.IntegrationTests.Amenities;
+namespace Rise.Services.Tests.Amenities;
 
 [Collection(DatabaseCollection.Name)]
 public class AmenityServiceShould(PostgresFixture database) : IAsyncLifetime
@@ -243,12 +243,12 @@ public class AmenityServiceShould(PostgresFixture database) : IAsyncLifetime
         var wifi = Wifi();
         await ArrangeAsync(wifi);
 
-        await using (var dbContext = database.CreateDbContext(softDelete: true))
+        await using (var dbContext = database.CreateDbContext())
         {
             (await new AmenityService(dbContext).DeleteAsync(wifi.Id)).IsSuccess.ShouldBeTrue();
         }
 
-        await using var assertContext = database.CreateDbContext(softDelete: true);
+        await using var assertContext = database.CreateDbContext();
         (await assertContext.Amenities.Where(a => a.Id == wifi.Id).Select(a => a.IsDeleted).SingleAsync()).ShouldBeTrue();
         var index = await new AmenityService(assertContext).GetIndexAsync();
         index.Value.Amenities.ShouldBeEmpty();
@@ -262,7 +262,7 @@ public class AmenityServiceShould(PostgresFixture database) : IAsyncLifetime
         deluxe.AddAmenity(wifi);
         await ArrangeAsync(deluxe);
 
-        await using (var dbContext = database.CreateDbContext(softDelete: true))
+        await using (var dbContext = database.CreateDbContext())
         {
             var result = await new AmenityService(dbContext).DeleteAsync(wifi.Id);
 
@@ -270,7 +270,7 @@ public class AmenityServiceShould(PostgresFixture database) : IAsyncLifetime
             result.Errors.ShouldHaveSingleItem().ShouldContain("Wi-Fi");
         }
 
-        await using var assertContext = database.CreateDbContext(softDelete: true);
+        await using var assertContext = database.CreateDbContext();
         var saved = await assertContext.RoomTypes.Include(t => t.Amenities).SingleAsync();
         saved.Amenities.ShouldHaveSingleItem().IsDeleted.ShouldBeFalse();
     }
@@ -283,14 +283,14 @@ public class AmenityServiceShould(PostgresFixture database) : IAsyncLifetime
         deluxe.AddAmenity(wifi);
         await ArrangeAsync(deluxe);
 
-        await using (var dbContext = database.CreateDbContext(softDelete: true))
+        await using (var dbContext = database.CreateDbContext())
         {
             // * the before save trigger turns this remove into a soft delete
             dbContext.RoomTypes.Remove(await dbContext.RoomTypes.SingleAsync());
             await dbContext.SaveChangesAsync();
         }
 
-        await using var actContext = database.CreateDbContext(softDelete: true);
+        await using var actContext = database.CreateDbContext();
         var result = await new AmenityService(actContext).DeleteAsync(wifi.Id);
 
         result.IsSuccess.ShouldBeTrue();
@@ -302,12 +302,12 @@ public class AmenityServiceShould(PostgresFixture database) : IAsyncLifetime
         var wifi = Wifi();
         await ArrangeAsync(wifi);
 
-        await using (var dbContext = database.CreateDbContext(softDelete: true))
+        await using (var dbContext = database.CreateDbContext())
         {
             (await new AmenityService(dbContext).DeleteAsync(wifi.Id)).IsSuccess.ShouldBeTrue();
         }
 
-        await using var actContext = database.CreateDbContext(softDelete: true);
+        await using var actContext = database.CreateDbContext();
         var service = new AmenityService(actContext);
         (await service.DeleteAsync(wifi.Id)).Status.ShouldBe(ResultStatus.NotFound);
         (await service.DeleteAsync(42)).Status.ShouldBe(ResultStatus.NotFound);
@@ -319,12 +319,12 @@ public class AmenityServiceShould(PostgresFixture database) : IAsyncLifetime
         var wifi = Wifi();
         await ArrangeAsync(wifi);
 
-        await using (var dbContext = database.CreateDbContext(softDelete: true))
+        await using (var dbContext = database.CreateDbContext())
         {
             (await new AmenityService(dbContext).DeleteAsync(wifi.Id)).IsSuccess.ShouldBeTrue();
         }
 
-        await using var actContext = database.CreateDbContext(softDelete: true);
+        await using var actContext = database.CreateDbContext();
         var result = await new AmenityService(actContext).CreateAsync(new AmenityRequest.Create
         {
             Names = new() { ["en"] = "Wi-Fi", ["nl"] = "Wifi" },

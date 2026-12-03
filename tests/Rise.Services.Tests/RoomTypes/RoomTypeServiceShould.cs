@@ -3,11 +3,11 @@ using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Bookings;
 using Rise.Domain.Guests;
 using Rise.Domain.Rooms;
-using Rise.Services.IntegrationTests.Infrastructure;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Services.RoomTypes;
 using Rise.Shared.RoomTypes;
 
-namespace Rise.Services.IntegrationTests.RoomTypes;
+namespace Rise.Services.Tests.RoomTypes;
 
 [Collection(DatabaseCollection.Name)]
 public class RoomTypeServiceShould(PostgresFixture database) : IAsyncLifetime

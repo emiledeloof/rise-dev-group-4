@@ -5,12 +5,18 @@ using Rise.Domain.Rooms;
 using Rise.Persistence;
 using Rise.Server.Endpoints.Rates;
 using Rise.Services.Rates;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.Rates;
 
 namespace Rise.Services.Tests.Rates;
 
-public class RateCreateEndpointShould
+[Collection(DatabaseCollection.Name)]
+public class RateCreateEndpointShould(PostgresFixture database) : IAsyncLifetime
 {
+    public Task InitializeAsync() => database.ResetAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
     [Fact]
     public async Task PassTheCreateRequestToTheRateService()
     {
@@ -62,13 +68,11 @@ public class RateCreateEndpointShould
     [Fact]
     public async Task PersistTheRateWhenTheEndpointRunsWithTheRealService()
     {
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(nameof(PersistTheRateWhenTheEndpointRunsWithTheRealService))
-            .Options;
-        await using var dbContext = new ApplicationDbContext(options);
+        await using var dbContext = database.CreateDbContext();
         var room = new Room("101", new RoomType("Deluxe Room"));
         dbContext.Rooms.Add(room);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var endpoint = new Create(new RateService(dbContext));
         var request = new RateRequest.Create
