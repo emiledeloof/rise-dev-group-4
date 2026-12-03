@@ -129,6 +129,13 @@ h1, h2, h3 {
 .button {
     font-family: var(--font-body);
     font-weight: 500;
+    /* bulma btns are flex boxes, they drop the space between an icon and the label, the gap puts it back */
+    gap: 0.5em;
+}
+
+/* admin btns a bit smaller, the admin pages are dense; an explicit is-small stays small */
+.admin-shell .button:not(.is-small) {
+    font-size: 0.875rem;
 }
 
 /* flat btns like the mockup, the focus ring is kept for keyboard users */
@@ -531,8 +538,8 @@ h1, h2, h3 {
         height: auto;
     }
 
-    /* btns of the admin tables */
-    .admin-actions .button {
+    /* the smaller admin btns keep a finger sized tap area */
+    .admin-shell .button {
         min-height: 2.5rem;
     }
 

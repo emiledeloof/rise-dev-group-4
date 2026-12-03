@@ -27,10 +27,7 @@
                         </span>
                         <h3>@Text["LocationMapConsentTitle"]</h3>
                         <p>@Text["LocationMapConsentText"]</p>
-                        <button type="button" class="button is-primary location-show-map-btn" @onclick="ShowMap">
-                            <i class="fas fa-map" aria-hidden="true"></i>
-                            <span>@Text["LocationShowMapCta"]</span>
-                        </button>
+                        <Button Icon="fa-map" Class="location-show-map-btn" OnClick="ShowMap">@Text["LocationShowMapCta"]</Button>
                     </div>
                 }
             </div>
@@ -44,13 +41,7 @@
                     <span>@Text["LocationCarTip"]</span>
                 </p>
 
-                <a class="button is-primary location-directions-link"
-                   href="@GoogleMapsDirectionsUrl"
-                   target="_blank"
-                   rel="noopener noreferrer nofollow">
-                    <i class="fas fa-diamond-turn-right" aria-hidden="true"></i>
-                    <span>@Text["LocationDirectionsCta"]</span>
-                </a>
+                <Button Icon="fa-diamond-turn-right" Href="@GoogleMapsDirectionsUrl" target="_blank" rel="noopener noreferrer nofollow" Class="location-directions-link">@Text["LocationDirectionsCta"]</Button>
             </aside>
         </div>
 

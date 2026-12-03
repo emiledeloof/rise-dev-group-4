@@ -1,0 +1,52 @@
+/* 404 page, mobile first: a calm centered card with the emblem, like the welcome note of the rooms page */
+.not-found {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: 36rem;
+    margin: 0 auto;
+    padding: var(--space-xl) var(--space-lg);
+    text-align: center;
+}
+
+.not-found-emblem {
+    width: 3.5rem;
+    height: auto;
+    margin-bottom: var(--space-md);
+    opacity: 0.85;
+}
+
+.not-found-title {
+    margin: var(--space-xs) 0 0;
+    font-family: var(--font-title);
+    font-size: 2.25rem;
+    font-weight: 500;
+    line-height: 1.15;
+    color: var(--color-text);
+}
+
+/* thin gold line between the title and the text */
+.not-found-line {
+    display: block;
+    width: 3rem;
+    height: 1px;
+    margin: var(--space-md) 0;
+    background-color: var(--color-gold);
+}
+
+.not-found-text {
+    margin-bottom: var(--space-lg);
+    color: var(--color-text-muted);
+    line-height: 1.6;
+}
+
+@media (min-width: 768px) {
+    .not-found {
+        justify-content: center;
+        min-height: 60vh;
+    }
+
+    .not-found-title {
+        font-size: 3rem;
+    }
+}

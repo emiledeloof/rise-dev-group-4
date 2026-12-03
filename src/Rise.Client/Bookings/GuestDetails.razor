@@ -7,7 +7,7 @@
 @* only opens from the link in the confirmation, /booking/details/{token}, then the guest types the email they booked with *@
 @* one box at a time: the error without a valid link, the email form, then the booking *@
 
-<PageTitle>@(_booking is null ? Text["Booking"] : $"{Text["Booking"]} {_booking.BookingNumber}")</PageTitle>
+<AppPageTitle Title="@(_booking is null ? Text["Booking"] : $"{Text["Booking"]} {_booking.BookingNumber}")" />
 
 <div class="page guest-booking">
     <span class="eyebrow">@Text["YourBooking"]</span>
@@ -19,8 +19,8 @@
             <h2 id="guest-booking-link-error-title" class="guest-booking-card-title">@Text["BookingLinkMissingTitle"]</h2>
             <p class="guest-booking-muted">@Text["BookingLinkMissing"]</p>
             <div class="buttons">
-                <Button Href="contact">@Text["ContactUs"]</Button>
-                <Button Variant="ButtonVariant.Secondary" Href="">@Text["BackToHome"]</Button>
+                <Button Icon="fa-envelope" Href="contact">@Text["ContactUs"]</Button>
+                <Button Icon="fa-arrow-left" Variant="ButtonVariant.Secondary" Href="">@Text["BackToHome"]</Button>
             </div>
         </section>
     }
@@ -42,7 +42,7 @@
 
                 <InlineAlert Message="@_errorMessage" />
 
-                <Button Type="submit" IsFullWidth="true" IsLoading="_isLoading">@Text["FindBooking"]</Button>
+                <Button Icon="fa-magnifying-glass" Type="submit" IsFullWidth="true" IsLoading="_isLoading">@Text["FindBooking"]</Button>
             </EditForm>
         </section>
     }
@@ -206,7 +206,7 @@
 
                     <InlineAlert Message="@_cancelError" />
 
-                    <Button Variant="ButtonVariant.Secondary" IsFullWidth="true" IsDisabled="!CanAskConfirmation" OnClick="AskConfirmation">@Text["CancelSelectedRooms"]</Button>
+                    <Button Icon="fa-ban" Variant="ButtonVariant.Secondary" IsFullWidth="true" IsDisabled="!CanAskConfirmation" OnClick="AskConfirmation">@Text["CancelSelectedRooms"]</Button>
                 }
                 else
                 {
@@ -219,7 +219,7 @@
                         </p>
                     </div>
                     <div class="buttons guest-booking-cancel-buttons">
-                        <Button Variant="ButtonVariant.Danger" IsLoading="_isCancelling" OnClick="CancelAsync">@Text["YesCancel"]</Button>
+                        <Button Icon="fa-ban" Variant="ButtonVariant.Danger" IsLoading="_isCancelling" OnClick="CancelAsync">@Text["YesCancel"]</Button>
                         <Button Variant="ButtonVariant.Secondary" IsDisabled="_isCancelling" OnClick="KeepBooking">@Text["KeepMyBooking"]</Button>
                     </div>
                 }

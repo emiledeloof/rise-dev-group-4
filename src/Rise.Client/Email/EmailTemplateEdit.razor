@@ -6,7 +6,7 @@
 @using Rise.Shared.Email
 @using Rise.Shared.Identity
 
-<PageTitle>Edit email template - @_template?.Name</PageTitle>
+<AppPageTitle Admin="true" Title="@(_template is null ? "Edit email template" : $"Edit email template {_template.Name}")" />
 <UnsavedChangesGuard @ref="_guard" IsDirty="IsDirty" />
 
 <div class="page email-template-edit-page">
@@ -114,15 +114,15 @@
                     </div>
 
                     <div class="edit-actions">
-                        <Button Type="submit" IsLoading="@_saving">
+                        <Button Icon="fa-floppy-disk" Type="submit" IsLoading="@_saving">
                             Save template
                         </Button>
-                        <Button Variant="ButtonVariant.Secondary" Href="/admin/email-templates">
+                        <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" Href="/admin/email-templates">
                             Cancel
                         </Button>
-                        <Button Variant="ButtonVariant.Secondary" OnClick="OpenTestDialog" IsDisabled="IsDirty"
+                        <Button Icon="fa-envelope" Variant="ButtonVariant.Secondary" OnClick="OpenTestDialog" IsDisabled="IsDirty"
                                 Class="send-test-btn">
-                            <i class="fas fa-envelope mr-1" aria-hidden="true"></i> Send test email
+                            Send test email
                         </Button>
                     </div>
                     @if (IsDirty)
@@ -202,8 +202,8 @@
                         </div>
 
                         <div class="edit-actions">
-                            <Button Type="submit" IsLoading="@_sendingTest">Send</Button>
-                            <Button Variant="ButtonVariant.Secondary" OnClick="CloseTestDialog">Cancel</Button>
+                            <Button Icon="fa-paper-plane" Type="submit" IsLoading="@_sendingTest">Send</Button>
+                            <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="CloseTestDialog">Cancel</Button>
                         </div>
                     </EditForm>
                 </section>

@@ -4,12 +4,12 @@
 @using Rise.Shared.Identity
 @using Rise.Shared.PromotionCodes
 
-<PageTitle>Promotion codes</PageTitle>
+<AppPageTitle Admin="true" Title="Promotion codes" />
 
 <div class="page promotion-codes-page">
     <div class="promotion-codes-heading">
         <h1 class="title">Promotion codes</h1>
-        <Button OnClick="ToggleCreateForm" Variant="ButtonVariant.Primary">
+        <Button Icon="fa-plus" OnClick="ToggleCreateForm" Variant="ButtonVariant.Primary">
             New promotion code
         </Button>
     </div>
@@ -161,10 +161,10 @@
                     </p>
 
                     <div class="promotion-code-actions">
-                        <Button Type="submit" Class="promotion-code-save" IsDisabled="_isSaving">
+                        <Button Icon="fa-floppy-disk" Type="submit" Class="promotion-code-save" IsDisabled="_isSaving">
                             @(_isSaving ? "Saving..." : (_formModel is PromotionCodeRequest.Edit ? "Update promotion code" : "Save promotion code"))
                         </Button>
-                        <Button Variant="ButtonVariant.Secondary" OnClick="CloseForm">Cancel</Button>
+                        <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="CloseForm">Cancel</Button>
                     </div>
                     <InlineAlert Message="@_errorMessage" />
                 </section>

@@ -2,7 +2,7 @@
 @page "/booking/confirmation"
 @using Rise.Shared.Bookings
 
-<PageTitle>@Text["BookingConfirmation"]</PageTitle>
+<AppPageTitle Title="@Text["BookingConfirmation"]" />
 
 @if (booking is null && errorMessage is null)
 {
@@ -120,7 +120,7 @@ else if (booking is not null)
     
     <div class="buttons">
         <Button Href="@($"booking/details/{booking.AccessToken}")">@Text["ManageYourBooking"]</Button>
-        <Button Variant="ButtonVariant.Secondary" Href="">@Text["BackToHome"]</Button>
+        <Button Icon="fa-arrow-left" Variant="ButtonVariant.Secondary" Href="">@Text["BackToHome"]</Button>
     </div>
 </div>
 }

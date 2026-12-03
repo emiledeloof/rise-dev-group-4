@@ -2,7 +2,7 @@
 @inherits LocalizedComponentBase
 @using System.Globalization
 
-<PageTitle>@Text["Reviews"] · Stazzu La Vigna di Maria</PageTitle>
+<AppPageTitle Title="@Text["Reviews"]" />
 
 <section class="reviews-page" aria-labelledby="reviews-title">
     <header class="reviews-header">
@@ -33,7 +33,7 @@
     {
         <div class="reviews-state">
             <p class="reviews-state-message">@_errorMessage</p>
-            <Button Variant="ButtonVariant.Secondary" Href="/">@Text["BackToHome"]</Button>
+            <Button Icon="fa-arrow-left" Variant="ButtonVariant.Secondary" Href="/">@Text["BackToHome"]</Button>
         </div>
     }
     else if (_reviews.Count == 0)
@@ -41,7 +41,7 @@
         @* no published reviews, a clear msg and never made up ones *@
         <div class="reviews-state reviews-empty">
             <p class="reviews-state-message">@Text["NoReviewsYet"]</p>
-            <Button Variant="ButtonVariant.Secondary" Href="/">@Text["BackToHome"]</Button>
+            <Button Icon="fa-arrow-left" Variant="ButtonVariant.Secondary" Href="/">@Text["BackToHome"]</Button>
         </div>
     }
     else
@@ -59,7 +59,7 @@
         <div class="reviews-actions">
             @if (HasMore)
             {
-                <Button Variant="ButtonVariant.Secondary" IsLoading="_isLoadingMore" OnClick="LoadMoreAsync">@Text["LoadMoreReviews"]</Button>
+                <Button Icon="fa-chevron-down" Variant="ButtonVariant.Secondary" IsLoading="_isLoadingMore" OnClick="LoadMoreAsync">@Text["LoadMoreReviews"]</Button>
             }
 
             @if (_response?.GoogleMapsUrl is { } mapsUrl)

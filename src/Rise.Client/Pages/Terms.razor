@@ -1,7 +1,12 @@
 @page "/terms"
+@inherits LocalizedComponentBase
 
-<PageTitle>General terms and conditions</PageTitle>
+<AppPageTitle Title="@Text["GeneralTerms"]" />
 
 <PlaceholderPage Eyebrow="Information"
-                 Title="General terms and conditions"
+                 Title="@Text["GeneralTerms"]"
                  Message="The general terms and conditions will be available here soon." />
+
+@code {
+    protected override Task OnInitializedAsync() => LoadTextAsync();
+}

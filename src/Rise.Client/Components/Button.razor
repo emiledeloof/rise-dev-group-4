@@ -1,10 +1,15 @@
 @* renders a link when href is set, otherwise a real button *@
+@* the icon comes before the label, the space between them is the gap of .button in theme.css *@
 @if (Href is not null)
 {
     <a href="@(IsDisabled ? null : Href)"
        class="@CssClass"
        aria-disabled="@(IsDisabled ? "true" : null)"
        @attributes="AdditionalAttributes">
+        @if (Icon is not null)
+        {
+            <i class="fas @Icon" aria-hidden="true"></i>
+        }
         @ChildContent
     </a>
 }
@@ -15,6 +20,10 @@ else
             disabled="@(IsDisabled || IsLoading)"
             @onclick="OnClick"
             @attributes="AdditionalAttributes">
+        @if (Icon is not null)
+        {
+            <i class="fas @Icon" aria-hidden="true"></i>
+        }
         @ChildContent
     </button>
 }

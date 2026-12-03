@@ -6,12 +6,12 @@
 @using Rise.Shared.Identity
 @using Rise.Shared.RoomTypes
 
-<PageTitle>Room types</PageTitle>
+<AppPageTitle Admin="true" Title="Room types" />
 <UnsavedChangesGuard @ref="_guard" IsDirty="IsDirty" />
 <div class="page">
     <div class="room-type-heading">
         <h1 class="title">Room types</h1>
-        <Button OnClick="OpenCreateFormAsync">New room type</Button>
+        <Button Icon="fa-plus" OnClick="OpenCreateFormAsync">New room type</Button>
     </div>
 
     @if (_roomTypes is null)
@@ -131,12 +131,12 @@
                                     <MediaPicker Id="@($"room-type-photo-{index}")" Label="@($"photo {index + 1}")" AllowClear="false"
                                                  Value="@_formModel.PhotoUrls[index]"
                                                  ValueChanged="url => _formModel.PhotoUrls[index] = url ?? string.Empty">
-                                        <Button Variant="ButtonVariant.Secondary" OnClick="() => RemovePhoto(index)" Class="room-type-remove-photo">Remove</Button>
+                                        <Button Icon="fa-trash-can" Variant="ButtonVariant.Secondary" OnClick="() => RemovePhoto(index)" Class="room-type-remove-photo">Remove</Button>
                                     </MediaPicker>
                                 </div>
                             }
 
-                            <Button Variant="ButtonVariant.Secondary" OnClick="AddPhoto" Class="room-type-add-photo">Add photo</Button>
+                            <Button Icon="fa-plus" Variant="ButtonVariant.Secondary" OnClick="AddPhoto" Class="room-type-add-photo">Add photo</Button>
                         </fieldset>
 
                         @* ---------- what the guest sees on the room page ---------- *@
@@ -202,8 +202,8 @@
                         <InlineAlert Message="@_formError" />
 
                         <div class="room-type-form-actions">
-                            <Button Type="submit" IsLoading="_isSaving" Class="room-type-save">Save</Button>
-                            <Button Variant="ButtonVariant.Secondary" OnClick="CancelFormAsync" Class="room-type-cancel">Cancel</Button>
+                            <Button Icon="fa-floppy-disk" Type="submit" IsLoading="_isSaving" Class="room-type-save">Save</Button>
+                            <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="CancelFormAsync" Class="room-type-cancel">Cancel</Button>
                         </div>
                     </EditForm>
                 </section>

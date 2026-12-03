@@ -1,7 +1,7 @@
 @page "/logout"
 @using Rise.Client.Components
 
-<PageTitle>Logout</PageTitle>
+<AppPageTitle Admin="true" Title="Logout" />
 
 @* same centered card as the login page so both pages feel like one flow *@
 <div class="container">
@@ -19,8 +19,8 @@
                     <hr class="logout-divider"/>
                     <p class="logout-message">You're logged out. See you soon!</p>
                     <div class="logout-actions">
-                        <Button Variant="ButtonVariant.Secondary" Href="/" Class="logout-site">Back to the site</Button>
-                        <Button Variant="ButtonVariant.Primary" Href="/login" Class="logout-login">Log in again</Button>
+                        <Button Icon="fa-arrow-left" Variant="ButtonVariant.Secondary" Href="/" Class="logout-site">Back to the site</Button>
+                        <Button Icon="fa-right-to-bracket" Variant="ButtonVariant.Primary" Href="/login" Class="logout-login">Log in again</Button>
                     </div>
                 </NotAuthorized>
             </AuthorizeView>
