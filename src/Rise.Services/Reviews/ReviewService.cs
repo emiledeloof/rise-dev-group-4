@@ -92,7 +92,7 @@ public class ReviewService(ApplicationDbContext dbContext) : IReviewService
                 LanguageCode = r.LanguageCode,
                 PublishedAt = r.PublishedAt,
                 IsPublished = r.IsPublished,
-                BookingNumber = r.Booking == null ? null : r.Booking.BookingNumber,
+                BookingNumber = r.BookingId == null ? null : r.Booking!.BookingNumber,
             })
             .ToListAsync(ctx);
 

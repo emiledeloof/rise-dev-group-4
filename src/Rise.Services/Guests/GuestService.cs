@@ -225,7 +225,7 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
         {
             await using var transaction = await dbContext.Database.BeginTransactionAsync(ctx);
             reviewCount = await dbContext.Reviews
-                .Where(r => r.Booking != null && r.Booking.Guest.Id == guestId)
+                .Where(r => r.BookingId != null && r.Booking!.Guest.Id == guestId)
                 .ExecuteDeleteAsync(ctx);
             await dbContext.SaveChangesAsync(ctx);
             await transaction.CommitAsync(ctx);
