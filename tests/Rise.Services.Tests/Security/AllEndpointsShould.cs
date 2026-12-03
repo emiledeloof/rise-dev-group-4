@@ -8,6 +8,7 @@ using ContactEndpoints = Rise.Server.Endpoints.Contact;
 using ContentEndpoints = Rise.Server.Endpoints.Content;
 using ExtraServicesEndpoints = Rise.Server.Endpoints.ExtraServices;
 using GuestsEndpoints = Rise.Server.Endpoints.Guests;
+using MediaEndpoints = Rise.Server.Endpoints.Media;
 using IdentityEndpoints = Rise.Server.Endpoints.Identity.Accounts;
 using PaymentsEndpoints = Rise.Server.Endpoints.Payments;
 using PromotionCodesEndpoints = Rise.Server.Endpoints.PromotionCodes;
@@ -40,6 +41,7 @@ public class AllEndpointsShould
         typeof(ReviewsEndpoints.GuestCreate),
         typeof(PromotionCodesEndpoints.Validate),
         typeof(ContentEndpoints.GetPage),
+        typeof(MediaEndpoints.Image),
         typeof(ContactEndpoints.Create),
         typeof(SettingsEndpoints.GetSiteSettings),
         typeof(PaymentsEndpoints.StripeWebhook),

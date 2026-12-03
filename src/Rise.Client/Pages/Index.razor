@@ -1,4 +1,5 @@
 @inherits LocalizedComponentBase
+@implements IDisposable
 @page "/"
 
 <PageTitle>Stazzu La Vigna di Maria</PageTitle>
@@ -8,14 +9,14 @@
     @* slideshow in css only, see Index.razor.css, each photo starts SlideSeconds after the previous one *@
     @* decorative, so hidden from screen readers *@
     <div class="hero-slides" aria-hidden="true">
-        @for (var i = 0; i < HeroPhotos.Length; i++)
+        @for (var i = 0; i < _heroPhotos.Length; i++)
         {
-            <img class="hero-slide" src="@HeroPhotos[i]" alt="" style="animation-delay: @(i * SlideSeconds)s" />
+            <img class="hero-slide" src="@_heroPhotos[i]" alt="" style="animation-delay: @(i * SlideSeconds)s" />
         }
     </div>
 
     <div class="hero-content">
-        <img class="hero-logo" src="images/home/logo-white.png" alt="Stazzu La Vigna di Maria" />
+        <img class="hero-logo" src="@_heroLogo" alt="Stazzu La Vigna di Maria" />
         <h1 class="hero-title">@Text["HeroTitle"]</h1>
 
         @* shared search bar, same as on the search and results pages, goes to the results page *@
@@ -39,7 +40,7 @@
         </div>
         @* photos of the estate, same glass arrows as the room cards, a click shows the photo large *@
         <div class="estate-photo">
-            <PhotoCarousel Photos="@EstatePhotos" Alt="The estate of Stazzu La Vigna di Maria" Zoomable="true" />
+            <PhotoCarousel Photos="@_estatePhotos" Alt="The estate of Stazzu La Vigna di Maria" Zoomable="true" />
         </div>
     </div>
 </section>

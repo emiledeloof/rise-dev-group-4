@@ -53,7 +53,51 @@
             @if (SelectedPage is { } activePage)
             {
                 <h2 class="cm-tab-title">@(activePage.IsLocalized ? $"{activePage.Title} — {Languages.Names[_selectedLanguage]}" : $"{activePage.Title} — All languages")</h2>
-                <p class="cm-muted">Editable fields for this page will be connected in the upcoming content stories.</p>
+                @if (!HasImageSlots)
+                {
+                    <p class="cm-muted">Editable fields for this page will be connected in the upcoming content stories.</p>
+                }
+                else if (_contentError is not null)
+                {
+                    <InlineAlert Message="@_contentError" />
+                }
+                else if (_content is null)
+                {
+                    <p class="cm-muted">Loading the images...</p>
+                }
+                else
+                {
+                    <p class="cm-muted">
+                        Tap an image to upload a new one, or choose one from the library. Every change is saved at once.
+                        @if (_selectedLanguage != Languages.Default)
+                        {
+                            <span>An image without its own @Languages.Names[_selectedLanguage] version shows the English one.</span>
+                        }
+                    </p>
+
+                    <div class="cm-images">
+                        @foreach (var entry in ImageEntries)
+                        {
+                            var current = entry;
+                            <div class="cm-image @(current.FieldKey == LogoField ? "is-logo" : null)" @key="@($"{_selectedLanguage}:{current.FieldKey}")">
+                                <div class="cm-image-head">
+                                    <span class="cm-image-label">@current.Label</span>
+                                    @if (_savingField == current.FieldKey)
+                                    {
+                                        <span class="tag is-light cm-image-tag">Saving...</span>
+                                    }
+                                    else if (IsSameAsEnglish(current))
+                                    {
+                                        <span class="tag is-light cm-image-tag cm-fallback-tag">Same as English</span>
+                                    }
+                                </div>
+                                <MediaPicker Id="@SlotId(current)" Label="@current.Label" Value="@current.Value"
+                                             ValueChanged="url => SaveImageAsync(current, url)"
+                                             AllowClear="@CanClear(current)" ClearText="@ClearText" />
+                            </div>
+                        }
+                    </div>
+                }
             }
         </div>
     }

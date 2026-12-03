@@ -3,6 +3,8 @@ using Radzen;
 using Rise.Client.Components;
 using Rise.Client.Reviews;
 using Rise.Client.Search;
+using Rise.Client.Tests.Content;
+using Rise.Shared.Content;
 using Rise.Shared.Reviews;
 using Rise.Shared.Rooms;
 using Shouldly;
@@ -19,12 +21,14 @@ public class IndexShould : BunitContext
     // fake api, the page gets it instead of the real RoomService
     private readonly FakeRoomService _roomService = new();
     private readonly FakeReviewService _reviewService = new();
+    private readonly FakeContentService _contentService = new();
 
     public IndexShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IRoomService>(_roomService);
         Services.AddSingleton<IReviewService>(_reviewService);
+        Services.AddSingleton<IContentService>(_contentService);
         // the photo carousel is a radzen component, it opens the large photos in a radzen dialog
         Services.AddRadzenComponents();
         JSInterop.Mode = JSRuntimeMode.Loose;
@@ -297,5 +301,77 @@ public class IndexShould : BunitContext
 
         // Assert
         cut.Find(".review-all").GetAttribute("href").ShouldBe("reviews");
+    }
+
+    /// <summary>
+    /// without content the hero and the estate keep the photos shipped with the site
+    /// </summary>
+    [Fact]
+    public void ShowTheDefaultPhotosWithoutContent()
+    {
+        var cut = Render<Index>();
+
+        cut.Find(".hero-logo").GetAttribute("src").ShouldBe("images/home/logo-white.png");
+        cut.FindAll(".hero-slide").Select(s => s.GetAttribute("src")).ShouldBe([
+            "images/home/hero-1-house.jpg",
+            "images/home/hero-2-room.jpg",
+            "images/home/hero-3-sunset.jpg",
+            "images/home/hero-4-beach.jpg",
+            "images/home/hero-5-coast.jpg",
+        ]);
+    }
+
+    /// <summary>
+    /// the photos picked in the content manager replace the default ones, slot by slot
+    /// </summary>
+    [Fact]
+    public void ShowThePhotosOfTheContentManager()
+    {
+        _contentService.Entries["home:en"] =
+        [
+            FakeContentService.Image("hero.logo", "api/media/7"),
+            FakeContentService.Image("hero.image.2", "api/media/8"),
+            FakeContentService.Image("estate.image.1", "api/media/9"),
+        ];
+
+        var cut = Render<Index>();
+
+        cut.Find(".hero-logo").GetAttribute("src").ShouldBe("api/media/7");
+        var slides = cut.FindAll(".hero-slide").Select(s => s.GetAttribute("src")).ToList();
+        slides[0].ShouldBe("images/home/hero-1-house.jpg");
+        slides[1].ShouldBe("api/media/8");
+        cut.Find(".estate-photo img").GetAttribute("src").ShouldBe("api/media/9");
+    }
+
+    /// <summary>
+    /// each language has its own photos, they load again when the guest picks an other language
+    /// </summary>
+    [Fact]
+    public void ShowThePhotosOfTheLanguageOfTheGuest()
+    {
+        _contentService.Entries["home:en"] = [FakeContentService.Image("hero.image.1", "api/media/1")];
+        _contentService.Entries["home:fr"] = [FakeContentService.Image("hero.image.1", "api/media/2")];
+        var cut = Render<Index>();
+        cut.FindAll(".hero-slide")[0].GetAttribute("src").ShouldBe("api/media/1");
+
+        var texts = (TestAppTextProvider)Services.GetRequiredService<Common.IAppTextProvider>();
+        texts.Language = "fr";
+        texts.RaiseLanguageChanged();
+
+        cut.WaitForAssertion(() => cut.FindAll(".hero-slide")[0].GetAttribute("src").ShouldBe("api/media/2"));
+        _contentService.RequestedLanguages.ShouldBe(["en", "fr"]);
+    }
+
+    /// <summary>
+    /// a server error keeps the default photos, the hero never shows broken images
+    /// </summary>
+    [Fact]
+    public void KeepTheDefaultPhotosWhenTheContentCannotBeLoaded()
+    {
+        _contentService.FailPageContent = true;
+
+        var cut = Render<Index>();
+
+        cut.FindAll(".hero-slide")[0].GetAttribute("src").ShouldBe("images/home/hero-1-house.jpg");
     }
 }

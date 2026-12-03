@@ -2,8 +2,10 @@ using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Rise.Client.Common;
 using Rise.Client.Amenities;
+using Rise.Client.Media;
 using Rise.Shared.Amenities;
 using Rise.Shared.Identity;
+using Rise.Shared.Media;
 using Rise.Shared.RoomTypes;
 using Shouldly;
 using Xunit.Abstractions;
@@ -17,6 +19,7 @@ public class RoomTypesPageShould : BunitContext
 {
     private readonly FakeRoomTypeService _roomTypeService = new();
     private readonly FakeAmenityService _amenityService = new();
+    private readonly FakeMediaService _mediaService = new();
     private readonly ToastService _toasts = new();
 
     public RoomTypesPageShould(ITestOutputHelper outputHelper)
@@ -24,6 +27,7 @@ public class RoomTypesPageShould : BunitContext
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IRoomTypeService>(_roomTypeService);
         Services.AddSingleton<IAmenityService>(_amenityService);
+        Services.AddSingleton<IMediaService>(_mediaService);
         Services.AddSingleton(_toasts);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
         // the navigation lock calls js to ask the browser before a reload
@@ -130,8 +134,8 @@ public class RoomTypesPageShould : BunitContext
 
         cut.Find("#room-type-max-guests").GetAttribute("value").ShouldBe("2");
         cut.Find("#room-type-view").GetAttribute("value").ShouldBe("Garden view");
-        cut.Find("#room-type-photo-0").GetAttribute("value").ShouldBe("images/rooms/deluxe-room-1.jpg");
-        cut.Find("#room-type-photo-1").GetAttribute("value").ShouldBe("images/rooms/deluxe-room-2.jpg");
+        cut.Find("#room-type-photo-0 img").GetAttribute("src").ShouldBe("images/rooms/deluxe-room-1.jpg");
+        cut.Find("#room-type-photo-1 img").GetAttribute("src").ShouldBe("images/rooms/deluxe-room-2.jpg");
     }
 
     [Fact]
@@ -143,12 +147,15 @@ public class RoomTypesPageShould : BunitContext
         // the first photo goes, a new one is added at the end
         cut.FindAll(".room-type-remove-photo")[0].Click();
         cut.Find(".room-type-add-photo").Click();
-        cut.Find("#room-type-photo-1").Input("images/rooms/deluxe-room-6.jpg");
+        // the new photo is picked in the media library
+        cut.Find("#room-type-photo-1 .media-picker-choose").Click();
+        cut.FindAll(".media-picker-panel .media-thumb")[0].Click();
+        cut.Find(".media-picker-confirm").Click();
         cut.Find("form").Submit();
 
         var saved = _roomTypeService.LastEdit.ShouldNotBeNull();
         saved.MaxGuests.ShouldBe(3);
-        saved.PhotoUrls.ShouldBe(["images/rooms/deluxe-room-2.jpg", "images/rooms/deluxe-room-6.jpg"]);
+        saved.PhotoUrls.ShouldBe(["images/rooms/deluxe-room-2.jpg", "api/media/2"]);
     }
 
     [Fact]
