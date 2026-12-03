@@ -1,0 +1,55 @@
+using System.Globalization;
+using static System.Net.WebUtility;
+using Rise.Domain.Bookings;
+using Rise.Shared.Email;
+
+namespace Rise.Services.Email;
+
+/// <summary>
+/// Placeholder values of the payment link template, kept apart from SMTP so it can be tested.
+/// </summary>
+public static class PaymentLinkEmailContent
+{
+    /// <summary>
+    /// Values for the HTML body, everything that comes from users is HTML-encoded.
+    /// </summary>
+    /// <param name="booking">booking with its guest loaded</param>
+    /// <param name="amount">what the link charges</param>
+    /// <param name="checkoutUrl">the Stripe payment page</param>
+    public static IReadOnlyDictionary<string, string> BodyValues(Booking booking, decimal amount, string checkoutUrl)
+        => new Dictionary<string, string>
+        {
+            [PaymentLinkPlaceholders.GuestName] = HtmlEncode(booking.Guest.Name),
+            [PaymentLinkPlaceholders.BookingNumber] = HtmlEncode(booking.BookingNumber),
+            [PaymentLinkPlaceholders.CheckIn] = HtmlEncode(Date(booking.CheckIn)),
+            [PaymentLinkPlaceholders.CheckOut] = HtmlEncode(Date(booking.CheckOut)),
+            [PaymentLinkPlaceholders.Amount] = HtmlEncode(Euro(amount)),
+            [PaymentLinkPlaceholders.ValidMinutes] = ValidMinutes(),
+            [PaymentLinkPlaceholders.PaymentLink] = Button(checkoutUrl),
+        };
+
+    /// <summary>
+    /// Values for the subject, plain text so nothing is encoded. The button is HTML, so it is left out.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> SubjectValues(Booking booking, decimal amount)
+        => new Dictionary<string, string>
+        {
+            [PaymentLinkPlaceholders.GuestName] = booking.Guest.Name,
+            [PaymentLinkPlaceholders.BookingNumber] = booking.BookingNumber,
+            [PaymentLinkPlaceholders.CheckIn] = Date(booking.CheckIn),
+            [PaymentLinkPlaceholders.CheckOut] = Date(booking.CheckOut),
+            [PaymentLinkPlaceholders.Amount] = Euro(amount),
+            [PaymentLinkPlaceholders.ValidMinutes] = ValidMinutes(),
+        };
+
+    // the url comes from Stripe, still encoded so a quote can't break out of the attribute
+    private static string Button(string url)
+        => $"<p style='margin:1.5rem 0'><a href='{HtmlEncode(url)}' style='display:inline-block;padding:12px 24px;background:#2c5f8a;color:#fff;text-decoration:none'>Pay now</a></p>";
+
+    private static string ValidMinutes()
+        => ((int)Payment.LinkValidity.TotalMinutes).ToString(CultureInfo.InvariantCulture);
+
+    private static string Date(DateOnly date) => date.ToString("d MMMM yyyy", CultureInfo.InvariantCulture);
+
+    private static string Euro(decimal amount) => $"€{amount.ToString("F2", CultureInfo.InvariantCulture)}";
+}
