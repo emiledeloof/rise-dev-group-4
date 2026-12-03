@@ -263,6 +263,19 @@
                                                                 aria-label="@(_copiedPaymentId == payment.Id ? "Copied!" : "Copy payment link")">
                                                             <i class="fas @(_copiedPaymentId == payment.Id ? "fa-check" : "fa-copy")" aria-hidden="true"></i>
                                                         </button>
+                                                        @if (!_bill.IsClosed)
+                                                        {
+                                                            <button type="button" class="bill-icon-btn bill-send-link" @onclick="() => SendPaymentLinkAsync(payment.Id)"
+                                                                    disabled="@(_sendingPaymentId is not null)"
+                                                                    title="Send the link to the guest by e-mail"
+                                                                    aria-label="Send the payment link of @Format.Amount(payment.Amount) to the guest by e-mail">
+                                                                <i class="fas @(_sendingPaymentId == payment.Id ? "fa-spinner fa-spin" : "fa-envelope")" aria-hidden="true"></i>
+                                                            </button>
+                                                        }
+                                                        @if (IsLinkSent(payment))
+                                                        {
+                                                            <span class="bill-link-sent">E-mailed · @HeldText(payment)</span>
+                                                        }
                                                     }
                                                 }
                                             </p>
@@ -699,7 +712,25 @@
                                     <a href="@_createdPaymentLinkUrl" target="_blank" rel="noopener" class="button is-small is-link is-light bill-open-link-btn">
                                         <i class="fas fa-arrow-up-right-from-square mr-1" aria-hidden="true"></i> Open in Stripe
                                     </a>
+                                    @if (_createdPaymentId is { } createdId)
+                                    {
+                                        var created = _bill!.Payments.SingleOrDefault(x => x.Id == createdId);
+                                        if (created is not null && IsLinkSent(created))
+                                        {
+                                            <span class="button is-small is-static bill-sheet-link-sent">
+                                                <i class="fas fa-check mr-1" aria-hidden="true"></i> E-mailed · @HeldText(created)
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <button type="button" class="button is-small is-primary is-light bill-sheet-send-link-btn"
+                                                    disabled="@(_sendingPaymentId is not null)" @onclick="() => SendPaymentLinkAsync(createdId)">
+                                                <i class="fas @(_sendingPaymentId == createdId ? "fa-spinner fa-spin" : "fa-envelope") mr-1" aria-hidden="true"></i> Send by e-mail
+                                            </button>
+                                        }
+                                    }
                                 </div>
+                                <p class="is-size-7 mt-2">Once e-mailed, the link is valid for 15 minutes. If nothing is paid on this booking by then, its rooms are released.</p>
                             </div>
                         }
 
