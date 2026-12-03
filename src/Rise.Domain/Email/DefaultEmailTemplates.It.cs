@@ -106,4 +106,22 @@ public static partial class DefaultEmailTemplates
   <p>Cordiali saluti,<br/><strong>La Vigna di Maria</strong></p>
 </body>
 </html>";
+
+    public const string PaymentLinkSubjectIt = "Il tuo link di pagamento – {BookingNumber}";
+
+    public const string PaymentLinkBodyIt = @"<!DOCTYPE html>
+<html lang=""it"">
+<head><meta charset=""UTF-8""></head>
+<body style=""font-family: sans-serif; color: #333;"">
+  <h2>Il tuo link di pagamento – {BookingNumber}</h2>
+  <p>Gentile {GuestName},</p>
+  <p>Per il soggiorno dal {CheckIn} al {CheckOut} resta da pagare un importo di <strong>{Amount}</strong>.</p>
+  <p>Puoi pagarlo online in modo sicuro tramite il link qui sotto.</p>
+
+  {PaymentLink}
+
+  <p>Il link è valido {ValidMinutes} minuti. Per questo tempo teniamo le camere per te, dopodiché il link non potrà più essere usato.</p>
+  <p>Cordiali saluti,<br/><strong>La Vigna di Maria</strong></p>
+</body>
+</html>";
 }
