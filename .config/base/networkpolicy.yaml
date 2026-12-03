@@ -73,6 +73,17 @@ spec:
           app.kubernetes.io/name: loki
     ports:
     - { protocol: TCP, port: 3100 }
+  # OTLP to Alloy (gRPC 4317, HTTP 4318).
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: monitoring
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: alloy
+    ports:
+    - { protocol: TCP, port: 4317 }
+    - { protocol: TCP, port: 4318 }
   # Stripe API (443) and SMTP (587 STARTTLS, 465 TLS). NetworkPolicies can't match hostnames, so: any public address.
   - to:
     - ipBlock:
