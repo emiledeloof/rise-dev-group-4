@@ -67,6 +67,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped(sp => (IAccountManager)sp.GetRequiredService<AuthenticationStateProvider>());
 
         // Non-HTTP client state kept across navigation within the browser tab
+        services.AddScoped<IBookingDraftStore, SessionStorageBookingDraftStore>();
         services.AddScoped<BookingDraft>();
         services.AddScoped<ContentCache>();
 
