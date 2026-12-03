@@ -143,6 +143,17 @@ public class AdminReviewsShould : BunitContext
     }
 
     [Fact]
+    public void TellThatTheGuestCantReviewTheStayAgain()
+    {
+        _reviewService.AdminReviews = [FakeReviewService.AdminReview(1, bookingNumber: "20261012-SVM-000042")];
+        var cut = Render<AdminReviews>();
+
+        cut.Find(".review-admin-delete").Click();
+
+        cut.Find(".review-delete-panel").TextContent.ShouldContain("The guest can't write a new review of this stay.");
+    }
+
+    [Fact]
     public void ShowAllReviewsInOneListWithTheHiddenOnesAtTheBack()
     {
         _reviewService.AdminReviews =

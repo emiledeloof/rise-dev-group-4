@@ -113,6 +113,11 @@
                 {
                     <p>The review is removed from this website for good and never comes back with the Google sync. It stays on Google, only its author can delete it there.</p>
                 }
+                else if (reviewToDelete.BookingNumber is not null)
+                {
+                    @* the redacted row keeps the booking, see ReviewService.DeleteAsync *@
+                    <p>The review is removed from this website for good. The guest can't write a new review of this stay. This can't be undone.</p>
+                }
                 else
                 {
                     <p>The review is removed from this website for good. This can't be undone.</p>
