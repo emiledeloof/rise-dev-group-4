@@ -16,7 +16,7 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
-    animation: estate-hero-zoom 1.8s ease-out;
+    animation: estate-hero-zoom 1.8s var(--ease-soft);
 }
 
 .estate-hero::after {
