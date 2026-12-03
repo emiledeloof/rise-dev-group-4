@@ -176,6 +176,8 @@ pipeline run.
 | `Stripe__SuccessUrl` | `https://<host>/booking/confirmation?session_id={CHECKOUT_SESSION_ID}` |
 | `Stripe__CancelUrl` | `https://<host>/payment/cancel` |
 | `Loki__Url` | `http://loki.monitoring.svc.cluster.local:3100`; empty turns the Loki sink off |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | OTLP endpoint of the collector for traces and metrics, e.g. `http://<collector>.monitoring.svc.cluster.local:4317`; empty turns OpenTelemetry off |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | optional: `grpc` (default, port 4317) or `http/protobuf` (port 4318) |
 
 By hand, on `k3s-control` (the same command the role runs):
 
