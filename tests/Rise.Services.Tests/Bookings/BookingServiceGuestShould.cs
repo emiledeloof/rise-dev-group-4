@@ -6,11 +6,12 @@ using Npgsql;
 using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
 using Rise.Services.Bookings;
-using Rise.Services.IntegrationTests.Infrastructure;
+using Rise.Services.Tests.Fakers;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.Bookings;
 using Rise.Shared.Guests;
 
-namespace Rise.Services.IntegrationTests.Bookings;
+namespace Rise.Services.Tests.Bookings;
 
 /// <summary>
 /// the guest of a booking on a real postgres, where text comparisons care about upper and lower case
@@ -23,7 +24,7 @@ public class BookingServiceGuestShould(PostgresFixture database) : IAsyncLifetim
     public Task DisposeAsync() => Task.CompletedTask;
 
     /// <summary>
-    /// the same email written the same way twice reuses the guest, the in memory tests cannot prove the sql
+    /// the same email written the same way twice reuses the guest
     /// </summary>
     [Fact]
     public async Task ReuseTheGuestWhenTheSameEmailBooksAgain()

@@ -1,3 +1,4 @@
+using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.Email;
 using Rise.Services.Tests.Fakers;
 using Ardalis.Result;
@@ -19,8 +20,13 @@ namespace Rise.Services.Tests.Bookings;
 /// tests for recording and undoing the refund payments of cancelled rooms
 /// the booking is for 2 nights, 300 paid: room 301 (100 a night, total 200) and room 302 (50 a night, total 100)
 /// </summary>
-public class BookingServiceRefundShould
+[Collection(DatabaseCollection.Name)]
+public class BookingServiceRefundShould(PostgresFixture database) : IAsyncLifetime
 {
+    public Task InitializeAsync() => database.ResetAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
     private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);
 
     private sealed record Seed(BookingAdminService Service, int BookingId, int FirstId, int SecondId);
@@ -28,9 +34,9 @@ public class BookingServiceRefundShould
     /// <summary>
     /// cancels room 301 with the given refund and room 302 with refund 0 when asked
     /// </summary>
-    private static async Task<Seed> SeedAsync(string databaseName, decimal refund = 150m, bool cancelSecond = false, decimal paid = 300m)
+    private async Task<Seed> SeedAsync(decimal refund = 150m, bool cancelSecond = false, decimal paid = 300m)
     {
-        await using (var seedContext = CreateContext(databaseName))
+        await using (var seedContext = database.CreateDbContext())
         {
             seedContext.GeneralSettings.Add(new GeneralSettings(false, 0m));
 
@@ -55,7 +61,7 @@ public class BookingServiceRefundShould
             await seedContext.SaveChangesAsync();
         }
 
-        var dbContext = CreateContext(databaseName);
+        var dbContext = database.CreateDbContext();
         var rooms = await dbContext.BookingRooms.AsNoTracking().Include(x => x.Room).ToListAsync();
         var service = new BookingAdminService(dbContext, Substitute.For<IEmailService>());
 
@@ -66,12 +72,9 @@ public class BookingServiceRefundShould
             rooms.Single(x => x.Room.RoomNumber == "302").Id);
     }
 
-    private static ApplicationDbContext CreateContext(string databaseName)
-        => new(new DbContextOptionsBuilder<ApplicationDbContext>().UseInMemoryDatabase(databaseName).Options);
-
-    private static async Task<BookingRoom> StoredRoomAsync(string databaseName, int bookingRoomId)
+    private async Task<BookingRoom> StoredRoomAsync(int bookingRoomId)
     {
-        await using var dbContext = CreateContext(databaseName);
+        await using var dbContext = database.CreateDbContext();
         return await dbContext.BookingRooms.AsNoTracking().SingleAsync(x => x.Id == bookingRoomId);
     }
 
@@ -87,15 +90,14 @@ public class BookingServiceRefundShould
     [Fact]
     public async Task RecordThePaidRefund()
     {
-        var databaseName = Guid.NewGuid().ToString();
-        var seed = await SeedAsync(databaseName);
+        var seed = await SeedAsync();
 
         var result = await seed.Service.RecordRefundAsync(Request(seed, 150m));
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.RefundStatus.ShouldBe(BookingRefundStatus.Refunded);
         result.Value.RefundOpenAmount.ShouldBe(0m);
-        var stored = await StoredRoomAsync(databaseName, seed.FirstId);
+        var stored = await StoredRoomAsync(seed.FirstId);
         stored.RefundPaidOn.ShouldBe(Today);
         stored.RefundPaidAmount.ShouldBe(150m);
         stored.RefundNote.ShouldBe("Stripe re_123");
@@ -104,8 +106,7 @@ public class BookingServiceRefundShould
     [Fact]
     public async Task RecordAnotherAmountThanDecided()
     {
-        var databaseName = Guid.NewGuid().ToString();
-        var seed = await SeedAsync(databaseName);
+        var seed = await SeedAsync();
 
         var result = await seed.Service.RecordRefundAsync(Request(seed, 200m));
 
@@ -120,8 +121,7 @@ public class BookingServiceRefundShould
     [Fact]
     public async Task ShowTheOpenRefundInTheDetail()
     {
-        var databaseName = Guid.NewGuid().ToString();
-        var seed = await SeedAsync(databaseName);
+        var seed = await SeedAsync();
 
         var detail = await seed.Service.GetDetailAsync(seed.BookingId);
 
@@ -137,7 +137,7 @@ public class BookingServiceRefundShould
     [Fact]
     public async Task ReturnNotFoundForAnUnknownBooking()
     {
-        var seed = await SeedAsync(Guid.NewGuid().ToString());
+        var seed = await SeedAsync();
 
         var result = await seed.Service.RecordRefundAsync(new BookingRequest.RecordRefund { BookingId = 999, BookingRoomId = seed.FirstId, PaidOn = Today, Amount = 10m });
 
@@ -147,7 +147,7 @@ public class BookingServiceRefundShould
     [Fact]
     public async Task ReturnNotFoundForAnUnknownRoom()
     {
-        var seed = await SeedAsync(Guid.NewGuid().ToString());
+        var seed = await SeedAsync();
 
         var result = await seed.Service.RecordRefundAsync(Request(seed, 10m, bookingRoomId: 999));
 
@@ -157,19 +157,18 @@ public class BookingServiceRefundShould
     [Fact]
     public async Task RefuseARefundForARoomThatIsNotCancelled()
     {
-        var databaseName = Guid.NewGuid().ToString();
-        var seed = await SeedAsync(databaseName);
+        var seed = await SeedAsync();
 
         var result = await seed.Service.RecordRefundAsync(Request(seed, 10m, bookingRoomId: seed.SecondId));
 
         result.Status.ShouldBe(ResultStatus.Conflict);
-        (await StoredRoomAsync(databaseName, seed.SecondId)).IsRefundPaid.ShouldBeFalse();
+        (await StoredRoomAsync(seed.SecondId)).IsRefundPaid.ShouldBeFalse();
     }
 
     [Fact]
     public async Task RefuseARefundWhenNoRefundWasDecided()
     {
-        var seed = await SeedAsync(Guid.NewGuid().ToString(), cancelSecond: true);
+        var seed = await SeedAsync(cancelSecond: true);
 
         var result = await seed.Service.RecordRefundAsync(Request(seed, 10m, bookingRoomId: seed.SecondId));
 
@@ -179,20 +178,19 @@ public class BookingServiceRefundShould
     [Fact]
     public async Task RefuseARefundThatIsAlreadyPaid()
     {
-        var databaseName = Guid.NewGuid().ToString();
-        var seed = await SeedAsync(databaseName);
+        var seed = await SeedAsync();
         (await seed.Service.RecordRefundAsync(Request(seed, 150m))).IsSuccess.ShouldBeTrue();
 
         var result = await seed.Service.RecordRefundAsync(Request(seed, 100m));
 
         result.Status.ShouldBe(ResultStatus.Conflict);
-        (await StoredRoomAsync(databaseName, seed.FirstId)).RefundPaidAmount.ShouldBe(150m);
+        (await StoredRoomAsync(seed.FirstId)).RefundPaidAmount.ShouldBe(150m);
     }
 
     [Fact]
     public async Task RefuseAPaymentDateInTheFuture()
     {
-        var seed = await SeedAsync(Guid.NewGuid().ToString());
+        var seed = await SeedAsync();
 
         var result = await seed.Service.RecordRefundAsync(Request(seed, 150m, paidOn: Today.AddDays(5)));
 
@@ -202,7 +200,7 @@ public class BookingServiceRefundShould
     [Fact]
     public async Task RefuseMoreThanThePriceOfTheRoom()
     {
-        var seed = await SeedAsync(Guid.NewGuid().ToString());
+        var seed = await SeedAsync();
 
         var result = await seed.Service.RecordRefundAsync(Request(seed, 200.01m));
 
@@ -212,20 +210,18 @@ public class BookingServiceRefundShould
     [Fact]
     public async Task RefuseMoreThanWasPaid()
     {
-        var databaseName = Guid.NewGuid().ToString();
-        var seed = await SeedAsync(databaseName, refund: 100m, paid: 120m);
+        var seed = await SeedAsync(refund: 100m, paid: 120m);
 
         var result = await seed.Service.RecordRefundAsync(Request(seed, 120.01m));
 
         result.Status.ShouldBe(ResultStatus.Invalid);
-        (await StoredRoomAsync(databaseName, seed.FirstId)).IsRefundPaid.ShouldBeFalse();
+        (await StoredRoomAsync(seed.FirstId)).IsRefundPaid.ShouldBeFalse();
     }
 
     [Fact]
     public async Task OpenTheRefundAgainWhenUndone()
     {
-        var databaseName = Guid.NewGuid().ToString();
-        var seed = await SeedAsync(databaseName);
+        var seed = await SeedAsync();
         (await seed.Service.RecordRefundAsync(Request(seed, 150m))).IsSuccess.ShouldBeTrue();
 
         var result = await seed.Service.UndoRefundAsync(new BookingRequest.UndoRefund { BookingId = seed.BookingId, BookingRoomId = seed.FirstId });
@@ -233,7 +229,7 @@ public class BookingServiceRefundShould
         result.IsSuccess.ShouldBeTrue();
         result.Value.RefundStatus.ShouldBe(BookingRefundStatus.RefundPending);
         result.Value.RefundOpenAmount.ShouldBe(150m);
-        var stored = await StoredRoomAsync(databaseName, seed.FirstId);
+        var stored = await StoredRoomAsync(seed.FirstId);
         stored.IsRefundPaid.ShouldBeFalse();
         stored.RefundNote.ShouldBeNull();
     }
@@ -241,7 +237,7 @@ public class BookingServiceRefundShould
     [Fact]
     public async Task RefuseToUndoARefundThatIsNotPaid()
     {
-        var seed = await SeedAsync(Guid.NewGuid().ToString());
+        var seed = await SeedAsync();
 
         var result = await seed.Service.UndoRefundAsync(new BookingRequest.UndoRefund { BookingId = seed.BookingId, BookingRoomId = seed.FirstId });
 
@@ -251,13 +247,12 @@ public class BookingServiceRefundShould
     [Fact]
     public async Task RefuseToUndoWhenTheRefundsWouldExceedThePaidAmount()
     {
-        var databaseName = Guid.NewGuid().ToString();
-        var seed = await SeedAsync(databaseName, refund: 200m, paid: 250m);
+        var seed = await SeedAsync(refund: 200m, paid: 250m);
 
         // only 150 of the 200 is paid back, room 302 then gets the 100 that are left of the 250 paid
         // undoing would bring the refunds to 200 + 100
         // ! done in an own context, the context of the service would keep the booking it loaded and miss the cancellation
-        await using (var dbContext = CreateContext(databaseName))
+        await using (var dbContext = database.CreateDbContext())
         {
             var booking = await dbContext.Bookings
                 .Include(x => x.Rooms).ThenInclude(x => x.Room).ThenInclude(x => x.RoomType)
@@ -272,7 +267,7 @@ public class BookingServiceRefundShould
 
         result.Status.ShouldBe(ResultStatus.Conflict);
         result.Errors.ShouldHaveSingleItem().ShouldContain("€300.00, more than the €250.00 paid");
-        var stored = await StoredRoomAsync(databaseName, seed.FirstId);
+        var stored = await StoredRoomAsync(seed.FirstId);
         stored.IsRefundPaid.ShouldBeTrue();
         stored.RefundPaidAmount.ShouldBe(150m);
     }
@@ -296,7 +291,7 @@ public class BookingServiceRefundShould
     [InlineData(BookingStatusFilters.Refunded, false)]
     public async Task FilterAPartlyCancelledBookingWithAnOpenRefund(string filter, bool listed)
     {
-        var seed = await SeedAsync(Guid.NewGuid().ToString());
+        var seed = await SeedAsync();
 
         (await IsListedAsync(seed, filter)).ShouldBe(listed);
     }
@@ -307,7 +302,7 @@ public class BookingServiceRefundShould
     [InlineData(BookingStatusFilters.Paid, true)]
     public async Task FilterABookingOnceItsRefundIsPaid(string filter, bool listed)
     {
-        var seed = await SeedAsync(Guid.NewGuid().ToString());
+        var seed = await SeedAsync();
         (await seed.Service.RecordRefundAsync(Request(seed, 150m))).IsSuccess.ShouldBeTrue();
 
         (await IsListedAsync(seed, filter)).ShouldBe(listed);
@@ -325,7 +320,7 @@ public class BookingServiceRefundShould
     [InlineData(BookingStatusFilters.RefundPending, true)]
     public async Task FilterAFullyCancelledBookingWithAnOpenRefund(string filter, bool listed)
     {
-        var seed = await SeedAsync(Guid.NewGuid().ToString(), cancelSecond: true);
+        var seed = await SeedAsync(cancelSecond: true);
 
         (await IsListedAsync(seed, filter)).ShouldBe(listed);
     }
@@ -337,7 +332,7 @@ public class BookingServiceRefundShould
     [InlineData(BookingStatusFilters.Refunded, false)]
     public async Task FilterAnUnpaidBookingWithoutRefund(string filter, bool listed)
     {
-        var seed = await SeedAsync(Guid.NewGuid().ToString(), refund: 0m, paid: 0m);
+        var seed = await SeedAsync(refund: 0m, paid: 0m);
 
         (await IsListedAsync(seed, filter)).ShouldBe(listed);
     }
@@ -345,7 +340,7 @@ public class BookingServiceRefundShould
     [Fact]
     public async Task ShowTheRefundStatusInTheList()
     {
-        var seed = await SeedAsync(Guid.NewGuid().ToString());
+        var seed = await SeedAsync();
 
         var booking = (await seed.Service.GetIndexAsync(new BookingRequest.Index { Skip = 0, Take = 50 })).Value.Bookings.Single();
 

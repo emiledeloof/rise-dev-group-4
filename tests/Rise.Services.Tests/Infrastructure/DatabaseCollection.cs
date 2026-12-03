@@ -1,4 +1,4 @@
-namespace Rise.Services.IntegrationTests.Infrastructure;
+namespace Rise.Services.Tests.Infrastructure;
 
 /// <summary>Groups the test classes that share the postgres container.</summary>
 // * tests in the same collection never run in parallel, so they cannot reset each other's data

@@ -2,12 +2,13 @@ using Ardalis.Result;
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
-using Rise.Services.IntegrationTests.Infrastructure;
+using Rise.Services.Tests.Fakers;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Services.RatePricing;
 using Rise.Shared.RatePricing;
 using Rise.Shared.Settings;
 
-namespace Rise.Services.IntegrationTests.RatePricing;
+namespace Rise.Services.Tests.Rates;
 
 /// <summary>Tests the save of the edit form of the rates page against a real postgres database.</summary>
 [Collection(DatabaseCollection.Name)]

@@ -3,21 +3,24 @@ using Rise.Domain.ExtraServices;
 using Rise.Domain.Rooms;
 using Rise.Persistence;
 using Rise.Services.Rates;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.Rates;
 
 namespace Rise.Services.Tests.Rates;
 
-public class RateServiceIndexShould
+[Collection(DatabaseCollection.Name)]
+public class RateServiceIndexShould(PostgresFixture database) : IAsyncLifetime
 {
+    public Task InitializeAsync() => database.ResetAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
     private const string DoubleRoom = "Double Room";
     private const string SingleRoom = "Single Room";
 
-    private static async Task<ApplicationDbContext> CreateSeededDbContextAsync(string databaseName)
+    private async Task<ApplicationDbContext> CreateSeededDbContextAsync()
     {
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(databaseName)
-            .Options;
-        var dbContext = new ApplicationDbContext(options);
+        var dbContext = database.CreateDbContext();
 
         var doubleRoom = new Room("101", new RoomType(DoubleRoom));
         var flexiblePolicy = new RefundPolicy("Flexible", 30, 7, 50);
@@ -44,7 +47,8 @@ public class RateServiceIndexShould
     [Fact]
     public async Task FilterRatesByRoomName()
     {
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(FilterRatesByRoomName));
+        await using var dbContext = await CreateSeededDbContextAsync();
+        dbContext.ChangeTracker.Clear();
 
         var result = await new RateService(dbContext).GetIndexAsync(new RateRequest.Index
         {
@@ -59,10 +63,7 @@ public class RateServiceIndexShould
     [Fact]
     public async Task FilterByDateRangeAndKeepOverlappingRatesForTheSameRoom()
     {
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(nameof(FilterByDateRangeAndKeepOverlappingRatesForTheSameRoom))
-            .Options;
-        await using var dbContext = new ApplicationDbContext(options);
+        await using var dbContext = database.CreateDbContext();
 
         var room = new Room("101", new RoomType(DoubleRoom));
         room.RoomType.AddRate("Autumn", 120m, validFrom: new DateOnly(2026, 10, 1), validTo: new DateOnly(2026, 10, 31));
@@ -70,6 +71,7 @@ public class RateServiceIndexShould
         room.RoomType.AddRate("Any dates", 90m);
         dbContext.Rooms.Add(room);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var result = await new RateService(dbContext).GetIndexAsync(new RateRequest.Index
         {
@@ -88,16 +90,14 @@ public class RateServiceIndexShould
     [Fact]
     public async Task FilterDateRangesWithAnOpenEndExactly()
     {
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(nameof(FilterDateRangesWithAnOpenEndExactly))
-            .Options;
-        await using var dbContext = new ApplicationDbContext(options);
+        await using var dbContext = database.CreateDbContext();
 
         var room = new Room("101", new RoomType(DoubleRoom));
         room.RoomType.AddRate("Until October", 120m, validTo: new DateOnly(2026, 10, 31));
         room.RoomType.AddRate("From October", 100m, validFrom: new DateOnly(2026, 10, 1));
         dbContext.Rooms.Add(room);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var result = await new RateService(dbContext).GetIndexAsync(new RateRequest.Index
         {
@@ -115,7 +115,8 @@ public class RateServiceIndexShould
     [Fact]
     public async Task FilterRatesByCancellationPolicy()
     {
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(FilterRatesByCancellationPolicy));
+        await using var dbContext = await CreateSeededDbContextAsync();
+        dbContext.ChangeTracker.Clear();
 
         var result = await new RateService(dbContext).GetIndexAsync(new RateRequest.Index
         {
@@ -130,7 +131,8 @@ public class RateServiceIndexShould
     [Fact]
     public async Task ApplyRoomAndPolicyFiltersTogether()
     {
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(ApplyRoomAndPolicyFiltersTogether));
+        await using var dbContext = await CreateSeededDbContextAsync();
+        dbContext.ChangeTracker.Clear();
 
         var result = await new RateService(dbContext).GetIndexAsync(new RateRequest.Index
         {
@@ -146,7 +148,8 @@ public class RateServiceIndexShould
     [Fact]
     public async Task ReturnOnlyNonDeletedRatesAndAllFilterOptions()
     {
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnOnlyNonDeletedRatesAndAllFilterOptions));
+        await using var dbContext = await CreateSeededDbContextAsync();
+        dbContext.ChangeTracker.Clear();
 
         var result = await new RateService(dbContext).GetIndexAsync(new RateRequest.Index
         {
@@ -165,7 +168,8 @@ public class RateServiceIndexShould
     [Fact]
     public async Task KeepTotalCountIndependentOfTheCurrentPage()
     {
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(KeepTotalCountIndependentOfTheCurrentPage));
+        await using var dbContext = await CreateSeededDbContextAsync();
+        dbContext.ChangeTracker.Clear();
 
         var result = await new RateService(dbContext).GetIndexAsync(new RateRequest.Index
         {
@@ -183,7 +187,8 @@ public class RateServiceIndexShould
     [Fact]
     public async Task FilterRefundableRates()
     {
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(FilterRefundableRates));
+        await using var dbContext = await CreateSeededDbContextAsync();
+        dbContext.ChangeTracker.Clear();
 
         var result = await new RateService(dbContext).GetIndexAsync(new RateRequest.Index
         {
@@ -200,7 +205,8 @@ public class RateServiceIndexShould
     [Fact]
     public async Task ReturnTheMinNightsAndThePolicyOfEachRate()
     {
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnTheMinNightsAndThePolicyOfEachRate));
+        await using var dbContext = await CreateSeededDbContextAsync();
+        dbContext.ChangeTracker.Clear();
 
         var result = await new RateService(dbContext).GetIndexAsync(new RateRequest.Index());
 
@@ -221,10 +227,7 @@ public class RateServiceIndexShould
     [Fact]
     public async Task ReturnIncludedServicesForEachRate()
     {
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(nameof(ReturnIncludedServicesForEachRate))
-            .Options;
-        await using var dbContext = new ApplicationDbContext(options);
+        await using var dbContext = database.CreateDbContext();
 
         var room = new Room("101", new RoomType("Deluxe"));
         var rate = room.RoomType.AddRate("Package Deal", 150m);
@@ -234,6 +237,7 @@ public class RateServiceIndexShould
         dbContext.Rooms.Add(room);
         dbContext.ExtraServices.Add(breakfast);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var result = await new RateService(dbContext).GetIndexAsync(new RateRequest.Index());
 

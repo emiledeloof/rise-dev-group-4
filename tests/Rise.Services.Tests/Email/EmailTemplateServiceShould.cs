@@ -9,26 +9,29 @@ using Rise.Domain.Guests;
 using Rise.Domain.Rooms;
 using Rise.Persistence;
 using Rise.Services.Email;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.Email;
 using Shouldly;
 using Xunit;
 
 namespace Rise.Services.Tests.Email;
 
-public class EmailTemplateServiceShould
+[Collection(DatabaseCollection.Name)]
+public class EmailTemplateServiceShould(PostgresFixture database) : IAsyncLifetime
 {
+    public Task InitializeAsync() => database.ResetAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
     private const string BookingNumber = "20261001-SVM-000001";
     private const string GuestEmail = "jan@example.com";
     private const string AdminEmail = "admin@example.com";
 
     private readonly IEmailSender _emailSender = Substitute.For<IEmailSender>();
 
-    private static async Task<ApplicationDbContext> CreateDbContextAsync(string dbName)
+    private async Task<ApplicationDbContext> CreateDbContextAsync()
     {
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(dbName)
-            .Options;
-        var db = new ApplicationDbContext(options);
+        var db = database.CreateDbContext();
 
         var template = new EmailTemplate(
             EmailTemplateKeys.BookingConfirmation,
@@ -39,6 +42,8 @@ public class EmailTemplateServiceShould
 
         db.EmailTemplates.Add(template);
         await db.SaveChangesAsync();
+        // the service must load what it needs from the database, not reuse the tracked entities
+        db.ChangeTracker.Clear();
 
         return db;
     }
@@ -55,7 +60,9 @@ public class EmailTemplateServiceShould
     {
         var room = new Room($"R-{bookingNumber[^1]}", new RoomType("Garden Suite"));
         var rate = room.RoomType.AddRate("Flexible", 100m);
-        var guest = new Guest("Jan Janssens", GuestEmail, "+32 470 12 34 56", new GuestAddress("Koningstraat 12", null, "Belgium"));
+        // ! the guest email is unique in the database, so an extra booking gets its own guest
+        var email = bookingNumber == BookingNumber ? GuestEmail : $"guest-{bookingNumber}@example.com";
+        var guest = new Guest("Jan Janssens", email, "+32 470 12 34 56", new GuestAddress("Koningstraat 12", null, "Belgium"));
         var booking = new Booking(bookingNumber, guest, new DateOnly(2026, 12, 10), new DateOnly(2026, 12, 12), 2);
         booking.AddRoom(room, rate);
         db.Rooms.Add(room);
@@ -74,7 +81,7 @@ public class EmailTemplateServiceShould
     [Fact]
     public async Task GetAllTemplatesAsync()
     {
-        await using var db = await CreateDbContextAsync(nameof(GetAllTemplatesAsync));
+        await using var db = await CreateDbContextAsync();
         var service = CreateService(db);
 
         var result = await service.GetAllAsync();
@@ -87,7 +94,7 @@ public class EmailTemplateServiceShould
     [Fact]
     public async Task GetTemplateByKeyWithPlaceholdersAsync()
     {
-        await using var db = await CreateDbContextAsync(nameof(GetTemplateByKeyWithPlaceholdersAsync));
+        await using var db = await CreateDbContextAsync();
         var service = CreateService(db);
 
         var result = await service.GetByKeyAsync(EmailTemplateKeys.BookingConfirmation, "en");
@@ -103,7 +110,7 @@ public class EmailTemplateServiceShould
     [Fact]
     public async Task ReturnNotFoundForUnknownKeyAsync()
     {
-        await using var db = await CreateDbContextAsync(nameof(ReturnNotFoundForUnknownKeyAsync));
+        await using var db = await CreateDbContextAsync();
         var service = CreateService(db);
 
         var result = await service.GetByKeyAsync("NonExistentKey", "en");
@@ -115,7 +122,7 @@ public class EmailTemplateServiceShould
     [Fact]
     public async Task EditTemplateAsync()
     {
-        await using var db = await CreateDbContextAsync(nameof(EditTemplateAsync));
+        await using var db = await CreateDbContextAsync();
         var service = CreateService(db);
         var existing = await db.EmailTemplates.FirstAsync();
 
@@ -137,7 +144,7 @@ public class EmailTemplateServiceShould
     [Fact]
     public async Task EditOnlyTheChosenLanguage()
     {
-        await using var db = await CreateDbContextAsync(nameof(EditOnlyTheChosenLanguage));
+        await using var db = await CreateDbContextAsync();
         var service = CreateService(db);
         var existing = await db.EmailTemplates.FirstAsync();
         var english = existing.TranslationIn("en").Subject;
@@ -161,7 +168,7 @@ public class EmailTemplateServiceShould
     [Fact]
     public async Task ReturnTheEnglishVersionForALanguageWithoutOne()
     {
-        await using var db = await CreateDbContextAsync(nameof(ReturnTheEnglishVersionForALanguageWithoutOne));
+        await using var db = await CreateDbContextAsync();
         var service = CreateService(db);
         var existing = await db.EmailTemplates.FirstAsync();
 
@@ -176,7 +183,7 @@ public class EmailTemplateServiceShould
     [Fact]
     public async Task RejectAnUnsupportedLanguage()
     {
-        await using var db = await CreateDbContextAsync(nameof(RejectAnUnsupportedLanguage));
+        await using var db = await CreateDbContextAsync();
         var service = CreateService(db);
 
         var result = await service.GetByKeyAsync(EmailTemplateKeys.BookingConfirmation, "es");
@@ -187,7 +194,7 @@ public class EmailTemplateServiceShould
     [Fact]
     public async Task ReturnRefundDecisionPlaceholders()
     {
-        await using var db = await CreateDbContextAsync(nameof(ReturnRefundDecisionPlaceholders));
+        await using var db = await CreateDbContextAsync();
         db.EmailTemplates.Add(new EmailTemplate(
             EmailTemplateKeys.RefundDecision, "Refund Decision", "Subject", "Body", "Sent when rooms are cancelled."));
         await db.SaveChangesAsync();
@@ -206,7 +213,7 @@ public class EmailTemplateServiceShould
     public async Task SendTestEmailToRecipientNotGuest(string key)
     {
         // only the confirmation is in the database, the other two fall back to their default text
-        await using var db = await CreateDbContextAsync(nameof(SendTestEmailToRecipientNotGuest) + key);
+        await using var db = await CreateDbContextAsync();
         await AddBookingAsync(db);
         var service = CreateService(db);
 
@@ -222,7 +229,7 @@ public class EmailTemplateServiceShould
     [Fact]
     public async Task PrefixSubjectWithTest()
     {
-        await using var db = await CreateDbContextAsync(nameof(PrefixSubjectWithTest));
+        await using var db = await CreateDbContextAsync();
         await AddBookingAsync(db);
         var service = CreateService(db);
 
@@ -235,7 +242,7 @@ public class EmailTemplateServiceShould
     [Fact]
     public async Task ReturnNotFoundForUnknownBooking()
     {
-        await using var db = await CreateDbContextAsync(nameof(ReturnNotFoundForUnknownBooking));
+        await using var db = await CreateDbContextAsync();
         var service = CreateService(db);
 
         var result = await service.SendTestAsync(TestRequest());
@@ -247,7 +254,7 @@ public class EmailTemplateServiceShould
     [Fact]
     public async Task ReturnNotFoundForTemplateWithoutTestValues()
     {
-        await using var db = await CreateDbContextAsync(nameof(ReturnNotFoundForTemplateWithoutTestValues));
+        await using var db = await CreateDbContextAsync();
         await AddBookingAsync(db);
         var service = CreateService(db);
 
@@ -259,7 +266,7 @@ public class EmailTemplateServiceShould
     [Fact]
     public async Task ReturnErrorWhenSmtpNotConfigured()
     {
-        await using var db = await CreateDbContextAsync(nameof(ReturnErrorWhenSmtpNotConfigured));
+        await using var db = await CreateDbContextAsync();
         await AddBookingAsync(db);
         var service = CreateService(db, smtpHost: null);
 
@@ -272,7 +279,7 @@ public class EmailTemplateServiceShould
     [Fact]
     public async Task ReturnErrorWhenSendingFails()
     {
-        await using var db = await CreateDbContextAsync(nameof(ReturnErrorWhenSendingFails));
+        await using var db = await CreateDbContextAsync();
         await AddBookingAsync(db);
         _emailSender.SendAsync(default!, default!, default!, default!, default)
             .ReturnsForAnyArgs(Task.FromException(new InvalidOperationException("SMTP down")));
@@ -286,7 +293,7 @@ public class EmailTemplateServiceShould
     [Fact]
     public async Task ReturnFirstBookingNumberAsTestDefault()
     {
-        await using var db = await CreateDbContextAsync(nameof(ReturnFirstBookingNumberAsTestDefault));
+        await using var db = await CreateDbContextAsync();
         await AddBookingAsync(db, "20261001-SVM-000001");
         await AddBookingAsync(db, "20261002-SVM-000002");
         var service = CreateService(db);

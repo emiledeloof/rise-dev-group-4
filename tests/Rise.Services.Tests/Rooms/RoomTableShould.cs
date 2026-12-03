@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using Rise.Services.IntegrationTests.Infrastructure;
+using Rise.Services.Tests.Infrastructure;
 
-namespace Rise.Services.IntegrationTests.Rooms;
+namespace Rise.Services.Tests.Rooms;
 
 /// <summary>
 /// rules the database itself enforces on the room table, on top of the domain guards

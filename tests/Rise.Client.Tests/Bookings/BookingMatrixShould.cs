@@ -326,7 +326,9 @@ public class BookingMatrixShould : BunitContext
         link.GetAttribute("href").ShouldBe(ExcelUrl(WindowStart, WindowStart.AddDays(15)));
         link.HasAttribute("download").ShouldBeTrue();
         cut.Find(".matrix-export-period.is-picked").TextContent.Trim().ShouldBe("Visible days");
-        cut.FindAll(".matrix-export-check input").ShouldAllBe(x => x.HasAttribute("checked"));
+        var checks = cut.FindAll(".matrix-export-check input");
+        checks.ShouldNotBeEmpty();
+        checks.ShouldAllBe(x => x.HasAttribute("checked"));
     }
 
     [Fact]

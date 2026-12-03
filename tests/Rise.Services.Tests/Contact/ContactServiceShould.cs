@@ -3,10 +3,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
-using Rise.Persistence;
-using Rise.Persistence.Triggers;
 using Rise.Services.Contact;
 using Rise.Services.Email;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.Contact;
 
 namespace Rise.Services.Tests.Contact;
@@ -14,18 +13,17 @@ namespace Rise.Services.Tests.Contact;
 /// <summary>
 /// Unit tests for <see cref="ContactService"/>.
 /// </summary>
-public class ContactServiceShould
+[Collection(DatabaseCollection.Name)]
+public class ContactServiceShould(PostgresFixture database) : IAsyncLifetime
 {
-    private static ApplicationDbContext CreateDbContext(string databaseName)
-        => new(new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(databaseName)
-            .UseTriggers(o => o.AddTrigger<EntityBeforeSaveTrigger>())
-            .Options);
+    public Task InitializeAsync() => database.ResetAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
 
     [Fact]
     public async Task SaveRequestAndSkipNotificationWhenAdminEmailIsNotConfigured()
     {
-        await using var dbContext = CreateDbContext(nameof(SaveRequestAndSkipNotificationWhenAdminEmailIsNotConfigured));
+        await using var dbContext = database.CreateDbContext();
         var emailSender = Substitute.For<IEmailSender>();
         var service = new ContactService(dbContext, emailSender, Options.Create(new EmailOptions()));
 
@@ -41,7 +39,8 @@ public class ContactServiceShould
         result.Status.ShouldBe(ResultStatus.Created);
         result.Value.Id.ShouldBeGreaterThan(0);
 
-        var saved = await dbContext.ContactRequests.SingleAsync();
+        await using var assertContext = database.CreateDbContext();
+        var saved = await assertContext.ContactRequests.SingleAsync();
         saved.Name.ShouldBe("Marie & <Luc>");
         saved.Email.ShouldBe("marie@example.com");
         saved.PhoneNumber.ShouldBe("+33 6 12 34 56 78");
@@ -57,7 +56,7 @@ public class ContactServiceShould
     [Fact]
     public async Task UseConfiguredAdminNotificationEmailWhenProvided()
     {
-        await using var dbContext = CreateDbContext(nameof(UseConfiguredAdminNotificationEmailWhenProvided));
+        await using var dbContext = database.CreateDbContext();
         var emailSender = Substitute.For<IEmailSender>();
         var options = Options.Create(new EmailOptions { AdminNotificationEmail = "  owner@custom.example.com  " });
         var service = new ContactService(dbContext, emailSender, options);
@@ -85,7 +84,7 @@ public class ContactServiceShould
     [Fact]
     public async Task SucceedAndPersistRequestWhenEmailSendingFails()
     {
-        await using var dbContext = CreateDbContext(nameof(SucceedAndPersistRequestWhenEmailSendingFails));
+        await using var dbContext = database.CreateDbContext();
         var emailSender = Substitute.For<IEmailSender>();
         emailSender
             .SendAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -102,6 +101,7 @@ public class ContactServiceShould
         });
 
         result.Status.ShouldBe(ResultStatus.Created);
-        (await dbContext.ContactRequests.CountAsync()).ShouldBe(1);
+        await using var assertContext = database.CreateDbContext();
+        (await assertContext.ContactRequests.CountAsync()).ShouldBe(1);
     }
 }

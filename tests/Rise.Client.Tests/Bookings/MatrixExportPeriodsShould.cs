@@ -81,12 +81,13 @@ public class MatrixExportPeriodsShould
     {
         // a leap year is the longest one, it must still pass the validator
         var leapYear = new DateOnly(2028, 6, 1);
-        foreach (var period in MatrixExportPeriods.All)
-        {
-            if (MatrixExportPeriods.Dates(period, leapYear) is not var (from, to))
-                continue;
+        // * the visible window and the custom dates have no fixed dates, the page knows those
+        var ranges = MatrixExportPeriods.All
+            .Select(period => MatrixExportPeriods.Dates(period, leapYear))
+            .OfType<(DateOnly From, DateOnly To)>()
+            .ToList();
 
-            (to.DayNumber - from.DayNumber + 1).ShouldBeLessThanOrEqualTo(Rise.Shared.Bookings.BookingRequest.MatrixExport.MaxDays);
-        }
+        ranges.ShouldNotBeEmpty();
+        ranges.ShouldAllBe(x => x.To.DayNumber - x.From.DayNumber + 1 <= Rise.Shared.Bookings.BookingRequest.MatrixExport.MaxDays);
     }
 }

@@ -3,11 +3,12 @@ using Microsoft.Extensions.Configuration;
 using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
 using Rise.Services.Bookings;
-using Rise.Services.IntegrationTests.Infrastructure;
+using Rise.Services.Tests.Fakers;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.Bookings;
 using Rise.Shared.Guests;
 
-namespace Rise.Services.IntegrationTests.Bookings;
+namespace Rise.Services.Tests.Bookings;
 
 /// <summary>
 /// guests who book the same room at the same moment, only a real database shows what happens
