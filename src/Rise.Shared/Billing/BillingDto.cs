@@ -166,7 +166,17 @@ public static class BillingDto
         public string? Reference { get; set; }
         public string? CheckoutUrl { get; set; }
 
+        /// <summary>
+        /// When the e-mailed link runs out, null while it was never sent.
+        /// </summary>
+        public DateTime? LinkExpiresAt { get; set; }
+
         public bool IsPaid => PaidAt is not null;
+
+        /// <summary>
+        /// An unpaid Stripe payment whose link can be opened or sent.
+        /// </summary>
+        public bool HasOpenLink => !IsPaid && !IsOnSite && !string.IsNullOrWhiteSpace(CheckoutUrl);
 
         /// <summary>
         /// Recorded by the admin, only these can be deleted.
@@ -194,6 +204,10 @@ public static class BillingDto
     /// </summary>
     public class PaymentLinkResult
     {
+        /// <summary>
+        /// The new payment, to send its link by e-mail.
+        /// </summary>
+        public int PaymentId { get; set; }
         public required string PaymentLinkUrl { get; set; }
         public required Bill Bill { get; set; }
     }
