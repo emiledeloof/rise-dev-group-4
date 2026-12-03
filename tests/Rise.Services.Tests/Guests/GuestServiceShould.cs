@@ -16,6 +16,26 @@ namespace Rise.Services.Tests.Guests;
 public class GuestServiceShould
 {
     [Fact]
+    public async Task AllowPaymentOnSiteWhenTheEmailIsWrittenWithOtherCapitals()
+    {
+        // arrange, a guest the admin allowed to pay on site
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseInMemoryDatabase(databaseName: nameof(AllowPaymentOnSiteWhenTheEmailIsWrittenWithOtherCapitals))
+            .Options;
+        await using var dbContext = new ApplicationDbContext(options);
+        dbContext.Guests.Add(new Guest("Jan Janssens", "jan.janssens@example.com", "+32 470 12 34 56",
+            new GuestAddress("Koningstraat 12", null, "Belgium"))
+        { CanPayOnSite = true });
+        await dbContext.SaveChangesAsync();
+
+        // act, the same email as the booking form would send it, with capitals and spaces
+        var eligible = await GuestService.IsOnSitePaymentEligibleAsync(dbContext, " Jan.Janssens@Example.COM ", CancellationToken.None);
+
+        // assert, same lookup as the booking, which finds this guest too
+        eligible.ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task CreateGuestWhenValid()
     {
         // Arrange

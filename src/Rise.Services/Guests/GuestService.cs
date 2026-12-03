@@ -161,8 +161,9 @@ public class GuestService(ApplicationDbContext dbContext) : IGuestService
     /// </summary>
     public static Task<bool> IsOnSitePaymentEligibleAsync(ApplicationDbContext dbContext, string email, CancellationToken ctx)
     {
-        var trimmed = email.Trim();
-        return dbContext.Guests.AnyAsync(g => g.Email == trimmed && g.CanPayOnSite && !g.IsDeleted && g.AnonymizedAt == null, ctx);
+        // ! normalized like the stored email, Jan@Example.com must find the guest saved as jan@example.com
+        var normalized = Guest.NormalizeEmail(email);
+        return dbContext.Guests.AnyAsync(g => g.Email == normalized && g.CanPayOnSite && !g.IsDeleted && g.AnonymizedAt == null, ctx);
     }
 
     /// <inheritdoc />
