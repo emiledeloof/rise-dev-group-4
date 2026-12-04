@@ -38,6 +38,9 @@ public partial class EmailTemplateEdit : ComponentBase, IDisposable
     private bool _testDefaultsLoaded;
     private bool _sendingTest;
     private string? _testError;
+    private bool _confirmTranslate;
+    private bool _translating;
+    private string? _translateError;
 
     private enum EditorMode { Edit, Html, Preview }
 
@@ -176,6 +179,52 @@ public partial class EmailTemplateEdit : ComponentBase, IDisposable
         else
         {
             _testError = result.FirstError("The test email could not be sent.");
+        }
+    }
+
+    private IEnumerable<string> OtherLanguageNames =>
+        Languages.Supported.Where(l => l != _selectedLanguage).Select(l => Languages.Names[l]);
+
+    private void OpenTranslateDialog()
+    {
+        _translateError = null;
+        _confirmTranslate = true;
+    }
+
+    private void CloseTranslateDialog()
+    {
+        // the request keeps running on the server, closing while it runs would hide its outcome
+        if (_translating)
+            return;
+
+        _confirmTranslate = false;
+        _translateError = null;
+    }
+
+    private async Task TranslateAsync()
+    {
+        if (_template is null || _translating)
+            return;
+
+        _translating = true;
+        _translateError = null;
+
+        var result = await TemplateService.TranslateAsync(new EmailTemplateRequest.Translate
+        {
+            Id = _template.Id,
+            Language = _selectedLanguage
+        });
+        _translating = false;
+
+        if (result.IsSuccess)
+        {
+            Toasts.Success($"Translated into {string.Join(", ", OtherLanguageNames)}.");
+            _confirmTranslate = false;
+        }
+        else
+        {
+            // ! the server saves nothing when a translation fails, the texts of the other languages are unchanged
+            _translateError = result.FirstError("The translation failed, no text was changed.");
         }
     }
 

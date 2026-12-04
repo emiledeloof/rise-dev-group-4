@@ -244,11 +244,13 @@
     font-style: italic;
 }
 
-.test-email-dialog {
+.test-email-dialog,
+.translate-dialog {
     padding: var(--space-md);
 }
 
-.test-email-title {
+.test-email-title,
+.translate-title {
     margin: 0 0 0.5rem;
     padding-bottom: 0.5rem;
     border-bottom: 1px solid var(--color-gold);
@@ -257,7 +259,8 @@
     font-weight: 600;
 }
 
-.test-email-hint {
+.test-email-hint,
+.translate-hint {
     color: var(--color-text-muted);
     font-size: 0.8rem;
     margin-bottom: var(--space-sm);
