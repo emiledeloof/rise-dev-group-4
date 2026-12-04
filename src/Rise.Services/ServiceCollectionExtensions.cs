@@ -109,12 +109,15 @@ public static class ServiceCollectionExtensions
         services.AddScoped<Rise.Shared.Email.IEmailTemplateService, Rise.Services.Email.EmailTemplateService>();
         services.AddScoped<BookingCancellationMailer>();
         services.AddScoped<BookingConfirmationMailer>();
+        services.AddScoped<PaymentLinkMailer>();
+        services.AddScoped<PaymentLinkExpiryService>();
         // one per email template, the test email of a template needs its values
         services.AddSingleton<IBookingEmailValues, BookingConfirmationTestValues>();
         services.AddSingleton<IBookingEmailValues>(sp => new BookingConfirmationTestValues(
             sp.GetRequiredService<IConfiguration>(), EmailTemplateKeys.BookingConfirmationPayOnSite));
         services.AddSingleton<IBookingEmailValues, RefundDecisionTestValues>();
         services.AddSingleton<IBookingEmailValues, BookingCancellationTestValues>();
+        services.AddSingleton<IBookingEmailValues, PaymentLinkTestValues>();
         services.AddTransient<DbSeeder>();
 
         // Add other application services here.

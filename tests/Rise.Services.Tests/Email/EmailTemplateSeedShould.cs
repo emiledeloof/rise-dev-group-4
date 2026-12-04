@@ -32,7 +32,7 @@ public class EmailTemplateSeedShould(PostgresFixture database) : IAsyncLifetime
 
         // assert
         var templates = await dbContext.EmailTemplates.AsNoTracking().ToListAsync();
-        templates.Select(x => x.Key).ShouldBe([EmailTemplateKeys.BookingConfirmation, EmailTemplateKeys.BookingConfirmationPayOnSite, EmailTemplateKeys.RefundDecision, EmailTemplateKeys.BookingCancellation], ignoreOrder: true);
+        templates.Select(x => x.Key).ShouldBe([EmailTemplateKeys.BookingConfirmation, EmailTemplateKeys.BookingConfirmationPayOnSite, EmailTemplateKeys.RefundDecision, EmailTemplateKeys.BookingCancellation, EmailTemplateKeys.PaymentLink], ignoreOrder: true);
         var confirmation = templates.Single(x => x.Key == EmailTemplateKeys.BookingConfirmation);
         confirmation.TranslationIn("en").Subject.ShouldBe("Edited");
         // the languages it didn't have yet are added
@@ -63,5 +63,15 @@ public class EmailTemplateSeedShould(PostgresFixture database) : IAsyncLifetime
             .Distinct();
 
         tags.ShouldBe(BookingCancellationPlaceholders.All.Select(x => x.Tag), ignoreOrder: true);
+    }
+
+    [Fact]
+    public void UseOnlyPlaceholdersThePaymentLinkKnows()
+    {
+        var tags = Regex.Matches(DefaultEmailTemplates.PaymentLinkSubject + DefaultEmailTemplates.PaymentLinkBody, @"\{\w+\}")
+            .Select(x => x.Value)
+            .Distinct();
+
+        tags.ShouldBe(PaymentLinkPlaceholders.All.Select(x => x.Tag), ignoreOrder: true);
     }
 }

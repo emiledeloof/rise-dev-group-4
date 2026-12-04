@@ -15,7 +15,7 @@ The site is a hotel in the EU, so the GDPR applies to every guest. Guests do not
 | Admin users | ASP.NET Identity tables, `Domain/Admins/Admin` | login to the admin area |
 | Logs | Serilog: console, `Logs/` files (14 files kept, 10 in Kubernetes), Loki in the cluster | debugging |
 | Traces and metrics | OpenTelemetry (`Server/Telemetry/TelemetryExtensions.cs`), sent over OTLP to the collector in the cluster, only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set | debugging, performance |
-| E-mails | SMTP (`Services/Email/`) | booking confirmation, cancellation, refund decision |
+| E-mails | SMTP (`Services/Email/`) | booking confirmation, cancellation, refund decision, payment link sent by the admin |
 | Guest reviews: the name the guest chose, rating, text, language of the booking, linked to the booking | `Domain/Reviews/Review` (`BookingId`, `Source = Direct`) | the guest shares the stay on our website, with consent |
 
 Anything new on this list needs a reason (a purpose), a retention period and a line in the privacy statement.
