@@ -1,6 +1,9 @@
 using Ardalis.Result;
 using Radzen;
+using Rise.Client.Common;
 using Rise.Client.Search;
+using Rise.Client.Tests.Content;
+using Rise.Shared.Content;
 using Rise.Shared.Rooms;
 using Shouldly;
 using Xunit.Abstractions;
@@ -16,6 +19,9 @@ public class OverviewShould : BunitContext
     // fake api, the page gets it instead of the real RoomService
     private readonly FakeRoomService _roomService = new();
 
+    // fake content of the content manager, empty so the page shows the texts of the site
+    private readonly FakeContentService _contentService = new();
+
     /// <summary>
     /// sets up the logger and plugs the fake room service
     /// </summary>
@@ -23,6 +29,7 @@ public class OverviewShould : BunitContext
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IRoomService>(_roomService);
+        Services.AddSingleton<IContentService>(_contentService);
         // the photo carousel is a radzen component and needs the radzen services
         Services.AddRadzenComponents();
         JSInterop.Mode = JSRuntimeMode.Loose;
@@ -182,5 +189,63 @@ public class OverviewShould : BunitContext
         var message = cut.Find(".rooms-empty").TextContent;
         message.ShouldContain("Our rooms are being prepared, please come back soon.");
         message.ShouldNotContain("could not be loaded");
+    }
+
+    [Fact]
+    public void ShowTheTextsOfTheContentManager()
+    {
+        GivenRooms(Room(1));
+        _contentService.Entries["rooms:en"] =
+        [
+            FakeContentService.Text("hero.title", "Rooms for quiet mornings"),
+            FakeContentService.Text("stay.3.title", "Breakfast in the garden"),
+            FakeContentService.Text("closing.title", "See you among the vines"),
+        ];
+
+        var cut = Render<Overview>();
+
+        cut.Find("h1").TextContent.ShouldBe("Rooms for quiet mornings");
+        cut.FindAll(".rooms-experience-item h3")[2].TextContent.ShouldBe("Breakfast in the garden");
+        cut.Find(".rooms-closing h2").TextContent.ShouldBe("See you among the vines");
+    }
+
+    [Fact]
+    public void ShowThePhotosOfTheContentManager()
+    {
+        _contentService.Entries["rooms:en"] =
+        [
+            FakeContentService.Image("hero.image", "api/media/3"),
+            FakeContentService.Image("welcome.emblem", "api/media/4"),
+        ];
+
+        var cut = Render<Overview>();
+
+        cut.Find(".rooms-hero-photo").GetAttribute("src").ShouldBe("api/media/3");
+        cut.Find(".rooms-welcome-emblem").GetAttribute("src").ShouldBe("api/media/4");
+    }
+
+    [Fact]
+    public void ShowTheTextsOfTheLanguageOfTheGuest()
+    {
+        _contentService.Entries["rooms:en"] = [FakeContentService.Text("hero.title", "Rooms for quiet mornings")];
+        _contentService.Entries["rooms:it"] = [FakeContentService.Text("hero.title", "Camere per mattine tranquille")];
+        var cut = Render<Overview>();
+
+        var texts = (TestAppTextProvider)Services.GetRequiredService<IAppTextProvider>();
+        texts.Language = "it";
+        texts.RaiseLanguageChanged();
+
+        cut.WaitForAssertion(() => cut.Find("h1").TextContent.ShouldBe("Camere per mattine tranquille"));
+    }
+
+    [Fact]
+    public void KeepTheTextsAndPhotosOfTheSiteWhenTheContentCannotBeLoaded()
+    {
+        _contentService.FailPageContent = true;
+
+        var cut = Render<Overview>();
+
+        cut.Find("h1").TextContent.ShouldBe("Rooms made for slow days");
+        cut.Find(".rooms-hero-photo").GetAttribute("src").ShouldBe("images/home/hero-2-room.jpg");
     }
 }
