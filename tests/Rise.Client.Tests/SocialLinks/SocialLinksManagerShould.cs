@@ -106,9 +106,10 @@ public class SocialLinksManagerShould : BunitContext
 
         _socialLinks.Created.ShouldBeEmpty();
         FieldErrors(cut).ShouldBe([
+            // in the order of the form: the logo on the left, then the name and the link
+            "A logo is required, upload one or choose it from the library.",
             "A name is required, for example Instagram.",
             "A link is required.",
-            "A logo is required, upload one or choose it from the library.",
         ]);
     }
 
@@ -280,5 +281,44 @@ public class SocialLinksManagerShould : BunitContext
 
         cut.Find(".social-new").HasAttribute("disabled").ShouldBeTrue();
         cut.Find(".social-hint").TextContent.ShouldBe("The footer shows at most 10 links. Delete one to add another.");
+    }
+
+    [Fact]
+    public void LetTheNameBeTypedFreelyWithoutSuggestions()
+    {
+        var cut = Render<SocialLinksManager>();
+
+        cut.Find(".social-new").Click();
+
+        cut.FindAll("datalist").ShouldBeEmpty();
+        cut.Find("#social-name").HasAttribute("list").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void PreviewTheLinkAsTheFooterWillShowIt()
+    {
+        var cut = Render<SocialLinksManager>();
+        cut.Find(".social-new").Click();
+        cut.Find(".social-preview-link").ClassList.ShouldContain("is-empty");
+
+        cut.Find("#social-name").Input("Instagram");
+        cut.Find("#social-logo .media-picker-choose").Click();
+        cut.FindAll(".media-picker-panel .media-thumb")[0].Click();
+        cut.Find(".media-picker-confirm").Click();
+
+        var preview = cut.Find(".social-preview-link");
+        preview.ClassList.ShouldNotContain("is-empty");
+        preview.TextContent.Trim().ShouldBe("Instagram");
+        preview.QuerySelector("img")!.GetAttribute("src").ShouldBe(MediaUrls.For(2));
+    }
+
+    [Fact]
+    public void ShowTheLogoInACompactSlot()
+    {
+        var cut = Render<SocialLinksManager>();
+
+        cut.Find(".social-new").Click();
+
+        cut.Find("#social-logo").ClassList.ShouldContain("is-compact");
     }
 }

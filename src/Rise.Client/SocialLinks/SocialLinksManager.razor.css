@@ -79,41 +79,181 @@
     padding: var(--space-md);
 }
 
-.social-panel h3 {
+@media (min-width: 641px) {
+    .social-panel {
+        padding: var(--space-lg);
+    }
+}
+
+/* the title and its subtitle share the gold line of the dialogs */
+.social-panel-head {
     margin-bottom: var(--space-md);
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid var(--color-gold);
+}
+
+.social-panel .social-panel-head h3 {
+    margin: 0;
+    padding: 0;
+    border: 0;
     font-family: var(--font-title);
-    font-size: 1.25rem;
+    font-size: 1.45rem;
 }
 
-.social-form .field {
-    margin-bottom: var(--space-md);
+.social-panel-subtitle {
+    margin-top: 0.15rem;
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
 }
 
-/* the preview of the media picker shows the logo on the footer colour too */
-.social-form ::deep .media-picker-preview {
+/* mobile first: the logo on top, centred, the fields under it */
+.social-form-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-md);
+}
+
+.social-form-logo {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    align-items: center;
+    text-align: center;
+}
+
+.social-form-fields {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+    min-width: 0;
+}
+
+.social-form-fields .field {
+    margin-bottom: 0;
+}
+
+/* from tablets on, the logo in a column left of the fields, both starting at the top */
+@media (min-width: 641px) {
+    .social-form-body {
+        grid-template-columns: 10rem minmax(0, 1fr);
+        gap: var(--space-lg);
+        align-items: start;
+    }
+}
+
+.social-label {
+    display: flex;
+    gap: var(--space-xs);
+    align-items: baseline;
+    margin-bottom: 0.35rem;
+    color: var(--color-text);
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.social-required {
+    color: var(--color-text-muted);
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.social-form-fields .control.has-icons-left .icon {
+    color: var(--color-text-muted);
+}
+
+.social-help {
+    margin-top: 0.35rem;
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+}
+
+/* the logo on the colour of the footer, as the guests will see it */
+.social-form-logo ::deep .media-picker-preview {
     background: var(--color-footer);
 }
 
-.social-form ::deep .media-picker-preview img {
-    padding: var(--space-lg);
+/* ---------- preview of the link in the footer ---------- */
+.social-preview {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    margin-top: var(--space-lg);
+}
+
+.social-preview-title {
+    color: var(--color-text-muted);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.social-preview-bar {
+    display: flex;
+    align-items: center;
+    min-height: 3rem;
+    padding: var(--space-sm) var(--space-md);
+    border-radius: var(--radius-card);
+    background: var(--color-footer);
+    color: var(--color-surface);
+    font-size: 0.8125rem;
+}
+
+.social-preview-link {
+    display: inline-flex;
+    gap: 0.4rem;
+    align-items: center;
+    min-width: 0;
+}
+
+.social-preview-link span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.social-preview-link img,
+.social-preview-logo-empty {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex-shrink: 0;
     object-fit: contain;
 }
 
-/* full width btns on phones, easy to tap */
+.social-preview-logo-empty {
+    border: 1px dashed color-mix(in srgb, var(--color-surface) 45%, transparent);
+    border-radius: 4px;
+}
+
+.social-preview-link.is-empty {
+    opacity: 0.55;
+}
+
+/* ---------- actions ---------- */
+/* full width btns on phones, save at the bottom where the thumb is; from tablets on side by side on the right */
 .social-form-actions {
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
     gap: var(--space-sm);
-    margin-top: var(--space-md);
+    margin-top: var(--space-lg);
+    padding-top: var(--space-md);
+    border-top: 1px solid var(--color-border);
 }
 
 .social-form-actions ::deep .button {
-    flex: 1 1 8rem;
+    width: 100%;
 }
 
-@media (min-width: 769px) {
+@media (min-width: 641px) {
+    .social-form-actions {
+        flex-direction: row;
+        justify-content: flex-end;
+    }
+
     .social-form-actions ::deep .button {
-        flex: 0 0 auto;
+        width: auto;
         min-width: 8rem;
     }
 }

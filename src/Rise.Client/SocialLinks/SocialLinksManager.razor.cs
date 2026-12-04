@@ -12,10 +12,6 @@ namespace Rise.Client.SocialLinks;
 /// </summary>
 public partial class SocialLinksManager : ComponentBase
 {
-    // suggestions of the name input, any other name can be typed
-    private static readonly string[] KnownNetworks =
-        ["Instagram", "Facebook", "LinkedIn", "TikTok", "YouTube", "X", "Pinterest", "Tripadvisor", "WhatsApp"];
-
     [Inject] public required ISocialLinkService SocialLinkService { get; set; }
 
     [Inject] public required ToastService Toasts { get; set; }
@@ -32,6 +28,11 @@ public partial class SocialLinksManager : ComponentBase
     private string? _formSnapshot;
     private string? _formError;
     private bool _isSaving;
+
+    // name of the preview, follows every key typed, the model only gets it when the input loses the focus
+    private string? _previewName;
+
+    private string PreviewName => _previewName ?? _formModel?.Name ?? string.Empty;
 
     private UnsavedChangesGuard _guard = default!;
 
@@ -72,6 +73,7 @@ public partial class SocialLinksManager : ComponentBase
         _formError = null;
         _formModel = form;
         _formSnapshot = Snapshot(form);
+        _previewName = null;
         _editContext = new EditContext(form);
         _serverErrors = new ValidationMessageStore(_editContext);
 
@@ -95,6 +97,8 @@ public partial class SocialLinksManager : ComponentBase
         _formSnapshot = null;
         _formError = null;
     }
+
+    private void OnNameInput(ChangeEventArgs e) => _previewName = e.Value?.ToString();
 
     // the logo comes from the media picker, not from an input, so the validator is told by hand
     private void SetLogo(string? url)
