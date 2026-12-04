@@ -30,7 +30,7 @@ public class ContentManagerShould : BunitContext
     {
         var cut = Render<ContentManager>();
 
-        cut.FindAll(".cm-tab").Select(t => t.TextContent.Trim()).ShouldBe(["Home", "Estate", "Legal"]);
+        cut.FindAll(".cm-tab").Select(t => t.TextContent.Trim()).ShouldBe(["Home", "Estate", "Legal", "Social media"]);
         cut.FindAll(".language-switcher-btn").Select(b => b.TextContent.Trim())
             .ShouldBe(Languages.Supported.Select(l => l.ToUpperInvariant()));
         cut.Find(".language-switcher-btn.is-active").TextContent.Trim().ShouldBe("EN");
@@ -439,5 +439,33 @@ public class ContentManagerShould : BunitContext
         var update = _contentService.Updates.ShouldHaveSingleItem();
         update.EnglishOnly.ShouldBeTrue();
         update.Entries.Single().Value.ShouldBeEmpty();
+    }
+
+    // ---------- social media: not a page, the links of the footer ----------
+
+    [Fact]
+    public void ShowTheSocialMediaLinksInTheirOwnTabForEveryLanguage()
+    {
+        var cut = Render<ContentManager>();
+
+        cut.Find(".cm-tab-social").Click();
+
+        cut.Find(".cm-tab.is-active").TextContent.Trim().ShouldBe("Social media");
+        cut.Find(".cm-tab-title").TextContent.ShouldBe("Social media — All languages");
+        cut.Find(".social-manager").ShouldNotBeNull();
+        cut.FindAll(".language-switcher-btn").ShouldBeEmpty();
+        cut.Find(".cm-shared-tag").TextContent.Trim().ShouldBe("Shared across all languages");
+    }
+
+    [Fact]
+    public void AskBeforeTheSocialMediaTabReplacesUnsavedTexts()
+    {
+        var cut = RenderEstate();
+        cut.Find("#cm-text-hero-title").Input("Slow days");
+
+        cut.Find(".cm-tab-social").Click();
+
+        cut.Find(".unsaved-dialog").ShouldNotBeNull();
+        cut.FindAll(".social-manager").ShouldBeEmpty();
     }
 }

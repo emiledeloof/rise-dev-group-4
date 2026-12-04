@@ -4,6 +4,7 @@
 @using Rise.Shared.Common
 @using Rise.Shared.Content
 @using Rise.Shared.Identity
+@using Rise.Client.SocialLinks
 
 <AppPageTitle Admin="true" Title="Content Manager" />
 
@@ -16,7 +17,7 @@
             <p class="cm-subtitle">Manage website content per page and language.</p>
         </div>
 
-        @if (SelectedPage?.IsLocalized != false)
+        @if (!IsSocialTab && SelectedPage?.IsLocalized != false)
         {
             <LanguageSwitcher Selected="@_selectedLanguage" OnSelect="SelectLanguage" />
         }
@@ -37,7 +38,7 @@
     else
     {
         <div class="cm-tabs-row">
-            <div class="cm-tabs" role="tablist" aria-label="Website pages">
+            <div class="cm-tabs" role="tablist" aria-label="Website content">
                 @foreach (var pageItem in _pages)
                 {
                     <button type="button"
@@ -48,11 +49,24 @@
                         @pageItem.Title
                     </button>
                 }
+                @* not a page: the links of the footer, the same on every page and in every language *@
+                <button type="button"
+                        role="tab"
+                        class="cm-tab cm-tab-social @(IsSocialTab ? "is-active" : null)"
+                        aria-selected="@(IsSocialTab ? "true" : "false")"
+                        @onclick="() => SelectPage(SocialTabKey)">
+                    <i class="fas fa-share-nodes" aria-hidden="true"></i> Social media
+                </button>
             </div>
         </div>
 
         <div class="box cm-card">
-            @if (SelectedPage is { } activePage)
+            @if (IsSocialTab)
+            {
+                <h2 class="cm-tab-title">Social media — All languages</h2>
+                <SocialLinksManager />
+            }
+            else if (SelectedPage is { } activePage)
             {
                 <h2 class="cm-tab-title">@(activePage.IsLocalized ? $"{activePage.Title} — {Languages.Names[_selectedLanguage]}" : $"{activePage.Title} — All languages")</h2>
                 @if (!HasContent)

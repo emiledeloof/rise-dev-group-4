@@ -15,6 +15,9 @@ public partial class ContentManager
     // * pages whose public page already reads its texts from the content
     private static readonly HashSet<string> PagesWithTextFields = new(StringComparer.OrdinalIgnoreCase) { "estate" };
 
+    // key of the social media tab, not a page of the content: the links of the footer
+    private const string SocialTabKey = "social";
+
     // white logo of the hero, shown on a dark preview so the admin can see it
     private const string LogoField = "hero.logo";
 
@@ -59,6 +62,8 @@ public partial class ContentManager
     private bool HasTextFields => PagesWithTextFields.Contains(_selectedPageKey);
 
     private bool HasContent => HasImageSlots || HasTextFields;
+
+    private bool IsSocialTab => _selectedPageKey == SocialTabKey;
 
     private IEnumerable<ContentDto.Entry> ImageEntries
         => _content?.Entries.Where(e => e.Type == ContentDto.ImageType) ?? [];
