@@ -60,6 +60,10 @@ public class BookingService(HttpClient httpClient, Toolbelt.Blazor.I18nText.I18n
         message.Headers.AcceptLanguage.ParseAdd(await i18nText.GetCurrentLanguageAsync());
         var response = await httpClient.SendAsync(message, cancellationToken);
 
+        // the rate limiter answers without a Result body
+        if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            return Result.Unavailable("You made several bookings in a short time. Please try again in 30 minutes or contact us.");
+
         return (await response.Content
             .ReadFromJsonAsync<Result<BookingResponse.Create>>(
                 cancellationToken: cancellationToken))!;
