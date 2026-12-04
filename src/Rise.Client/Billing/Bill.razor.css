@@ -758,7 +758,8 @@
     font-size: 0.8125rem;
 }
 
-.bill-copy-link {
+.bill-copy-link,
+.bill-send-link {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -776,9 +777,23 @@
     transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
 }
 
-.bill-copy-link:hover {
+.bill-copy-link:hover,
+.bill-send-link:hover:not(:disabled) {
     color: var(--color-primary);
     border-color: var(--color-primary);
+}
+
+.bill-send-link:disabled {
+    cursor: wait;
+    opacity: 0.6;
+}
+
+/* the e-mailed state of a link, on its own line under the link */
+.bill-link-sent {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
 }
 
 .bill-copy-link.is-copied {

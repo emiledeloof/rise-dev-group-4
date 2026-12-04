@@ -106,4 +106,40 @@ public static partial class DefaultEmailTemplates
   <p>Mit freundlichen Grüßen,<br/><strong>La Vigna di Maria</strong></p>
 </body>
 </html>";
+
+    public const string PaymentLinkSubjectDe = "Ihr Zahlungslink – {BookingNumber}";
+
+    public const string PaymentLinkBodyDe = @"<!DOCTYPE html>
+<html lang=""de"">
+<head><meta charset=""UTF-8""></head>
+<body style=""font-family: sans-serif; color: #333;"">
+  <h2>Ihr Zahlungslink – {BookingNumber}</h2>
+  <p>Guten Tag {GuestName},</p>
+  <p>Für Ihren Aufenthalt vom {CheckIn} bis {CheckOut} ist noch ein Betrag von <strong>{Amount}</strong> offen.</p>
+  <p>Sie können ihn über den folgenden Link sicher online bezahlen.</p>
+
+  {PaymentLink}
+
+  <p>Der Link ist {ValidMinutes} Minuten gültig, danach kann er nicht mehr verwendet werden. {RoomsHeld}</p>
+  <p>Mit freundlichen Grüßen,<br/><strong>La Vigna di Maria</strong></p>
+</body>
+</html>";
+
+    public const string ReviewRequestSubjectDe = "Wie war Ihr Aufenthalt? – {BookingNumber}";
+
+    public const string ReviewRequestBodyDe = @"<!DOCTYPE html>
+<html lang=""de"">
+<head><meta charset=""UTF-8""></head>
+<body style=""font-family: sans-serif; color: #333;"">
+  <h2>Vielen Dank für Ihren Aufenthalt</h2>
+  <p>Guten Tag {GuestName},</p>
+  <p>Vielen Dank, dass Sie vom {CheckIn} bis zum {CheckOut} unser Gast waren. Wir hoffen, Sie erinnern sich gerne an Ihre Tage bei uns.</p>
+  <p>Ihre Meinung ist uns sehr wichtig. Hätten Sie einige Minuten Zeit für eine Bewertung? Sie können sie direkt auf der Seite Ihrer Buchung {BookingNumber} schreiben.</p>
+
+  {ReviewLink}
+
+  <p>Um die Seite zu öffnen, geben Sie die E-Mail-Adresse ein, mit der Sie gebucht haben. Dieser Link ist persönlich, bitte geben Sie ihn nicht weiter.</p>
+  <p>Mit freundlichen Grüßen,<br/><strong>La Vigna di Maria</strong></p>
+</body>
+</html>";
 }

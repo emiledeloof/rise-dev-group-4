@@ -55,6 +55,7 @@ public class EndpointAccessShould
             ["bill edit line"] = Configured<BillingEndpoints.EditLine>(Substitute.For<IBillingService>()),
             ["bill delete line"] = Configured<BillingEndpoints.DeleteLine>(Substitute.For<IBillingService>()),
             ["bill payment link"] = Configured<BillingEndpoints.CreatePaymentLink>(Substitute.For<IBillingService>()),
+            ["bill send payment link"] = Configured<BillingEndpoints.SendPaymentLink>(Substitute.For<IBillingService>()),
             ["booking list"] = Configured<BookingsEndpoints.Index>(Substitute.For<IBookingAdminService>()),
             ["guest list"] = Configured<GuestsEndpoints.Index>(Substitute.For<IGuestService>()),
             ["guest on site payment"] = Configured<GuestsEndpoints.SetOnSitePayment>(Substitute.For<IGuestService>()),

@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Rise.Persistence;
 using Rise.Persistence.Triggers;
 using Rise.Server.Identity;
+using Rise.Server.Payments;
 using Rise.Server.Processors;
 using Rise.Server.Reviews;
 using Rise.Server.Telemetry;
@@ -76,6 +77,8 @@ try
         .AddScoped<ISessionContextProvider, HttpContextSessionProvider>() // Current user for the services (e.g. admin-only manual bookings).
         .AddApplicationServices(builder.Configuration) // You'll need to add your own services in this function call.
         .AddHostedService<ReviewSyncWorker>() // Copies the Google reviews into the db, off without GooglePlaces:PlaceId and ApiKey.
+        .AddHostedService<PaymentLinkExpiryWorker>() // Ends the e-mailed payment links after 15 minutes, frees the rooms of unpaid online bookings.
+        .AddHostedService<ReviewRequestWorker>() // Sends the review e-mail the day after a settled stay, off with ReviewRequests:Enabled false.
         .AddTelemetry(builder.Configuration, builder.Environment) // Traces and metrics over OTLP, off without OTEL_EXPORTER_OTLP_ENDPOINT.
         .AddAuthorization(o => o.AddPolicy(AppPolicies.AdministratorsOnly, p => p.RequireRole(AppRoles.Administrator)))
         .AddFastEndpoints(o =>

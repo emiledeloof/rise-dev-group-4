@@ -15,7 +15,7 @@ The site is a hotel in the EU, so the GDPR applies to every guest. Guests do not
 | Admin users | ASP.NET Identity tables, `Domain/Admins/Admin` | login to the admin area |
 | Logs | Serilog: console, `Logs/` files (14 files kept, 10 in Kubernetes), Loki in the cluster | debugging |
 | Traces and metrics | OpenTelemetry (`Server/Telemetry/TelemetryExtensions.cs`), sent over OTLP to the collector in the cluster, only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set | debugging, performance |
-| E-mails | SMTP (`Services/Email/`) | booking confirmation, cancellation, refund decision |
+| E-mails | SMTP (`Services/Email/`) | booking confirmation, cancellation, refund decision, payment link sent by the admin, review request |
 | Guest reviews: the name the guest chose, rating, text, language of the booking, linked to the booking | `Domain/Reviews/Review` (`BookingId`, `Source = Direct`) | the guest shares the stay on our website, with consent |
 
 Anything new on this list needs a reason (a purpose), a retention period and a line in the privacy statement.
@@ -50,12 +50,13 @@ Anything new on this list needs a reason (a purpose), a retention period and a l
 - What was typed for a booking is erased with the guest (`Booking.ForgetBooker`): the phone always (it is not on a bill), the name and address unless the bill of that booking must be kept (settled, open with rooms, or money paid).
 - Every new field holding personal data must be cleared by `Anonymize()` too, or have a documented reason to stay. Add it to the anonymization tests.
 - Code that sends e-mails must send nothing to an erased guest (see `Guest.IsAnonymizedEmail` in `SmtpEmailService`).
+- The review request e-mail (`ReviewRequestService`, run daily by `ReviewRequestWorker`) asks the guest of a stay that is over, fully paid and settled to review it, once per booking (`Booking.ReviewRequestSentAt`), with the link to their booking page; it never goes to an erased guest or for a stay that already has a review. It is service mail about the guest's own stay (legitimate interest, art. 6(1)(f)), not marketing: no tracking, no newsletter, and it can be turned off with `ReviewRequests:Enabled`. The log keeps only the booking number.
 
 ### Logs (art. 5(1)(c), art. 32)
 - Log ids and booking numbers, never a name, email, phone, address, token or payment detail.
 - Mark personal fields of request/DTO classes with `[LogMasked]` (Destructurama) so structured logging masks them. New request classes with personal data need it too.
 - Logs are kept for 14 files locally, 10 in Kubernetes, plus Loki: keep that in mind before logging anything new.
-- Traces must not hold personal data either: only `/api` requests are traced (a page url like `/booking/details/{token}` holds the guest's secret), the instrumentation replaces query string values with `Redacted` (e.g. `?searchTerm=`), request and response bodies are never recorded, and Npgsql records the SQL text with `$1` placeholders, never the parameter values. Don't put a token, e-mail or name in an `/api` path segment, don't add tags with personal data to a span, and don't turn the query redaction off. Metrics only carry the route template (`/api/content/{pageKey}`), never values.
+- Traces must not hold personal data either: only `/api` requests are traced (a page url like `/booking/details/{token}` holds the guest's secret), the instrumentation replaces query string values with `Redacted` (e.g. `?searchTerm=`), request and response bodies are never recorded, and Npgsql records the SQL text with `$1` placeholders, never the parameter values. Don't put a token, e-mail or name in an `/api` path segment, don't add tags with personal data to a span, and don't turn the query redaction off. Metrics only carry the route template (`/api/content/{pageKey}`), never values. See `OBSERVABILITY.md`.
 
 ### Third parties (art. 28, art. 44)
 - Every external host that the browser or the server talks to receives personal data (at least the visitor's IP). Serve fonts, CSS, scripts and images from our own origin (`wwwroot/lib/`), never from a CDN, Google Fonts or a hotlinked image, and keep the CSP in `Server/Program.cs` at `'self'` for scripts, styles and fonts and at `'self' data:` for images.

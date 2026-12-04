@@ -30,7 +30,7 @@ public class ContentManagerShould : BunitContext
     {
         var cut = Render<ContentManager>();
 
-        cut.FindAll(".cm-tab").Select(t => t.TextContent.Trim()).ShouldBe(["Home", "Estate", "Legal", "Social media"]);
+        cut.FindAll(".cm-tab").Select(t => t.TextContent.Trim()).ShouldBe(["Home", "Estate", "Rooms", "Legal", "Social media"]);
         cut.FindAll(".language-switcher-btn").Select(b => b.TextContent.Trim())
             .ShouldBe(Languages.Supported.Select(l => l.ToUpperInvariant()));
         cut.Find(".language-switcher-btn.is-active").TextContent.Trim().ShouldBe("EN");
@@ -203,6 +203,67 @@ public class ContentManagerShould : BunitContext
         cut.Find(".inline-alert.is-error .inline-alert-message").TextContent
             .ShouldBe("The content of this page could not be loaded, please try again.");
         cut.FindAll(".cm-image").ShouldBeEmpty();
+    }
+
+    // ---------- home: texts ----------
+
+    [Fact]
+    public void SaveTheHomeTextsOfFrenchOnly()
+    {
+        foreach (var language in new[] { "en", "fr" })
+        {
+            var fr = language == "fr";
+            _contentService.Entries[$"home:{language}"] =
+            [
+                FakeContentService.Text("hero.title", fr ? "Journées paisibles" : "Slow days", label: "Hero title"),
+                FakeContentService.Text("estate.body", fr ? "Le stazzu." : "The stazzu.", label: "Estate section description"),
+            ];
+        }
+        var cut = Render<ContentManager>();
+        SwitchTo(cut, "FR");
+        cut.WaitForAssertion(() => cut.Find(".cm-texts"));
+
+        // the description is a paragraph, it gets a textarea
+        cut.Find("textarea#cm-text-estate-body").GetAttribute("value").ShouldBe("Le stazzu.");
+        cut.Find("#cm-text-hero-title").Input("Un automne entre les vignes");
+        cut.Find(".cm-texts").Submit();
+
+        var update = _contentService.Updates.ShouldHaveSingleItem();
+        update.PageKey.ShouldBe("home");
+        update.Language.ShouldBe("fr");
+        update.Entries.ShouldHaveSingleItem().FieldKey.ShouldBe("hero.title");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldBe("Home texts saved for French.");
+        _contentService.Entries["home:en"].Single(e => e.FieldKey == "hero.title").Value.ShouldBe("Slow days");
+    }
+
+    // ---------- rooms: photos and texts ----------
+
+    [Fact]
+    public void SaveARoomsTextForTheSelectedLanguageOnly()
+    {
+        foreach (var language in new[] { "en", "it" })
+        {
+            _contentService.Entries[$"rooms:{language}"] =
+            [
+                FakeContentService.Image("hero.image", "images/home/hero-2-room.jpg", isFallback: language == "it"),
+                FakeContentService.Image("welcome.emblem", "images/logo/emblem.png", isFallback: language == "it"),
+                FakeContentService.Text("hero.intro", language == "it" ? "Muri di granito." : "Granite walls.", label: "Rooms hero intro"),
+            ];
+        }
+        var cut = Render<ContentManager>();
+        cut.FindAll(".cm-tab").Single(t => t.TextContent.Trim() == "Rooms").Click();
+        SwitchTo(cut, "IT");
+        cut.WaitForAssertion(() => cut.Find(".cm-texts"));
+
+        cut.FindAll(".cm-image-label").Select(l => l.TextContent).ShouldBe(["hero.image", "welcome.emblem"]);
+        cut.Find("textarea#cm-text-hero-intro").Input("Muri di granito e lino.");
+        cut.Find(".cm-texts").Submit();
+
+        var update = _contentService.Updates.ShouldHaveSingleItem();
+        update.PageKey.ShouldBe("rooms");
+        update.Language.ShouldBe("it");
+        update.Entries.ShouldHaveSingleItem().Value.ShouldBe("Muri di granito e lino.");
+        _contentService.Entries["rooms:en"].Single(e => e.FieldKey == "hero.intro").Value.ShouldBe("Granite walls.");
     }
 
     // ---------- estate: photos and texts ----------
