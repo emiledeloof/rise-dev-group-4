@@ -110,17 +110,38 @@
     }
 }
 
-/* a social media link: its logo of the content manager next to its name */
+/* a social media link is its logo only, a tap target of 44px around it */
 .site-footer-social {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    opacity: 0.8;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.site-footer-social:hover,
+.site-footer-social:focus-visible {
+    opacity: 1;
+    transform: translateY(-1px);
 }
 
 /* any logo the admin uploads keeps its shape inside the same small square */
 .site-footer-social-logo {
-    width: 1.25rem;
-    height: 1.25rem;
+    width: 1.5rem;
+    height: 1.5rem;
     flex-shrink: 0;
     object-fit: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .site-footer-social {
+        transition: none;
+    }
+
+    .site-footer-social:hover,
+    .site-footer-social:focus-visible {
+        transform: none;
+    }
 }

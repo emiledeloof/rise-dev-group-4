@@ -60,7 +60,7 @@ public class FooterShould : BunitContext
         var cut = Render<Footer>();
 
         var links = cut.FindAll(".site-footer-socials a");
-        links.Select(a => a.TextContent.Trim()).ShouldBe(["Instagram", "LinkedIn"]);
+        links.Select(a => a.GetAttribute("title")).ShouldBe(["Instagram", "LinkedIn"]);
         links[0].GetAttribute("href").ShouldBe("https://www.instagram.com/stazzu");
         links[0].QuerySelector("img")!.GetAttribute("src").ShouldBe("api/media/4");
     }
@@ -76,8 +76,20 @@ public class FooterShould : BunitContext
         link.GetAttribute("target").ShouldBe("_blank");
         link.GetAttribute("rel").ShouldBe("noopener noreferrer");
         link.GetAttribute("aria-label").ShouldBe("Instagram (opens in a new tab)");
-        // the name is next to the logo, the logo itself is decoration
+        // only the logo is shown, the name is in the label of the link, so the image itself is decoration
         link.QuerySelector("img")!.GetAttribute("alt").ShouldBe("");
+    }
+
+    [Fact]
+    public void ShowOnlyTheLogoOfASocialLink()
+    {
+        _socialLinks.Links.Add(FakeSocialLinkService.Link(1, "Instagram"));
+
+        var cut = Render<Footer>();
+
+        var link = cut.Find(".site-footer-social");
+        link.TextContent.Trim().ShouldBeEmpty();
+        link.Children.ShouldHaveSingleItem().TagName.ShouldBe("IMG");
     }
 
     [Fact]
