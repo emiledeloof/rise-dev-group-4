@@ -180,9 +180,73 @@ public static class DefaultContentTranslations
             ("closing.title", "Zrób miejsce na spokojniejsze dni."),
             ("closing.text", "Znajdź pokój, który Ci odpowiada, i zacznij planować pobyt wśród winorośli."),
         ]),
+        .. Home("nl",
+        [
+            ("hero.title", "Rustige dagen tussen wijngaarden en graniet"),
+            ("estate.eyebrow", "Het landgoed"),
+            ("estate.title", "Een landgoed tussen twee kleine wijngaarden"),
+            ("estate.body", "Stazzu La Vigna di Maria ligt op 2,4 hectare tuinen, twee kleine wijngaarden en een bos met granietrotsen en grotten. In een van die grotten vonden we een klein Mariabeeldje, dat het landgoed zijn naam gaf."),
+            ("estate.cta", "Ontdek het landgoed"),
+            ("rooms.eyebrow", "Onze kamers"),
+            ("rooms.title", "Drie kamers, elk met een eigen karakter"),
+            ("reviews.eyebrow", "Beoordelingen"),
+            ("reviews.title", "Wat onze gasten zeggen"),
+        ]),
+        .. Home("fr",
+        [
+            ("hero.title", "Journées paisibles entre vignes et granit"),
+            ("estate.eyebrow", "Le domaine"),
+            ("estate.title", "Une ferme seigneuriale au milieu de deux petits vignobles"),
+            ("estate.body", "Stazzu La Vigna di Maria s'étend sur 2,4 hectares de jardins, deux petites vignes et un bois de rochers et de grottes de granit. Dans l'une de ces grottes, nous avons trouvé une petite statue de Marie, qui a donné son nom au domaine."),
+            ("estate.cta", "Découvrir le domaine"),
+            ("rooms.eyebrow", "Nos chambres"),
+            ("rooms.title", "Trois chambres, chacune avec son caractère"),
+            ("reviews.eyebrow", "Avis"),
+            ("reviews.title", "Ce que disent nos hôtes"),
+        ]),
+        .. Home("de",
+        [
+            ("hero.title", "Ruhige Tage zwischen Weinreben und Granit"),
+            ("estate.eyebrow", "Das Anwesen"),
+            ("estate.title", "Ein Gutshof zwischen zwei kleinen Weinbergen"),
+            ("estate.body", "Stazzu La Vigna di Maria liegt auf 2,4 Hektar Gärten, zwei kleinen Weinbergen und einem Wald mit Granitfelsen und Höhlen. In einer dieser Höhlen fanden wir eine kleine Marienstatue, die dem Anwesen seinen Namen gab."),
+            ("estate.cta", "Das Anwesen entdecken"),
+            ("rooms.eyebrow", "Unsere Zimmer"),
+            ("rooms.title", "Drei Zimmer, jedes mit eigenem Charakter"),
+            ("reviews.eyebrow", "Bewertungen"),
+            ("reviews.title", "Was unsere Gäste sagen"),
+        ]),
+        .. Home("it",
+        [
+            ("hero.title", "Giornate tranquille tra vigneti e granito"),
+            ("estate.eyebrow", "La tenuta"),
+            ("estate.title", "Una tenuta tra due piccoli vigneti"),
+            ("estate.body", "Stazzu La Vigna di Maria si estende su 2,4 ettari di giardini, due piccoli vigneti e un bosco con rocce e grotte di granito. In una di queste grotte abbiamo trovato una piccola statua di Maria, che ha dato il nome alla tenuta."),
+            ("estate.cta", "Scopri la tenuta"),
+            ("rooms.eyebrow", "Le nostre camere"),
+            ("rooms.title", "Tre camere, ognuna con la propria personalità"),
+            ("reviews.eyebrow", "Recensioni"),
+            ("reviews.title", "Cosa dicono i nostri ospiti"),
+        ]),
+        .. Home("pl",
+        [
+            ("hero.title", "Spokojne dni wśród winnic i granitu"),
+            ("estate.eyebrow", "Posiadłość"),
+            ("estate.title", "Dworek pośród dwóch małych winnic"),
+            ("estate.body", "Stazzu La Vigna di Maria zajmuje 2,4 hektara ogrodów, dwie małe winnice i las z granitowymi skałami i jaskiniami. W jednej z tych jaskiń znaleźliśmy małą figurkę Maryi, która dała posiadłości jej nazwę."),
+            ("estate.cta", "Odkryj posiadłość"),
+            ("rooms.eyebrow", "Nasze pokoje"),
+            ("rooms.title", "Trzy pokoje, każdy z własnym charakterem"),
+            ("reviews.eyebrow", "Opinie"),
+            ("reviews.title", "Co mówią nasi goście"),
+        ]),
     ];
 
     // the texts of the estate page, the same as its AppText keys of the client
     private static IEnumerable<Translation> Estate(string language, (string FieldKey, string Value)[] texts)
         => texts.Select(t => new Translation("estate", t.FieldKey, language, t.Value));
+
+    // the texts of the home page, the same as its AppText keys of the client
+    private static IEnumerable<Translation> Home(string language, (string FieldKey, string Value)[] texts)
+        => texts.Select(t => new Translation("home", t.FieldKey, language, t.Value));
 }
