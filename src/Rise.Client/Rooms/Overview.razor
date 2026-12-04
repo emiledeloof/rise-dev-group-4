@@ -109,8 +109,8 @@ else
                 {
                     <li class="rooms-experience-item">
                         <span class="rooms-experience-icon"><i class="fas @item.Icon" aria-hidden="true"></i></span>
-                        <h3>@Value($"{item.Field}.title", item.Title)</h3>
-                        <p class="rooms-muted">@Value($"{item.Field}.text", item.Text)</p>
+                        <h3>@Content($"{item.Field}.title", item.TitleKey)</h3>
+                        <p class="rooms-muted">@Content($"{item.Field}.text", item.TextKey)</p>
                     </li>
                 }
             </ul>
