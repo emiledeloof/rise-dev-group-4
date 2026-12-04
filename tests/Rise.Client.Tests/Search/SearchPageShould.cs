@@ -21,6 +21,8 @@ public class SearchPageShould : BunitContext
     {
         // sends the app logs to the test output, handy when a test fails
         Services.AddXunitLogger(outputHelper);
+        // the calendar listens for clicks outside it through outside-click.js
+        JSInterop.SetupOutsideClick();
     }
 
     // finds a day btn of the calendar by its aria label, same helper as in DateRangePickerShould
