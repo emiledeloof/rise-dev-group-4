@@ -408,5 +408,6 @@
   "SendReview": "Wyślij opinię",
   "ReviewAfterYourStay": "Od {0}, po pobycie, możesz tutaj podzielić się wrażeniami.",
   "ReviewNotPossible": "Tego pobytu nie można już ocenić. Być może ma już opinię.",
-  "ReviewError": "Nie udało się wysłać opinii. Spróbuj ponownie."
+  "ReviewError": "Nie udało się wysłać opinii. Spróbuj ponownie.",
+  "OpensInNewTab": "otwiera się w nowej karcie"
 }

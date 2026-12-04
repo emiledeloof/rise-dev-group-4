@@ -408,5 +408,6 @@
   "SendReview": "Bewertung senden",
   "ReviewAfterYourStay": "Ab dem {0}, nach Ihrem Aufenthalt, können Sie hier Ihre Erfahrung teilen.",
   "ReviewNotPossible": "Dieser Aufenthalt kann nicht mehr bewertet werden. Vielleicht gibt es bereits eine Bewertung.",
-  "ReviewError": "Ihre Bewertung konnte nicht gesendet werden. Bitte versuchen Sie es erneut."
+  "ReviewError": "Ihre Bewertung konnte nicht gesendet werden. Bitte versuchen Sie es erneut.",
+  "OpensInNewTab": "öffnet in einem neuen Tab"
 }

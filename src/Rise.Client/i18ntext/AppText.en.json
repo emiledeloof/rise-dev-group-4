@@ -418,5 +418,6 @@
   "SendReview": "Send my review",
   "ReviewAfterYourStay": "From {0}, after your stay, you can share your experience here.",
   "ReviewNotPossible": "This stay can no longer be reviewed. It may already have a review.",
-  "ReviewError": "Your review could not be sent. Please try again."
+  "ReviewError": "Your review could not be sent. Please try again.",
+  "OpensInNewTab": "opens in a new tab"
 }

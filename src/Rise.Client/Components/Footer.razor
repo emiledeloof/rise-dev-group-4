@@ -7,11 +7,21 @@
     </div>
 
     <div class="site-footer-right">
-        <div class="site-footer-socials">
-            <a href="#">Facebook</a>
-            <a href="#">Instagram</a>
-            <a href="#">TikTok</a>
-        </div>
+        @* the links of the content manager, nothing at all while there are none *@
+        @if (_socialLinks.Count > 0)
+        {
+            <div class="site-footer-socials">
+                @foreach (var link in _socialLinks)
+                {
+                    @* a plain link, the channel is only contacted when the guest clicks it *@
+                    <a href="@link.Url" class="site-footer-social" target="_blank" rel="noopener noreferrer"
+                       aria-label="@($"{link.Name} ({Text["OpensInNewTab"]})")" @key="link.Id">
+                        <img src="@link.LogoUrl" alt="" class="site-footer-social-logo" width="20" height="20" loading="lazy" />
+                        <span>@link.Name</span>
+                    </a>
+                }
+            </div>
+        }
         <LanguageSelector FooterStyle="true" />
         <div class="site-footer-meta">
             @* discreet entry point for the admin, there is no login link in the navbar *@
