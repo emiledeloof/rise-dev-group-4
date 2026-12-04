@@ -172,63 +172,6 @@
     background: var(--color-footer);
 }
 
-/* ---------- preview of the link in the footer ---------- */
-.social-preview {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-xs);
-    margin-top: var(--space-lg);
-}
-
-.social-preview-title {
-    color: var(--color-text-muted);
-    font-size: 0.7rem;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-}
-
-.social-preview-bar {
-    display: flex;
-    align-items: center;
-    min-height: 3rem;
-    padding: var(--space-sm) var(--space-md);
-    border-radius: var(--radius-card);
-    background: var(--color-footer);
-    color: var(--color-surface);
-    font-size: 0.8125rem;
-}
-
-.social-preview-link {
-    display: inline-flex;
-    gap: 0.4rem;
-    align-items: center;
-    min-width: 0;
-}
-
-.social-preview-link span:last-child {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.social-preview-link img,
-.social-preview-logo-empty {
-    width: 1.25rem;
-    height: 1.25rem;
-    flex-shrink: 0;
-    object-fit: contain;
-}
-
-.social-preview-logo-empty {
-    border: 1px dashed color-mix(in srgb, var(--color-surface) 45%, transparent);
-    border-radius: 4px;
-}
-
-.social-preview-link.is-empty {
-    opacity: 0.55;
-}
-
 /* ---------- actions ---------- */
 /* full width btns on phones, save at the bottom where the thumb is; from tablets on side by side on the right */
 .social-form-actions {

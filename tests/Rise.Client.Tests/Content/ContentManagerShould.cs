@@ -451,6 +451,7 @@ public class ContentManagerShould : BunitContext
         cut.Find(".cm-tab-social").Click();
 
         cut.Find(".cm-tab.is-active").TextContent.Trim().ShouldBe("Social media");
+        cut.Find(".cm-tab-social").QuerySelector("i").ShouldBeNull();
         cut.Find(".cm-tab-title").TextContent.ShouldBe("Social media — All languages");
         cut.Find(".social-manager").ShouldNotBeNull();
         cut.FindAll(".language-switcher-btn").ShouldBeEmpty();

@@ -6,7 +6,7 @@
 <div class="social-manager">
     <div class="social-heading">
         <p class="social-intro">
-            The links of the footer, in this order. Each one opens in a new tab with its logo next to its name.
+            The links of the footer, in this order. The footer shows each one as its logo, it opens in a new tab.
         </p>
         <Button Icon="fa-plus" OnClick="OpenCreateFormAsync" IsDisabled="@(!CanAdd)" Class="social-new">New link</Button>
     </div>
@@ -97,7 +97,7 @@
                                 <label class="social-label" for="social-name">Name <span class="social-required" aria-hidden="true">*</span></label>
                                 <div class="control has-icons-left">
                                     <InputText id="social-name" class="input" aria-required="true" maxlength="@SocialLinkRequest.NameMaxLength" autocomplete="off"
-                                               @bind-Value="_formModel.Name" @oninput="OnNameInput" />
+                                               @bind-Value="_formModel.Name" />
                                     <span class="icon is-left" aria-hidden="true"><i class="fas fa-tag"></i></span>
                                 </div>
                                 <ValidationMessage For="() => _formModel.Name" class="help is-danger" />
@@ -114,24 +114,6 @@
                                 <p class="social-help">The full address of the page of the estate, it opens in a new tab.</p>
                                 <ValidationMessage For="() => _formModel.Url" class="help is-danger" />
                             </div>
-                        </div>
-                    </div>
-
-                    @* what the guests will see, on the colour of the footer *@
-                    <div class="social-preview">
-                        <span class="social-preview-title">Preview in the footer</span>
-                        <div class="social-preview-bar" aria-hidden="true">
-                            <span class="social-preview-link @(string.IsNullOrWhiteSpace(PreviewName) ? "is-empty" : null)">
-                                @if (!string.IsNullOrWhiteSpace(_formModel.LogoUrl))
-                                {
-                                    <img src="@_formModel.LogoUrl" alt="" />
-                                }
-                                else
-                                {
-                                    <span class="social-preview-logo-empty"></span>
-                                }
-                                <span>@(string.IsNullOrWhiteSpace(PreviewName) ? "Name" : PreviewName.Trim())</span>
-                            </span>
                         </div>
                     </div>
 

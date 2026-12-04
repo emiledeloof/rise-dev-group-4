@@ -295,24 +295,6 @@ public class SocialLinksManagerShould : BunitContext
     }
 
     [Fact]
-    public void PreviewTheLinkAsTheFooterWillShowIt()
-    {
-        var cut = Render<SocialLinksManager>();
-        cut.Find(".social-new").Click();
-        cut.Find(".social-preview-link").ClassList.ShouldContain("is-empty");
-
-        cut.Find("#social-name").Input("Instagram");
-        cut.Find("#social-logo .media-picker-choose").Click();
-        cut.FindAll(".media-picker-panel .media-thumb")[0].Click();
-        cut.Find(".media-picker-confirm").Click();
-
-        var preview = cut.Find(".social-preview-link");
-        preview.ClassList.ShouldNotContain("is-empty");
-        preview.TextContent.Trim().ShouldBe("Instagram");
-        preview.QuerySelector("img")!.GetAttribute("src").ShouldBe(MediaUrls.For(2));
-    }
-
-    [Fact]
     public void ShowTheLogoInACompactSlot()
     {
         var cut = Render<SocialLinksManager>();

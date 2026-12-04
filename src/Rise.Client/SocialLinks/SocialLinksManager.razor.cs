@@ -29,11 +29,6 @@ public partial class SocialLinksManager : ComponentBase
     private string? _formError;
     private bool _isSaving;
 
-    // name of the preview, follows every key typed, the model only gets it when the input loses the focus
-    private string? _previewName;
-
-    private string PreviewName => _previewName ?? _formModel?.Name ?? string.Empty;
-
     private UnsavedChangesGuard _guard = default!;
 
     // the form differs from what it was when it opened
@@ -73,7 +68,6 @@ public partial class SocialLinksManager : ComponentBase
         _formError = null;
         _formModel = form;
         _formSnapshot = Snapshot(form);
-        _previewName = null;
         _editContext = new EditContext(form);
         _serverErrors = new ValidationMessageStore(_editContext);
 
@@ -97,8 +91,6 @@ public partial class SocialLinksManager : ComponentBase
         _formSnapshot = null;
         _formError = null;
     }
-
-    private void OnNameInput(ChangeEventArgs e) => _previewName = e.Value?.ToString();
 
     // the logo comes from the media picker, not from an input, so the validator is told by hand
     private void SetLogo(string? url)
