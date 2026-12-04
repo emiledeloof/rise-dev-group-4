@@ -184,7 +184,7 @@ public static class DefaultContentTranslations
         [
             ("hero.title", "Rustige dagen tussen wijngaarden en graniet"),
             ("estate.eyebrow", "Het landgoed"),
-            ("estate.title", "Een landgoed tussen drie kleine wijngaarden"),
+            ("estate.title", "Een landgoed tussen twee kleine wijngaarden"),
             ("estate.body", "Stazzu La Vigna di Maria ligt op 2,4 hectare tuinen, twee kleine wijngaarden en een bos met granietrotsen en grotten. In een van die grotten vonden we een klein Mariabeeldje, dat het landgoed zijn naam gaf."),
             ("estate.cta", "Ontdek het landgoed"),
             ("rooms.eyebrow", "Onze kamers"),
@@ -196,7 +196,7 @@ public static class DefaultContentTranslations
         [
             ("hero.title", "Journées paisibles entre vignes et granit"),
             ("estate.eyebrow", "Le domaine"),
-            ("estate.title", "Une ferme seigneuriale au milieu de trois petits vignobles"),
+            ("estate.title", "Une ferme seigneuriale au milieu de deux petits vignobles"),
             ("estate.body", "Stazzu La Vigna di Maria s'étend sur 2,4 hectares de jardins, deux petites vignes et un bois de rochers et de grottes de granit. Dans l'une de ces grottes, nous avons trouvé une petite statue de Marie, qui a donné son nom au domaine."),
             ("estate.cta", "Découvrir le domaine"),
             ("rooms.eyebrow", "Nos chambres"),
@@ -208,7 +208,7 @@ public static class DefaultContentTranslations
         [
             ("hero.title", "Ruhige Tage zwischen Weinreben und Granit"),
             ("estate.eyebrow", "Das Anwesen"),
-            ("estate.title", "Ein Gutshof zwischen drei kleinen Weinbergen"),
+            ("estate.title", "Ein Gutshof zwischen zwei kleinen Weinbergen"),
             ("estate.body", "Stazzu La Vigna di Maria liegt auf 2,4 Hektar Gärten, zwei kleinen Weinbergen und einem Wald mit Granitfelsen und Höhlen. In einer dieser Höhlen fanden wir eine kleine Marienstatue, die dem Anwesen seinen Namen gab."),
             ("estate.cta", "Das Anwesen entdecken"),
             ("rooms.eyebrow", "Unsere Zimmer"),
@@ -220,7 +220,7 @@ public static class DefaultContentTranslations
         [
             ("hero.title", "Giornate tranquille tra vigneti e granito"),
             ("estate.eyebrow", "La tenuta"),
-            ("estate.title", "Una tenuta tra tre piccoli vigneti"),
+            ("estate.title", "Una tenuta tra due piccoli vigneti"),
             ("estate.body", "Stazzu La Vigna di Maria si estende su 2,4 ettari di giardini, due piccoli vigneti e un bosco con rocce e grotte di granito. In una di queste grotte abbiamo trovato una piccola statua di Maria, che ha dato il nome alla tenuta."),
             ("estate.cta", "Scopri la tenuta"),
             ("rooms.eyebrow", "Le nostre camere"),
@@ -232,7 +232,7 @@ public static class DefaultContentTranslations
         [
             ("hero.title", "Spokojne dni wśród winnic i granitu"),
             ("estate.eyebrow", "Posiadłość"),
-            ("estate.title", "Dworek pośród trzech małych winnic"),
+            ("estate.title", "Dworek pośród dwóch małych winnic"),
             ("estate.body", "Stazzu La Vigna di Maria zajmuje 2,4 hektara ogrodów, dwie małe winnice i las z granitowymi skałami i jaskiniami. W jednej z tych jaskiń znaleźliśmy małą figurkę Maryi, która dała posiadłości jej nazwę."),
             ("estate.cta", "Odkryj posiadłość"),
             ("rooms.eyebrow", "Nasze pokoje"),
