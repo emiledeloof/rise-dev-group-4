@@ -1,0 +1,127 @@
+@using Rise.Shared.SocialLinks
+@* social media part of the content manager, styles in SocialLinksManager.razor.css *@
+
+<UnsavedChangesGuard @ref="_guard" IsDirty="IsDirty" />
+
+<div class="social-manager">
+    <div class="social-heading">
+        <p class="social-intro">
+            The links of the footer, in this order. Each one opens in a new tab with its logo next to its name.
+        </p>
+        <Button Icon="fa-plus" OnClick="OpenCreateFormAsync" IsDisabled="@(!CanAdd)" Class="social-new">New link</Button>
+    </div>
+
+    @if (IsFull)
+    {
+        <p class="social-hint">The footer shows at most @SocialLinkRequest.MaxLinks links. Delete one to add another.</p>
+    }
+
+    @if (_links is null)
+    {
+        <p class="social-muted">Loading the links...</p>
+    }
+    else
+    {
+        @* stays on the page, a toast would be gone before the admin sees the empty list *@
+        <InlineAlert Message="@(_loadFailed ? "The social media links could not be loaded, please try again later." : null)" />
+
+        @* ! no empty state after a failed load, the list is not really empty *@
+        @if (_links.Count == 0 && !_loadFailed)
+        {
+            <div class="social-empty">
+                <i class="fas fa-share-nodes" aria-hidden="true"></i>
+                <p>No social media links yet. The footer shows them as soon as you add one.</p>
+            </div>
+        }
+        else if (_links.Count > 0)
+        {
+            @* shared admin table of theme.css, one card per link on phones *@
+            <table class="admin-table social-table">
+                <thead>
+                <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Link</th>
+                    <th scope="col"><span class="is-sr-only">Actions</span></th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var link in _links)
+                {
+                    <tr @key="link.Id">
+                        <td class="admin-cell-title">
+                            <span class="social-name">
+                                <span class="social-logo"><img src="@link.LogoUrl" alt="" loading="lazy" /></span>
+                                <span>@link.Name</span>
+                            </span>
+                        </td>
+                        <td class="social-url" data-label="Link">
+                            <a href="@link.Url" target="_blank" rel="noopener noreferrer">@link.Url</a>
+                        </td>
+                        <td class="admin-cell-actions">
+                            <RowActions Name="@link.Name"
+                                        OnEdit="() => OpenEditFormAsync(link)"
+                                        OnAskDelete="AskDeleteAsync"
+                                        OnDelete="() => DeleteAsync(link)" />
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        }
+    }
+
+    @* one form for create and edit, the type of the model decides which api is called *@
+    @if (_formModel is not null && _editContext is not null)
+    {
+        <AdminDialog LabelledBy="social-form-heading" OnClose="CancelFormAsync">
+            <section class="social-panel" aria-labelledby="social-form-heading">
+                <h3 id="social-form-heading">@(_formModel is SocialLinkRequest.Edit ? "Edit social media link" : "New social media link")</h3>
+
+                <EditForm EditContext="_editContext" OnValidSubmit="SaveAsync" class="social-form">
+                    <FluentValidationValidator />
+
+                    <div class="field">
+                        <label class="label" for="social-name">Name (required)</label>
+                        <div class="control">
+                            <InputText id="social-name" class="input" list="social-name-suggestions" maxlength="@SocialLinkRequest.NameMaxLength"
+                                       placeholder="Instagram" autocomplete="off" @bind-Value="_formModel.Name" />
+                        </div>
+                        <datalist id="social-name-suggestions">
+                            @foreach (var network in KnownNetworks)
+                            {
+                                <option value="@network"></option>
+                            }
+                        </datalist>
+                        <ValidationMessage For="() => _formModel.Name" class="help is-danger" />
+                    </div>
+
+                    <div class="field">
+                        <label class="label" for="social-url">Link (required)</label>
+                        <div class="control">
+                            @* ! a text input, a url input would show the browser's own bubble instead of our msg *@
+                            <InputText id="social-url" class="input" inputmode="url" maxlength="@SocialLinkRequest.UrlMaxLength"
+                                       placeholder="https://www.instagram.com/stazzu" autocomplete="off" @bind-Value="_formModel.Url" />
+                        </div>
+                        <p class="help social-help">The full address of the page of the estate, starting with https://</p>
+                        <ValidationMessage For="() => _formModel.Url" class="help is-danger" />
+                    </div>
+
+                    <div class="field">
+                        <span class="label">Logo (required)</span>
+                        <MediaPicker Id="social-logo" Label="the logo" Value="@_formModel.LogoUrl" ValueChanged="SetLogo" AllowClear="false" />
+                        <p class="help social-help">A square image with a transparent background looks best in the dark footer.</p>
+                        <ValidationMessage For="() => _formModel.LogoUrl" class="help is-danger" />
+                    </div>
+
+                    @* next to the form, it stays open so the admin can fix it *@
+                    <InlineAlert Message="@_formError" />
+
+                    <div class="social-form-actions">
+                        <Button Icon="fa-floppy-disk" Type="submit" IsLoading="_isSaving" Class="social-save">Save</Button>
+                        <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="CancelFormAsync" Class="social-cancel">Cancel</Button>
+                    </div>
+                </EditForm>
+            </section>
+        </AdminDialog>
+    }
+</div>

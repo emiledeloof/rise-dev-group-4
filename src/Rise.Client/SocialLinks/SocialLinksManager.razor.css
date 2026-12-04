@@ -1,0 +1,119 @@
+/* ---------- heading ---------- */
+.social-heading {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+    align-items: center;
+    justify-content: space-between;
+    margin: var(--space-sm) 0 var(--space-md);
+}
+
+.social-intro,
+.social-muted,
+.social-help {
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+}
+
+.social-intro {
+    flex: 1 1 18rem;
+}
+
+.social-hint {
+    margin-bottom: var(--space-md);
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+    font-style: italic;
+}
+
+/* ---------- empty list ---------- */
+.social-empty {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    align-items: center;
+    padding: var(--space-lg) var(--space-md);
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius-card);
+    color: var(--color-text-muted);
+    text-align: center;
+}
+
+.social-empty .fas {
+    font-size: 1.5rem;
+    color: var(--color-primary);
+}
+
+/* ---------- list, the table itself is the shared admin table of theme.css ---------- */
+.social-name {
+    display: inline-flex;
+    gap: var(--space-sm);
+    align-items: center;
+}
+
+/* the logo on the colour of the footer, the admin sees it as the guests will */
+.social-logo {
+    display: inline-flex;
+    flex-shrink: 0;
+    width: 2.25rem;
+    height: 2.25rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--color-footer);
+}
+
+.social-logo img {
+    width: 1.25rem;
+    height: 1.25rem;
+    object-fit: contain;
+}
+
+/* a long link wraps on phones instead of widening the card */
+.social-url a {
+    overflow-wrap: anywhere;
+}
+
+/* ---------- form ---------- */
+.social-panel {
+    padding: var(--space-md);
+}
+
+.social-panel h3 {
+    margin-bottom: var(--space-md);
+    font-family: var(--font-title);
+    font-size: 1.25rem;
+}
+
+.social-form .field {
+    margin-bottom: var(--space-md);
+}
+
+/* the preview of the media picker shows the logo on the footer colour too */
+.social-form ::deep .media-picker-preview {
+    background: var(--color-footer);
+}
+
+.social-form ::deep .media-picker-preview img {
+    padding: var(--space-lg);
+    object-fit: contain;
+}
+
+/* full width btns on phones, easy to tap */
+.social-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+    margin-top: var(--space-md);
+}
+
+.social-form-actions ::deep .button {
+    flex: 1 1 8rem;
+}
+
+@media (min-width: 769px) {
+    .social-form-actions ::deep .button {
+        flex: 0 0 auto;
+        min-width: 8rem;
+    }
+}

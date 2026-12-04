@@ -37,7 +37,8 @@ public class FakeSocialLinkService : ISocialLinkService
 
     public Task<Result<SocialLinkResponse.Create>> CreateAsync(SocialLinkRequest.Create request, CancellationToken ctx = default)
     {
-        Created.Add(request);
+        // a copy, like the json sent over http, the form keeps changing after a refusal
+        Created.Add(new SocialLinkRequest.Create { Name = request.Name, Url = request.Url, LogoUrl = request.LogoUrl });
         if (SaveAnswer is not null)
             return Task.FromResult(Copy<SocialLinkResponse.Create>(SaveAnswer));
 
@@ -48,7 +49,7 @@ public class FakeSocialLinkService : ISocialLinkService
 
     public Task<Result> EditAsync(SocialLinkRequest.Edit request, CancellationToken ctx = default)
     {
-        Edited.Add(request);
+        Edited.Add(new SocialLinkRequest.Edit { SocialLinkId = request.SocialLinkId, Name = request.Name, Url = request.Url, LogoUrl = request.LogoUrl });
         if (SaveAnswer is not null)
             return Task.FromResult(Copy(SaveAnswer));
 
