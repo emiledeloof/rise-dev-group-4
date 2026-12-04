@@ -321,4 +321,19 @@ public class SocialLinksManagerShould : BunitContext
 
         cut.Find("#social-logo").ClassList.ShouldContain("is-compact");
     }
+
+    [Fact]
+    public void MarkTheRequiredFieldsWithAStar()
+    {
+        var cut = Render<SocialLinksManager>();
+
+        cut.Find(".social-new").Click();
+
+        cut.FindAll(".social-label .social-required").Select(s => s.TextContent).ShouldBe(["*", "*", "*"]);
+        cut.Find(".social-panel-subtitle").TextContent.ShouldContain("Fields marked with * are required.");
+        // a screen reader hears it on the inputs, not as a star
+        cut.Find("#social-name").GetAttribute("aria-required").ShouldBe("true");
+        cut.Find("#social-url").GetAttribute("aria-required").ShouldBe("true");
+        cut.Markup.ShouldNotContain(">required<");
+    }
 }

@@ -143,7 +143,7 @@
 
 .social-label {
     display: flex;
-    gap: var(--space-xs);
+    gap: 0.2rem;
     align-items: baseline;
     margin-bottom: 0.35rem;
     color: var(--color-text);
@@ -151,12 +151,10 @@
     font-weight: 600;
 }
 
+/* a burgundy star next to the label, the subtitle tells what it means */
 .social-required {
-    color: var(--color-text-muted);
-    font-size: 0.7rem;
-    font-weight: 500;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    color: var(--color-accent);
+    font-weight: 700;
 }
 
 .social-form-fields .control.has-icons-left .icon {

@@ -77,7 +77,7 @@
             <section class="social-panel" aria-labelledby="social-form-heading">
                 <header class="social-panel-head">
                     <h3 id="social-form-heading">@(_formModel is SocialLinkRequest.Edit ? "Edit social media link" : "New social media link")</h3>
-                    <p class="social-panel-subtitle">Shown in the footer of every page of the website.</p>
+                    <p class="social-panel-subtitle">Shown in the footer of every page of the website. Fields marked with <span class="social-required">*</span> are required.</p>
                 </header>
 
                 <EditForm EditContext="_editContext" OnValidSubmit="SaveAsync" class="social-form">
@@ -86,7 +86,7 @@
                     @* mobile first: the logo on top, from tablets on in a column left of the fields *@
                     <div class="social-form-body">
                         <div class="social-form-logo">
-                            <span class="social-label" id="social-logo-label">Logo <span class="social-required">required</span></span>
+                            <span class="social-label" id="social-logo-label">Logo <span class="social-required" aria-hidden="true">*</span></span>
                             <MediaPicker Id="social-logo" Label="the logo" Value="@_formModel.LogoUrl" ValueChanged="SetLogo"
                                          AllowClear="false" Compact="true" />
                             <ValidationMessage For="() => _formModel.LogoUrl" class="help is-danger" />
@@ -94,9 +94,9 @@
 
                         <div class="social-form-fields">
                             <div class="field">
-                                <label class="social-label" for="social-name">Name <span class="social-required">required</span></label>
+                                <label class="social-label" for="social-name">Name <span class="social-required" aria-hidden="true">*</span></label>
                                 <div class="control has-icons-left">
-                                    <InputText id="social-name" class="input" maxlength="@SocialLinkRequest.NameMaxLength" autocomplete="off"
+                                    <InputText id="social-name" class="input" aria-required="true" maxlength="@SocialLinkRequest.NameMaxLength" autocomplete="off"
                                                @bind-Value="_formModel.Name" @oninput="OnNameInput" />
                                     <span class="icon is-left" aria-hidden="true"><i class="fas fa-tag"></i></span>
                                 </div>
@@ -104,10 +104,10 @@
                             </div>
 
                             <div class="field">
-                                <label class="social-label" for="social-url">Link <span class="social-required">required</span></label>
+                                <label class="social-label" for="social-url">Link <span class="social-required" aria-hidden="true">*</span></label>
                                 <div class="control has-icons-left">
                                     @* ! a text input, a url input would show the browser's own bubble instead of our msg *@
-                                    <InputText id="social-url" class="input" inputmode="url" maxlength="@SocialLinkRequest.UrlMaxLength"
+                                    <InputText id="social-url" class="input" aria-required="true" inputmode="url" maxlength="@SocialLinkRequest.UrlMaxLength"
                                                placeholder="https://" autocomplete="off" @bind-Value="_formModel.Url" />
                                     <span class="icon is-left" aria-hidden="true"><i class="fas fa-link"></i></span>
                                 </div>
