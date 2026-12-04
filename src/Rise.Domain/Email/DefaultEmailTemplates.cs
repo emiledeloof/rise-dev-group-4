@@ -124,6 +124,28 @@ public static partial class DefaultEmailTemplates
 </body>
 </html>";
 
+
+    public const string PaymentLinkKey = "PaymentLink";
+    public const string PaymentLinkName = "Payment Link";
+    public const string PaymentLinkSubject = "Your payment link – {BookingNumber}";
+    public const string PaymentLinkDescription = "Sent when the admin e-mails a Stripe payment link from the bill, the rooms are held while the link is valid.";
+
+    public const string PaymentLinkBody = @"<!DOCTYPE html>
+<html lang=""en"">
+<head><meta charset=""UTF-8""></head>
+<body style=""font-family: sans-serif; color: #333;"">
+  <h2>Your payment link – {BookingNumber}</h2>
+  <p>Dear {GuestName},</p>
+  <p>For your stay from {CheckIn} to {CheckOut}, an amount of <strong>{Amount}</strong> is still open.</p>
+  <p>You can pay it securely online with the link below.</p>
+
+  {PaymentLink}
+
+  <p>The link is valid for {ValidMinutes} minutes, afterwards it can no longer be used. {RoomsHeld}</p>
+  <p>Kind regards,<br/><strong>La Vigna di Maria</strong></p>
+</body>
+</html>";
+
     /// <summary>
     /// Every template of the app in every language, new ones are added here so the seeder picks them up.
     /// </summary>
@@ -153,6 +175,12 @@ public static partial class DefaultEmailTemplates
             ("de", BookingCancellationSubjectDe, BookingCancellationBodyDe),
             ("it", BookingCancellationSubjectIt, BookingCancellationBodyIt),
             ("pl", BookingCancellationSubjectPl, BookingCancellationBodyPl)),
+        Template(PaymentLinkKey, PaymentLinkName, PaymentLinkSubject, PaymentLinkBody, PaymentLinkDescription,
+            ("nl", PaymentLinkSubjectNl, PaymentLinkBodyNl),
+            ("fr", PaymentLinkSubjectFr, PaymentLinkBodyFr),
+            ("de", PaymentLinkSubjectDe, PaymentLinkBodyDe),
+            ("it", PaymentLinkSubjectIt, PaymentLinkBodyIt),
+            ("pl", PaymentLinkSubjectPl, PaymentLinkBodyPl)),
     ];
 
     private static EmailTemplate Template(

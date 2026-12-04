@@ -54,6 +54,7 @@ public class EmailTemplateService(
             EmailTemplateKeys.BookingConfirmation or EmailTemplateKeys.BookingConfirmationPayOnSite => BookingConfirmationPlaceholders.All.ToList(),
             EmailTemplateKeys.RefundDecision => RefundDecisionPlaceholders.All.ToList(),
             EmailTemplateKeys.BookingCancellation => BookingCancellationPlaceholders.All.ToList(),
+            EmailTemplateKeys.PaymentLink => PaymentLinkPlaceholders.All.ToList(),
             _ => new List<EmailPlaceholderDto>()
         };
 
@@ -117,6 +118,7 @@ public class EmailTemplateService(
             .AsNoTracking()
             .Include(b => b.Guest)
             .Include(b => b.BillLines)
+            .Include(b => b.Payments)
             .Include(b => b.Rooms)
                 .ThenInclude(br => br.Room)
                     .ThenInclude(r => r.RoomType)

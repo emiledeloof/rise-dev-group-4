@@ -577,6 +577,54 @@ public class Booking : Entity
     }
 
     /// <summary>
+    /// Reason stored on the rooms given back by <see cref="ExpirePaymentLink"/>.
+    /// </summary>
+    public const string PaymentLinkExpiredReason = "The payment link expired without payment.";
+
+    /// <summary>
+    /// The e-mailed link of <paramref name="payment"/> ran out without being paid.
+    /// When the link held the rooms (see <see cref="LinkHoldsRooms"/>) they are cancelled without refund and free again.
+    /// Any other booking keeps its rooms, only the link stops.
+    /// Removing the payment and expiring the Stripe session is the caller's job.
+    /// The rooms and the payments must be loaded.
+    /// </summary>
+    /// <returns>true when the rooms were given back</returns>
+    public bool ExpirePaymentLink(Payment payment, DateTime now)
+    {
+        Guard.Against.Null(payment);
+
+        if (!_payments.Contains(payment) || payment.IsDeleted)
+            throw new ArgumentException("The payment is not part of this booking.", nameof(payment));
+
+        if (payment.IsPaid)
+            throw new InvalidOperationException("A paid link doesn't expire.");
+
+        if (payment.LinkExpiresAt is not { } expiresAt || expiresAt > now)
+            throw new InvalidOperationException("The link is still valid.");
+
+        if (!LinkHoldsRooms(now))
+            return false;
+
+        CancelRooms(ActiveRooms.Select(x => new RoomCancellation(x, 0m)).ToList(), now, PaymentLinkExpiredReason);
+        return true;
+    }
+
+    /// <summary>
+    /// True when the rooms only stay booked if an e-mailed payment link gets paid: an online booking (Stripe)
+    /// with nothing paid yet, whose stay hasn't started. The rooms are then freed when the link runs out.
+    /// A pay on site or not yet paid booking keeps its rooms, eg a link for an extra must not cancel the stay,
+    /// a single euro paid means the guest committed, and a started stay is never ended by a link.
+    /// The rooms and the payments must be loaded.
+    /// </summary>
+    public bool LinkHoldsRooms(DateTime now)
+        => PaymentOption == BookingPaymentOption.Stripe
+            && !IsCancelled
+            && !IsSettled
+            && PaidAmount == 0
+            && ActiveRooms.Count > 0
+            && CheckIn > DateOnly.FromDateTime(now);
+
+    /// <summary>
     /// Records a payment the guest made on site, eg cash at the desk, it counts as paid right away.
     /// Whether it fits the open balance is checked by the BillingService, the booking doesn't know its bill lines' fees.
     /// The rooms must be loaded, <see cref="IsCancelled"/> is derived from them.

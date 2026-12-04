@@ -58,6 +58,9 @@ public partial class Index : LocalizedComponentBase
 
     private string _heroLogo = DefaultHeroLogo;
 
+    // texts and images of the content manager in the language of the guest, null until they answer
+    private ContentDto.PageContent? _content;
+
     // client RoomService registered in Program.cs, calls the room list endpoint
     [Inject] public required IRoomService RoomService { get; set; }
 
@@ -141,6 +144,9 @@ public partial class Index : LocalizedComponentBase
         var language = await TextProvider.GetCurrentLanguageAsync();
         var result = await ContentService.GetPageAsync(ContentPage, language);
 
+        // ! the texts of the site stay when the content cannot be loaded, never those of an other language
+        _content = result.IsSuccess ? result.Value : null;
+
         // ! the defaults stay when the content cannot be loaded, the hero never shows broken images
         if (!result.IsSuccess)
             return;
@@ -157,6 +163,13 @@ public partial class Index : LocalizedComponentBase
             .Select((fallback, i) => page.Get($"{prefix}.{i + 1}", fallback))
             .Select((url, i) => string.IsNullOrWhiteSpace(url) ? defaults[i] : url)
             .ToArray();
+
+    // text of the content manager, the translation of the site while it loads or when it cannot be loaded
+    private string Content(string fieldKey, string textKey)
+    {
+        var value = _content?.Get(fieldKey);
+        return string.IsNullOrWhiteSpace(value) ? Text[textKey] : value;
+    }
 
     // the guest picked an other language, each language can have its own photos
     private void ReloadImagesOnLanguageChange(object? sender, EventArgs e)

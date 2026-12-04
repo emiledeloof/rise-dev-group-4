@@ -205,6 +205,37 @@ public class ContentManagerShould : BunitContext
         cut.FindAll(".cm-image").ShouldBeEmpty();
     }
 
+    // ---------- home: texts ----------
+
+    [Fact]
+    public void SaveTheHomeTextsOfFrenchOnly()
+    {
+        foreach (var language in new[] { "en", "fr" })
+        {
+            var fr = language == "fr";
+            _contentService.Entries[$"home:{language}"] =
+            [
+                FakeContentService.Text("hero.title", fr ? "Journées paisibles" : "Slow days", label: "Hero title"),
+                FakeContentService.Text("estate.body", fr ? "Le stazzu." : "The stazzu.", label: "Estate section description"),
+            ];
+        }
+        var cut = Render<ContentManager>();
+        SwitchTo(cut, "FR");
+        cut.WaitForAssertion(() => cut.Find(".cm-texts"));
+
+        // the description is a paragraph, it gets a textarea
+        cut.Find("textarea#cm-text-estate-body").GetAttribute("value").ShouldBe("Le stazzu.");
+        cut.Find("#cm-text-hero-title").Input("Un automne entre les vignes");
+        cut.Find(".cm-texts").Submit();
+
+        var update = _contentService.Updates.ShouldHaveSingleItem();
+        update.PageKey.ShouldBe("home");
+        update.Language.ShouldBe("fr");
+        update.Entries.ShouldHaveSingleItem().FieldKey.ShouldBe("hero.title");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldBe("Home texts saved for French.");
+        _contentService.Entries["home:en"].Single(e => e.FieldKey == "hero.title").Value.ShouldBe("Slow days");
+    }
+
     // ---------- rooms: photos and texts ----------
 
     [Fact]

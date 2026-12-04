@@ -55,6 +55,20 @@ public class DefaultContentTranslationsShould
     }
 
     [Fact]
+    public void TranslateEveryHomeText()
+    {
+        var homeTexts = DefaultContentEntries.FieldsForPage("home")
+            .Where(f => f.Type == ContentType.Text)
+            .Select(f => f.FieldKey);
+
+        var translated = DefaultContentTranslations.All
+            .Where(t => t.PageKey == "home" && t.Language == "fr")
+            .Select(t => t.FieldKey);
+
+        translated.ShouldBe(homeTexts, ignoreOrder: true);
+    }
+
+    [Fact]
     public void TranslateEveryRoomsText()
     {
         var roomsTexts = DefaultContentEntries.FieldsForPage("rooms")
