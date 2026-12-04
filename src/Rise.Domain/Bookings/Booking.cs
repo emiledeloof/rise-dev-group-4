@@ -625,6 +625,41 @@ public class Booking : Entity
             && CheckIn > DateOnly.FromDateTime(now);
 
     /// <summary>
+    /// How long the rooms of an unpaid website booking stay held, see <see cref="ReleaseUnpaidHold"/>.
+    /// Without it anyone could block every room by booking without paying.
+    /// </summary>
+    public static readonly TimeSpan UnpaidHold = TimeSpan.FromMinutes(30);
+
+    /// <summary>
+    /// Reason stored on the rooms given back by <see cref="ReleaseUnpaidHold"/>.
+    /// </summary>
+    public const string UnpaidHoldExpiredReason = "The booking was not paid in time.";
+
+    /// <summary>
+    /// True when a website booking (no <see cref="Source"/>) is still unpaid <see cref="UnpaidHold"/> after it was made.
+    /// A booking with an e-mailed payment link waits for that link instead, see <see cref="ExpirePaymentLink"/>.
+    /// The rooms and the payments must be loaded.
+    /// </summary>
+    public bool UnpaidHoldExpired(DateTime now)
+        => Source is null
+            && CreatedAt + UnpaidHold <= now
+            && LinkHoldsRooms(now)
+            && !_payments.Any(x => !x.IsDeleted && x.LinkExpiresAt is not null);
+
+    /// <summary>
+    /// Cancels the rooms of a website booking that wasn't paid in time, without refund, so they are free again.
+    /// Expiring its Stripe sessions and removing the unpaid payments is the caller's job.
+    /// The rooms and the payments must be loaded.
+    /// </summary>
+    public void ReleaseUnpaidHold(DateTime now)
+    {
+        if (!UnpaidHoldExpired(now))
+            throw new InvalidOperationException("The booking is not an expired unpaid hold.");
+
+        CancelRooms(ActiveRooms.Select(x => new RoomCancellation(x, 0m)).ToList(), now, UnpaidHoldExpiredReason);
+    }
+
+    /// <summary>
     /// Records a payment the guest made on site, eg cash at the desk, it counts as paid right away.
     /// Whether it fits the open balance is checked by the BillingService, the booking doesn't know its bill lines' fees.
     /// The rooms must be loaded, <see cref="IsCancelled"/> is derived from them.
