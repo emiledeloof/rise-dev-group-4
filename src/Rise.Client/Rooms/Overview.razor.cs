@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Rise.Client.Common;
 using Rise.Client.I18nText;
-using Rise.Shared.Content;
 using Rise.Shared.Rooms;
 
 namespace Rise.Client.Rooms;
@@ -9,10 +8,9 @@ namespace Rise.Client.Rooms;
 /// <summary>
 /// overview of all the rooms, a showcase of the first ones then a list of every room with a link to its detail page
 /// </summary>
-public partial class Overview : LocalizedComponentBase, IDisposable
+public partial class Overview : ContentPageBase
 {
-    // key of the page in the content manager
-    private const string ContentPage = "rooms";
+    protected override string ContentPage => "rooms";
 
     private const string DefaultHeroPhoto = "images/home/hero-2-room.jpg";
 
@@ -48,14 +46,6 @@ public partial class Overview : LocalizedComponentBase, IDisposable
     // client RoomService registered in Program.cs, calls the room list endpoint
     [Inject] public required IRoomService RoomService { get; set; }
 
-    [Inject] public required IContentService ContentService { get; set; }
-
-    // texts and photos of the content manager, null until they answer or when they cannot be loaded
-    private ContentDto.PageContent? _content;
-
-    // ! a quick switch of language can answer out of order, only the last load is kept
-    private int _loadVersion;
-
     // rooms of the page, empty while loading or when they could not be loaded
     private IReadOnlyList<RoomDto.Summary> _rooms = [];
 
@@ -82,9 +72,7 @@ public partial class Overview : LocalizedComponentBase, IDisposable
     /// </summary>
     protected override async Task OnInitializedAsync()
     {
-        await LoadTextAsync();
-        TextProvider.LanguageChanged += ReloadContentOnLanguageChange;
-        await LoadContentAsync();
+        await base.OnInitializedAsync();
 
         var result = await RoomService.GetListAsync(new RoomRequest.List { Take = MaxRooms });
 
@@ -103,37 +91,4 @@ public partial class Overview : LocalizedComponentBase, IDisposable
 
         _isLoading = false;
     }
-
-    // ponytail: same content load as the estate page, a shared base once a third public page reads its content
-    private async Task LoadContentAsync()
-    {
-        var version = ++_loadVersion;
-        var language = await TextProvider.GetCurrentLanguageAsync();
-        var result = await ContentService.GetPageAsync(ContentPage, language);
-        if (version != _loadVersion)
-            return;
-
-        // ! the texts of the site stay when the content cannot be loaded, the page is never blank
-        _content = result.IsSuccess ? result.Value : null;
-    }
-
-    // value of the content manager, the fallback while it loads or when the field is empty
-    private string Value(string fieldKey, string fallback)
-    {
-        var value = _content?.Get(fieldKey);
-        return string.IsNullOrWhiteSpace(value) ? fallback : value;
-    }
-
-    // text of the content manager, the translation of the site as fallback
-    private string Content(string fieldKey, string textKey) => Value(fieldKey, Text[textKey]);
-
-    // the guest picked an other language, each language has its own texts
-    private void ReloadContentOnLanguageChange(object? sender, EventArgs e)
-        => _ = InvokeAsync(async () =>
-        {
-            await LoadContentAsync();
-            StateHasChanged();
-        });
-
-    public void Dispose() => TextProvider.LanguageChanged -= ReloadContentOnLanguageChange;
 }
