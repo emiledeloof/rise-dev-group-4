@@ -93,6 +93,13 @@ try
         o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
         o.AddPolicy("login", ctx => PerIp(ctx, 5));
         o.AddPolicy("anonymous-write", ctx => PerIp(ctx, 40));
+        // an unpaid booking holds its rooms 30 minutes, so 5 per 30 minutes keeps one IP from blocking the house
+        // admins enter phone and e-mail bookings in a row, they are not limited
+        o.AddPolicy("booking-create", ctx => ctx.User.IsInRole(AppRoles.Administrator)
+            ? RateLimitPartition.GetNoLimiter("admin")
+            : RateLimitPartition.GetFixedWindowLimiter(
+                ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(30) }));
     });
 
     static RateLimitPartition<string> PerIp(HttpContext ctx, int permitsPerMinute) =>
