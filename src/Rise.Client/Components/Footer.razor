@@ -16,7 +16,7 @@
                     @* only the logo, the name is in the tooltip and the label for a screen reader; a plain link, the channel is only contacted when the guest clicks it *@
                     <a href="@link.Url" class="site-footer-social" target="_blank" rel="noopener noreferrer" title="@link.Name"
                        aria-label="@($"{link.Name} ({Text["OpensInNewTab"]})")" @key="link.Id">
-                        <img src="@link.LogoUrl" alt="" class="site-footer-social-logo" width="24" height="24" loading="lazy" />
+                        <img src="@link.LogoUrl" alt="" class="site-footer-social-logo" width="16" height="16" loading="lazy" />
                     </a>
                 }
             </div>
