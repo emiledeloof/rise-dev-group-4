@@ -23,14 +23,5 @@ public sealed class BookingConfirmationTestValues(IConfiguration configuration, 
     /// <summary>
     /// ! not the access token of the guest, the test email can go to any address, the button only has to show up
     /// </summary>
-    private string? SampleBookingUrl()
-    {
-        if (Uri.TryCreate(configuration["Stripe:SuccessUrl"], UriKind.Absolute, out var successUrl)
-            && (successUrl.Scheme == Uri.UriSchemeHttp || successUrl.Scheme == Uri.UriSchemeHttps))
-        {
-            return $"{successUrl.GetLeftPart(UriPartial.Authority)}/booking/details/test";
-        }
-
-        return null;
-    }
+    private string? SampleBookingUrl() => GuestBookingLink.Create(configuration, "test");
 }

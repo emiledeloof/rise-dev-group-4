@@ -124,4 +124,22 @@ public static partial class DefaultEmailTemplates
   <p>Met vriendelijke groet,<br/><strong>La Vigna di Maria</strong></p>
 </body>
 </html>";
+
+    public const string ReviewRequestSubjectNl = "Hoe was uw verblijf? – {BookingNumber}";
+
+    public const string ReviewRequestBodyNl = @"<!DOCTYPE html>
+<html lang=""nl"">
+<head><meta charset=""UTF-8""></head>
+<body style=""font-family: sans-serif; color: #333;"">
+  <h2>Bedankt voor uw verblijf</h2>
+  <p>Beste {GuestName},</p>
+  <p>Hartelijk dank dat u van {CheckIn} tot {CheckOut} onze gast was. Wij hopen dat u met plezier terugdenkt aan uw dagen bij ons.</p>
+  <p>Uw ervaring betekent veel voor ons. Wilt u enkele minuten nemen om een beoordeling te schrijven? Dat kan rechtstreeks op de pagina van uw boeking {BookingNumber}.</p>
+
+  {ReviewLink}
+
+  <p>Om de pagina te openen, vult u het e-mailadres in waarmee u geboekt heeft. Deze link is persoonlijk, deel hem niet.</p>
+  <p>Met vriendelijke groet,<br/><strong>La Vigna di Maria</strong></p>
+</body>
+</html>";
 }

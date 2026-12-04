@@ -55,6 +55,7 @@ public class EmailTemplateService(
             EmailTemplateKeys.RefundDecision => RefundDecisionPlaceholders.All.ToList(),
             EmailTemplateKeys.BookingCancellation => BookingCancellationPlaceholders.All.ToList(),
             EmailTemplateKeys.PaymentLink => PaymentLinkPlaceholders.All.ToList(),
+            EmailTemplateKeys.ReviewRequest => ReviewRequestPlaceholders.All.ToList(),
             _ => new List<EmailPlaceholderDto>()
         };
 
@@ -84,6 +85,11 @@ public class EmailTemplateService(
 
         if (template is null)
             return Result.NotFound($"Email template with id {request.Id} was not found.");
+
+        // ! the button is the only way from the review e-mail to the review form, the e-mail is useless without it
+        if (template.Key == EmailTemplateKeys.ReviewRequest && !request.Body.Contains(ReviewRequestPlaceholders.ReviewLink, StringComparison.Ordinal))
+            return Result.Invalid(new ValidationError(nameof(request.Body),
+                $"Keep the placeholder {ReviewRequestPlaceholders.ReviewLink} in the email, it is the link to the review form."));
 
         template.SetTranslation(request.Language, request.Subject, request.Body);
         await dbContext.SaveChangesAsync(ct);

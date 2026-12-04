@@ -10,6 +10,7 @@ public class FakeContentService : IContentService
     [
         new() { PageKey = "home", Title = "Home", PublicRoute = "/", IsLocalized = true },
         new() { PageKey = "estate", Title = "Estate", PublicRoute = "/estate", IsLocalized = true },
+        new() { PageKey = "rooms", Title = "Rooms", PublicRoute = "/rooms", IsLocalized = true },
         new() { PageKey = "legal", Title = "Legal", PublicRoute = "/privacy", IsLocalized = false },
     ];
 

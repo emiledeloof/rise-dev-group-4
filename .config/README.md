@@ -176,7 +176,7 @@ pipeline run.
 | `Stripe__SuccessUrl` | `https://<host>/booking/confirmation?session_id={CHECKOUT_SESSION_ID}` |
 | `Stripe__CancelUrl` | `https://<host>/payment/cancel` |
 | `Loki__Url` | `http://loki.monitoring.svc.cluster.local:3100`; empty turns the Loki sink off |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://alloy.monitoring:4318`: Grafana Alloy, traces and metrics over OTLP/HTTP; empty turns OpenTelemetry off |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://alloy.monitoring:4318`: Grafana Alloy, traces and metrics over OTLP/HTTP; empty turns OpenTelemetry off (see `docs/OBSERVABILITY.md`) |
 | `OTEL_EXPORTER_OTLP_PROTOCOL` | optional, `http/protobuf` by default (`appsettings.json`); `grpc` uses port 4317 (both are open in `networkpolicy.yaml`) |
 
 By hand, on `k3s-control` (the same command the role runs):
