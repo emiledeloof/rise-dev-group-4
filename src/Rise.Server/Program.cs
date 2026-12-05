@@ -221,7 +221,7 @@ try
         });
     if (app.Environment.IsDevelopment())
         app.UseSwaggerGen();
-    app.MapHealthEndpoints(); // Kubernetes probes, before the fallback so they never get index.html.
+    app.MapHealthEndpoints(); // /health/live and /health/ready for the Kubernetes probes.
     app.MapFallbackToFile("index.html"); // Serves the Blazor app from the API, when no routes match.
     app.Run();
 }
