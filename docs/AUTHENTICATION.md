@@ -248,9 +248,27 @@ The Swagger UI and the OpenAPI document (`/swagger`) are only registered in Deve
 | A stolen cookie in use | Logout removes the cookie from the browser, but a copied cookie stays valid until it expires | The 8-hour idle timeout; Identity re-validates the user's security stamp every 30 minutes (a password change invalidates old cookies) |
 | Lockout abuse | Anyone who knows the admin email can keep the account locked | Login is rate-limited per IP (5 requests per minute) |
 
+### The keys are shared by every server
+
+The Data Protection keys live in the database (table `DataProtectionKeys`), set up by `AddSharedDataProtection()` in `Rise.Persistence/DataProtection/DataProtectionExtensions.cs` and called from `Program.cs`:
+
+```csharp
+services.AddDataProtection()
+    .SetApplicationName("rise")
+    .PersistKeysToDbContext<ApplicationDbContext>();
+```
+
+- All 3 pods read the same keys, so a cookie made by one pod is accepted by the others.
+- The keys survive a deploy or a restart, so the admins stay logged in.
+- `SetApplicationName` keeps the keys valid whatever the install path of the app.
+- ASP.NET Core rotates the keys itself (a new key every 90 days). Old keys stay in the table so older cookies can still be read; don't delete rows by hand, it logs everyone out.
+- In Development the database is recreated on every start, so you log in again after each restart, as before.
+
+Without this, each pod kept its own keys in its file system: a deploy logged every admin out, and only the Traefik sticky sessions (`.config/base/README.md`) hid that a cookie didn't work on the other pods.
+
 ## Known limitations
 
-- Data Protection keys are not configured. By default they are stored in the container's own file system, so they are lost whenever the container is recreated (every deploy), which logs out all admins. With several replicas, each one has its own keys and a cookie from one replica is rejected by another. Persisting the keys in a shared place (for example the database or a mounted volume) fixes both.
+- The keys are stored unencrypted in the database. Anyone who can read the `DataProtectionKeys` table could forge an admin cookie, so database access must stay limited (the DB server only accepts the cluster nodes, `pg_hba.conf` in the ops repo). Encrypting the keys with a certificate (`ProtectKeysWithCertificate`) would close that gap.
 
 ## Tests
 

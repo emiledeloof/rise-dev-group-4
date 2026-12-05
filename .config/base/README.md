@@ -275,6 +275,10 @@ that browser to the same pod (`secure`, `httponly`, `samesite: lax`). When that 
 the browser is moved to another one. The annotations are on the Service, not the Ingress,
 because Traefik reads load-balancer settings from the Service.
 
+The admin login no longer needs them: the Data Protection keys of the auth cookie are in the
+database and shared by every pod (see `docs/AUTHENTICATION.md`), so a cookie made by one pod
+works on the others and survives a deploy.
+
 Test it from inside the cluster:
 
 ```bash
