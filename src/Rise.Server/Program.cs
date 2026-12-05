@@ -114,8 +114,8 @@ try
         });
     }
 
-    // Keys of the auth cookie in the database, shared by every pod and kept across deploys (docs/AUTHENTICATION.md).
-    builder.Services.AddSharedDataProtection();
+    // Keys of the auth cookie in the database, shared by every pod and kept across deploys, encrypted with DataProtection:Certificate when set (docs/AUTHENTICATION.md).
+    builder.Services.AddSharedDataProtection(builder.Configuration);
 
     // Auth cookie: made explicit instead of relying on the Identity defaults (SameSite=Lax, 14 days, SameAsRequest).
     builder.Services.ConfigureApplicationCookie(o =>
