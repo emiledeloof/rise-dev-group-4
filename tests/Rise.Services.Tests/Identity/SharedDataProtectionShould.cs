@@ -68,6 +68,23 @@ public class SharedDataProtectionShould(PostgresFixture database) : IAsyncLifeti
         Protector(afterDeploy).Unprotect(cookie).ShouldBe("admin ticket");
     }
 
+    // first deploy: the 3 pods find the table empty at the same time and each makes its own key,
+    // a pod that meets a key it hasn't loaded reads the table again, so every cookie still works everywhere
+    [Fact]
+    public async Task ReadTheCookiesOfPodsThatStartedTogether()
+    {
+        await using var pod1 = Server();
+        await using var pod2 = Server();
+        await using var pod3 = Server();
+        ServiceProvider[] pods = [pod1, pod2, pod3];
+
+        var cookies = await Task.WhenAll(pods.Select(pod => Task.Run(() => Protector(pod).Protect("admin ticket"))));
+
+        foreach (var cookie in cookies)
+            foreach (var pod in pods)
+                Protector(pod).Unprotect(cookie).ShouldBe("admin ticket");
+    }
+
     // what happened before: a server with its own keys can't read the cookie of another one
     [Fact]
     public async Task NotBeReadByAServerWithItsOwnKeys()
