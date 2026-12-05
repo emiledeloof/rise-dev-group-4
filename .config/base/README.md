@@ -297,6 +297,7 @@ kubectl run -it --rm curl -n staging --image=curlimages/curl --restart=Never -- 
 
 ```yaml
 maxUnavailable: 1
+unhealthyPodEvictionPolicy: AlwaysAllow
 selector:
   matchLabels:
     app: rise
@@ -308,6 +309,10 @@ before evicting the next one. Crashes and node failures aren't voluntary and are
 
 With `maxUnavailable: 1` a drain never blocks forever, even if the deployment is scaled down
 to 1 replica.
+
+`unhealthyPodEvictionPolicy: AlwaysAllow`: a pod that isn't ready can always be evicted. With
+the default policy, a database outage (every pod fails `/health/ready`, see Probes) would block
+every drain until the database is back, although evicting those pods takes nothing away.
 
 ## `ingress.yaml`
 
