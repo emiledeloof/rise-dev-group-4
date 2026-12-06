@@ -23,7 +23,7 @@ visitor ──▶ Traefik ──▶ router for rise-server-ingress
 | `deployment.yaml` | 2 × `nginx-unprivileged`, spread over nodes, read-only root FS, serves the ConfigMap |
 | `service.yaml` | ClusterIP `rise-maintenance`, port 80 → 8080 |
 | `index.html` | the page itself, packaged by `configMapGenerator` (hash in the name, so edits roll the pods) |
-| `../../overlays/*/patch-ingress.yaml` | annotation `traefik.ingress.kubernetes.io/router.middlewares: <ns>-maintenance@kubernetescrd` |
+| `../../overlays/*/kustomization.yaml` (Ingress patch) | annotation `traefik.ingress.kubernetes.io/router.middlewares: <ns>-maintenance@kubernetescrd` |
 
 Things to know:
 
