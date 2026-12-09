@@ -85,16 +85,12 @@ public class LegalDocumentService(ApplicationDbContext dbContext) : ILegalDocume
 
         try
         {
-            // * two saves, the unique index must see the old version deleted before the new one comes in
+            // * the old version goes before the new one comes in, in one transaction, so the unique index never sees two
+            // ! ExecuteDelete skips the soft delete trigger on purpose: a replaced pdf has no use and would keep up to 10 MB per version
             await using var transaction = await dbContext.Database.BeginTransactionAsync(ctx);
-            var previous = await dbContext.LegalDocuments
-                .Where(d => !d.IsDeleted && d.Kind == kind && d.Language == document.Language)
-                .ToListAsync(ctx);
-            if (previous.Count > 0)
-            {
-                dbContext.LegalDocuments.RemoveRange(previous);
-                await dbContext.SaveChangesAsync(ctx);
-            }
+            await dbContext.LegalDocuments
+                .Where(d => d.Kind == kind && d.Language == document.Language)
+                .ExecuteDeleteAsync(ctx);
 
             dbContext.LegalDocuments.Add(document);
             await dbContext.SaveChangesAsync(ctx);
@@ -128,18 +124,23 @@ public class LegalDocumentService(ApplicationDbContext dbContext) : ILegalDocume
     public async Task<Result> DeleteAsync(int legalDocumentId, CancellationToken ctx = default)
     {
         var document = await dbContext.LegalDocuments
-            .SingleOrDefaultAsync(d => d.Id == legalDocumentId && !d.IsDeleted, ctx);
+            .AsNoTracking()
+            .Where(d => d.Id == legalDocumentId && !d.IsDeleted)
+            .Select(d => new { d.Kind, d.Language })
+            .SingleOrDefaultAsync(ctx);
         if (document is null)
             return Result.NotFound();
 
         // ! without a main version a guest whose language has no translation would find nothing
-        if (document.IsMainVersion)
+        if (document.Language is null)
             return Result.Invalid(new ValidationError(string.Empty, LegalDocumentRequest.MainVersionCannotBeRemovedMessage));
 
-        dbContext.LegalDocuments.Remove(document);
-        await dbContext.SaveChangesAsync(ctx);
+        // ! a hard delete like a replaced version, the bytes of a removed pdf are not kept
+        await dbContext.LegalDocuments
+            .Where(d => d.Id == legalDocumentId)
+            .ExecuteDeleteAsync(ctx);
 
-        Log.Information("Legal document {LegalDocumentId} removed ({Kind}, {Language})", document.Id, document.Kind, document.Language);
+        Log.Information("Legal document {LegalDocumentId} removed ({Kind}, {Language})", legalDocumentId, document.Kind, document.Language);
         return Result.Success();
     }
 }

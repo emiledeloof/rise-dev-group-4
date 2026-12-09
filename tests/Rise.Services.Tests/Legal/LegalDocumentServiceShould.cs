@@ -94,10 +94,10 @@ public class LegalDocumentServiceShould(PostgresFixture database) : IAsyncLifeti
 
         var live = await LiveDocumentsAsync();
         live.Select(d => d.FileName).ShouldBe(["fr.pdf", "terms.pdf", "privacy.pdf"]);
-        // * a new row, the url of the old pdf stops working
+        // * a new row, the url of the old pdf stops working, and its bytes are not kept
         live.ShouldNotContain(d => d.Id == old.Id);
         await using var check = database.CreateDbContext();
-        (await check.LegalDocuments.SingleAsync(d => d.Id == old.Id)).IsDeleted.ShouldBeTrue();
+        (await check.LegalDocuments.AnyAsync(d => d.Id == old.Id)).ShouldBeFalse();
     }
 
     [Fact]
@@ -185,6 +185,9 @@ public class LegalDocumentServiceShould(PostgresFixture database) : IAsyncLifeti
             (await new LegalDocumentService(dbContext).DeleteAsync(translation.Id)).IsSuccess.ShouldBeTrue();
 
         (await LiveDocumentsAsync()).ShouldHaveSingleItem().FileName.ShouldBe("main.pdf");
+        // ! a hard delete, the bytes of the removed pdf are not kept
+        await using var check = database.CreateDbContext();
+        (await check.LegalDocuments.CountAsync()).ShouldBe(1);
     }
 
     [Fact]
