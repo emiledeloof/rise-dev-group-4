@@ -1,3 +1,5 @@
+using Rise.Shared.Common;
+
 namespace Rise.Shared.Rooms;
 
 /// <summary>
@@ -65,6 +67,24 @@ public static class RateDto
     }
 
     /// <summary>
+    /// name and conditions of a rate in one language, an empty one shows the english text to the guest
+    /// </summary>
+    public class Texts
+    {
+        public string? Name { get; set; }
+        public string? Description { get; set; }
+
+        /// <summary>
+        /// true when every translation fits the rate columns, name 100 and conditions 500 characters
+        /// </summary>
+        public static bool AllFit(IReadOnlyDictionary<string, Texts>? translations)
+            => translations is null || translations.All(t =>
+                Languages.IsSupported(t.Key) && t.Key != Languages.Default
+                && (t.Value.Name?.Trim().Length ?? 0) <= 100
+                && (t.Value.Description?.Trim().Length ?? 0) <= 500);
+    }
+
+    /// <summary>
     /// one row of the admin rates page, with what the edit form needs
     /// </summary>
     public class Index
@@ -103,5 +123,10 @@ public static class RateDto
         /// Extra services included in this rate package.
         /// </summary>
         public IEnumerable<IncludedService> IncludedServices { get; set; } = [];
+
+        /// <summary>
+        /// name and conditions per language code other than english, only the languages that have a text
+        /// </summary>
+        public IReadOnlyDictionary<string, Texts> Translations { get; set; } = new Dictionary<string, Texts>();
     }
 }

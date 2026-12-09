@@ -1,3 +1,4 @@
+using Rise.Shared.Rooms;
 namespace Rise.Shared.RatePricing;
 
 /// <summary>
@@ -38,6 +39,12 @@ public static partial class RatePricingRequest
         public IEnumerable<int>? IncludedServiceIds { get; set; }
 
         /// <summary>
+        /// name and conditions per language code other than english, empty texts remove the translation
+        /// null means "don't touch the translations"
+        /// </summary>
+        public Dictionary<string, RateDto.Texts>? Translations { get; set; }
+
+        /// <summary>
         /// rules checked on the client for feedback, then again on the server by fastendpoints
         /// </summary>
         public class Validator : AbstractValidator<Edit>
@@ -57,6 +64,10 @@ public static partial class RatePricingRequest
                 RuleFor(x => x.MinNights)
                     .GreaterThan(0)
                     .WithMessage("A stay must be at least 1 night.");
+
+                RuleFor(x => x.Translations)
+                    .Must(RateDto.Texts.AllFit)
+                    .WithMessage("A translation is too long or not a language of the site: name 100, conditions 500 characters at most.");
 
                 RuleFor(x => x.EndDate)
                     .Must((request, endDate) =>
