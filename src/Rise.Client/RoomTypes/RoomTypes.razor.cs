@@ -81,7 +81,7 @@ public partial class RoomTypes : ComponentBase
     }
 
     private Task OpenCreateFormAsync()
-        => OpenFormAsync(() => Task.FromResult<RoomTypeRequest.Form?>(new RoomTypeRequest.Create { BedConfigurations = EmptyTexts() }));
+        => OpenFormAsync(() => Task.FromResult<RoomTypeRequest.Form?>(new RoomTypeRequest.Create { BedConfigurations = EmptyTexts(), Translations = EmptyTranslations() }));
 
     private Task OpenEditFormAsync(RoomTypeDto.Index roomType)
         => OpenFormAsync(async () =>
@@ -99,6 +99,9 @@ public partial class RoomTypes : ComponentBase
             var beds = EmptyTexts();
             foreach (var (language, bed) in edit.BedConfigurations)
                 beds[language] = bed;
+            var translations = EmptyTranslations();
+            foreach (var (language, texts) in edit.Translations)
+                translations[language] = texts;
 
             return new RoomTypeRequest.Edit
             {
@@ -112,6 +115,7 @@ public partial class RoomTypes : ComponentBase
                 PhotoUrls = edit.PhotoUrls.ToList(),
                 AmenityIds = edit.AmenityIds.ToList(),
                 BedConfigurations = beds,
+                Translations = translations,
             };
         });
 
@@ -233,6 +237,10 @@ public partial class RoomTypes : ComponentBase
     private static Dictionary<string, string?> EmptyTexts()
         => Languages.Supported.ToDictionary(language => language, string? (_) => string.Empty);
 
+    // one empty entry per language other than english, so each input has an object to write to
+    private static Dictionary<string, RoomTypeDto.Texts> EmptyTranslations()
+        => Languages.Supported.Where(language => language != Languages.Default).ToDictionary(language => language, _ => new RoomTypeDto.Texts());
+
     // json of the form, compared to know if the admin changed something, the ids are sorted so ticking and unticking is no change
     private static string Snapshot(RoomTypeRequest.Form form)
         => JsonSerializer.Serialize(new
@@ -246,5 +254,6 @@ public partial class RoomTypes : ComponentBase
             form.PhotoUrls,
             Ids = form.AmenityIds.Order(),
             form.BedConfigurations,
+            form.Translations,
         });
 }

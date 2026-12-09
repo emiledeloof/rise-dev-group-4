@@ -118,6 +118,37 @@
                             <ValidationMessage For="() => _formModel.Policies" class="help is-danger" />
                         </label>
 
+                        @* ---------- the texts above in the other languages of the site ---------- *@
+                        <details class="room-type-translations">
+                            <summary>Name, description, view and policies in other languages</summary>
+                            @foreach (var (language, texts) in _formModel.Translations)
+                            {
+                                <fieldset class="room-type-language" lang="@language">
+                                    <legend>@Languages.Names[language]</legend>
+                                    <div class="room-type-translation-grid">
+                                        <label class="room-type-field">
+                                            <span>Name</span>
+                                            <input id="room-type-name-@language" maxlength="100" @bind="texts.Name" />
+                                        </label>
+                                        <label class="room-type-field">
+                                            <span>View</span>
+                                            <input id="room-type-view-@language" maxlength="100" @bind="texts.View" />
+                                        </label>
+                                        <label class="room-type-field">
+                                            <span>Description</span>
+                                            <textarea id="room-type-description-@language" rows="3" maxlength="1000" @bind="texts.Description"></textarea>
+                                        </label>
+                                        <label class="room-type-field">
+                                            <span>Policies</span>
+                                            <textarea id="room-type-policies-@language" rows="3" maxlength="4000" @bind="texts.Policies"></textarea>
+                                        </label>
+                                    </div>
+                                </fieldset>
+                            }
+                            <p class="room-type-help">An empty field shows the English text to the guest.</p>
+                        </details>
+                        <ValidationMessage For="() => _formModel.Translations" class="help is-danger" />
+
                         @* ---------- photos, the first one is shown on the room card ---------- *@
                         <fieldset class="room-type-characteristics room-type-photos">
                             <legend>Photos</legend>

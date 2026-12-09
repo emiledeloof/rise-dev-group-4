@@ -173,3 +173,15 @@
 .room-type-translation-grid > .room-type-field {
     min-width: 0;
 }
+
+/* one block per language in the translations, the legend names the language */
+.room-type-language {
+    border: 0;
+    padding: 0;
+    margin: 0 0 var(--space-sm);
+}
+
+.room-type-language legend {
+    font-size: 0.85rem;
+    font-weight: 600;
+}
