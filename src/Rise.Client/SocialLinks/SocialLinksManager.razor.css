@@ -1,0 +1,200 @@
+/* ---------- heading ---------- */
+.social-heading {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+    align-items: center;
+    justify-content: space-between;
+    margin: var(--space-sm) 0 var(--space-md);
+}
+
+.social-intro,
+.social-muted,
+.social-help {
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+}
+
+.social-intro {
+    flex: 1 1 18rem;
+}
+
+.social-hint {
+    margin-bottom: var(--space-md);
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+    font-style: italic;
+}
+
+/* ---------- empty list ---------- */
+.social-empty {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    align-items: center;
+    padding: var(--space-lg) var(--space-md);
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius-card);
+    color: var(--color-text-muted);
+    text-align: center;
+}
+
+.social-empty .fas {
+    font-size: 1.5rem;
+    color: var(--color-primary);
+}
+
+/* ---------- list, the table itself is the shared admin table of theme.css ---------- */
+.social-name {
+    display: inline-flex;
+    gap: var(--space-sm);
+    align-items: center;
+}
+
+/* the logo on the colour of the footer, the admin sees it as the guests will */
+.social-logo {
+    display: inline-flex;
+    flex-shrink: 0;
+    width: 2.25rem;
+    height: 2.25rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--color-footer);
+}
+
+.social-logo img {
+    width: 1.25rem;
+    height: 1.25rem;
+    object-fit: contain;
+}
+
+/* a long link wraps on phones instead of widening the card */
+.social-url a {
+    overflow-wrap: anywhere;
+}
+
+/* ---------- form ---------- */
+.social-panel {
+    padding: var(--space-md);
+}
+
+@media (min-width: 641px) {
+    .social-panel {
+        padding: var(--space-lg);
+    }
+}
+
+/* the title and its subtitle share the gold line of the dialogs */
+.social-panel-head {
+    margin-bottom: var(--space-md);
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid var(--color-gold);
+}
+
+.social-panel .social-panel-head h3 {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-family: var(--font-title);
+    font-size: 1.45rem;
+}
+
+.social-panel-subtitle {
+    margin-top: 0.15rem;
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+}
+
+/* mobile first: the logo on top, centred, the fields under it */
+.social-form-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-md);
+}
+
+.social-form-logo {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    align-items: center;
+    text-align: center;
+}
+
+.social-form-fields {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+    min-width: 0;
+}
+
+.social-form-fields .field {
+    margin-bottom: 0;
+}
+
+/* from tablets on, the logo in a column left of the fields, both starting at the top */
+@media (min-width: 641px) {
+    .social-form-body {
+        grid-template-columns: 10rem minmax(0, 1fr);
+        gap: var(--space-lg);
+        align-items: start;
+    }
+}
+
+.social-label {
+    display: flex;
+    gap: 0.2rem;
+    align-items: baseline;
+    margin-bottom: 0.35rem;
+    color: var(--color-text);
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+/* a burgundy star next to the label, the subtitle tells what it means */
+.social-required {
+    color: var(--color-accent);
+    font-weight: 700;
+}
+
+.social-form-fields .control.has-icons-left .icon {
+    color: var(--color-text-muted);
+}
+
+.social-help {
+    margin-top: 0.35rem;
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+}
+
+/* the logo on the colour of the footer, as the guests will see it */
+.social-form-logo ::deep .media-picker-preview {
+    background: var(--color-footer);
+}
+
+/* ---------- actions ---------- */
+/* full width btns on phones, save at the bottom where the thumb is; from tablets on side by side on the right */
+.social-form-actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    margin-top: var(--space-lg);
+    padding-top: var(--space-md);
+    border-top: 1px solid var(--color-border);
+}
+
+.social-form-actions ::deep .button {
+    width: 100%;
+}
+
+@media (min-width: 641px) {
+    .social-form-actions {
+        flex-direction: row;
+        justify-content: flex-end;
+    }
+
+    .social-form-actions ::deep .button {
+        width: auto;
+        min-width: 8rem;
+    }
+}

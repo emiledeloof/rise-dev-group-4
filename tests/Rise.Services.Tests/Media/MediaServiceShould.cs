@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Content;
 using Rise.Domain.Media;
 using Rise.Domain.Rooms;
+using Rise.Domain.SocialLinks;
 using Rise.Services.Tests.Infrastructure;
 using Rise.Services.Media;
 using Rise.Shared.Media;
@@ -127,6 +128,33 @@ public class MediaServiceShould(PostgresFixture database) : IAsyncLifetime
         var result = await new MediaService(dbContext).DeleteAsync(file.Id);
 
         result.Status.ShouldBe(ResultStatus.Conflict);
+    }
+
+    [Fact]
+    public async Task NotDeleteTheLogoOfASocialLink()
+    {
+        var file = new MediaFile("instagram.png", "image/png", Png);
+        await ArrangeAsync(file);
+        await ArrangeAsync(new SocialLink("Instagram", "https://www.instagram.com/stazzu", MediaUrls.For(file.Id)));
+
+        await using var dbContext = database.CreateDbContext();
+        var result = await new MediaService(dbContext).DeleteAsync(file.Id);
+
+        result.Status.ShouldBe(ResultStatus.Conflict);
+        result.Errors.ShouldHaveSingleItem().ShouldBe("This image is still the logo of the social media link Instagram.");
+    }
+
+    [Fact]
+    public async Task DeleteTheLogoOfADeletedSocialLink()
+    {
+        var file = new MediaFile("tiktok.png", "image/png", Png);
+        await ArrangeAsync(file);
+        await ArrangeAsync(new SocialLink("TikTok", "https://www.tiktok.com/@stazzu", MediaUrls.For(file.Id)) { IsDeleted = true });
+
+        await using var dbContext = database.CreateDbContext();
+        var result = await new MediaService(dbContext).DeleteAsync(file.Id);
+
+        result.IsSuccess.ShouldBeTrue();
     }
 
     [Fact]
