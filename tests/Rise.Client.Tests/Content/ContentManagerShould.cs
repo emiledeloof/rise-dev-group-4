@@ -30,7 +30,7 @@ public class ContentManagerShould : BunitContext
     {
         var cut = Render<ContentManager>();
 
-        cut.FindAll(".cm-tab").Select(t => t.TextContent.Trim()).ShouldBe(["Home", "Estate", "Legal"]);
+        cut.FindAll(".cm-tab").Select(t => t.TextContent.Trim()).ShouldBe(["Home", "Estate", "Rooms", "Legal", "Social media"]);
         cut.FindAll(".language-switcher-btn").Select(b => b.TextContent.Trim())
             .ShouldBe(Languages.Supported.Select(l => l.ToUpperInvariant()));
         cut.Find(".language-switcher-btn.is-active").TextContent.Trim().ShouldBe("EN");
@@ -234,6 +234,36 @@ public class ContentManagerShould : BunitContext
         update.Entries.ShouldHaveSingleItem().FieldKey.ShouldBe("hero.title");
         _toasts.Items.ShouldHaveSingleItem().Message.ShouldBe("Home texts saved for French.");
         _contentService.Entries["home:en"].Single(e => e.FieldKey == "hero.title").Value.ShouldBe("Slow days");
+    }
+
+    // ---------- rooms: photos and texts ----------
+
+    [Fact]
+    public void SaveARoomsTextForTheSelectedLanguageOnly()
+    {
+        foreach (var language in new[] { "en", "it" })
+        {
+            _contentService.Entries[$"rooms:{language}"] =
+            [
+                FakeContentService.Image("hero.image", "images/home/hero-2-room.jpg", isFallback: language == "it"),
+                FakeContentService.Image("welcome.emblem", "images/logo/emblem.png", isFallback: language == "it"),
+                FakeContentService.Text("hero.intro", language == "it" ? "Muri di granito." : "Granite walls.", label: "Rooms hero intro"),
+            ];
+        }
+        var cut = Render<ContentManager>();
+        cut.FindAll(".cm-tab").Single(t => t.TextContent.Trim() == "Rooms").Click();
+        SwitchTo(cut, "IT");
+        cut.WaitForAssertion(() => cut.Find(".cm-texts"));
+
+        cut.FindAll(".cm-image-label").Select(l => l.TextContent).ShouldBe(["hero.image", "welcome.emblem"]);
+        cut.Find("textarea#cm-text-hero-intro").Input("Muri di granito e lino.");
+        cut.Find(".cm-texts").Submit();
+
+        var update = _contentService.Updates.ShouldHaveSingleItem();
+        update.PageKey.ShouldBe("rooms");
+        update.Language.ShouldBe("it");
+        update.Entries.ShouldHaveSingleItem().Value.ShouldBe("Muri di granito e lino.");
+        _contentService.Entries["rooms:en"].Single(e => e.FieldKey == "hero.intro").Value.ShouldBe("Granite walls.");
     }
 
     // ---------- estate: photos and texts ----------
@@ -470,5 +500,34 @@ public class ContentManagerShould : BunitContext
         var update = _contentService.Updates.ShouldHaveSingleItem();
         update.EnglishOnly.ShouldBeTrue();
         update.Entries.Single().Value.ShouldBeEmpty();
+    }
+
+    // ---------- social media: not a page, the links of the footer ----------
+
+    [Fact]
+    public void ShowTheSocialMediaLinksInTheirOwnTabForEveryLanguage()
+    {
+        var cut = Render<ContentManager>();
+
+        cut.Find(".cm-tab-social").Click();
+
+        cut.Find(".cm-tab.is-active").TextContent.Trim().ShouldBe("Social media");
+        cut.Find(".cm-tab-social").QuerySelector("i").ShouldBeNull();
+        cut.Find(".cm-tab-title").TextContent.ShouldBe("Social media — All languages");
+        cut.Find(".social-manager").ShouldNotBeNull();
+        cut.FindAll(".language-switcher-btn").ShouldBeEmpty();
+        cut.Find(".cm-shared-tag").TextContent.Trim().ShouldBe("Shared across all languages");
+    }
+
+    [Fact]
+    public void AskBeforeTheSocialMediaTabReplacesUnsavedTexts()
+    {
+        var cut = RenderEstate();
+        cut.Find("#cm-text-hero-title").Input("Slow days");
+
+        cut.Find(".cm-tab-social").Click();
+
+        cut.Find(".unsaved-dialog").ShouldNotBeNull();
+        cut.FindAll(".social-manager").ShouldBeEmpty();
     }
 }

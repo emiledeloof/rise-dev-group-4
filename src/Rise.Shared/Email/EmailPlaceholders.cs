@@ -7,6 +7,7 @@ public static class EmailTemplateKeys
     public const string RefundDecision = "RefundDecision";
     public const string BookingCancellation = "BookingCancellation";
     public const string PaymentLink = "PaymentLink";
+    public const string ReviewRequest = "ReviewRequest";
 }
 
 public static class BookingConfirmationPlaceholders
@@ -106,5 +107,23 @@ public static class PaymentLinkPlaceholders
         new EmailPlaceholderDto { Tag = ValidMinutes, Description = "Minutes the link stays valid", Example = "15" },
         new EmailPlaceholderDto { Tag = RoomsHeld, Description = "Sentence saying the rooms are held until then, empty when the booking keeps its rooms anyway (pay on site, already paid, stay started)", Example = "We hold your rooms for you until then." },
         new EmailPlaceholderDto { Tag = PaymentLink, Description = "Button to the Stripe payment page, not for the subject", Example = "[Pay now]" }
+    ];
+}
+
+public static class ReviewRequestPlaceholders
+{
+    public const string GuestName = "{GuestName}";
+    public const string BookingNumber = "{BookingNumber}";
+    public const string CheckIn = "{CheckIn}";
+    public const string CheckOut = "{CheckOut}";
+    public const string ReviewLink = "{ReviewLink}";
+
+    public static readonly IReadOnlyList<EmailPlaceholderDto> All =
+    [
+        new EmailPlaceholderDto { Tag = GuestName, Description = "Full name of the primary guest", Example = "John Doe" },
+        new EmailPlaceholderDto { Tag = BookingNumber, Description = "Unique booking reference number", Example = "BK-2026-1001" },
+        new EmailPlaceholderDto { Tag = CheckIn, Description = "Check-in date", Example = "15 July 2026" },
+        new EmailPlaceholderDto { Tag = CheckOut, Description = "Check-out date", Example = "20 July 2026" },
+        new EmailPlaceholderDto { Tag = ReviewLink, Description = "Button to the guest's booking page to write the review, required, not for the subject", Example = "[Write your review]" }
     ];
 }

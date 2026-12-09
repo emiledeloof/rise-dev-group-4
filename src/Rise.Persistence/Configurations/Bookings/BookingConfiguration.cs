@@ -27,6 +27,8 @@ internal class BookingConfiguration : EntityConfiguration<Booking>
         // two letter code, eg nl
         builder.Property(x => x.Language).IsRequired().HasMaxLength(2);
         builder.Property(x => x.Source).HasMaxLength(Booking.SourceMaxLength);
+        // ! the servers run the review e-mail job side by side, only the one that saves the sent time first sends it
+        builder.Property(x => x.ReviewRequestSentAt).IsConcurrencyToken();
         // copy of the guest on a settled bill, same lengths as the guest columns
         builder.Property(x => x.BilledName).HasMaxLength(250);
         builder.Property(x => x.BilledAddressLine1).HasMaxLength(250);

@@ -12,6 +12,7 @@ using Rise.Domain.Promotions;
 using Rise.Domain.Reviews;
 using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
+using Rise.Domain.SocialLinks;
 
 namespace Rise.Persistence;
 
@@ -45,6 +46,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> opts) :
     public DbSet<PromotionCode> PromotionCodes => Set<PromotionCode>();
     public DbSet<ContentEntry> ContentEntries => Set<ContentEntry>();
     public DbSet<MediaFile> MediaFiles => Set<MediaFile>();
+    public DbSet<SocialLink> SocialLinks => Set<SocialLink>();
     public DbSet<ContactRequest> ContactRequests => Set<ContactRequest>();
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<PlaceRating> PlaceRatings => Set<PlaceRating>();

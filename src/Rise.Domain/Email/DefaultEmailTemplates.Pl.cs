@@ -124,4 +124,22 @@ public static partial class DefaultEmailTemplates
   <p>Z poważaniem,<br/><strong>La Vigna di Maria</strong></p>
 </body>
 </html>";
+
+    public const string ReviewRequestSubjectPl = "Jak minął Państwa pobyt? – {BookingNumber}";
+
+    public const string ReviewRequestBodyPl = @"<!DOCTYPE html>
+<html lang=""pl"">
+<head><meta charset=""UTF-8""></head>
+<body style=""font-family: sans-serif; color: #333;"">
+  <h2>Dziękujemy za pobyt</h2>
+  <p>Dzień dobry {GuestName},</p>
+  <p>Dziękujemy, że byli Państwo naszymi gośćmi od {CheckIn} do {CheckOut}. Mamy nadzieję, że z przyjemnością wspominają Państwo dni spędzone u nas.</p>
+  <p>Państwa opinia jest dla nas bardzo cenna. Czy zechcą Państwo poświęcić kilka minut na napisanie recenzji? Można to zrobić bezpośrednio na stronie rezerwacji {BookingNumber}.</p>
+
+  {ReviewLink}
+
+  <p>Aby otworzyć stronę, prosimy podać adres e-mail użyty przy rezerwacji. Ten link jest osobisty, prosimy go nie udostępniać.</p>
+  <p>Z poważaniem,<br/><strong>La Vigna di Maria</strong></p>
+</body>
+</html>";
 }
