@@ -613,6 +613,73 @@ public class RoomServiceShould(PostgresFixture database) : IAsyncLifetime
     }
 
     /// <summary>
+    /// the name, description, view and policies the admin translated replace the english ones on the detail page
+    /// </summary>
+    [Fact]
+    public async Task ReturnTheRoomTextsInTheGuestLanguage()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync((room, _) =>
+            room.RoomType.SetTexts("nl", "Tweepersoonskamer", "Ruime kamer met een tweepersoonsbed.", "Tuinzicht", "Een babybedje is op aanvraag beschikbaar."));
+
+        // act
+        dbContext.ChangeTracker.Clear();
+        var result = await new RoomService(dbContext, new FakeLanguageProvider("nl")).GetDetailAsync(IdOf(dbContext, DoubleRoom));
+
+        // assert
+        result.Value.Name.ShouldBe("Tweepersoonskamer");
+        result.Value.Description.ShouldBe("Ruime kamer met een tweepersoonsbed.");
+        result.Value.View.ShouldBe("Tuinzicht");
+        result.Value.Policies.ShouldBe("Een babybedje is op aanvraag beschikbaar.");
+    }
+
+    /// <summary>
+    /// each text falls back on its own, a translated name does not hide the english description or beds
+    /// </summary>
+    [Fact]
+    public async Task FallBackToEnglishPerTextWhenOnlyTheNameIsTranslated()
+    {
+        // arrange, only the name in french, no french beds
+        await using var dbContext = await CreateSeededDbContextAsync((room, _) =>
+            room.RoomType.SetTexts("fr", "Chambre double", null, null, null));
+
+        // act
+        dbContext.ChangeTracker.Clear();
+        var result = await new RoomService(dbContext, new FakeLanguageProvider("fr")).GetDetailAsync(IdOf(dbContext, DoubleRoom));
+
+        // assert
+        result.Value.Name.ShouldBe("Chambre double");
+        result.Value.Description.ShouldBe("Spacious room with a double bed.");
+        result.Value.Policies.ShouldBe("A baby cot is available on request.");
+        result.Value.BedConfiguration.ShouldBe("Double bed");
+    }
+
+    /// <summary>
+    /// the search shows the room and rate names in the guest language, an untranslated text stays english
+    /// </summary>
+    [Fact]
+    public async Task ReturnTheSearchTextsInTheGuestLanguage()
+    {
+        // arrange, the non refundable rate only has a translated name
+        await using var dbContext = await CreateSeededDbContextAsync((room, _) =>
+        {
+            room.RoomType.SetTexts("nl", "Tweepersoonskamer", null, null, null);
+            room.RoomType.Rates.Single(r => r.Name == "Non-refundable").SetTranslation("nl", "Niet-terugbetaalbaar", null);
+        });
+
+        // act
+        dbContext.ChangeTracker.Clear();
+        var result = await new RoomService(dbContext, new FakeLanguageProvider("nl")).GetAvailableAsync(Stay(20, 22));
+
+        // assert
+        var doubleRoom = result.Value.Rooms.Single(r => r.Description == "Spacious room with a double bed.");
+        doubleRoom.Name.ShouldBe("Tweepersoonskamer");
+        var rate = doubleRoom.Rates.First();
+        rate.Name.ShouldBe("Niet-terugbetaalbaar");
+        rate.Description.ShouldBe("No refund after booking");
+    }
+
+    /// <summary>
     /// a room without amenities gets an empty list, no made up amenity
     /// </summary>
     [Fact]
