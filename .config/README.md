@@ -327,7 +327,7 @@ undone by Argo CD; change the file instead (or add a `replicas` patch in an over
 | Pods restart, `Startup probe failed` | app needs more than 60 s to start, or crashes at startup | `kubectl logs --previous`; raise `failureThreshold` of the startup probe |
 | Argo CD sync stuck or failed at `PreSync` | `rise-migrate` Job failed (migration error, DB unreachable) or ran over 10 min | `kubectl logs job/rise-migrate -n <ns>`; fix and sync again, the old pods keep running |
 | Sync failed at `PostSync`, Discord "sync failed" naming `rise-smoke-test` | the new version is rolled out but `/` or `/api/rooms` fails (often the database) | `kubectl logs job/rise-smoke-test -n <ns>`, then the app logs; revert the deploy commit if needed |
-| Pods `Running` but `0/1` ready | app answers `/` with an error | `kubectl logs`, `kubectl describe pod` (readiness probe events) |
+| Pods `Running` but `0/1` ready | `/health/ready` fails: usually the database can't be reached (all pods unready → maintenance page) | `kubectl logs`, `kubectl describe pod` (readiness probe events) |
 | App logs `no pg_hba.conf entry for host "10.11.x.x"` | the node's IP isn't allowed on the DB server | add the node to the `k3s_cluster` group in the ops repo's `ansible/inventory.yaml` and run Ansible |
 | App logs connection timeouts to `10.11.2.113`, Loki, Alloy or Stripe | a NetworkPolicy blocks it, or the DB server firewall | `kubectl get networkpolicy -n <ns>`; `nc -zv 10.11.2.113 5432` from the node; see `base/README.md` |
 | Pod `OOMKilled` | uses more than 1 Gi | `kubectl describe pod` (Last State), raise `limits.memory` |
@@ -339,8 +339,6 @@ undone by Argo CD; change the file instead (or add a `replicas` patch in an over
 
 ## Known limitations
 
-- The app has no health endpoint. The probes request `/`, which proves the server is up but not
-  that the database is reachable.
 - Migrations run in the `rise-migrate` PreSync Job before each rollout and must stay
   backward-compatible with the previous version (see `base/README.md`, `migrate-job.yaml`).
 - File logs live in a per-pod `emptyDir` and disappear with the pod. Logs that must be kept

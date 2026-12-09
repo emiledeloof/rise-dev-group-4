@@ -6,7 +6,9 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Rise.Persistence;
 using Rise.Persistence.DataProtection;
+using Rise.Persistence.HealthChecks;
 using Rise.Persistence.Triggers;
+using Rise.Server.Health;
 using Rise.Server.Identity;
 using Rise.Server.Payments;
 using Rise.Server.Processors;
@@ -81,6 +83,7 @@ try
         .AddHostedService<PaymentLinkExpiryWorker>() // Ends the e-mailed payment links after 15 minutes, frees the rooms of unpaid online bookings.
         .AddHostedService<ReviewRequestWorker>() // Sends the review e-mail the day after a settled stay, off with ReviewRequests:Enabled false.
         .AddTelemetry(builder.Configuration, builder.Environment) // Traces and metrics over OTLP, off without OTEL_EXPORTER_OTLP_ENDPOINT.
+        .AddRiseHealthChecks() // /health/live and /health/ready for the Kubernetes probes, ready also checks the database.
         .AddAuthorization(o => o.AddPolicy(AppPolicies.AdministratorsOnly, p => p.RequireRole(AppRoles.Administrator)))
         .AddFastEndpoints(o =>
         {
@@ -222,6 +225,7 @@ try
         });
     if (app.Environment.IsDevelopment())
         app.UseSwaggerGen();
+    app.MapHealthEndpoints(); // /health/live and /health/ready for the Kubernetes probes.
     app.MapFallbackToFile("index.html"); // Serves the Blazor app from the API, when no routes match.
     app.Run();
 }
