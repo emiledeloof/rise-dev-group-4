@@ -119,18 +119,17 @@ public class EmailTemplateService(
 
         var original = template.TranslationIn(source);
         string[] texts = [EmailTranslationText.ProtectSubject(original.Subject), EmailTranslationText.ProtectBody(original.Body)];
-        var targets = Language.Supported.Where(l => l != source).ToList();
-
         // ! every language is translated before anything is saved, so a failure never leaves a half translated template
-        var translations = new List<(string Language, string Subject, string Body)>();
-        foreach (var target in targets)
-        {
-            var result = await translator.TranslateHtmlAsync(texts, source, target, ct);
-            if (!result.IsSuccess)
-                return Result.Error("The translation service is unavailable, no text was changed. Please try again later.");
+        var translated = await translator.TranslateIntoOtherLanguagesAsync(texts, source, ct);
+        if (!translated.IsSuccess)
+            return Result.Error(translated.Errors.First());
 
-            var subject = EmailTranslationText.RestoreSubject(result.Value[0]);
-            var body = EmailTranslationText.RestoreBody(result.Value[1], target);
+        var targets = translated.Value.Keys.ToList();
+        var translations = new List<(string Language, string Subject, string Body)>();
+        foreach (var (target, result) in translated.Value)
+        {
+            var subject = EmailTranslationText.RestoreSubject(result[0]);
+            var body = EmailTranslationText.RestoreBody(result[1], target);
             var targetName = Languages.Names[target];
 
             var missing = EmailTranslationText.MissingPlaceholders(original.Subject + original.Body, subject + body);
