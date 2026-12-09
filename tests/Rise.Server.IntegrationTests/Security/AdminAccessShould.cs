@@ -58,7 +58,7 @@ public class AdminAccessShould(RiseApiFactory factory)
         ShouldBeRefused(await admin.GetAsync("/api/admin/rooms"));
     }
 
-    // ? identity answers an api call without cookie with a redirect to its login page, not with a 401
+    // ! a redirect would hide a leak: /Account/Login falls back to index.html and answers 200, so only 401/403 count
     private static void ShouldBeRefused(HttpResponseMessage response)
-        => response.StatusCode.ShouldBeOneOf(HttpStatusCode.Redirect, HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden);
+        => response.StatusCode.ShouldBeOneOf(HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden);
 }
