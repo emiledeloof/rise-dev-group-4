@@ -24,6 +24,11 @@ public static class ContentDto
         /// True when the displayed value falls back to the default language or catalog default.
         /// </summary>
         public bool IsFallback { get; set; }
+
+        /// <summary>
+        /// In the default language only: the other languages without their own value, they show this one.
+        /// </summary>
+        public List<string> FollowedBy { get; set; } = [];
     }
 
     public class PageContent

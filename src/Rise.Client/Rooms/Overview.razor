@@ -1,19 +1,19 @@
-@inherits LocalizedComponentBase
+@inherits ContentPageBase
 @page "/rooms"
 @* overview of all the rooms, opened from the navbar, styles in Overview.razor.css *@
 @* first a showcase of the rooms, then a list of every room with a link to its detail page *@
-@* TODO: translate the texts with the languages task *@
+@* texts and photos of the content manager, the translations of the site until they load *@
 
 <AppPageTitle Title="@Text["OurRoomsEyebrow"]" />
 
 @* ---------- hero, a photo of a room with the title on it ---------- *@
 <section class="rooms-hero">
-    <img class="rooms-hero-photo" src="images/home/hero-2-room.jpg" alt="" aria-hidden="true" />
+    <img class="rooms-hero-photo" src="@Value("hero.image", DefaultHeroPhoto)" alt="" aria-hidden="true" />
 
     <div class="rooms-hero-content">
-        <span class="eyebrow rooms-hero-eyebrow">@Text["OurRoomsEyebrow"]</span>
-        <h1 class="rooms-hero-title">@Text["RoomsHeroTitle"]</h1>
-        <p class="rooms-hero-intro">@Text["RoomsHeroIntro"]</p>
+        <span class="eyebrow rooms-hero-eyebrow">@Content("hero.eyebrow", "OurRoomsEyebrow")</span>
+        <h1 class="rooms-hero-title">@Content("hero.title", "RoomsHeroTitle")</h1>
+        <p class="rooms-hero-intro">@Content("hero.intro", "RoomsHeroIntro")</p>
 
         <div class="rooms-hero-actions">
             <Button Href="search" Class="rooms-hero-cta">@Text["CheckAvailability"]</Button>
@@ -25,9 +25,9 @@
 
 @* ---------- welcome note, pulled over the bottom of the hero, static so it shows even when the rooms fail ---------- *@
 <section class="rooms-welcome" aria-label="@Text["Welcome"]">
-    <img class="rooms-welcome-emblem" src="images/logo/emblem.png" alt="" aria-hidden="true" />
+    <img class="rooms-welcome-emblem" src="@Value("welcome.emblem", DefaultWelcomeEmblem)" alt="" aria-hidden="true" />
     <p class="rooms-welcome-text">
-        @Text["WelcomeStazzuText"]
+        @Content("welcome.text", "WelcomeStazzuText")
     </p>
     <span class="rooms-welcome-line" aria-hidden="true"></span>
 </section>
@@ -52,8 +52,8 @@ else
     <section class="rooms-section">
         <div class="rooms-inner">
             <div class="rooms-heading">
-                <span class="eyebrow">@Text["TheRooms"]</span>
-                <h2>@Text["EachRoomOwnCharacter"]</h2>
+                <span class="eyebrow">@Content("showcase.eyebrow", "TheRooms")</span>
+                <h2>@Content("showcase.title", "EachRoomOwnCharacter")</h2>
             </div>
 
             @for (var i = 0; i < FeaturedRooms.Count; i++)
@@ -100,8 +100,8 @@ else
     <section class="rooms-section rooms-section-alt">
         <div class="rooms-inner">
             <div class="rooms-heading">
-                <span class="eyebrow">@Text["EveryStay"]</span>
-                <h2>@Text["MoreThanARoom"]</h2>
+                <span class="eyebrow">@Content("stay.eyebrow", "EveryStay")</span>
+                <h2>@Content("stay.title", "MoreThanARoom")</h2>
             </div>
 
             <ul class="rooms-experience">
@@ -109,8 +109,8 @@ else
                 {
                     <li class="rooms-experience-item">
                         <span class="rooms-experience-icon"><i class="fas @item.Icon" aria-hidden="true"></i></span>
-                        <h3>@item.Title</h3>
-                        <p class="rooms-muted">@item.Text</p>
+                        <h3>@Content($"{item.Field}.title", item.TitleKey)</h3>
+                        <p class="rooms-muted">@Content($"{item.Field}.text", item.TextKey)</p>
                     </li>
                 }
             </ul>
@@ -123,8 +123,8 @@ else
         <section class="rooms-section">
             <div class="rooms-inner">
                 <div class="rooms-heading">
-                    <span class="eyebrow">@Text["Gallery"]</span>
-                    <h2>@Text["AGlimpseInside"]</h2>
+                    <span class="eyebrow">@Content("gallery.eyebrow", "Gallery")</span>
+                    <h2>@Content("gallery.title", "AGlimpseInside")</h2>
                 </div>
 
                 <div class="rooms-mosaic">
@@ -144,8 +144,8 @@ else
     <section class="rooms-section rooms-section-alt" id="all-rooms">
         <div class="rooms-inner">
             <div class="rooms-heading">
-                <span class="eyebrow">@Text["AllRooms"]</span>
-                <h2>@Text["FindYourRoom"]</h2>
+                <span class="eyebrow">@Content("all.eyebrow", "AllRooms")</span>
+                <h2>@Content("all.title", "FindYourRoom")</h2>
             </div>
 
             <ul class="rooms-list">
@@ -188,9 +188,9 @@ else
 @* ---------- closing invitation to book ---------- *@
 <section class="rooms-closing">
     <div class="rooms-inner">
-        <span class="eyebrow rooms-closing-eyebrow">@Text["YourStay"]</span>
-        <h2>@Text["ReadyForSlowDays"]</h2>
-        <p>@Text["ChooseStayDates"]</p>
+        <span class="eyebrow rooms-closing-eyebrow">@Content("closing.eyebrow", "YourStay")</span>
+        <h2>@Content("closing.title", "ReadyForSlowDays")</h2>
+        <p>@Content("closing.text", "ChooseStayDates")</p>
         <Button Href="search" Class="rooms-closing-cta">@Text["CheckAvailability"]</Button>
     </div>
 </section>

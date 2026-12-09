@@ -66,7 +66,7 @@ public class MediaService(ApplicationDbContext dbContext) : IMediaService
     }
 
     /// <summary>
-    /// deletes the image and its bytes, refused while a photo of a room type or an image of a page points to it
+    /// deletes the image and its bytes, refused while a room type photo, a page image or a social link logo points to it
     /// </summary>
     public async Task<Result> DeleteAsync(int mediaId, CancellationToken ctx = default)
     {
@@ -83,6 +83,13 @@ public class MediaService(ApplicationDbContext dbContext) : IMediaService
             .ToListAsync(ctx);
         if (roomTypes.Count > 0)
             return Result.Conflict($"This image is still used by the room type {string.Join(", ", roomTypes.Order())}.");
+
+        var socialLinks = await dbContext.SocialLinks
+            .Where(l => !l.IsDeleted && l.LogoUrl == url)
+            .Select(l => l.Name)
+            .ToListAsync(ctx);
+        if (socialLinks.Count > 0)
+            return Result.Conflict($"This image is still the logo of the social media link {string.Join(", ", socialLinks.Order())}.");
 
         var isOnAPage = await dbContext.ContentEntries
             .AnyAsync(c => !c.IsDeleted && c.Type == ContentType.Image && c.Value == url, ctx);

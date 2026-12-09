@@ -17,6 +17,12 @@ public static class ContentRequest
         public string Language { get; set; } = Languages.Default;
         public List<UpdateEntry> Entries { get; set; } = [];
 
+        /// <summary>
+        /// Default language only: the languages that follow the English value of a changed field keep the old one
+        /// as their own, so the change is for English only. Ignored for the other languages.
+        /// </summary>
+        public bool EnglishOnly { get; set; }
+
         public class Validator : AbstractValidator<UpdatePage>
         {
             public Validator()

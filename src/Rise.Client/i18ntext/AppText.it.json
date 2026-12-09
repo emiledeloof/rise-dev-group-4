@@ -112,7 +112,8 @@
   "Language_FR": "Français",
   "Language_IT": "Italiano",
   "Language": "Lingua",
-  "ManorFarmTitle": "Una tenuta tra tre piccoli vigneti",
+  "ManorFarmTitle": "Una tenuta tra due piccoli vigneti",
+  "HomeEstateText": "Stazzu La Vigna di Maria si estende su 2,4 ettari di giardini, due piccoli vigneti e un bosco con rocce e grotte di granito. In una di queste grotte abbiamo trovato una piccola statua di Maria, che ha dato il nome alla tenuta.",
   "For": "per",
   "Selected": "Selezionato",
   "SelectCombination": "Seleziona combinazione",
@@ -346,6 +347,15 @@
   "NoReviewsYet": "Non è ancora stata pubblicata nessuna recensione degli ospiti.",
   "ReviewsCouldNotBeLoaded": "Non è stato possibile caricare le recensioni dei nostri ospiti.",
   "RoomsCouldNotBeLoaded": "Non è stato possibile caricare le nostre camere.",
+  "RoomsBeingPrepared": "Le nostre camere sono in preparazione, torna presto a trovarci.",
+  "RoomsStayGardensTitle": "Giardini e vigneti",
+  "RoomsStayGardensText": "2,4 ettari di giardini e due piccoli vigneti appena fuori dalla porta.",
+  "RoomsStayWoodTitle": "Bosco di granito",
+  "RoomsStayWoodText": "Un bosco di rocce e grotte di granito, dove fu ritrovata la statua di Maria.",
+  "RoomsStayBreakfastTitle": "Colazione in terrazza",
+  "RoomsStayBreakfastText": "Inizia la giornata con calma sulla terrazza, tra le vigne.",
+  "RoomsStayCoastTitle": "Vicino alla costa",
+  "RoomsStayCoastText": "Le spiagge e la costa sono a pochi minuti d'auto.",
   "StarsOutOfFive": "{0} stelle su 5",
   "LoadMoreReviews": "Carica altre recensioni",
   "ReviewsOnGoogle": "{0} recensioni su Google",
@@ -408,5 +418,6 @@
   "SendReview": "Invia la recensione",
   "ReviewAfterYourStay": "Dal {0}, dopo il soggiorno, potrai condividere qui la tua esperienza.",
   "ReviewNotPossible": "Questo soggiorno non può più essere recensito. Forse ha già una recensione.",
-  "ReviewError": "Non è stato possibile inviare la recensione. Riprova."
+  "ReviewError": "Non è stato possibile inviare la recensione. Riprova.",
+  "OpensInNewTab": "si apre in una nuova scheda"
 }

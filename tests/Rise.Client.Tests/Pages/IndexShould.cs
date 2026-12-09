@@ -58,6 +58,26 @@ public class IndexShould : BunitContext
     }
 
     /// <summary>
+    /// the texts saved in the content manager replace those of the site, an empty one keeps the site text
+    /// </summary>
+    [Fact]
+    public void ShowTheTextsOfTheContentManager()
+    {
+        _contentService.Entries["home:en"] =
+        [
+            FakeContentService.Text("hero.title", "Autumn among the vines"),
+            FakeContentService.Text("estate.body", "Harvest season at the stazzu."),
+            FakeContentService.Text("reviews.title", " "),
+        ];
+
+        var cut = Render<Index>();
+
+        cut.Find("h1").TextContent.ShouldBe("Autumn among the vines");
+        cut.Find(".estate-text p").TextContent.ShouldBe("Harvest season at the stazzu.");
+        cut.FindAll("h2").Select(h => h.TextContent).ShouldContain("What our guests say");
+    }
+
+    /// <summary>
     /// the hero holds the shared search bar, so the guest can search a stay from the home
     /// </summary>
     [Fact]

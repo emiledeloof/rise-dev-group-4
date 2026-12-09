@@ -4,8 +4,11 @@
 @using Rise.Shared.Common
 @using Rise.Shared.Content
 @using Rise.Shared.Identity
+@using Rise.Client.SocialLinks
 
 <AppPageTitle Admin="true" Title="Content Manager" />
+
+<UnsavedChangesGuard @ref="_guard" IsDirty="HasUnsavedTexts" />
 
 <div class="page content-manager">
     <div class="cm-header">
@@ -14,7 +17,7 @@
             <p class="cm-subtitle">Manage website content per page and language.</p>
         </div>
 
-        @if (SelectedPage?.IsLocalized != false)
+        @if (!IsSocialTab && SelectedPage?.IsLocalized != false)
         {
             <LanguageSwitcher Selected="@_selectedLanguage" OnSelect="SelectLanguage" />
         }
@@ -35,7 +38,7 @@
     else
     {
         <div class="cm-tabs-row">
-            <div class="cm-tabs" role="tablist" aria-label="Website pages">
+            <div class="cm-tabs" role="tablist" aria-label="Website content">
                 @foreach (var pageItem in _pages)
                 {
                     <button type="button"
@@ -46,14 +49,27 @@
                         @pageItem.Title
                     </button>
                 }
+                @* not a page: the links of the footer, the same on every page and in every language *@
+                <button type="button"
+                        role="tab"
+                        class="cm-tab cm-tab-social @(IsSocialTab ? "is-active" : null)"
+                        aria-selected="@(IsSocialTab ? "true" : "false")"
+                        @onclick="() => SelectPage(SocialTabKey)">
+                    Social media
+                </button>
             </div>
         </div>
 
         <div class="box cm-card">
-            @if (SelectedPage is { } activePage)
+            @if (IsSocialTab)
+            {
+                <h2 class="cm-tab-title">Social media — All languages</h2>
+                <SocialLinksManager />
+            }
+            else if (SelectedPage is { } activePage)
             {
                 <h2 class="cm-tab-title">@(activePage.IsLocalized ? $"{activePage.Title} — {Languages.Names[_selectedLanguage]}" : $"{activePage.Title} — All languages")</h2>
-                @if (!HasImageSlots)
+                @if (!HasContent)
                 {
                     <p class="cm-muted">Editable fields for this page will be connected in the upcoming content stories.</p>
                 }
@@ -63,42 +79,143 @@
                 }
                 else if (_content is null)
                 {
-                    <p class="cm-muted">Loading the images...</p>
+                    <p class="cm-muted">Loading the content...</p>
                 }
                 else
                 {
-                    <p class="cm-muted">
-                        Tap an image to upload a new one, or choose one from the library. Every change is saved at once.
-                        @if (_selectedLanguage != Languages.Default)
+                    @if (HasImageSlots)
+                    {
+                        @if (HasTextFields)
                         {
-                            <span>An image without its own @Languages.Names[_selectedLanguage] version shows the English one.</span>
+                            <h3 class="cm-part-title">Photos</h3>
                         }
-                    </p>
+                        <p class="cm-muted">
+                            Tap an image to upload a new one, or choose one from the library. Every image change is saved at once.
+                            @if (!IsEnglish)
+                            {
+                                <span>An image without its own @Languages.Names[_selectedLanguage] version shows the English one.</span>
+                            }
+                        </p>
 
-                    <div class="cm-images">
-                        @foreach (var entry in ImageEntries)
-                        {
-                            var current = entry;
-                            <div class="cm-image @(current.FieldKey == LogoField ? "is-logo" : null)" @key="@($"{_selectedLanguage}:{current.FieldKey}")">
-                                <div class="cm-image-head">
-                                    <span class="cm-image-label">@current.Label</span>
-                                    @if (_savingField == current.FieldKey)
+                        <div class="cm-images">
+                            @foreach (var entry in ImageEntries)
+                            {
+                                var current = entry;
+                                <div class="cm-image @(current.FieldKey == LogoField ? "is-logo" : null)" @key="@($"{_selectedLanguage}:{current.FieldKey}")">
+                                    <div class="cm-image-head">
+                                        <span class="cm-image-label">@current.Label</span>
+                                        @if (_savingField == current.FieldKey)
+                                        {
+                                            <span class="tag is-light cm-image-tag">Saving...</span>
+                                        }
+                                        else if (IsSameAsEnglish(current))
+                                        {
+                                            <span class="tag is-light cm-image-tag cm-fallback-tag">Same as English</span>
+                                        }
+                                    </div>
+                                    <MediaPicker Id="@SlotId(current)" Label="@current.Label" Value="@current.Value"
+                                                 ValueChanged="url => SaveImageAsync(current, url)"
+                                                 AllowClear="@CanClear(current)" ClearText="@ClearText" />
+                                    @if (IsEnglish && current.FollowedBy.Count > 0)
                                     {
-                                        <span class="tag is-light cm-image-tag">Saving...</span>
-                                    }
-                                    else if (IsSameAsEnglish(current))
-                                    {
-                                        <span class="tag is-light cm-image-tag cm-fallback-tag">Same as English</span>
+                                        <p class="cm-followed"><i class="fas fa-language" aria-hidden="true"></i> Also shown in @LanguageNames(current.FollowedBy).</p>
                                     }
                                 </div>
-                                <MediaPicker Id="@SlotId(current)" Label="@current.Label" Value="@current.Value"
-                                             ValueChanged="url => SaveImageAsync(current, url)"
-                                             AllowClear="@CanClear(current)" ClearText="@ClearText" />
+                            }
+                        </div>
+                    }
+
+                    @if (HasTextFields && _textContext is not null)
+                    {
+                        <h3 class="cm-part-title">Texts</h3>
+                        <p class="cm-muted">
+                            Change the texts, then save them. They are published for @Languages.Names[_selectedLanguage] only, the other languages keep their own texts.
+                        </p>
+
+                        <EditForm EditContext="_textContext" OnSubmit="SaveTextsAsync" class="cm-texts">
+                            <InlineAlert Message="@_textError" />
+
+                            @foreach (var section in TextSections)
+                            {
+                                <fieldset class="cm-text-section" @key="@($"{_selectedLanguage}:{section.Title}")">
+                                    <legend class="cm-text-section-title">@section.Title</legend>
+                                    @foreach (var field in section.Fields)
+                                    {
+                                        var current = field;
+                                        <div class="field cm-text">
+                                            <div class="cm-text-head">
+                                                <label class="label" for="@TextId(current)">@current.Entry.Label</label>
+                                                @if (current.IsChanged)
+                                                {
+                                                    <span class="tag is-warning is-light cm-image-tag cm-changed-tag">Not saved</span>
+                                                }
+                                                else if (IsSameAsEnglish(current.Entry))
+                                                {
+                                                    <span class="tag is-light cm-image-tag cm-fallback-tag">Same as English</span>
+                                                }
+                                            </div>
+                                            <div class="control">
+                                                @if (IsLongText(current))
+                                                {
+                                                    <textarea id="@TextId(current)" class="textarea @(HasError(current) ? "is-danger" : null)" rows="4"
+                                                              value="@current.Value" @oninput="e => OnTextInput(current, e)"></textarea>
+                                                }
+                                                else
+                                                {
+                                                    <input id="@TextId(current)" class="input @(HasError(current) ? "is-danger" : null)" type="text"
+                                                           value="@current.Value" @oninput="e => OnTextInput(current, e)" />
+                                                }
+                                            </div>
+                                            <ValidationMessage For="() => current.Value" class="help is-danger" />
+                                        </div>
+                                    }
+                                </fieldset>
+                            }
+
+                            <div class="cm-save-bar">
+                                <span class="cm-save-state">@(HasUnsavedTexts ? "You have unsaved changes." : "Every text is published.")</span>
+                                <div class="cm-save-actions">
+                                    <Button Variant="ButtonVariant.Secondary" OnClick="DiscardTexts" IsDisabled="@(!HasUnsavedTexts || _isSavingTexts)" Class="cm-discard">Discard</Button>
+                                    <Button Type="submit" IsDisabled="@(!HasUnsavedTexts)" IsLoading="@_isSavingTexts" Class="cm-save">Save texts</Button>
+                                </div>
                             </div>
-                        }
-                    </div>
+                        </EditForm>
+                    }
                 }
             }
         </div>
     }
+
+@if (_pendingImage is { } pending)
+{
+    <AdminDialog LabelledBy="cm-scope-title" OnClose="CancelImage">
+        <section class="cm-scope" aria-labelledby="cm-scope-title">
+            <h3 id="cm-scope-title" class="cm-scope-title">Change @pending.Entry.Label</h3>
+            <p class="cm-muted">@LanguageNames(pending.Entry.FollowedBy) have no image of their own here and show the English one.</p>
+
+            <fieldset class="cm-scope-options">
+                <legend class="is-sr-only">Languages to change</legend>
+                <label class="cm-scope-option @(!_englishOnly ? "is-selected" : null)">
+                    <input type="radio" name="cm-scope" class="cm-scope-all" checked="@(!_englishOnly)" @onchange="() => _englishOnly = false" />
+                    <span>
+                        <strong>Every language that follows English</strong>
+                        <small>English, @LanguageNames(pending.Entry.FollowedBy) get the new image.</small>
+                    </span>
+                </label>
+                <label class="cm-scope-option @(_englishOnly ? "is-selected" : null)">
+                    <input type="radio" name="cm-scope" class="cm-scope-english" checked="@_englishOnly" @onchange="() => _englishOnly = true" />
+                    <span>
+                        <strong>English only</strong>
+                        <small>The other languages keep the current image.</small>
+                    </span>
+                </label>
+            </fieldset>
+
+            <div class="cm-scope-actions">
+                <Button Variant="ButtonVariant.Secondary" OnClick="CancelImage" Class="cm-scope-cancel">Cancel</Button>
+                <Button OnClick="ConfirmImageAsync" Class="cm-scope-save">Save</Button>
+            </div>
+        </section>
+    </AdminDialog>
+}
 </div>

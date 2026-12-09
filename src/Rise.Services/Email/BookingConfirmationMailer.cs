@@ -40,19 +40,12 @@ public sealed class BookingConfirmationMailer(IEmailService emailService, IConfi
         }
     }
 
-    /// <summary>
-    /// The site is the one Stripe sends the guest back to after paying, so there is no second url to configure.
-    /// ! not the host of the request: Stripe calls the webhook, the guest doesn't, and a host header can be faked
-    /// </summary>
     private string? BookingUrl(Booking booking)
     {
-        if (Uri.TryCreate(configuration["Stripe:SuccessUrl"], UriKind.Absolute, out var successUrl)
-            && (successUrl.Scheme == Uri.UriSchemeHttp || successUrl.Scheme == Uri.UriSchemeHttps))
-        {
-            return $"{successUrl.GetLeftPart(UriPartial.Authority)}/booking/details/{booking.AccessToken}";
-        }
+        var url = GuestBookingLink.Create(configuration, booking.AccessToken);
+        if (url is null)
+            Log.Warning("Stripe:SuccessUrl is not a valid url, the confirmation email of booking {BookingNumber} has no link.", booking.BookingNumber);
 
-        Log.Warning("Stripe:SuccessUrl is not a valid url, the confirmation email of booking {BookingNumber} has no link.", booking.BookingNumber);
-        return null;
+        return url;
     }
 }

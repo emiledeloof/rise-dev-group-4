@@ -112,7 +112,8 @@
   "Language_FR": "Français",
   "Language_IT": "Italiano",
   "Language": "Langue",
-  "ManorFarmTitle": "Une ferme seigneuriale au milieu de trois petits vignobles",
+  "ManorFarmTitle": "Une ferme seigneuriale au milieu de deux petits vignobles",
+  "HomeEstateText": "Stazzu La Vigna di Maria s'étend sur 2,4 hectares de jardins, deux petites vignes et un bois de rochers et de grottes de granit. Dans l'une de ces grottes, nous avons trouvé une petite statue de Marie, qui a donné son nom au domaine.",
   "For": "pour",
   "Selected": "Sélectionné",
   "SelectCombination": "Sélectionner la combinaison",
@@ -353,6 +354,15 @@
   "NoReviewsYet": "Aucun avis client n'a encore été publié.",
   "ReviewsCouldNotBeLoaded": "Les avis de nos clients ne peuvent pas être chargés pour le moment.",
   "RoomsCouldNotBeLoaded": "Nos chambres ne peuvent pas être chargées pour le moment.",
+  "RoomsBeingPrepared": "Nos chambres sont en préparation, revenez bientôt.",
+  "RoomsStayGardensTitle": "Jardins & vignes",
+  "RoomsStayGardensText": "2,4 hectares de jardins et deux petites vignes juste devant votre porte.",
+  "RoomsStayWoodTitle": "Bois de granit",
+  "RoomsStayWoodText": "Un bois de rochers et de grottes de granit, où fut trouvée la statue de Marie.",
+  "RoomsStayBreakfastTitle": "Petit-déjeuner en terrasse",
+  "RoomsStayBreakfastText": "Commencez la journée en douceur sur la terrasse, au milieu des vignes.",
+  "RoomsStayCoastTitle": "Près de la côte",
+  "RoomsStayCoastText": "Les plages et la côte sont à quelques minutes en voiture.",
   "StarsOutOfFive": "{0} étoiles sur 5",
   "LoadMoreReviews": "Afficher plus d'avis",
   "ReviewsOnGoogle": "{0} avis sur Google",
@@ -415,5 +425,6 @@
   "SendReview": "Envoyer mon avis",
   "ReviewAfterYourStay": "À partir du {0}, après votre séjour, vous pourrez partager votre expérience ici.",
   "ReviewNotPossible": "Ce séjour ne peut plus recevoir d'avis. Il en a peut-être déjà un.",
-  "ReviewError": "Votre avis n'a pas pu être envoyé. Veuillez réessayer."
+  "ReviewError": "Votre avis n'a pas pu être envoyé. Veuillez réessayer.",
+  "OpensInNewTab": "s'ouvre dans un nouvel onglet"
 }

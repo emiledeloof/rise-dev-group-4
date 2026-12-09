@@ -112,7 +112,8 @@
   "Language_FR": "Français",
   "Language_IT": "Italiano",
   "Language": "Sprache",
-  "ManorFarmTitle": "Ein Gutshof zwischen drei kleinen Weinbergen",
+  "ManorFarmTitle": "Ein Gutshof zwischen zwei kleinen Weinbergen",
+  "HomeEstateText": "Stazzu La Vigna di Maria liegt auf 2,4 Hektar Gärten, zwei kleinen Weinbergen und einem Wald mit Granitfelsen und Höhlen. In einer dieser Höhlen fanden wir eine kleine Marienstatue, die dem Anwesen seinen Namen gab.",
   "For": "für",
   "Selected": "Ausgewählt",
   "SelectCombination": "Kombination auswählen",
@@ -346,6 +347,15 @@
   "NoReviewsYet": "Es wurden noch keine Gästebewertungen veröffentlicht.",
   "ReviewsCouldNotBeLoaded": "Die Bewertungen unserer Gäste konnten gerade nicht geladen werden.",
   "RoomsCouldNotBeLoaded": "Unsere Zimmer konnten gerade nicht geladen werden.",
+  "RoomsBeingPrepared": "Unsere Zimmer werden gerade vorbereitet, schauen Sie bald wieder vorbei.",
+  "RoomsStayGardensTitle": "Gärten & Weinberge",
+  "RoomsStayGardensText": "2,4 Hektar Gärten und zwei kleine Weinberge direkt vor Ihrer Tür.",
+  "RoomsStayWoodTitle": "Granitwäldchen",
+  "RoomsStayWoodText": "Ein Wäldchen mit Granitfelsen und Grotten, in dem die Marienstatue gefunden wurde.",
+  "RoomsStayBreakfastTitle": "Frühstück auf der Terrasse",
+  "RoomsStayBreakfastText": "Beginnen Sie den Tag in Ruhe auf der Terrasse, zwischen den Reben.",
+  "RoomsStayCoastTitle": "Nah an der Küste",
+  "RoomsStayCoastText": "Die Strände und die Küste sind nur eine kurze Autofahrt entfernt.",
   "StarsOutOfFive": "{0} von 5 Sternen",
   "LoadMoreReviews": "Weitere Bewertungen laden",
   "ReviewsOnGoogle": "{0} Bewertungen auf Google",
@@ -408,5 +418,6 @@
   "SendReview": "Bewertung senden",
   "ReviewAfterYourStay": "Ab dem {0}, nach Ihrem Aufenthalt, können Sie hier Ihre Erfahrung teilen.",
   "ReviewNotPossible": "Dieser Aufenthalt kann nicht mehr bewertet werden. Vielleicht gibt es bereits eine Bewertung.",
-  "ReviewError": "Ihre Bewertung konnte nicht gesendet werden. Bitte versuchen Sie es erneut."
+  "ReviewError": "Ihre Bewertung konnte nicht gesendet werden. Bitte versuchen Sie es erneut.",
+  "OpensInNewTab": "öffnet in einem neuen Tab"
 }

@@ -23,7 +23,7 @@ visitor ──▶ Traefik ──▶ router for rise-server-ingress
 | `deployment.yaml` | 2 × `nginx-unprivileged`, spread over nodes, read-only root FS, serves the ConfigMap |
 | `service.yaml` | ClusterIP `rise-maintenance`, port 80 → 8080 |
 | `index.html` | the page itself, packaged by `configMapGenerator` (hash in the name, so edits roll the pods) |
-| `../../overlays/*/patch-ingress.yaml` | annotation `traefik.ingress.kubernetes.io/router.middlewares: <ns>-maintenance@kubernetescrd` |
+| `../../overlays/*/kustomization.yaml` (Ingress patch) | annotation `traefik.ingress.kubernetes.io/router.middlewares: <ns>-maintenance@kubernetescrd` |
 
 Things to know:
 
@@ -37,7 +37,8 @@ Things to know:
 - **Status stays 503**, so search engines don't index the maintenance page as the real site.
   It reloads itself every 60 s.
 - A normal rolling update never shows it (`maxUnavailable: 0`). It shows up when every pod is
-  unready (crash loop, failed startup probe, all nodes with Rise pods down) or scaled to 0.
+  unready (crash loop, failed startup probe, database unreachable so `/health/ready` fails,
+  all nodes with Rise pods down) or scaled to 0.
 
 ## Planned maintenance (turning it on by hand)
 

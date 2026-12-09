@@ -3,6 +3,8 @@
 /* frame of the photos, 4:3 like most room photos, the arrows and dots are placed on top of it */
 .carousel {
     position: relative;
+    /* Keep Radzen's internal arrow/pager z-index values scoped inside the carousel so they stay beneath mobile navigation bars on scroll. */
+    isolation: isolate;
     aspect-ratio: 4 / 3;
     overflow: hidden;
     background-color: var(--color-border); /* shown while a photo loads */
@@ -38,6 +40,7 @@
 /* round frosted glass btns on both sides, the photo stays visible through them */
 .carousel ::deep .rz-carousel-prev,
 .carousel ::deep .rz-carousel-next {
+    z-index: 2;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -110,6 +113,7 @@
 
 /* small dots in a dark glass pill at the bottom, one per photo */
 .carousel ::deep .rz-carousel-pager {
+    z-index: 2;
     left: 50%;
     right: auto;
     bottom: var(--space-sm);
