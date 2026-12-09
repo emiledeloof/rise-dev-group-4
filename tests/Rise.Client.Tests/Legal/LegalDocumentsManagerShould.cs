@@ -74,6 +74,39 @@ public class LegalDocumentsManagerShould : BunitContext
     }
 
     [Fact]
+    public void WarnThatTheMainVersionIsMissingWhenOnlyTranslationsExist()
+    {
+        _documents.Versions.Add(Version(1, LegalDocumentKind.GeneralTerms, "fr"));
+
+        var cut = Render<LegalDocumentsManager>();
+
+        cut.FindAll(".legal-status").Select(s => s.TextContent).ShouldBe(["Main version missing", "Not published"]);
+    }
+
+    [Fact]
+    public void AcceptTheSameFileAgainAfterItWasRefused()
+    {
+        var cut = Render<LegalDocumentsManager>();
+        var before = cut.FindComponents<Microsoft.AspNetCore.Components.Forms.InputFile>()[0].Instance;
+
+        Upload(cut, "generalterms-main", Png);
+
+        // * a new input, the browser fires a change even for the same file
+        cut.FindComponents<Microsoft.AspNetCore.Components.Forms.InputFile>()[0].Instance.ShouldNotBeSameAs(before);
+    }
+
+    [Fact]
+    public void RefuseATooBigFileWithoutReadingIt()
+    {
+        var cut = Render<LegalDocumentsManager>();
+
+        Upload(cut, "generalterms-main", new byte[LegalDocumentRequest.MaxSizeInBytes + 1]);
+
+        _documents.Uploaded.ShouldBeEmpty();
+        cut.Find(".inline-alert.is-error .inline-alert-message").TextContent.ShouldBe(LegalDocumentRequest.TooBigMessage);
+    }
+
+    [Fact]
     public void SayALanguageHasNoPdfYetWhenTheMainVersionIsMissingToo()
     {
         var cut = Render<LegalDocumentsManager>();

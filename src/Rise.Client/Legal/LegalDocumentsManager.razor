@@ -25,7 +25,12 @@
                 <header class="legal-doc-head">
                     <h3 id="@HeadingId(document.Kind)">@document.Title</h3>
                     <span class="legal-doc-route">@document.Route</span>
-                    @if (main is null)
+                    @if (main is null && HasTranslation(document.Kind))
+                    {
+                        @* ! guests of the other languages still find nothing *@
+                        <span class="tag is-warning is-light legal-status">Main version missing</span>
+                    }
+                    else if (main is null)
                     {
                         <span class="tag is-warning is-light legal-status">Not published</span>
                     }
@@ -85,7 +90,8 @@
             }
 
             <div class="legal-slot-actions">
-                <InputFile id="@inputId" class="legal-file-input" accept="@LegalDocumentRequest.AcceptedExtensions"
+                @* ! a new key after each try, else picking the same file again after an error fires no change *@
+                <InputFile @key="@($"{slot}-{_attempts}")" id="@inputId" class="legal-file-input" accept="@LegalDocumentRequest.AcceptedExtensions"
                            disabled="@(_busySlot is not null)" OnChange="e => UploadAsync(kind, language, e)"
                            aria-label="@($"Upload the PDF of {label}")" />
                 <label for="@inputId" class="button @(version is null && language is null ? "is-primary" : null) legal-upload @(busy ? "is-loading" : null) @(_busySlot is not null && !busy ? "is-disabled" : null)">

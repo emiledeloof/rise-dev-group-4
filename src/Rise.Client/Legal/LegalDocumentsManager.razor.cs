@@ -50,7 +50,12 @@ public partial class LegalDocumentsManager
 
     private static string TitleOf(LegalDocumentKind kind) => Documents.First(d => d.Kind == kind).Title;
 
+    // number of picked files, renders fresh file inputs so the same file can be picked again
+    private int _attempts;
+
     private string? ErrorOf(string slot) => _errors.GetValueOrDefault(slot);
+
+    private bool HasTranslation(LegalDocumentKind kind) => _versions?.Any(v => v.Kind == kind && !v.IsMainVersion) == true;
 
     // 245 KB or 1.4 MB, enough to see a wrong file at a glance
     private static string SizeOf(int bytes) => bytes < 1024 * 1024
@@ -68,6 +73,7 @@ public partial class LegalDocumentsManager
         if (file.Size > LegalDocumentRequest.MaxSizeInBytes)
         {
             _errors[slot] = LegalDocumentRequest.TooBigMessage;
+            _attempts++;
             return;
         }
 
@@ -102,7 +108,7 @@ public partial class LegalDocumentsManager
             _versions.Add(result.Value.Version);
             Toasts.Success($"{what} saved.");
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or Microsoft.JSInterop.JSException)
         {
             // the browser lost the file, eg it was moved while it was read
             _errors[slot] = "The file could not be read, please pick it again.";
@@ -110,6 +116,8 @@ public partial class LegalDocumentsManager
         finally
         {
             _busySlot = null;
+            // only now, the file input had to stay until the file was read
+            _attempts++;
         }
     }
 
