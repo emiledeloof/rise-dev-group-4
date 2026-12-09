@@ -111,7 +111,7 @@ public class RoomService(
                             .Select(s => new RateDto.IncludedService
                             {
                                 Id = s.Id,
-                                Name = s.Name,
+                                Name = s.Translations.Where(t => t.Language == language).Select(t => t.Name).FirstOrDefault() ?? s.Name,
                                 Price = s.Price
                             }).ToList()
                     }).ToList()

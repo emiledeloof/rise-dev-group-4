@@ -26,7 +26,7 @@ public class ExtraServiceServiceShould(PostgresFixture database) : IAsyncLifetim
         dbContext.AddItalianVatRates();
         await dbContext.SaveChangesAsync();
         dbContext.ChangeTracker.Clear();
-        var service = new ExtraServiceService(dbContext);
+        var service = new ExtraServiceService(dbContext, new FakeLanguageProvider());
 
         var result = await service.CreateAsync(new ExtraServiceRequest.Create
         {
@@ -59,7 +59,7 @@ public class ExtraServiceServiceShould(PostgresFixture database) : IAsyncLifetim
         await dbContext.SaveChangesAsync();
         dbContext.ChangeTracker.Clear();
 
-        var result = await new ExtraServiceService(dbContext).CreateAsync(new ExtraServiceRequest.Create
+        var result = await new ExtraServiceService(dbContext, new FakeLanguageProvider()).CreateAsync(new ExtraServiceRequest.Create
         {
             Name = "Massage",
             Price = 60m,
@@ -79,7 +79,7 @@ public class ExtraServiceServiceShould(PostgresFixture database) : IAsyncLifetim
         await dbContext.SaveChangesAsync();
         dbContext.ChangeTracker.Clear();
 
-        var service = new ExtraServiceService(dbContext);
+        var service = new ExtraServiceService(dbContext, new FakeLanguageProvider());
 
         var result = await service.CreateAsync(new ExtraServiceRequest.Create
         {
@@ -102,7 +102,7 @@ public class ExtraServiceServiceShould(PostgresFixture database) : IAsyncLifetim
         await dbContext.SaveChangesAsync();
         dbContext.ChangeTracker.Clear();
 
-        var service = new ExtraServiceService(dbContext);
+        var service = new ExtraServiceService(dbContext, new FakeLanguageProvider());
         var result = await service.GetIndexAsync();
 
         result.IsSuccess.ShouldBeTrue();
@@ -122,7 +122,7 @@ public class ExtraServiceServiceShould(PostgresFixture database) : IAsyncLifetim
         await dbContext.SaveChangesAsync();
         dbContext.ChangeTracker.Clear();
 
-        var service = new ExtraServiceService(dbContext);
+        var service = new ExtraServiceService(dbContext, new FakeLanguageProvider());
         var result = await service.GetIndexAsync(onlyActive: true);
 
         result.IsSuccess.ShouldBeTrue();
@@ -140,7 +140,7 @@ public class ExtraServiceServiceShould(PostgresFixture database) : IAsyncLifetim
         await dbContext.SaveChangesAsync();
         dbContext.ChangeTracker.Clear();
 
-        var service = new ExtraServiceService(dbContext);
+        var service = new ExtraServiceService(dbContext, new FakeLanguageProvider());
 
         var result = await service.EditAsync(new ExtraServiceRequest.Edit
         {
@@ -174,7 +174,7 @@ public class ExtraServiceServiceShould(PostgresFixture database) : IAsyncLifetim
         await dbContext.SaveChangesAsync();
         dbContext.ChangeTracker.Clear();
 
-        var service = new ExtraServiceService(dbContext);
+        var service = new ExtraServiceService(dbContext, new FakeLanguageProvider());
 
         // Active -> Inactive
         var result1 = await service.DeactivateAsync(entity.Id);
@@ -202,7 +202,7 @@ public class ExtraServiceServiceShould(PostgresFixture database) : IAsyncLifetim
         await dbContext.SaveChangesAsync();
         dbContext.ChangeTracker.Clear();
 
-        var result = await new ExtraServiceService(dbContext).GetAvailableAsync();
+        var result = await new ExtraServiceService(dbContext, new FakeLanguageProvider()).GetAvailableAsync();
 
         result.IsSuccess.ShouldBeTrue();
         var extra = result.Value.Services.ShouldHaveSingleItem();
@@ -221,7 +221,7 @@ public class ExtraServiceServiceShould(PostgresFixture database) : IAsyncLifetim
         await dbContext.SaveChangesAsync();
         dbContext.ChangeTracker.Clear();
 
-        var result = await new ExtraServiceService(dbContext).GetAvailableAsync();
+        var result = await new ExtraServiceService(dbContext, new FakeLanguageProvider()).GetAvailableAsync();
 
         result.Value.Services.Single(x => x.Name == "Breakfast").Price.ShouldBe(11m);
         result.Value.Services.Single(x => x.Name == "Excursion").Price.ShouldBe(122m);
@@ -235,9 +235,60 @@ public class ExtraServiceServiceShould(PostgresFixture database) : IAsyncLifetim
         await dbContext.SaveChangesAsync();
         dbContext.ChangeTracker.Clear();
 
-        var result = await new ExtraServiceService(dbContext).GetAvailableAsync();
+        var result = await new ExtraServiceService(dbContext, new FakeLanguageProvider()).GetAvailableAsync();
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.Services.ShouldBeEmpty();
+    }
+    [Fact]
+    public async Task ShowTheExtraTextsInTheGuestLanguageWithEnglishAsFallback()
+    {
+        await using var dbContext = database.CreateDbContext();
+        dbContext.GeneralSettings.Add(new Rise.Domain.Settings.GeneralSettings(false, 0m));
+        var breakfast = new DomainExtraService("Breakfast", 15m, description: "Served on the terrace.");
+        breakfast.SetTranslation("nl", "Ontbijt", null);
+        dbContext.ExtraServices.Add(breakfast);
+        await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
+
+        var result = await new ExtraServiceService(dbContext, new FakeLanguageProvider("nl")).GetAvailableAsync();
+
+        var extra = result.Value.Services.ShouldHaveSingleItem();
+        extra.Name.ShouldBe("Ontbijt");
+        extra.Description.ShouldBe("Served on the terrace.");
+        extra.Translations.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task SaveTheTranslationsAndKeepThemWhenAnEditSendsNone()
+    {
+        await using var arrange = database.CreateDbContext();
+        arrange.AddItalianVatRates();
+        await arrange.SaveChangesAsync();
+
+        await using (var create = database.CreateDbContext())
+        {
+            var created = await new ExtraServiceService(create, new FakeLanguageProvider()).CreateAsync(new ExtraServiceRequest.Create
+            {
+                Name = "Breakfast",
+                Price = 15m,
+                VatPercentage = 22m,
+                Translations = new() { ["fr"] = new ExtraServiceDto.Texts { Name = "Petit-déjeuner" } },
+            });
+            created.IsSuccess.ShouldBeTrue();
+
+            var edited = await new ExtraServiceService(create, new FakeLanguageProvider()).EditAsync(new ExtraServiceRequest.Edit
+            {
+                Id = created.Value.Id,
+                Name = "Breakfast buffet",
+                Price = 15m,
+                VatPercentage = 22m,
+            });
+            edited.IsSuccess.ShouldBeTrue();
+        }
+
+        await using var assert = database.CreateDbContext();
+        var index = await new ExtraServiceService(assert, new FakeLanguageProvider()).GetIndexAsync();
+        index.Value.Services.ShouldHaveSingleItem().Translations["fr"].Name.ShouldBe("Petit-déjeuner");
     }
 }
