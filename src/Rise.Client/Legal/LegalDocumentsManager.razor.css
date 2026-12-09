@@ -1,0 +1,185 @@
+/* legal part of the content manager, mobile first: everything stacks, the btns sit next to the file from 769px */
+.legal-intro,
+.legal-muted {
+    margin: var(--space-sm) 0 var(--space-md);
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+}
+
+.legal-required {
+    color: var(--color-accent);
+    font-weight: 600;
+}
+
+/* ---------- one card per legal text ---------- */
+.legal-doc {
+    padding: var(--space-md);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+}
+
+.legal-doc + .legal-doc {
+    margin-top: var(--space-md);
+}
+
+.legal-doc-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-xs) var(--space-sm);
+    margin-bottom: var(--space-md);
+}
+
+.legal-doc-head h3 {
+    font-family: var(--font-title);
+    font-size: 1.35rem;
+    font-weight: 600;
+}
+
+.legal-doc-route {
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+}
+
+.legal-status {
+    margin-left: auto;
+}
+
+/* ---------- a slot: the main version or the translation of one language ---------- */
+.legal-slot {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    padding: var(--space-sm) 0;
+}
+
+.legal-slot.is-main {
+    padding: var(--space-md);
+    border-radius: var(--radius);
+    background: var(--color-primary-tint);
+}
+
+.legal-slot-label {
+    display: flex;
+    flex-direction: column;
+}
+
+.legal-slot-name {
+    font-weight: 600;
+}
+
+.legal-slot-hint {
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+}
+
+.legal-slot-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+}
+
+.legal-file {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs) var(--space-sm);
+    min-height: 44px;
+    color: var(--color-text);
+    overflow-wrap: anywhere;
+}
+
+.legal-file:hover .legal-file-name,
+.legal-file:focus-visible .legal-file-name {
+    text-decoration: underline;
+}
+
+.legal-file .fa-file-pdf {
+    color: var(--color-accent);
+    font-size: 1.15rem;
+}
+
+.legal-file-meta {
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+}
+
+.legal-slot-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-sm);
+}
+
+/* ! the real input stays in the page for the label and the screen readers, only hidden from the eyes */
+::deep .legal-file-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+::deep .legal-file-input:focus-visible + .legal-upload {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+.legal-upload {
+    min-height: 44px;
+}
+
+.legal-upload.is-disabled {
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+/* ---------- translations ---------- */
+.legal-translations-title {
+    margin: var(--space-md) 0 var(--space-xs);
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+}
+
+.legal-optional {
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.legal-translations > li + li {
+    border-top: 1px solid var(--color-border);
+}
+
+@media (min-width: 769px) {
+    .legal-doc {
+        padding: var(--space-lg);
+    }
+
+    .legal-slot {
+        display: grid;
+        grid-template-columns: 12rem 1fr;
+        align-items: center;
+        column-gap: var(--space-md);
+    }
+
+    .legal-slot > ::deep .inline-alert {
+        grid-column: 2;
+    }
+
+    .legal-slot-body {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .legal-slot-actions {
+        flex-wrap: nowrap;
+        margin-left: auto;
+    }
+}
