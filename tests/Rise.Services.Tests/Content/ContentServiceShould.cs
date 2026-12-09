@@ -397,14 +397,36 @@ public class ContentServiceShould(PostgresFixture database) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task RefuseToTranslateALanguageThatShowsEnglishTexts()
+    public async Task TranslateOnlyTheOwnTextsOfAnOtherLanguage()
+    {
+        await using (var arrange = database.CreateDbContext())
+        {
+            arrange.ContentEntries.Add(new ContentEntry("estate", "hero.title", "de", ContentType.Text, "Ein ruhiger Aufenthalt"));
+            arrange.ContentEntries.Add(new ContentEntry("estate", "hero.text", "nl", ContentType.Text, "Eigen Nederlandse tekst"));
+            await arrange.SaveChangesAsync();
+        }
+
+        await using (var db = database.CreateDbContext())
+            (await new ContentService(db, _translator).TranslatePageAsync(new ContentRequest.Translate { PageKey = "estate", Language = "de" })).IsSuccess.ShouldBeTrue();
+
+        await using var assert = database.CreateDbContext();
+        var dutch = (await new ContentService(assert, _translator).GetPageAsync("estate", "nl")).Value;
+        dutch.Get("hero.title").ShouldBe("[nl] Ein ruhiger Aufenthalt");
+        // the German page shows the English text here, the Dutch one keeps its own
+        dutch.Get("hero.text").ShouldBe("Eigen Nederlandse tekst");
+        (await assert.ContentEntries.CountAsync(x => x.Language == "en")).ShouldBe(1);
+        (await assert.ContentEntries.Where(x => x.Language == "en").Select(x => x.Value).SingleAsync()).ShouldBe("[en] Ein ruhiger Aufenthalt");
+    }
+
+    [Fact]
+    public async Task RefuseToTranslateALanguageWithoutTextsOfItsOwn()
     {
         await using var db = database.CreateDbContext();
 
         var result = await new ContentService(db, _translator).TranslatePageAsync(new ContentRequest.Translate { PageKey = "home", Language = "fr" });
 
         result.Status.ShouldBe(ResultStatus.Invalid);
-        result.ValidationErrors.ShouldHaveSingleItem().ErrorMessage.ShouldBe("Save the French texts before translating them.");
+        result.ValidationErrors.ShouldHaveSingleItem().ErrorMessage.ShouldBe("The French page has no texts of its own yet, save one before translating.");
         await _translator.DidNotReceiveWithAnyArgs().TranslateHtmlAsync(default!, default!, default!, default);
     }
 

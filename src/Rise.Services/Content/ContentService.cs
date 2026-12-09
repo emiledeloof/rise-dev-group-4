@@ -243,11 +243,13 @@ public class ContentService(ApplicationDbContext dbContext, ITextTranslator tran
             return Result.Invalid(new ValidationError(nameof(request.Language), $"Unsupported language '{request.Language}'."));
 
         var current = await GetPageAsync(page.PageKey, source, ctx);
-        var texts = current.Value.Entries.Where(e => e.Type == nameof(ContentType.Text)).ToList();
-
-        // a fallback shows the English text, translating it as if it were this language would be wrong
-        if (source != Languages.Default && texts.Any(e => e.IsFallback))
-            return Result.Invalid(new ValidationError(nameof(request.Language), $"Save the {Languages.Names[source]} texts before translating them."));
+        // ! a fallback shows the English text, translating it as if it were this language would be wrong,
+        // so only the texts of its own are translated, the other languages keep theirs for the rest
+        var texts = current.Value.Entries
+            .Where(e => e.Type == nameof(ContentType.Text) && (source == Languages.Default || !e.IsFallback))
+            .ToList();
+        if (texts.Count == 0)
+            return Result.Invalid(new ValidationError(nameof(request.Language), $"The {Languages.Names[source]} page has no texts of its own yet, save one before translating."));
 
         // the texts are plain text, the translator expects html
         var translated = await translator.TranslateIntoOtherLanguagesAsync(
