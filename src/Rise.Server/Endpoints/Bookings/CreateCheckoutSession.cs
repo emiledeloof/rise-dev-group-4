@@ -3,7 +3,7 @@ using Rise.Shared.Bookings;
 namespace Rise.Server.Endpoints.Bookings;
 
 /// <summary>
-/// Creates a Stripe Checkout Session for a booking, public: the link token of the booking in the body proves the guest.
+/// Creates a Stripe Checkout Session for a booking, public: the link token and the email of the booking in the body prove the guest.
 /// </summary>
 public sealed class CreateCheckoutSession(IBookingService bookingService)
     : Endpoint<BookingRequest.CreateCheckoutSession, Result<BookingResponse.CheckoutSession>>
