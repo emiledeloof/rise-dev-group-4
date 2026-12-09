@@ -343,5 +343,3 @@ undone by Argo CD; change the file instead (or add a `replicas` patch in an over
   backward-compatible with the previous version (see `base/README.md`, `migrate-job.yaml`).
 - File logs live in a per-pod `emptyDir` and disappear with the pod. Logs that must be kept
   go to Loki in the cluster (`Loki__Url`, see the ops repo's `kubernetes/README.md`).
-- The ingress uses both `ingressClassName: traefik` and the deprecated
-  `kubernetes.io/ingress.class` annotation. The annotation can be removed.
