@@ -23,6 +23,11 @@ public static partial class ExtraServiceRequest
         /// VAT pct of this extra, one of the managed VAT rates, the server checks it against them.
         /// </summary>
         public decimal VatPercentage { get; set; }
+
+        /// <summary>
+        /// name and description per language code other than english, null on edit leaves them as they are
+        /// </summary>
+        public Dictionary<string, ExtraServiceDto.Texts>? Translations { get; set; }
     }
 
     /// <summary>
@@ -49,6 +54,10 @@ public static partial class ExtraServiceRequest
             RuleFor(x => x.Cadence).IsInEnum();
 
             RuleFor(x => x.VatPercentage).VatPercentage();
+
+            RuleFor(x => x.Translations)
+                .Must(ExtraServiceDto.Texts.AllFit)
+                .WithMessage("A translation is too long or not a language of the site: name 100, description 1000 characters at most.");
         }
     }
 
