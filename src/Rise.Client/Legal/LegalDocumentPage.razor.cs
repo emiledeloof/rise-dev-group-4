@@ -29,7 +29,22 @@ public partial class LegalDocumentPage : IDisposable
     private bool _loadFailed;
 
     // date of the upload in the words of the language of the guest, eg 3 December 2026
-    private string UpdatedOn => _document!.UploadedAt.ToLocalTime().ToString("D", CultureInfo.GetCultureInfo(_language));
+    private string UpdatedOn
+    {
+        get
+        {
+            var date = _document!.UploadedAt.ToLocalTime();
+            try
+            {
+                return date.ToString("D", CultureInfo.GetCultureInfo(_language));
+            }
+            catch (CultureNotFoundException)
+            {
+                // ! webassembly only loads the culture data of some languages, a missing one must not break the page
+                return date.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+            }
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
