@@ -49,7 +49,11 @@ internal class RoomTypeConfiguration : EntityConfiguration<RoomType>
             translation.WithOwner().HasForeignKey("RoomTypeId");
             translation.HasKey("RoomTypeId", nameof(RoomTypeTranslation.Language));
             translation.Property(x => x.Language).HasMaxLength(2);
-            translation.Property(x => x.BedConfiguration).IsRequired().HasMaxLength(100);
+            // same limits as the english columns, every text is optional
+            translation.Property(x => x.BedConfiguration).HasMaxLength(100);
+            translation.Property(x => x.Name).HasMaxLength(100);
+            translation.Property(x => x.Description).HasMaxLength(1000);
+            translation.Property(x => x.View).HasMaxLength(100);
         });
         builder.Navigation(x => x.Translations).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
