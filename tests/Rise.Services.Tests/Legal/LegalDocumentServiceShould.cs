@@ -138,6 +138,33 @@ public class LegalDocumentServiceShould(PostgresFixture database) : IAsyncLifeti
         (await LiveDocumentsAsync()).ShouldBeEmpty();
     }
 
+    [Theory]
+    [InlineData("   ", null)]
+    [InlineData("privacy.pdf", "es")]
+    public async Task AnswerInvalidAndNotAnErrorForWhatTheValidatorWouldHaveStopped(string fileName, string? language)
+    {
+        await using var dbContext = database.CreateDbContext();
+        var request = Upload(language);
+        request.FileName = fileName;
+
+        var result = await new LegalDocumentService(dbContext).UploadAsync(request);
+
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        (await LiveDocumentsAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task RefuseATooBigFile()
+    {
+        await using var dbContext = database.CreateDbContext();
+        var content = new byte[LegalDocumentRequest.MaxSizeInBytes + 1];
+        Pdf.CopyTo(content, 0);
+
+        var result = await new LegalDocumentService(dbContext).UploadAsync(Upload(content: content));
+
+        result.ValidationErrors.ShouldHaveSingleItem().ErrorMessage.ShouldBe(LegalDocumentRequest.TooBigMessage);
+    }
+
     [Fact]
     public async Task KeepThePreviousVersionWhenTheNewFileIsRefused()
     {

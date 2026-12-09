@@ -72,7 +72,16 @@ public class LegalDocumentService(ApplicationDbContext dbContext) : ILegalDocume
             return Result.Invalid(new ValidationError(nameof(request.Content), LegalDocumentRequest.TooBigMessage));
 
         var kind = (DomainKind)request.Kind;
-        var document = new LegalDocument(kind, request.Language, request.FileName, request.Content);
+        LegalDocument document;
+        try
+        {
+            document = new LegalDocument(kind, request.Language, request.FileName, request.Content);
+        }
+        catch (ArgumentException e)
+        {
+            // ! the endpoint validator stops these first, any other caller gets a 400 and never a 500
+            return Result.Invalid(new ValidationError(e.ParamName ?? string.Empty, "This PDF cannot be stored, check its name, language and size."));
+        }
 
         try
         {
