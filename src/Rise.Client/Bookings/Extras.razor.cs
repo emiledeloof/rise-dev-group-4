@@ -37,7 +37,7 @@ public partial class Extras : LocalizedComponentBase, IDisposable
         // back from the guest form, show the extras picked before, the stay can be shorter now so cap them
         foreach (var picked in Draft.Extras)
         {
-            var extra = _extras.FirstOrDefault(e => e.Id == picked.ExtraServiceId);
+            var extra = _extras!.FirstOrDefault(e => e.Id == picked.ExtraServiceId);
             if (extra is not null)
                 _quantities[extra.Id] = Math.Min(picked.Quantity, MaxOf(extra));
         }
