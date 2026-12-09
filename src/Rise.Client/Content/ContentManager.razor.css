@@ -231,6 +231,30 @@
     }
 }
 
+/* ---------- machine translation of the texts ---------- */
+.cm-translate {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    margin-bottom: var(--space-md);
+}
+
+.cm-translate ::deep .button {
+    width: 100%;
+}
+
+@media (min-width: 769px) {
+    .cm-translate {
+        flex-direction: row;
+        align-items: center;
+        gap: var(--space-sm);
+    }
+
+    .cm-translate ::deep .button {
+        width: auto;
+    }
+}
+
 /* ---------- English image: the languages that follow it ---------- */
 
 .cm-followed {

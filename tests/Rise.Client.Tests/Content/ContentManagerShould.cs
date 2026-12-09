@@ -530,4 +530,58 @@ public class ContentManagerShould : BunitContext
         cut.Find(".unsaved-dialog").ShouldNotBeNull();
         cut.FindAll(".social-manager").ShouldBeEmpty();
     }
+
+    [Fact]
+    public void TranslateTheSavedTextsAfterConfirmation()
+    {
+        var cut = RenderEstate();
+
+        cut.Find(".cm-translate-btn").Click();
+        var dialog = cut.Find(".translate-dialog").TextContent;
+        dialog.ShouldContain("English texts of the Estate page");
+        dialog.ShouldContain("Dutch, French, German, Italian, Polish");
+        cut.Find(".translate-confirm-btn").Click();
+
+        var request = _contentService.Translations.ShouldHaveSingleItem();
+        request.PageKey.ShouldBe("estate");
+        request.Language.ShouldBe("en");
+        cut.WaitForAssertion(() => cut.FindAll(".translate-dialog").ShouldBeEmpty());
+        var toast = _toasts.Items.ShouldHaveSingleItem();
+        toast.Kind.ShouldBe(FeedbackKind.Success);
+        toast.Message.ShouldBe("Translated into Dutch, French, German, Italian, Polish.");
+    }
+
+    [Fact]
+    public void KeepTheTranslationErrorInTheDialog()
+    {
+        _contentService.TranslateAnswer = Ardalis.Result.Result.Error("The translation service is unavailable, no text was changed.");
+        var cut = RenderEstate();
+
+        cut.Find(".cm-translate-btn").Click();
+        cut.Find(".translate-confirm-btn").Click();
+
+        cut.Find(".translate-dialog .inline-alert.is-error .inline-alert-message").TextContent
+            .ShouldBe("The translation service is unavailable, no text was changed.");
+        _toasts.Items.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void DisableTranslatingWhileTextsAreNotSaved()
+    {
+        var cut = RenderEstate();
+
+        cut.Find("#cm-text-hero-title").Input("Slow days");
+
+        cut.Find(".cm-translate-btn").HasAttribute("disabled").ShouldBeTrue();
+        cut.Find(".cm-translate-hint").TextContent.ShouldBe("Save your changes first, the translation uses the saved texts.");
+    }
+
+    [Fact]
+    public void DisableTranslatingALanguageThatStillShowsEnglishTexts()
+    {
+        var cut = RenderEstate("DE");
+
+        cut.Find(".cm-translate-btn").HasAttribute("disabled").ShouldBeTrue();
+        cut.Find(".cm-translate-hint").TextContent.ShouldBe("Save the German texts first, then translate them.");
+    }
 }

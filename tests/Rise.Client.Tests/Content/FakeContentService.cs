@@ -110,4 +110,20 @@ public class FakeContentService : IContentService
         ContentRequest.ResetPage request,
         CancellationToken ctx = default)
         => GetPageAsync(request.PageKey, request.Language, ctx);
+
+    public List<ContentRequest.Translate> Translations { get; } = [];
+
+    /// <summary>
+    /// the answer of TranslatePageAsync, by default the other languages
+    /// </summary>
+    public Result<IEnumerable<string>>? TranslateAnswer { get; set; }
+
+    public Task<Result<IEnumerable<string>>> TranslatePageAsync(
+        ContentRequest.Translate request,
+        CancellationToken ctx = default)
+    {
+        Translations.Add(request);
+        return Task.FromResult(TranslateAnswer
+            ?? Result.Success<IEnumerable<string>>(Languages.Supported.Where(l => l != request.Language).ToList()));
+    }
 }

@@ -64,4 +64,16 @@ public class ContentService(HttpClient httpClient, ContentCache cache) : IConten
 
         return result;
     }
+
+    public async Task<Result<IEnumerable<string>>> TranslatePageAsync(
+        ContentRequest.Translate request,
+        CancellationToken ctx = default)
+    {
+        var response = await httpClient.PostAsJsonAsync($"{Url}/{Uri.EscapeDataString(request.PageKey)}/translate", request, ctx);
+        var result = await ResultReader.ReadAsync<IEnumerable<string>>(response, ctx);
+
+        // the other languages of the page changed
+        cache.InvalidatePage(request.PageKey);
+        return result;
+    }
 }

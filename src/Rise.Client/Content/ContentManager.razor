@@ -132,6 +132,20 @@
                             Change the texts, then save them. They are published for @Languages.Names[_selectedLanguage] only, the other languages keep their own texts.
                         </p>
 
+                        @if (activePage.IsLocalized)
+                        {
+                            <div class="cm-translate">
+                                <Button Icon="fa-language" Variant="ButtonVariant.Secondary" OnClick="OpenTranslateDialog"
+                                        IsDisabled="@(TranslateBlockedReason is not null)" Class="cm-translate-btn">
+                                    Translate to other languages
+                                </Button>
+                                @if (TranslateBlockedReason is { } reason)
+                                {
+                                    <span class="cm-muted cm-translate-hint">@reason</span>
+                                }
+                            </div>
+                        }
+
                         <EditForm EditContext="_textContext" OnSubmit="SaveTextsAsync" class="cm-texts">
                             <InlineAlert Message="@_textError" />
 
@@ -185,6 +199,12 @@
             }
         </div>
     }
+
+@if (_confirmTranslate)
+{
+    <TranslateDialog Language="@_selectedLanguage" What="@($"texts of the {SelectedPage?.Title} page")" Note="images stay as they are."
+                     Translate="TranslatePageAsync" OnTranslated="TranslatedAsync" OnClose="CloseTranslateDialog" />
+}
 
 @if (_pendingImage is { } pending)
 {

@@ -94,6 +94,29 @@ public class ContentServiceShould
         calls.ShouldBe(2);
     }
 
+    [Fact]
+    public async Task ForgetTheCachedPageAfterATranslation()
+    {
+        var cache = new ContentCache();
+        var requests = new List<string>();
+        var handler = new StubHttpMessageHandler(req =>
+        {
+            requests.Add($"{req.Method} {req.RequestUri!.PathAndQuery}");
+            object payload = req.Method == HttpMethod.Get
+                ? Result.Success(new ContentDto.PageContent { PageKey = "home", Title = "Home", PublicRoute = "/", Language = "nl", Entries = [] })
+                : Result.Success<IEnumerable<string>>(["nl"]);
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(payload) };
+        });
+        var service = new ContentService(new HttpClient(handler) { BaseAddress = new Uri("https://localhost") }, cache);
+        await service.GetPageAsync("home", "nl");
+
+        var result = await service.TranslatePageAsync(new ContentRequest.Translate { PageKey = "home", Language = "en" });
+        await service.GetPageAsync("home", "nl");
+
+        result.IsSuccess.ShouldBeTrue();
+        requests.ShouldBe(["GET /api/content/home?language=nl", "POST /api/content/home/translate", "GET /api/content/home?language=nl"]);
+    }
+
     private sealed class StubHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> responder)
         : HttpMessageHandler
     {

@@ -54,6 +54,9 @@ public partial class ContentManager
     private string? _textError;
     private bool _isSavingTexts;
 
+    // the translate dialog is open
+    private bool _confirmTranslate;
+
     private ContentDto.PageSummary? SelectedPage
         => _pages?.FirstOrDefault(p => string.Equals(p.PageKey, _selectedPageKey, StringComparison.OrdinalIgnoreCase));
 
@@ -74,6 +77,12 @@ public partial class ContentManager
     private string ClearText => IsEnglish ? "Use the default image" : "Use the English image";
 
     private bool HasUnsavedTexts => _texts.Any(t => t.IsChanged);
+
+    // * the translation uses the saved texts, a text that still shows English would be translated as if it were this language
+    private string? TranslateBlockedReason
+        => HasUnsavedTexts ? "Save your changes first, the translation uses the saved texts."
+            : _texts.Any(t => t.Entry.IsFallback) && !IsEnglish ? $"Save the {Languages.Names[_selectedLanguage]} texts first, then translate them."
+            : null;
 
     // the texts per section of the page, eg hero, story or places, in the order of the page
     private IEnumerable<TextSection> TextSections => _texts
@@ -138,6 +147,20 @@ public partial class ContentManager
         {
             _contentError = "The content of this page could not be loaded, please try again.";
         }
+    }
+
+    private void OpenTranslateDialog() => _confirmTranslate = true;
+
+    private void CloseTranslateDialog() => _confirmTranslate = false;
+
+    private Task<Result<IEnumerable<string>>> TranslatePageAsync()
+        => ContentService.TranslatePageAsync(new ContentRequest.Translate { PageKey = _selectedPageKey, Language = _selectedLanguage });
+
+    // the other languages changed, the English one too shows which languages still follow it
+    private async Task TranslatedAsync()
+    {
+        _confirmTranslate = false;
+        await LoadContentAsync();
     }
 
     private bool IsSameAsEnglish(ContentDto.Entry entry) => !IsEnglish && entry.IsFallback;
