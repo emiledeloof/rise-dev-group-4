@@ -1,9 +1,12 @@
 @inherits LocalizedComponentBase
+@implements IAsyncDisposable
 @* check in and check out picker for the stay search, styles in DateRangePicker.razor.css *@
-<div class="drp">
+@* @ref so a click outside this wrapper can close the calendar, see outside-click.js *@
+<div class="drp" @ref="_root">
     @* field showing the chosen dates, opens or closes the calendar *@
     <button type="button"
             class="drp-field"
+            @ref="_field"
             aria-expanded="@(IsOpenValue ? "true" : "false")"
             @onclick="Toggle">
         <span class="drp-label">@DisplayFieldLabel</span>
