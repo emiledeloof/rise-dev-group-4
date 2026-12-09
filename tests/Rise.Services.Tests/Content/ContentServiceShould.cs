@@ -419,6 +419,45 @@ public class ContentServiceShould(PostgresFixture database) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TranslateOnlyTheChosenTexts()
+    {
+        await using (var arrange = database.CreateDbContext())
+        {
+            arrange.ContentEntries.Add(new ContentEntry("estate", "hero.text", "nl", ContentType.Text, "Eigen Nederlandse tekst"));
+            await arrange.SaveChangesAsync();
+        }
+
+        await using (var db = database.CreateDbContext())
+        {
+            var result = await new ContentService(db, _translator).TranslatePageAsync(
+                new ContentRequest.Translate { PageKey = "estate", Language = "en", FieldKeys = ["Hero.Title"] });
+            result.IsSuccess.ShouldBeTrue();
+        }
+
+        await using var assert = database.CreateDbContext();
+        var dutch = (await new ContentService(assert, _translator).GetPageAsync("estate", "nl")).Value;
+        dutch.Get("hero.title").ShouldBe("[nl] A slower stay in the heart of Gallura");
+        dutch.Get("hero.text").ShouldBe("Eigen Nederlandse tekst");
+        // 1 own Dutch text + the title in 5 languages
+        (await assert.ContentEntries.CountAsync()).ShouldBe(6);
+    }
+
+    [Theory]
+    [InlineData("unknown.field")]
+    [InlineData("hero.image")]
+    public async Task RefuseChosenTextsThatCannotBeTranslated(string fieldKey)
+    {
+        await using var db = database.CreateDbContext();
+
+        var result = await new ContentService(db, _translator).TranslatePageAsync(
+            new ContentRequest.Translate { PageKey = "estate", Language = "en", FieldKeys = [fieldKey] });
+
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        result.ValidationErrors.ShouldHaveSingleItem().ErrorMessage.ShouldBe("None of the chosen texts can be translated.");
+        await _translator.DidNotReceiveWithAnyArgs().TranslateHtmlAsync(default!, default!, default!, default);
+    }
+
+    [Fact]
     public async Task RefuseToTranslateALanguageWithoutTextsOfItsOwn()
     {
         await using var db = database.CreateDbContext();

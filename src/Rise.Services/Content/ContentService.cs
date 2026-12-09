@@ -251,6 +251,14 @@ public class ContentService(ApplicationDbContext dbContext, ITextTranslator tran
         if (texts.Count == 0)
             return Result.Invalid(new ValidationError(nameof(request.Language), $"The {Languages.Names[source]} page has no texts of its own yet, save one before translating."));
 
+        // * only the chosen texts, eg the ones just saved, the other texts of the other languages stay as they are
+        if (request.FieldKeys is { Count: > 0 } chosen)
+        {
+            texts = texts.Where(e => chosen.Contains(e.FieldKey, StringComparer.OrdinalIgnoreCase)).ToList();
+            if (texts.Count == 0)
+                return Result.Invalid(new ValidationError(nameof(request.FieldKeys), "None of the chosen texts can be translated."));
+        }
+
         // the texts are plain text, the translator expects html
         var translated = await translator.TranslateIntoOtherLanguagesAsync(
             texts.Select(e => WebUtility.HtmlEncode(e.Value)).ToList(), source, ctx);
