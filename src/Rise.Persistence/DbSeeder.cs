@@ -372,6 +372,13 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         await dbContext.SaveChangesAsync();
     }
 
+    // the texts of nl, fr, de, it, pl, in the order of Language.Supported after english
+    private static void Translate(ExtraService service, string[] names, string[] descriptions)
+    {
+        for (var i = 0; i < names.Length; i++)
+            service.SetTranslation(Language.Supported[i + 1], names[i], descriptions[i]);
+    }
+
     private async Task ExtraServicesAsync()
     {
         if (dbContext.ExtraServices.Any())
@@ -401,6 +408,29 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
             isPerPerson: true,
             "City bicycle rental per day.",
             vatPercentage: 22m);
+
+        // names and descriptions in nl, fr, de, it, pl
+        Translate(breakfast,
+            ["Ontbijt", "Petit-déjeuner", "Frühstück", "Colazione", "Śniadanie"],
+            ["Vers ontbijtbuffet met lokaal gebak, sappen, koffie en warme gerechten.",
+             "Buffet de petit-déjeuner frais avec viennoiseries locales, jus, café et plats chauds.",
+             "Frisches Frühstücksbuffet mit lokalem Gebäck, Säften, Kaffee und warmen Speisen.",
+             "Colazione a buffet con dolci locali, succhi, caffè e piatti caldi.",
+             "Świeże śniadanie w formie bufetu z lokalnymi wypiekami, sokami, kawą i daniami na ciepło."]);
+        Translate(extraCleaning,
+            ["Extra schoonmaak", "Ménage supplémentaire", "Zusätzliche Reinigung", "Pulizia extra", "Dodatkowe sprzątanie"],
+            ["Grondige schoonmaak op aanvraag tijdens het verblijf.",
+             "Ménage approfondi sur demande pendant le séjour.",
+             "Gründliche Reinigung auf Wunsch während des Aufenthalts.",
+             "Pulizia approfondita su richiesta durante il soggiorno.",
+             "Gruntowne sprzątanie na życzenie w trakcie pobytu."]);
+        Translate(bikeRental,
+            ["Fietsverhuur", "Location de vélos", "Fahrradverleih", "Noleggio bici", "Wypożyczenie roweru"],
+            ["Stadsfiets te huur per dag.",
+             "Location de vélo de ville à la journée.",
+             "Stadtfahrrad zur Miete pro Tag.",
+             "Noleggio di bicicletta da città al giorno.",
+             "Wypożyczenie roweru miejskiego na dzień."]);
 
         dbContext.ExtraServices.AddRange(breakfast, extraCleaning, bikeRental);
         await dbContext.SaveChangesAsync();
