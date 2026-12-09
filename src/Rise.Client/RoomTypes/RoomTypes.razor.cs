@@ -238,6 +238,12 @@ public partial class RoomTypes : ComponentBase
         => Languages.Supported.ToDictionary(language => language, string? (_) => string.Empty);
 
     // one empty entry per language other than english, so each input has an object to write to
+    // a language tab gets a dot when it has any text, so the admin sees which languages are still missing
+    private bool HasTranslation(string language)
+        => !string.IsNullOrWhiteSpace(_formModel?.BedConfigurations.GetValueOrDefault(language))
+           || _formModel?.Translations.GetValueOrDefault(language) is { } texts
+              && new[] { texts.Name, texts.Description, texts.View, texts.Policies }.Any(text => !string.IsNullOrWhiteSpace(text));
+
     private static Dictionary<string, RoomTypeDto.Texts> EmptyTranslations()
         => Languages.Supported.Where(language => language != Languages.Default).ToDictionary(language => language, _ => new RoomTypeDto.Texts());
 
