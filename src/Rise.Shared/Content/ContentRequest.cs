@@ -78,6 +78,41 @@ public static class ContentRequest
             }
         }
     }
+
+    public class Translate
+    {
+        public string PageKey { get; set; } = string.Empty;
+
+        /// <summary>
+        /// language of the saved texts that are translated into the other languages
+        /// </summary>
+        public string Language { get; set; } = Languages.Default;
+
+        /// <summary>
+        /// only these texts, eg the ones just saved, empty for every text of the page
+        /// </summary>
+        public List<string>? FieldKeys { get; set; }
+
+        public class Validator : AbstractValidator<Translate>
+        {
+            public Validator()
+            {
+                RuleFor(x => x.PageKey)
+                    .NotEmpty()
+                    .WithMessage("Page key is required.")
+                    .MaximumLength(50);
+
+                RuleFor(x => x.Language)
+                    .NotEmpty()
+                    .Must(l => Languages.IsSupported(l?.Trim().ToLowerInvariant()))
+                    .WithMessage("Unsupported language.");
+
+                RuleForEach(x => x.FieldKeys)
+                    .NotEmpty()
+                    .MaximumLength(100);
+            }
+        }
+    }
 }
 
 public static class ContentResponse

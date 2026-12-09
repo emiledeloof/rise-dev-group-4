@@ -7,6 +7,7 @@ public class ContentRequestValidatorShould
 {
     private readonly ContentRequest.UpdatePage.Validator _updateValidator = new();
     private readonly ContentRequest.ResetPage.Validator _resetValidator = new();
+    private readonly ContentRequest.Translate.Validator _translateValidator = new();
 
     [Fact]
     public void AcceptValidUpdateRequest()
@@ -24,6 +25,20 @@ public class ContentRequestValidatorShould
         _updateValidator.Validate(request).IsValid.ShouldBeTrue();
     }
 
+    [Fact]
+    public void AcceptValidTranslateRequest()
+    {
+        _translateValidator.Validate(new ContentRequest.Translate { PageKey = "home", Language = "nl" }).IsValid.ShouldBeTrue();
+        _translateValidator.Validate(new ContentRequest.Translate { PageKey = "home", Language = "nl", FieldKeys = ["hero.title"] }).IsValid.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void RejectAnEmptyOrTooLongFieldKeyToTranslate()
+    {
+        _translateValidator.Validate(new ContentRequest.Translate { PageKey = "home", Language = "en", FieldKeys = [" "] }).IsValid.ShouldBeFalse();
+        _translateValidator.Validate(new ContentRequest.Translate { PageKey = "home", Language = "en", FieldKeys = [new string('a', 101)] }).IsValid.ShouldBeFalse();
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
@@ -33,6 +48,7 @@ public class ContentRequestValidatorShould
 
         _updateValidator.Validate(request).IsValid.ShouldBeFalse();
         _resetValidator.Validate(new ContentRequest.ResetPage { PageKey = pageKey, Language = "en" }).IsValid.ShouldBeFalse();
+        _translateValidator.Validate(new ContentRequest.Translate { PageKey = pageKey, Language = "en" }).IsValid.ShouldBeFalse();
     }
 
     [Fact]
@@ -42,6 +58,7 @@ public class ContentRequestValidatorShould
 
         _updateValidator.Validate(request).IsValid.ShouldBeFalse();
         _resetValidator.Validate(new ContentRequest.ResetPage { PageKey = "home", Language = "es" }).IsValid.ShouldBeFalse();
+        _translateValidator.Validate(new ContentRequest.Translate { PageKey = "home", Language = "es" }).IsValid.ShouldBeFalse();
     }
 
     [Fact]

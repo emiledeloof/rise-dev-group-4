@@ -49,6 +49,8 @@ services:
       Email__FromAddress: ${EMAIL_FROM_ADDRESS:-onboarding@resend.dev}
       GooglePlaces__PlaceId: ${GOOGLE_PLACES_PLACE_ID:-} # empty = Google review sync off
       GooglePlaces__ApiKey: ${GOOGLE_PLACES_API_KEY:-} # key restricted to the Places API (New)
+      Translator__ApiKey: ${TRANSLATOR_API_KEY:-} # empty = translation off
+      Translator__Region: ${TRANSLATOR_REGION:-} # region of the Azure Translator resource, eg westeurope
       DataProtection__Certificate: ${DATA_PROTECTION_CERTIFICATE:-} # base64 .pfx encrypting the auth cookie keys, empty = unencrypted (docs/AUTHENTICATION.md)
       DataProtection__CertificatePassword: ${DATA_PROTECTION_CERTIFICATE_PASSWORD:-}
     ports:

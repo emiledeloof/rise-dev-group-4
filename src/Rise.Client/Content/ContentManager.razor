@@ -139,6 +139,20 @@
                             Change the texts, then save them. They are published for @Languages.Names[_selectedLanguage] only, the other languages keep their own texts.
                         </p>
 
+                        @if (activePage.IsLocalized)
+                        {
+                            <div class="cm-translate">
+                                <Button Icon="fa-language" Variant="ButtonVariant.Secondary" OnClick="OpenTranslateDialog"
+                                        IsDisabled="@(TranslateBlockedReason is not null)" Class="cm-translate-btn">
+                                    Translate to other languages
+                                </Button>
+                                @if (TranslateBlockedReason is { } reason)
+                                {
+                                    <span class="cm-muted cm-translate-hint">@reason</span>
+                                }
+                            </div>
+                        }
+
                         <EditForm EditContext="_textContext" OnSubmit="SaveTextsAsync" class="cm-texts">
                             <InlineAlert Message="@_textError" />
 
@@ -182,8 +196,15 @@
                             <div class="cm-save-bar">
                                 <span class="cm-save-state">@(HasUnsavedTexts ? "You have unsaved changes." : "Every text is published.")</span>
                                 <div class="cm-save-actions">
+                                    @if (activePage.IsLocalized)
+                                    {
+                                        <Button Icon="fa-language" Variant="ButtonVariant.Secondary" OnClick="SaveAndTranslateTextsAsync"
+                                                IsDisabled="@(!HasUnsavedTexts || _isSavingTexts)" IsLoading="@_isTranslatingTexts" Class="cm-save-translate">
+                                            Save &amp; translate
+                                        </Button>
+                                    }
                                     <Button Variant="ButtonVariant.Secondary" OnClick="DiscardTexts" IsDisabled="@(!HasUnsavedTexts || _isSavingTexts)" Class="cm-discard">Discard</Button>
-                                    <Button Type="submit" IsDisabled="@(!HasUnsavedTexts)" IsLoading="@_isSavingTexts" Class="cm-save">Save texts</Button>
+                                    <Button Type="submit" IsDisabled="@(!HasUnsavedTexts || _isTranslatingTexts)" IsLoading="@(_isSavingTexts && !_isTranslatingTexts)" Class="cm-save">Save texts</Button>
                                 </div>
                             </div>
                         </EditForm>
@@ -192,6 +213,12 @@
             }
         </div>
     }
+
+@if (_confirmTranslate)
+{
+    <TranslateDialog Language="@_selectedLanguage" What="@($"texts of the {SelectedPage?.Title} page")" Note="@(IsEnglish ? "images stay as they are." : "images and texts that still show English stay as they are.")"
+                     Translate="TranslatePageAsync" OnTranslated="TranslatedAsync" OnClose="CloseTranslateDialog" />
+}
 
 @if (_pendingImage is { } pending)
 {

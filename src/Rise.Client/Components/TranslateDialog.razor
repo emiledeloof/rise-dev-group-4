@@ -1,0 +1,17 @@
+@using Rise.Shared.Common
+<AdminDialog LabelledBy="translate-heading" OnClose="CloseAsync">
+    <section class="box translate-dialog" aria-labelledby="translate-heading">
+        <h2 id="translate-heading" class="translate-title">Translate to other languages</h2>
+        <p class="translate-hint">
+            The saved @Languages.Names[Language] @What will be machine translated into @string.Join(", ", OtherLanguageNames).
+            Their current texts are replaced@(Note is null ? "." : $", {Note}")
+        </p>
+
+        <InlineAlert Message="@_error" />
+
+        <div class="translate-actions">
+            <Button Icon="fa-language" OnClick="TranslateAsync" IsLoading="@_translating" Class="translate-confirm-btn">Translate</Button>
+            <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="CloseAsync">Cancel</Button>
+        </div>
+    </section>
+</AdminDialog>

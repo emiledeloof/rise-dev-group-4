@@ -1,3 +1,4 @@
+using Ardalis.Result;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,6 +11,7 @@ using Rise.Domain.Rooms;
 using Rise.Persistence;
 using Rise.Persistence.Seeding.EmailTemplates;
 using Rise.Services.Email;
+using Rise.Services.Translation;
 using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.Email;
 using Shouldly;
@@ -29,6 +31,20 @@ public class EmailTemplateServiceShould(PostgresFixture database) : IAsyncLifeti
     private const string AdminEmail = "admin@example.com";
 
     private readonly IEmailSender _emailSender = Substitute.For<IEmailSender>();
+    private readonly ITextTranslator _translator = CreateTranslator();
+
+    // "translates" by putting the target language in front of every text, the placeholders stay as they are
+    private static ITextTranslator CreateTranslator()
+    {
+        var translator = Substitute.For<ITextTranslator>();
+        translator.TranslateHtmlAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>(), Arg.Any<CancellationToken>())
+            .Returns(call => Prefixed(call.ArgAt<IReadOnlyList<string>>(0), call.ArgAt<IReadOnlyList<string>>(2)));
+        return translator;
+    }
+
+    private static Result<IReadOnlyDictionary<string, IReadOnlyList<string>>> Prefixed(IReadOnlyList<string> texts, IReadOnlyList<string> targets)
+        => Result.Success<IReadOnlyDictionary<string, IReadOnlyList<string>>>(targets.ToDictionary(
+            target => target, IReadOnlyList<string> (target) => texts.Select(t => $"[{target}] {t}").ToList()));
 
     private async Task<ApplicationDbContext> CreateDbContextAsync()
     {
@@ -55,7 +71,8 @@ public class EmailTemplateServiceShould(PostgresFixture database) : IAsyncLifeti
             new StoredEmailTemplateRenderer(db),
             _emailSender,
             [new BookingConfirmationTestValues(Substitute.For<IConfiguration>()), new RefundDecisionTestValues(), new BookingCancellationTestValues(), new ReviewRequestTestValues(Substitute.For<IConfiguration>())],
-            Options.Create(new EmailOptions { SmtpHost = smtpHost }));
+            Options.Create(new EmailOptions { SmtpHost = smtpHost }),
+            _translator);
 
     private static async Task AddBookingAsync(ApplicationDbContext db, string bookingNumber = BookingNumber)
     {
@@ -376,5 +393,137 @@ public class EmailTemplateServiceShould(PostgresFixture database) : IAsyncLifeti
 
         // a new template in DefaultEmailTemplates needs an IBookingEmailValues, or the admin can't send a test of it
         keys.ShouldBe(DefaultEmailTemplates.All().Select(t => t.Key), ignoreOrder: true);
+    }
+
+    private async Task<EmailTemplate> LoadTemplateAsync()
+    {
+        await using var db = database.CreateDbContext();
+        return await db.EmailTemplates.AsNoTracking().SingleAsync();
+    }
+
+    [Fact]
+    public async Task TranslateIntoAllOtherLanguages()
+    {
+        await using var db = await CreateDbContextAsync();
+        var id = (await db.EmailTemplates.AsNoTracking().SingleAsync()).Id;
+
+        var result = await CreateService(db).TranslateAsync(new EmailTemplateRequest.Translate { Id = id, Language = "en" });
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.ShouldBe(["nl", "fr", "de", "it", "pl"]);
+        var template = await LoadTemplateAsync();
+        template.Translations.Count.ShouldBe(6);
+        template.TranslationIn("nl").Subject.ShouldBe("[nl] Booking Confirmation – {BookingNumber}");
+        template.TranslationIn("pl").Body.ShouldBe("[pl] Dear {GuestName}, your booking is confirmed.");
+        template.TranslationIn("en").Subject.ShouldBe("Booking Confirmation – {BookingNumber}");
+    }
+
+    [Fact]
+    public async Task TranslateFromTheChosenLanguage()
+    {
+        await using var db = await CreateDbContextAsync();
+        var id = (await db.EmailTemplates.AsNoTracking().SingleAsync()).Id;
+        var service = CreateService(db);
+        await service.EditAsync(new EmailTemplateRequest.Edit
+        {
+            Id = id,
+            Language = "fr",
+            Subject = "Réservation {BookingNumber}",
+            Body = "<p>Bonjour {GuestName}</p>"
+        });
+        db.ChangeTracker.Clear();
+
+        var result = await service.TranslateAsync(new EmailTemplateRequest.Translate { Id = id, Language = "fr" });
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.ShouldNotContain("fr");
+        var template = await LoadTemplateAsync();
+        template.TranslationIn("en").Subject.ShouldBe("[en] Réservation {BookingNumber}");
+        template.TranslationIn("fr").Subject.ShouldBe("Réservation {BookingNumber}");
+        await _translator.Received(1).TranslateHtmlAsync(
+            Arg.Any<IReadOnlyList<string>>(), "fr", Arg.Is<IReadOnlyList<string>>(to => to.Contains("en") && !to.Contains("fr")), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task KeepExistingTextWhenTranslatorFails()
+    {
+        await using var db = await CreateDbContextAsync();
+        var id = (await db.EmailTemplates.AsNoTracking().SingleAsync()).Id;
+        // the translation fails: nothing may be saved
+        _translator.TranslateHtmlAsync(Arg.Any<IReadOnlyList<string>>(), "en", Arg.Any<IReadOnlyList<string>>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Error());
+
+        var result = await CreateService(db).TranslateAsync(new EmailTemplateRequest.Translate { Id = id, Language = "en" });
+
+        result.Status.ShouldBe(ResultStatus.Error);
+        (await LoadTemplateAsync()).Translations.Select(t => t.Language).ShouldBe(["en"]);
+    }
+
+    [Fact]
+    public async Task RejectTranslationThatLosesAPlaceholder()
+    {
+        await using var db = await CreateDbContextAsync();
+        var id = (await db.EmailTemplates.AsNoTracking().SingleAsync()).Id;
+        // German loses {BookingNumber}, the other languages are fine
+        _translator.TranslateHtmlAsync(Arg.Any<IReadOnlyList<string>>(), "en", Arg.Any<IReadOnlyList<string>>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var translations = new Dictionary<string, IReadOnlyList<string>>(
+                    Prefixed(call.ArgAt<IReadOnlyList<string>>(0), call.ArgAt<IReadOnlyList<string>>(2)).Value)
+                {
+                    ["de"] = ["Buchung {Buchungsnummer}", "Liebe {GuestName}"],
+                };
+                return Result.Success<IReadOnlyDictionary<string, IReadOnlyList<string>>>(translations);
+            });
+
+        var result = await CreateService(db).TranslateAsync(new EmailTemplateRequest.Translate { Id = id, Language = "en" });
+
+        result.Status.ShouldBe(ResultStatus.Error);
+        result.Errors.Single().ShouldContain("{BookingNumber}");
+        (await LoadTemplateAsync()).Translations.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task RejectALanguageWithoutItsOwnVersion()
+    {
+        await using var db = await CreateDbContextAsync();
+        var id = (await db.EmailTemplates.AsNoTracking().SingleAsync()).Id;
+
+        var result = await CreateService(db).TranslateAsync(new EmailTemplateRequest.Translate { Id = id, Language = "it" });
+
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        await _translator.DidNotReceiveWithAnyArgs().TranslateHtmlAsync(default!, default!, default!, default);
+    }
+
+    [Fact]
+    public async Task ReturnNotFoundWhenTranslatingAnUnknownTemplate()
+    {
+        await using var db = await CreateDbContextAsync();
+
+        var result = await CreateService(db).TranslateAsync(new EmailTemplateRequest.Translate { Id = 999, Language = "en" });
+
+        result.Status.ShouldBe(ResultStatus.NotFound);
+    }
+
+    [Fact]
+    public async Task EditAfterTranslationChangesOnlyOneLanguage()
+    {
+        await using var db = await CreateDbContextAsync();
+        var id = (await db.EmailTemplates.AsNoTracking().SingleAsync()).Id;
+        var service = CreateService(db);
+        await service.TranslateAsync(new EmailTemplateRequest.Translate { Id = id, Language = "en" });
+        db.ChangeTracker.Clear();
+
+        await service.EditAsync(new EmailTemplateRequest.Edit
+        {
+            Id = id,
+            Language = "nl",
+            Subject = "Boeking {BookingNumber}",
+            Body = "<p>Beste {GuestName}</p>"
+        });
+
+        var template = await LoadTemplateAsync();
+        template.TranslationIn("nl").Subject.ShouldBe("Boeking {BookingNumber}");
+        template.TranslationIn("fr").Subject.ShouldBe("[fr] Booking Confirmation – {BookingNumber}");
     }
 }

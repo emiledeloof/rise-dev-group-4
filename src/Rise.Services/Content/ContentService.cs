@@ -1,7 +1,9 @@
+using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Content;
 using Rise.Persistence;
 using Rise.Persistence.Seeding;
+using Rise.Services.Translation;
 using Rise.Shared.Common;
 using Rise.Shared.Content;
 
@@ -10,7 +12,7 @@ namespace Rise.Services.Content;
 /// <summary>
 /// Manages editable page texts and image references per language, with automatic fallback to English/defaults.
 /// </summary>
-public class ContentService(ApplicationDbContext dbContext) : IContentService
+public class ContentService(ApplicationDbContext dbContext, ITextTranslator translator) : IContentService
 {
     public Task<Result<ContentResponse.Pages>> GetPagesAsync(CancellationToken ctx = default)
     {
@@ -224,6 +226,76 @@ public class ContentService(ApplicationDbContext dbContext) : IContentService
         Log.Information("Reset content for page {PageKey} ({Language})", page.PageKey, normalizedLang);
 
         return await GetPageAsync(page.PageKey, normalizedLang, ctx);
+    }
+
+    public async Task<Result<IEnumerable<string>>> TranslatePageAsync(
+        ContentRequest.Translate request,
+        CancellationToken ctx = default)
+    {
+        var page = DefaultContentEntries.FindPage(request.PageKey);
+        if (page is null)
+            return Result.NotFound($"Content page '{request.PageKey}' was not found.");
+
+        if (!page.IsLocalized)
+            return Result.Invalid(new ValidationError(nameof(request.PageKey), $"The {page.Title} page is the same in every language."));
+
+        var source = request.Language?.Trim().ToLowerInvariant();
+        if (source is null || !Languages.IsSupported(source))
+            return Result.Invalid(new ValidationError(nameof(request.Language), $"Unsupported language '{request.Language}'."));
+
+        var current = await GetPageAsync(page.PageKey, source, ctx);
+        // ! a fallback shows the English text, translating it as if it were this language would be wrong,
+        // so only the texts of its own are translated, the other languages keep theirs for the rest
+        var texts = current.Value.Entries
+            .Where(e => e.Type == nameof(ContentType.Text) && (source == Languages.Default || !e.IsFallback))
+            .ToList();
+        if (texts.Count == 0)
+            return Result.Invalid(new ValidationError(nameof(request.Language), $"The {Languages.Names[source]} page has no texts of its own yet, save one before translating."));
+
+        // * only the chosen texts, eg the ones just saved, the other texts of the other languages stay as they are
+        if (request.FieldKeys is { Count: > 0 } chosen)
+        {
+            texts = texts.Where(e => chosen.Contains(e.FieldKey, StringComparer.OrdinalIgnoreCase)).ToList();
+            if (texts.Count == 0)
+                return Result.Invalid(new ValidationError(nameof(request.FieldKeys), "None of the chosen texts can be translated."));
+        }
+
+        // the texts are plain text, the translator expects html
+        var translated = await translator.TranslateIntoOtherLanguagesAsync(
+            texts.Select(e => WebUtility.HtmlEncode(e.Value)).ToList(), source, ctx);
+        if (!translated.IsSuccess)
+            return Result.Error(translated.Errors.First());
+
+        // ! every language is translated before anything is saved, so a failure never leaves a half translated page
+        var values = translated.Value.ToDictionary(
+            t => t.Key,
+            t => t.Value.Select(v => WebUtility.HtmlDecode(v).Trim()).ToList());
+        var empty = values.FirstOrDefault(v => v.Value.Count != texts.Count || v.Value.Any(string.IsNullOrWhiteSpace));
+        if (empty.Key is not null)
+            return Result.Error($"The {Languages.Names[empty.Key]} translation came back empty, no text was changed.");
+
+        var targets = values.Keys.ToList();
+        var fieldKeys = texts.Select(e => e.FieldKey).ToList();
+        var existing = await dbContext.ContentEntries
+            .Where(x => !x.IsDeleted && x.PageKey == page.PageKey && targets.Contains(x.Language) && fieldKeys.Contains(x.FieldKey))
+            .ToListAsync(ctx);
+
+        foreach (var (language, translations) in values)
+        {
+            for (var i = 0; i < texts.Count; i++)
+            {
+                var entry = existing.FirstOrDefault(x => x.Language == language && x.FieldKey == texts[i].FieldKey);
+                if (entry is null)
+                    dbContext.ContentEntries.Add(new ContentEntry(page.PageKey, texts[i].FieldKey, language, ContentType.Text, translations[i]));
+                else
+                    entry.UpdateValue(translations[i]);
+            }
+        }
+
+        await dbContext.SaveChangesAsync(ctx);
+        Log.Information("Content page {PageKey} translated from {Language} into {Targets}.", page.PageKey, source, targets);
+
+        return Result.Success<IEnumerable<string>>(targets);
     }
 
     /// <summary>

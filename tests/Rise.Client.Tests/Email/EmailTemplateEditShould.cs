@@ -330,4 +330,56 @@ public class EmailTemplateEditShould : BunitContext
 
         cut.FindAll(".language-switcher-btn").ShouldAllBe(b => b.HasAttribute("disabled"));
     }
+
+    [Fact]
+    public void TranslateTheSavedVersionAfterConfirmation()
+    {
+        _templateService.TranslateAsync(Arg.Any<EmailTemplateRequest.Translate>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Result<IEnumerable<string>>.Success(["nl", "fr", "de", "it", "pl"])));
+        var cut = RenderWithTemplate();
+
+        cut.Find(".translate-btn").Click();
+        cut.Find(".translate-dialog").TextContent.ShouldContain("Dutch, French, German, Italian, Polish");
+        cut.Find(".translate-confirm-btn").Click();
+
+        _templateService.Received(1).TranslateAsync(
+            Arg.Is<EmailTemplateRequest.Translate>(r => r.Id == 1 && r.Language == "en"), Arg.Any<CancellationToken>());
+        cut.FindAll(".translate-dialog").ShouldBeEmpty();
+        _toasts.Items.ShouldHaveSingleItem().Kind.ShouldBe(FeedbackKind.Success);
+    }
+
+    [Fact]
+    public void KeepTheDialogOpenWithTheErrorWhenTranslationFails()
+    {
+        _templateService.TranslateAsync(Arg.Any<EmailTemplateRequest.Translate>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Result<IEnumerable<string>>.Error("The translation service is unavailable, no text was changed.")));
+        var cut = RenderWithTemplate();
+
+        cut.Find(".translate-btn").Click();
+        cut.Find(".translate-confirm-btn").Click();
+
+        cut.Find(".translate-dialog .inline-alert.is-error").TextContent.ShouldContain("no text was changed");
+        _toasts.Items.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void DisableTranslateButtonWithUnsavedChanges()
+    {
+        var cut = RenderWithTemplate();
+
+        cut.Find("#subject").Change("Changed subject");
+
+        cut.Find(".translate-btn").HasAttribute("disabled").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void DisableTranslateButtonForALanguageWithoutItsOwnVersion()
+    {
+        var cut = RenderWithTemplate();
+        ReturnTemplateIn("de", "Subject", isFallback: true);
+
+        cut.FindAll(".language-switcher-btn").Single(b => b.TextContent.Trim() == "DE").Click();
+
+        cut.Find(".translate-btn").HasAttribute("disabled").ShouldBeTrue();
+    }
 }
