@@ -64,7 +64,7 @@ These rules hold in every test project:
 
 ## 1. Domain tests
 
-`Rise.Domain.Tests` references only `Rise.Domain`. The entities guard their own invariants, so these tests create entities directly and check that valid input is accepted and invalid input is refused.
+`Rise.Domain.Tests` references only `Rise.Domain`. The entities guard their own invariants, so these tests create entities directly and check that valid input is accepted and invalid input is refused. Seed data is not part of the domain, so its tests are in `Rise.Services.Tests/Seeding` (see [PERSISTENCE.md](PERSISTENCE.md#where-the-seed-data-lives)).
 
 [RoomShould.cs#L17-L26](https://github.com/emiledeloof/rise-dev-group-4/blob/dcb97ee6b1f914ecac04f0acc8c3f9cef7972850/tests/Rise.Domain.Tests/Rooms/RoomShould.cs#L17-L26):
 
