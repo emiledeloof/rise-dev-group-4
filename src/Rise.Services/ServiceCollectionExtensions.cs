@@ -111,7 +111,7 @@ public static class ServiceCollectionExtensions
         });
         services.AddScoped<IReviewSyncService, ReviewSyncService>();
 
-        // machine translation of the email templates: the secret ApiKey comes from the configuration, without it translating answers with an error
+        // machine translation of the email templates and the content pages: the secret ApiKey comes from the configuration, without it translating answers with an error
         services
             .AddOptions<AzureTranslatorOptions>()
             .BindConfiguration(AzureTranslatorOptions.SectionName);
