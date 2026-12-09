@@ -8,6 +8,7 @@ using Rise.Domain.Contact;
 using Rise.Domain.Content;
 using Rise.Domain.ExtraServices;
 using Rise.Domain.Guests;
+using Rise.Domain.Legal;
 using Rise.Domain.Media;
 using Rise.Domain.Promotions;
 using Rise.Domain.Reviews;
@@ -48,6 +49,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> opts) :
     public DbSet<ContentEntry> ContentEntries => Set<ContentEntry>();
     public DbSet<MediaFile> MediaFiles => Set<MediaFile>();
     public DbSet<SocialLink> SocialLinks => Set<SocialLink>();
+    public DbSet<LegalDocument> LegalDocuments => Set<LegalDocument>();
     public DbSet<ContactRequest> ContactRequests => Set<ContactRequest>();
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<PlaceRating> PlaceRatings => Set<PlaceRating>();

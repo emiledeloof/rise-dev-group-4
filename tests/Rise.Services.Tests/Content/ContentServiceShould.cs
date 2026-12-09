@@ -99,24 +99,24 @@ public class ContentServiceShould(PostgresFixture database) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ShareLegalContentAcrossAllLanguages()
+    public async Task KeepTheLegalPageWithoutTextFields()
     {
+        // * the legal tab manages pdfs (LegalDocumentService), the old placeholder texts are gone
         await using var db = database.CreateDbContext();
         var service = new ContentService(db);
 
-        await service.UpdatePageAsync(new ContentRequest.UpdatePage
+        var page = await service.GetPageAsync("legal", "de");
+        var update = await service.UpdatePageAsync(new ContentRequest.UpdatePage
         {
             PageKey = "legal",
-            Language = "fr",
-            Entries = [new ContentRequest.UpdateEntry { FieldKey = "privacy.title", Value = "Privacy PDF" }],
+            Language = "en",
+            Entries = [new ContentRequest.UpdateEntry { FieldKey = "privacy.title", Value = "Privacy" }],
         });
 
-        var deResult = await service.GetPageAsync("legal", "de");
-        deResult.IsSuccess.ShouldBeTrue();
-        deResult.Value.IsLocalized.ShouldBeFalse();
-        var title = deResult.Value.Entries.Single(x => x.FieldKey == "privacy.title");
-        title.Value.ShouldBe("Privacy PDF");
-        title.IsFallback.ShouldBeFalse();
+        page.IsSuccess.ShouldBeTrue();
+        page.Value.IsLocalized.ShouldBeFalse();
+        page.Value.Entries.ShouldBeEmpty();
+        update.Status.ShouldBe(ResultStatus.Invalid);
     }
 
     [Fact]

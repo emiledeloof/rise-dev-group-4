@@ -1,11 +1,11 @@
 @page "/terms"
+@using Rise.Client.Legal
+@using Rise.Shared.Legal
 @inherits LocalizedComponentBase
 
 <AppPageTitle Title="@Text["GeneralTerms"]" />
 
-<PlaceholderPage Eyebrow="Information"
-                 Title="@Text["GeneralTerms"]"
-                 Message="The general terms and conditions will be available here soon." />
+<LegalDocumentPage Kind="LegalDocumentKind.GeneralTerms" Title="@Text["GeneralTerms"]" />
 
 @code {
     protected override Task OnInitializedAsync() => LoadTextAsync();

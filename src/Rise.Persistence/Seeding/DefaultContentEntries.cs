@@ -117,13 +117,7 @@ public static class DefaultContentEntries
         new("rooms", "closing.title", ContentType.Text, "Closing title", "Ready for slow days among the vines?"),
         new("rooms", "closing.text", ContentType.Text, "Closing description", "Choose your stay dates"),
 
-        // Legal (/privacy & /terms)
-        new("legal", "privacy.eyebrow", ContentType.Text, "Privacy eyebrow", "Information"),
-        new("legal", "privacy.title", ContentType.Text, "Privacy statement title", "Privacy statement"),
-        new("legal", "privacy.body", ContentType.Text, "Privacy statement content", "The privacy statement will be available here soon."),
-        new("legal", "terms.eyebrow", ContentType.Text, "Terms eyebrow", "Information"),
-        new("legal", "terms.title", ContentType.Text, "General terms title", "General terms and conditions"),
-        new("legal", "terms.body", ContentType.Text, "General terms content", "The general terms and conditions will be available here soon."),
+        // * legal (/privacy & /terms) has no fields: its tab manages the pdfs of Rise.Domain.Legal.LegalDocument
     ];
 
     public static PageDefinition? FindPage(string? pageKey)

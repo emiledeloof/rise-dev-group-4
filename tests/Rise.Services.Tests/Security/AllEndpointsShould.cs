@@ -14,6 +14,7 @@ using PaymentsEndpoints = Rise.Server.Endpoints.Payments;
 using PromotionCodesEndpoints = Rise.Server.Endpoints.PromotionCodes;
 using RoomsEndpoints = Rise.Server.Endpoints.Rooms;
 using SettingsEndpoints = Rise.Server.Endpoints.Settings;
+using LegalEndpoints = Rise.Server.Endpoints.Legal;
 using SocialLinksEndpoints = Rise.Server.Endpoints.SocialLinks;
 using ReviewsEndpoints = Rise.Server.Endpoints.Reviews;
 
@@ -46,6 +47,8 @@ public class AllEndpointsShould
         typeof(ContactEndpoints.Create),
         typeof(SettingsEndpoints.GetSiteSettings),
         typeof(SocialLinksEndpoints.Index),
+        typeof(LegalEndpoints.Index),
+        typeof(LegalEndpoints.Pdf),
         typeof(PaymentsEndpoints.StripeWebhook),
         typeof(IdentityEndpoints.Login),
     ];
