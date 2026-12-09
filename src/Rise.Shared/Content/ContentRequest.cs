@@ -88,6 +88,11 @@ public static class ContentRequest
         /// </summary>
         public string Language { get; set; } = Languages.Default;
 
+        /// <summary>
+        /// only these texts, eg the ones just saved, empty for every text of the page
+        /// </summary>
+        public List<string>? FieldKeys { get; set; }
+
         public class Validator : AbstractValidator<Translate>
         {
             public Validator()
@@ -101,6 +106,10 @@ public static class ContentRequest
                     .NotEmpty()
                     .Must(l => Languages.IsSupported(l?.Trim().ToLowerInvariant()))
                     .WithMessage("Unsupported language.");
+
+                RuleForEach(x => x.FieldKeys)
+                    .NotEmpty()
+                    .MaximumLength(100);
             }
         }
     }

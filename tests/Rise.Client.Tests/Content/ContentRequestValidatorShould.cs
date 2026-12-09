@@ -29,6 +29,14 @@ public class ContentRequestValidatorShould
     public void AcceptValidTranslateRequest()
     {
         _translateValidator.Validate(new ContentRequest.Translate { PageKey = "home", Language = "nl" }).IsValid.ShouldBeTrue();
+        _translateValidator.Validate(new ContentRequest.Translate { PageKey = "home", Language = "nl", FieldKeys = ["hero.title"] }).IsValid.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void RejectAnEmptyOrTooLongFieldKeyToTranslate()
+    {
+        _translateValidator.Validate(new ContentRequest.Translate { PageKey = "home", Language = "en", FieldKeys = [" "] }).IsValid.ShouldBeFalse();
+        _translateValidator.Validate(new ContentRequest.Translate { PageKey = "home", Language = "en", FieldKeys = [new string('a', 101)] }).IsValid.ShouldBeFalse();
     }
 
     [Theory]
