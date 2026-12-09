@@ -158,4 +158,17 @@ public class RateShould
             validFrom: new DateOnly(2026, 10, 31),
             validTo: new DateOnly(2026, 10, 1)));
     }
+
+    [Fact]
+    public void UpdateItsTranslationAndRemoveItWhenEmpty()
+    {
+        var rate = new RoomType("Single Room").AddRate("Non-refundable", 79m);
+
+        rate.SetTranslation("nl", "Niet-terugbetaalbaar", null);
+        rate.SetTranslation("nl", "Niet terugbetaalbaar", "Geen terugbetaling");
+        rate.Translations.ShouldHaveSingleItem().Description.ShouldBe("Geen terugbetaling");
+
+        rate.SetTranslation("nl", " ", null);
+        rate.Translations.ShouldBeEmpty();
+    }
 }
