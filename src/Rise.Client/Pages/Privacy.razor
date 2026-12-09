@@ -1,11 +1,11 @@
 @page "/privacy"
+@using Rise.Client.Legal
+@using Rise.Shared.Legal
 @inherits LocalizedComponentBase
 
 <AppPageTitle Title="@Text["PrivacyStatement"]" />
 
-<PlaceholderPage Eyebrow="Information"
-                 Title="@Text["PrivacyStatement"]"
-                 Message="The privacy statement will be available here soon." />
+<LegalDocumentPage Kind="LegalDocumentKind.PrivacyStatement" Title="@Text["PrivacyStatement"]" />
 
 @code {
     protected override Task OnInitializedAsync() => LoadTextAsync();

@@ -1,0 +1,48 @@
+@using Rise.Shared.Legal
+@inherits LocalizedComponentBase
+@* public page of a legal text, the pdf of the language of the guest, styles in LegalDocumentPage.razor.css *@
+
+<section class="legal-page" aria-labelledby="legal-title">
+    <header class="legal-head">
+        <span class="eyebrow">@Text["LegalEyebrow"]</span>
+        <h1 id="legal-title">@Title</h1>
+        @if (_document is not null)
+        {
+            <p class="legal-updated">@string.Format(Text["LegalLastUpdated"], UpdatedOn)</p>
+        }
+    </header>
+
+    @if (_loading)
+    {
+        <p class="legal-muted" role="status">@Text["Loading"]</p>
+    }
+    else if (_loadFailed)
+    {
+        <InlineAlert Message="@Text["LegalLoadFailed"]" />
+    }
+    else if (_document is null)
+    {
+        <p class="legal-empty">@Text["LegalNotAvailable"]</p>
+        <Button Icon="fa-arrow-left" Variant="ButtonVariant.Secondary" Href="/">@Text["BackToHome"]</Button>
+    }
+    else
+    {
+        @if (_isOriginalVersion)
+        {
+            <p class="legal-note"><i class="fas fa-language" aria-hidden="true"></i> @Text["LegalOriginalVersion"]</p>
+        }
+
+        <div class="legal-actions">
+            <Button Icon="fa-file-pdf" Href="@_document.Url" target="_blank" rel="noopener"
+                    aria-label="@($"{Text["LegalOpenPdf"]} ({Text["OpensInNewTab"]})")" Class="legal-open">@Text["LegalOpenPdf"]</Button>
+            <Button Icon="fa-download" Variant="ButtonVariant.Secondary" Href="@_document.Url" download="@_document.FileName"
+                    Class="legal-download">@Text["LegalDownloadPdf"]</Button>
+        </div>
+
+        @* a phone shows a pdf in a frame badly or not at all, it opens it instead *@
+        <p class="legal-phone-hint">@Text["LegalPhoneHint"]</p>
+        <div class="legal-preview">
+            <iframe src="@_document.Url" title="@($"{Text["LegalPreview"]}: {Title}")" loading="lazy"></iframe>
+        </div>
+    }
+</section>
