@@ -59,7 +59,7 @@ public class RoomTypeService(ApplicationDbContext dbContext) : IRoomTypeService
                 t.Policies,
                 PhotoUrls = t.Photos.Where(p => !p.IsDeleted).OrderBy(p => p.Position).Select(p => p.Url).ToList(),
                 AmenityIds = t.Amenities.Where(a => !a.IsDeleted).Select(a => a.Id).ToList(),
-                Beds = t.Translations.Select(x => new { x.Language, x.BedConfiguration }).ToList(),
+                Translations = t.Translations.ToList(),
             })
             .SingleOrDefaultAsync(ctx);
 
@@ -77,7 +77,12 @@ public class RoomTypeService(ApplicationDbContext dbContext) : IRoomTypeService
             Policies = row.Policies,
             PhotoUrls = row.PhotoUrls,
             AmenityIds = row.AmenityIds,
-            BedConfigurations = row.Beds.ToDictionary(b => b.Language, b => b.BedConfiguration),
+            BedConfigurations = row.Translations
+                .Where(t => t.BedConfiguration is not null)
+                .ToDictionary(t => t.Language, t => t.BedConfiguration!),
+            Translations = row.Translations
+                .Where(t => t.Name is not null || t.Description is not null || t.View is not null || t.Policies is not null)
+                .ToDictionary(t => t.Language, t => new RoomTypeDto.Texts { Name = t.Name, Description = t.Description, View = t.View, Policies = t.Policies }),
         });
     }
 
@@ -220,7 +225,15 @@ public class RoomTypeService(ApplicationDbContext dbContext) : IRoomTypeService
         roomType.ReplaceAmenities(requested.Concat(keptInactive));
 
         foreach (var language in Languages.Supported)
+        {
             roomType.SetBedConfiguration(language, request.BedConfigurations.GetValueOrDefault(language));
+            // the english texts are the columns of the type itself
+            if (language != Languages.Default)
+            {
+                var texts = request.Translations.GetValueOrDefault(language);
+                roomType.SetTexts(language, texts?.Name, texts?.Description, texts?.View, texts?.Policies);
+            }
+        }
 
         roomType.MaxGuests = request.MaxGuests;
         roomType.SizeInSquareMeters = request.SizeInSquareMeters;
