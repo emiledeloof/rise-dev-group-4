@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Rise.Persistence;
+using Rise.Persistence.DataProtection;
 using Rise.Persistence.HealthChecks;
 using Rise.Persistence.Triggers;
 using Rise.Server.Health;
@@ -115,6 +116,9 @@ try
             };
         });
     }
+
+    // Keys of the auth cookie in the database, shared by every pod and kept across deploys, encrypted with DataProtection:Certificate when set (docs/AUTHENTICATION.md).
+    builder.Services.AddSharedDataProtection(builder.Configuration);
 
     // Auth cookie: made explicit instead of relying on the Identity defaults (SameSite=Lax, 14 days, SameAsRequest).
     builder.Services.ConfigureApplicationCookie(o =>

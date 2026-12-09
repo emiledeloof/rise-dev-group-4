@@ -49,6 +49,8 @@ services:
       Email__FromAddress: ${EMAIL_FROM_ADDRESS:-onboarding@resend.dev}
       GooglePlaces__PlaceId: ${GOOGLE_PLACES_PLACE_ID:-} # empty = Google review sync off
       GooglePlaces__ApiKey: ${GOOGLE_PLACES_API_KEY:-} # key restricted to the Places API (New)
+      DataProtection__Certificate: ${DATA_PROTECTION_CERTIFICATE:-} # base64 .pfx encrypting the auth cookie keys, empty = unencrypted (docs/AUTHENTICATION.md)
+      DataProtection__CertificatePassword: ${DATA_PROTECTION_CERTIFICATE_PASSWORD:-}
     ports:
       - "${APP_PORT:-8080}:8080"
     volumes:
