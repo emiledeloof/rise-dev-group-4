@@ -53,7 +53,7 @@ public partial class Cancel : LocalizedComponentBase
         try
         {
             var result = await BookingService.CreateCheckoutSessionAsync(
-                new BookingRequest.CreateCheckoutSession { AccessToken = _booking.AccessToken, Email = _booking.Guest.Email });
+                new BookingRequest.CreateCheckoutSession { Token = _booking.AccessToken, Email = _booking.Guest.Email });
 
             if (!result.IsSuccess)
             {

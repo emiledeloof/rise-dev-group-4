@@ -15,7 +15,7 @@ public class CheckoutSessionValidatorShould
     [Fact]
     public void AcceptTheLinkTokenAndTheEmailOfABooking()
     {
-        _validator.Validate(new BookingRequest.CreateCheckoutSession { AccessToken = Token, Email = "marie@example.com" })
+        _validator.Validate(new BookingRequest.CreateCheckoutSession { Token = Token, Email = "marie@example.com" })
             .IsValid.ShouldBeTrue();
     }
 
@@ -25,7 +25,7 @@ public class CheckoutSessionValidatorShould
     [InlineData("0123456789abcdef0123456789abcdef0")]
     public void RejectAnythingElseThanAToken(string token)
     {
-        _validator.Validate(new BookingRequest.CreateCheckoutSession { AccessToken = token, Email = "marie@example.com" })
+        _validator.Validate(new BookingRequest.CreateCheckoutSession { Token = token, Email = "marie@example.com" })
             .IsValid.ShouldBeFalse();
     }
 
@@ -34,7 +34,7 @@ public class CheckoutSessionValidatorShould
     [InlineData("not an email")]
     public void RejectAMissingOrWrongEmail(string email)
     {
-        _validator.Validate(new BookingRequest.CreateCheckoutSession { AccessToken = Token, Email = email })
+        _validator.Validate(new BookingRequest.CreateCheckoutSession { Token = Token, Email = email })
             .IsValid.ShouldBeFalse();
     }
 }

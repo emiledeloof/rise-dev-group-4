@@ -38,7 +38,7 @@ public class BookingHttpClientsShould
         }));
         var sut = new BookingService(CreateClient(handler), null!);
 
-        var result = await sut.CreateCheckoutSessionAsync(new BookingRequest.CreateCheckoutSession { AccessToken = "0123456789abcdef0123456789abcdef", Email = "marie@example.com" });
+        var result = await sut.CreateCheckoutSessionAsync(new BookingRequest.CreateCheckoutSession { Token = "0123456789abcdef0123456789abcdef", Email = "marie@example.com" });
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.SessionId.ShouldBe("cs_1");

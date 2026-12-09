@@ -38,7 +38,7 @@ public class BookingServiceCancelRoomsShould(PostgresFixture database) : IAsyncL
     // the guest starts the payment with the link token and the email of the booking, as the booking pages do
     private static async Task<BookingRequest.CreateCheckoutSession> CheckoutRequestAsync(Seed seed) => new()
     {
-        AccessToken = await seed.DbContext.Bookings.Where(x => x.Id == seed.BookingId).Select(x => x.AccessToken).SingleAsync(),
+        Token = await seed.DbContext.Bookings.Where(x => x.Id == seed.BookingId).Select(x => x.AccessToken).SingleAsync(),
         Email = await seed.DbContext.Bookings.Where(x => x.Id == seed.BookingId).Select(x => x.Guest.Email).SingleAsync(),
     };
 

@@ -1,5 +1,3 @@
-using Destructurama.Attributed;
-
 namespace Rise.Shared.Bookings;
 
 /// <summary>
@@ -11,30 +9,17 @@ public static partial class BookingRequest
     /// Requests a Stripe Checkout Session for an existing booking.
     /// </summary>
     // ! the link token and the email prove the caller is the guest, like every anonymous access to a booking (docs/GDPR.md),
-    // a booking id can be guessed (1, 2, 3...)
-    public sealed class CreateCheckoutSession
+    // a booking id can be guessed (1, 2, 3...); the same request and rules as GuestDetail so the two never drift apart
+    public sealed class CreateCheckoutSession : GuestDetail
     {
         /// <summary>
-        /// link token of the booking, 32 hex chars, the guest gets it when the booking is created; sent in the body and masked in the logs, never in the url
+        /// token and email are checked the same way as when the guest opens the booking, the service answers NotFound when they don't match
         /// </summary>
-        [LogMasked]
-        public string AccessToken { get; set; } = string.Empty;
-
-        /// <summary>
-        /// email the guest booked with, sent in the body and masked in the logs as personal data
-        /// </summary>
-        [LogMasked]
-        public string Email { get; set; } = string.Empty;
-
-        /// <summary>
-        /// a token and an email are required, the service answers NotFound when they don't match a booking
-        /// </summary>
-        public class Validator : AbstractValidator<CreateCheckoutSession>
+        public new class Validator : AbstractValidator<CreateCheckoutSession>
         {
             public Validator()
             {
-                RuleFor(x => x.AccessToken).NotEmpty().Length(32);
-                RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(250);
+                Include(new GuestDetail.Validator());
             }
         }
     }

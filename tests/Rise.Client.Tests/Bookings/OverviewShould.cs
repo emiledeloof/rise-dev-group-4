@@ -188,7 +188,7 @@ public class OverviewShould : BunitContext
         request.Rooms.Single().RateId.ShouldBe(1);
         request.Guest.Email.ShouldBe("marie@example.com");
         // ! the payment starts with the link token and the email of the saved booking, never with its id
-        _bookingService.CheckoutRequests.Single().AccessToken.ShouldBe(FakeBookingService.CreatedAccessToken);
+        _bookingService.CheckoutRequests.Single().Token.ShouldBe(FakeBookingService.CreatedAccessToken);
         _bookingService.CheckoutRequests.Single().Email.ShouldBe("marie@example.com");
         draft.HasRooms.ShouldBeFalse();
         Navigation.Uri.ShouldBe("https://checkout.stripe.com/c/pay/cs_test_123");
@@ -230,7 +230,7 @@ public class OverviewShould : BunitContext
         // assert, the booking is saved once and the checkout is asked twice for it
         _bookingService.CreateRequests.Count.ShouldBe(1);
         _bookingService.CheckoutRequests.Count.ShouldBe(2);
-        _bookingService.CheckoutRequests.ShouldAllBe(r => r.AccessToken == FakeBookingService.CreatedAccessToken);
+        _bookingService.CheckoutRequests.ShouldAllBe(r => r.Token == FakeBookingService.CreatedAccessToken);
         Navigation.Uri.ShouldBe("https://checkout.stripe.com/c/pay/cs_test_456");
     }
 

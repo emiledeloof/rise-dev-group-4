@@ -100,7 +100,7 @@ public class CancelShould : BunitContext
 
         // assert
         var retry = _bookingService.CheckoutRequests.ShouldHaveSingleItem();
-        retry.AccessToken.ShouldBe("0123456789abcdef0123456789abcdef");
+        retry.Token.ShouldBe("0123456789abcdef0123456789abcdef");
         retry.Email.ShouldBe("alice@example.com");
         Navigation.Uri.ShouldBe("https://checkout.stripe.com/pay/cs_retry_999");
     }

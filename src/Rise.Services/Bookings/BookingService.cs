@@ -52,7 +52,7 @@ public sealed class BookingService(
             .Include(x => x.BillLines)
             // ! by the link token and the email like the booking page, an id can be guessed and would let anyone
             // start a payment and read the booking with its session
-            .ForGuest(new BookingRequest.GuestDetail { Token = request.AccessToken, Email = request.Email })
+            .ForGuest(request)
             .SingleOrDefaultAsync(cancellationToken);
 
         // the same answer for a wrong token and a wrong email, nothing tells which bookings exist

@@ -172,7 +172,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
 
         // act
         var result = await service.CreateCheckoutSessionAsync(
-            new BookingRequest.CreateCheckoutSession { AccessToken = created.Value.AccessToken!, Email = "marie@example.com" });
+            new BookingRequest.CreateCheckoutSession { Token = created.Value.AccessToken!, Email = "marie@example.com" });
 
         // assert
         result.IsSuccess.ShouldBeTrue();
@@ -1238,7 +1238,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
 
         // act
         var result = await CreateService(dbContext).CreateCheckoutSessionAsync(
-            new BookingRequest.CreateCheckoutSession { AccessToken = booking.AccessToken, Email = booking.Guest.Email });
+            new BookingRequest.CreateCheckoutSession { Token = booking.AccessToken, Email = booking.Guest.Email });
 
         // assert
         result.Status.ShouldBe(ResultStatus.Conflict);
@@ -1262,7 +1262,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
         // act
         var result = await service.CreateCheckoutSessionAsync(new BookingRequest.CreateCheckoutSession
         {
-            AccessToken = rightToken ? booking.AccessToken : "0123456789abcdef0123456789abcdef",
+            Token = rightToken ? booking.AccessToken : "0123456789abcdef0123456789abcdef",
             Email = rightEmail ? booking.Guest.Email : "someone.else@example.com",
         });
 
