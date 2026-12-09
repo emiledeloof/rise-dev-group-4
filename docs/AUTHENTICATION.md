@@ -190,6 +190,8 @@ builder.Services.ConfigureApplicationCookie(o =>
     o.Cookie.SameSite = SameSiteMode.Strict;
     o.ExpireTimeSpan = TimeSpan.FromHours(8);
     o.SlidingExpiration = true;
+    o.Events.OnRedirectToLogin = context => RefuseApiOrRedirect(context, StatusCodes.Status401Unauthorized);
+    o.Events.OnRedirectToAccessDenied = context => RefuseApiOrRedirect(context, StatusCodes.Status403Forbidden);
 });
 ```
 
@@ -200,6 +202,7 @@ builder.Services.ConfigureApplicationCookie(o =>
 | `SameSite = Strict` | The browser only sends the cookie on requests from our own site | Cross-site request forgery (CSRF): another website cannot make the admin's browser call our API |
 | `ExpireTimeSpan = 8h` | The session expires after 8 hours without activity | Limits how long a stolen cookie or a forgotten logged-in PC stays usable (the default is 14 days) |
 | `SlidingExpiration = true` | Activity renews the 8 hours | An active admin is not logged out in the middle of their work |
+| `OnRedirectToLogin` / `OnRedirectToAccessDenied` | A call to `/api/*` without a valid cookie gets a 401, one without the role a 403, instead of a redirect to `/Account/Login` | The redirect would fall back to `index.html` and answer `200 text/html`, so a refused call would look like a success |
 
 The login also creates a session cookie (`isPersistent: false` in `Login.cs`). The browser normally deletes it when it is closed. The 8-hour limit is stored inside the encrypted ticket and checked by the server, so it applies even if a browser keeps the cookie longer.
 

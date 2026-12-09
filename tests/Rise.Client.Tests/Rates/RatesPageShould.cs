@@ -28,6 +28,8 @@ public class RatesPageShould : BunitContext
     public RatesPageShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
+        // the calendar listens for clicks outside it through outside-click.js
+        JSInterop.SetupOutsideClick();
         Services.AddSingleton<IRateService>(_rateService);
         Services.AddSingleton<IRoomTypeService>(_roomTypeService);
         Services.AddSingleton<IRatePricingService>(_ratePricingService);
