@@ -425,5 +425,15 @@
   "SendReview": "Envoyer mon avis",
   "ReviewAfterYourStay": "À partir du {0}, après votre séjour, vous pourrez partager votre expérience ici.",
   "ReviewNotPossible": "Ce séjour ne peut plus recevoir d'avis. Il en a peut-être déjà un.",
-  "ReviewError": "Votre avis n'a pas pu être envoyé. Veuillez réessayer."
+  "ReviewError": "Votre avis n'a pas pu être envoyé. Veuillez réessayer.",
+  "OpensInNewTab": "s'ouvre dans un nouvel onglet",
+  "LegalEyebrow": "Informations",
+  "LegalLastUpdated": "Dernière mise à jour le {0}",
+  "LegalOpenPdf": "Ouvrir le PDF",
+  "LegalDownloadPdf": "Télécharger",
+  "LegalOriginalVersion": "Ce document est présenté dans sa version originale.",
+  "LegalNotAvailable": "Ce document sera bientôt disponible ici.",
+  "LegalLoadFailed": "Le document n'a pas pu être chargé, veuillez réessayer plus tard.",
+  "LegalPreview": "Aperçu du document",
+  "LegalPhoneHint": "Ouvrez le PDF pour le lire sur votre téléphone."
 }

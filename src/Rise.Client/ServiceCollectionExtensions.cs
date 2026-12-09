@@ -19,6 +19,8 @@ using Rise.Client.Reviews;
 using Rise.Client.Rooms;
 using Rise.Client.RoomTypes;
 using Rise.Client.Settings;
+using Rise.Client.Legal;
+using Rise.Client.SocialLinks;
 using Rise.Client.VatRates;
 using Rise.Shared.Amenities;
 using Rise.Shared.Billing;
@@ -39,6 +41,8 @@ using Rise.Shared.Reviews;
 using Rise.Shared.Rooms;
 using Rise.Shared.RoomTypes;
 using Rise.Shared.Settings;
+using Rise.Shared.Legal;
+using Rise.Shared.SocialLinks;
 using Rise.Shared.VatRates;
 using Toolbelt.Blazor.Extensions.DependencyInjection;
 using Toolbelt.Blazor.I18nText;
@@ -123,6 +127,9 @@ public static class ServiceCollectionExtensions
         services.AddHttpClient<IRatePricingService, RatePricingService>().AddHttpMessageHandler<CookieHandler>();
         services.AddHttpClient<IRateService, RateService>().AddHttpMessageHandler<CookieHandler>();
         services.AddHttpClient<IRefundPolicyService, RefundPolicyService>().AddHttpMessageHandler<CookieHandler>();
+        // * the list is public (footer), create, edit and delete need the admin cookie
+        services.AddHttpClient<ISocialLinkService, SocialLinkService>().AddHttpMessageHandler<CookieHandler>();
+        services.AddHttpClient<ILegalDocumentService, LegalDocumentService>().AddHttpMessageHandler<CookieHandler>();
         services.AddHttpClient<IRoomAdminService, RoomAdminService>().AddHttpMessageHandler<CookieHandler>();
         services.AddHttpClient<IRoomClosureService, RoomClosureService>().AddHttpMessageHandler<CookieHandler>();
         services.AddHttpClient<IRoomTypeService, RoomTypeService>().AddHttpMessageHandler<CookieHandler>();

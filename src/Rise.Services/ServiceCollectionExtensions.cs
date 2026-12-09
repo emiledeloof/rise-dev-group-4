@@ -23,6 +23,10 @@ using Rise.Shared.ExtraServices;
 using Rise.Shared.Guests;
 using Rise.Shared.Invoice;
 using Rise.Shared.Media;
+using Rise.Services.Legal;
+using Rise.Shared.Legal;
+using Rise.Services.SocialLinks;
+using Rise.Shared.SocialLinks;
 using Rise.Services.Rooms;
 using Rise.Shared.Rates;
 using Rise.Shared.RefundPolicies;
@@ -42,6 +46,7 @@ using Rise.Shared.Settings;
 using Rise.Services.Reviews;
 using Rise.Services.Reviews.Google;
 using Rise.Shared.Reviews;
+using Rise.Services.Translation;
 
 namespace Rise.Services;
 
@@ -58,6 +63,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IGuestService, GuestService>();
         services.AddScoped<IInvoiceService, InvoiceService>();
         services.AddScoped<IMediaService, MediaService>();
+        services.AddScoped<ISocialLinkService, SocialLinkService>();
+        services.AddScoped<ILegalDocumentService, LegalDocumentService>();
+        services.AddScoped<LegalDocumentReader>();
         services.AddScoped<MediaFileReader>();
         services.AddScoped<IStripePaymentGateway, StripePaymentGateway>();
         services.AddScoped<IStripeWebhookService, StripeWebhookService>();
@@ -106,6 +114,17 @@ public static class ServiceCollectionExtensions
             client.Timeout = TimeSpan.FromSeconds(15);
         });
         services.AddScoped<IReviewSyncService, ReviewSyncService>();
+
+        // machine translation of the email templates and the content pages: the secret ApiKey comes from the configuration, without it translating answers with an error
+        services
+            .AddOptions<AzureTranslatorOptions>()
+            .BindConfiguration(AzureTranslatorOptions.SectionName);
+        services.AddHttpClient<ITextTranslator, AzureTextTranslator>((sp, client) =>
+        {
+            client.BaseAddress = new Uri(sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<AzureTranslatorOptions>>().Value.Endpoint);
+            client.Timeout = TimeSpan.FromSeconds(30);
+        });
+
         // the review e-mail the day after the stay, sent by the ReviewRequestWorker of the server
         services
             .AddOptions<ReviewRequestOptions>()

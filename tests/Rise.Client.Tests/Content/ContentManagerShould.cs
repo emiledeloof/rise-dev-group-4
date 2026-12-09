@@ -30,7 +30,7 @@ public class ContentManagerShould : BunitContext
     {
         var cut = Render<ContentManager>();
 
-        cut.FindAll(".cm-tab").Select(t => t.TextContent.Trim()).ShouldBe(["Home", "Estate", "Rooms", "Legal"]);
+        cut.FindAll(".cm-tab").Select(t => t.TextContent.Trim()).ShouldBe(["Home", "Estate", "Rooms", "Legal", "Social media"]);
         cut.FindAll(".language-switcher-btn").Select(b => b.TextContent.Trim())
             .ShouldBe(Languages.Supported.Select(l => l.ToUpperInvariant()));
         cut.Find(".language-switcher-btn.is-active").TextContent.Trim().ShouldBe("EN");
@@ -38,15 +38,19 @@ public class ContentManagerShould : BunitContext
     }
 
     [Fact]
-    public void HideLanguageSwitcherForSharedPagesLikeLegal()
+    public void ManageTheLegalPdfsOnTheLegalTab()
     {
+        ArrangeHome();
         var cut = Render<ContentManager>();
 
         cut.FindAll(".cm-tab").Single(t => t.TextContent.Trim() == "Legal").Click();
 
+        // * each pdf has its own languages, so no switcher and no shared tag in the header
         cut.FindAll(".language-switcher-btn").ShouldBeEmpty();
-        cut.Find(".cm-shared-tag").TextContent.Trim().ShouldBe("Shared across all languages");
-        cut.Find(".cm-tab-title").TextContent.Trim().ShouldBe("Legal — All languages");
+        cut.FindAll(".cm-shared-tag").ShouldBeEmpty();
+        cut.Find(".cm-tab-title").TextContent.Trim().ShouldBe("Legal documents");
+        cut.FindAll(".legal-manager").ShouldHaveSingleItem();
+        cut.FindAll(".cm-image").ShouldBeEmpty();
     }
 
     [Fact]
@@ -168,18 +172,6 @@ public class ContentManagerShould : BunitContext
 
         cut.Find("#cm-hero-logo").QuerySelector(".media-picker-clear").ShouldBeNull();
         cut.Find("#cm-hero-image-1 .media-picker-clear").TextContent.Trim().ShouldBe("Use the default image");
-    }
-
-    [Fact]
-    public void KeepThePlaceholderOnPagesWithoutImageSlotsYet()
-    {
-        ArrangeHome();
-        var cut = Render<ContentManager>();
-
-        cut.FindAll(".cm-tab").Single(t => t.TextContent.Trim() == "Legal").Click();
-
-        cut.FindAll(".cm-image").ShouldBeEmpty();
-        cut.Find(".cm-card .cm-muted").TextContent.ShouldContain("upcoming content stories");
     }
 
     [Fact]
@@ -500,5 +492,169 @@ public class ContentManagerShould : BunitContext
         var update = _contentService.Updates.ShouldHaveSingleItem();
         update.EnglishOnly.ShouldBeTrue();
         update.Entries.Single().Value.ShouldBeEmpty();
+    }
+
+    // ---------- social media: not a page, the links of the footer ----------
+
+    [Fact]
+    public void ShowTheSocialMediaLinksInTheirOwnTabForEveryLanguage()
+    {
+        var cut = Render<ContentManager>();
+
+        cut.Find(".cm-tab-social").Click();
+
+        cut.Find(".cm-tab.is-active").TextContent.Trim().ShouldBe("Social media");
+        cut.Find(".cm-tab-social").QuerySelector("i").ShouldBeNull();
+        cut.Find(".cm-tab-title").TextContent.ShouldBe("Social media — All languages");
+        cut.Find(".social-manager").ShouldNotBeNull();
+        cut.FindAll(".language-switcher-btn").ShouldBeEmpty();
+        cut.Find(".cm-shared-tag").TextContent.Trim().ShouldBe("Shared across all languages");
+    }
+
+    [Fact]
+    public void AskBeforeTheSocialMediaTabReplacesUnsavedTexts()
+    {
+        var cut = RenderEstate();
+        cut.Find("#cm-text-hero-title").Input("Slow days");
+
+        cut.Find(".cm-tab-social").Click();
+
+        cut.Find(".unsaved-dialog").ShouldNotBeNull();
+        cut.FindAll(".social-manager").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void TranslateTheSavedTextsAfterConfirmation()
+    {
+        var cut = RenderEstate();
+
+        cut.Find(".cm-translate-btn").Click();
+        var dialog = cut.Find(".translate-dialog").TextContent;
+        dialog.ShouldContain("English texts of the Estate page");
+        dialog.ShouldContain("Dutch, French, German, Italian, Polish");
+        cut.Find(".translate-confirm-btn").Click();
+
+        var request = _contentService.Translations.ShouldHaveSingleItem();
+        request.PageKey.ShouldBe("estate");
+        request.Language.ShouldBe("en");
+        cut.WaitForAssertion(() => cut.FindAll(".translate-dialog").ShouldBeEmpty());
+        var toast = _toasts.Items.ShouldHaveSingleItem();
+        toast.Kind.ShouldBe(FeedbackKind.Success);
+        toast.Message.ShouldBe("Translated into Dutch, French, German, Italian, Polish.");
+    }
+
+    [Fact]
+    public void KeepTheTranslationErrorInTheDialog()
+    {
+        _contentService.TranslateAnswer = Ardalis.Result.Result.Error("The translation service is unavailable, no text was changed.");
+        var cut = RenderEstate();
+
+        cut.Find(".cm-translate-btn").Click();
+        cut.Find(".translate-confirm-btn").Click();
+
+        cut.Find(".translate-dialog .inline-alert.is-error .inline-alert-message").TextContent
+            .ShouldBe("The translation service is unavailable, no text was changed.");
+        _toasts.Items.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void DisableTranslatingWhileTextsAreNotSaved()
+    {
+        var cut = RenderEstate();
+
+        cut.Find("#cm-text-hero-title").Input("Slow days");
+
+        cut.Find(".cm-translate-btn").HasAttribute("disabled").ShouldBeTrue();
+        cut.Find(".cm-translate-hint").TextContent.ShouldBe("Save your changes first, the translation uses the saved texts.");
+    }
+
+    [Fact]
+    public void TranslateALanguageEvenWhenSomeTextsStillShowEnglish()
+    {
+        var cut = RenderEstate("DE");
+
+        cut.Find(".cm-translate-btn").Click();
+        cut.Find(".translate-dialog").TextContent.ShouldContain("images and texts that still show English stay as they are.");
+        cut.Find(".translate-confirm-btn").Click();
+
+        _contentService.Translations.ShouldHaveSingleItem().Language.ShouldBe("de");
+    }
+
+    [Fact]
+    public void DisableTranslatingALanguageWithoutTextsOfItsOwn()
+    {
+        ArrangeEstate();
+        _contentService.Entries["estate:de"] = _contentService.Entries["estate:en"]
+            .Select(e => FakeContentService.Text(e.FieldKey, e.Value, isFallback: true, label: e.Label))
+            .Where(e => e.FieldKey != "hero.image")
+            .ToList();
+        var cut = Render<ContentManager>();
+        cut.FindAll(".cm-tab").Single(t => t.TextContent.Trim() == "Estate").Click();
+        SwitchTo(cut, "DE");
+
+        cut.WaitForAssertion(() => cut.Find(".cm-translate-btn").HasAttribute("disabled").ShouldBeTrue());
+        cut.Find(".cm-translate-hint").TextContent.ShouldBe("Every German text still shows the English one, save one of its own first.");
+    }
+
+    [Fact]
+    public void SaveTheChangedTextAndTranslateOnlyThatOne()
+    {
+        var cut = RenderEstate();
+
+        cut.Find("#cm-text-hero-title").Input("Slow days in Gallura");
+        cut.Find(".cm-save-translate").Click();
+
+        var update = _contentService.Updates.ShouldHaveSingleItem();
+        update.Language.ShouldBe("en");
+        update.Entries.ShouldHaveSingleItem().FieldKey.ShouldBe("hero.title");
+        var translation = _contentService.Translations.ShouldHaveSingleItem();
+        translation.PageKey.ShouldBe("estate");
+        translation.Language.ShouldBe("en");
+        translation.FieldKeys.ShouldBe(["hero.title"]);
+        var toast = _toasts.Items.ShouldHaveSingleItem();
+        toast.Kind.ShouldBe(FeedbackKind.Success);
+        toast.Message.ShouldBe("Estate texts saved for English and translated into Dutch, French, German, Italian and Polish.");
+    }
+
+    [Fact]
+    public void KeepTheSavedTextsWhenTheTranslationFails()
+    {
+        _contentService.TranslateAnswer = Ardalis.Result.Result.Error("The translation service is unavailable, no text was changed.");
+        var cut = RenderEstate();
+
+        cut.Find("#cm-text-hero-title").Input("Slow days in Gallura");
+        cut.Find(".cm-save-translate").Click();
+
+        _contentService.Updates.ShouldHaveSingleItem();
+        var toast = _toasts.Items.ShouldHaveSingleItem();
+        toast.Kind.ShouldBe(FeedbackKind.Error);
+        toast.Message.ShouldBe("Estate texts saved for English, but the translation failed, the other languages are unchanged.");
+        cut.Find(".cm-save").HasAttribute("disabled").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void TranslateNothingWhenTheTextsCouldNotBeSaved()
+    {
+        _contentService.UpdateAnswer = Ardalis.Result.Result.Invalid(
+            new Ardalis.Result.ValidationError("hero.title", "Estate hero title is required."));
+        var cut = RenderEstate();
+
+        cut.Find("#cm-text-hero-title").Input("Slow days in Gallura");
+        cut.Find(".cm-save-translate").Click();
+
+        _contentService.Translations.ShouldBeEmpty();
+        _toasts.Items.ShouldBeEmpty();
+        cut.Find(".cm-texts .inline-alert-message").TextContent.ShouldBe("Estate hero title is required.");
+    }
+
+    [Fact]
+    public void KeepSaveAndTranslateDisabledUntilATextChanges()
+    {
+        var cut = RenderEstate();
+        cut.Find(".cm-save-translate").HasAttribute("disabled").ShouldBeTrue();
+
+        cut.Find("#cm-text-hero-title").Input("Slow days");
+
+        cut.Find(".cm-save-translate").HasAttribute("disabled").ShouldBeFalse();
     }
 }

@@ -1,11 +1,16 @@
 using Destructurama;
 using FastEndpoints.Swagger;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Rise.Persistence;
+using Rise.Persistence.DataProtection;
+using Rise.Persistence.HealthChecks;
 using Rise.Persistence.Triggers;
+using Rise.Server.Health;
 using Rise.Server.Identity;
 using Rise.Server.Payments;
 using Rise.Server.Processors;
@@ -80,6 +85,7 @@ try
         .AddHostedService<PaymentLinkExpiryWorker>() // Ends the e-mailed payment links after 15 minutes, frees the rooms of unpaid online bookings.
         .AddHostedService<ReviewRequestWorker>() // Sends the review e-mail the day after a settled stay, off with ReviewRequests:Enabled false.
         .AddTelemetry(builder.Configuration, builder.Environment) // Traces and metrics over OTLP, off without OTEL_EXPORTER_OTLP_ENDPOINT.
+        .AddRiseHealthChecks() // /health/live and /health/ready for the Kubernetes probes, ready also checks the database.
         .AddAuthorization(o => o.AddPolicy(AppPolicies.AdministratorsOnly, p => p.RequireRole(AppRoles.Administrator)))
         .AddFastEndpoints(o =>
         {
@@ -121,6 +127,9 @@ try
         });
     }
 
+    // Keys of the auth cookie in the database, shared by every pod and kept across deploys, encrypted with DataProtection:Certificate when set (docs/AUTHENTICATION.md).
+    builder.Services.AddSharedDataProtection(builder.Configuration);
+
     // Auth cookie: made explicit instead of relying on the Identity defaults (SameSite=Lax, 14 days, SameAsRequest).
     builder.Services.ConfigureApplicationCookie(o =>
     {
@@ -129,7 +138,19 @@ try
         o.Cookie.SameSite = SameSiteMode.Strict; // client and API share one origin; defence-in-depth, Lax already blocks cross-site POST
         o.ExpireTimeSpan = TimeSpan.FromHours(8); // idle timeout, renewed on activity
         o.SlidingExpiration = true;
+        // The API answers 401/403 instead of redirecting to /Account/Login, which would fall back to index.html with a 200.
+        o.Events.OnRedirectToLogin = context => RefuseApiOrRedirect(context, StatusCodes.Status401Unauthorized);
+        o.Events.OnRedirectToAccessDenied = context => RefuseApiOrRedirect(context, StatusCodes.Status403Forbidden);
     });
+
+    static Task RefuseApiOrRedirect(RedirectContext<CookieAuthenticationOptions> context, int statusCode)
+    {
+        if (context.Request.Path.StartsWithSegments("/api"))
+            context.Response.StatusCode = statusCode;
+        else
+            context.Response.Redirect(context.RedirectUri);
+        return Task.CompletedTask;
+    }
 
     var app = builder.Build();
     // Kubernetes migration Job: migrate (and optionally seed), then exit without serving.
@@ -226,10 +247,11 @@ try
         });
     if (app.Environment.IsDevelopment())
         app.UseSwaggerGen();
+    app.MapHealthEndpoints(); // /health/live and /health/ready for the Kubernetes probes.
     app.MapFallbackToFile("index.html"); // Serves the Blazor app from the API, when no routes match.
     app.Run();
 }
-catch (Exception ex)
+catch (Exception ex) when (ex is not HostAbortedException) // WebApplicationFactory stops the app with it in the tests
 {
     Log.Fatal(ex, "An unhandled exception occured during bootstrapping");
     Environment.ExitCode = 1;

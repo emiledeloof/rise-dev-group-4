@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Rise.Domain.Common;
 using Rise.Persistence;
+using Rise.Services.Translation;
+using Rise.Shared.Common;
 using Rise.Shared.Email;
 
 namespace Rise.Services.Email;
@@ -11,7 +13,8 @@ public class EmailTemplateService(
     StoredEmailTemplateRenderer renderer,
     IEmailSender emailSender,
     IEnumerable<IBookingEmailValues> emailValues,
-    IOptions<EmailOptions> emailOptions) : IEmailTemplateService
+    IOptions<EmailOptions> emailOptions,
+    ITextTranslator translator) : IEmailTemplateService
 {
     public const string TestSubjectPrefix = "[TEST] ";
 
@@ -95,6 +98,64 @@ public class EmailTemplateService(
         await dbContext.SaveChangesAsync(ct);
 
         return Result.Success();
+    }
+
+    public async Task<Result<IEnumerable<string>>> TranslateAsync(EmailTemplateRequest.Translate request, CancellationToken ct = default)
+    {
+        var source = request.Language?.Trim().ToLowerInvariant();
+        if (source is null || !Language.Supported.Contains(source))
+            return Result.Invalid(new ValidationError(nameof(request.Language), $"Unsupported language '{request.Language}'."));
+
+        var template = await dbContext.EmailTemplates
+            .FirstOrDefaultAsync(t => t.Id == request.Id, ct);
+
+        if (template is null)
+            return Result.NotFound($"Email template with id {request.Id} was not found.");
+
+        var sourceName = Languages.Names[source];
+        // a fallback shows the English text, translating it as if it were this language would be wrong
+        if (!template.HasTranslation(source))
+            return Result.Invalid(new ValidationError(nameof(request.Language), $"Save the {sourceName} version before translating it."));
+
+        var original = template.TranslationIn(source);
+        string[] texts = [EmailTranslationText.ProtectSubject(original.Subject), EmailTranslationText.ProtectBody(original.Body)];
+        // ! every language is translated before anything is saved, so a failure never leaves a half translated template
+        var translated = await translator.TranslateIntoOtherLanguagesAsync(texts, source, ct);
+        if (!translated.IsSuccess)
+            return Result.Error(translated.Errors.First());
+
+        var targets = translated.Value.Keys.ToList();
+        var translations = new List<(string Language, string Subject, string Body)>();
+        foreach (var (target, result) in translated.Value)
+        {
+            var subject = EmailTranslationText.RestoreSubject(result[0]);
+            var body = EmailTranslationText.RestoreBody(result[1], target);
+            var targetName = Languages.Names[target];
+
+            var missing = EmailTranslationText.MissingPlaceholders(original.Subject + original.Body, subject + body);
+            if (missing.Count > 0)
+            {
+                Log.Warning("The {Language} translation of email template {TemplateKey} lost the placeholders {Placeholders}.",
+                    target, template.Key, missing);
+                return Result.Error($"The {targetName} translation lost {string.Join(", ", missing)}, no text was changed.");
+            }
+
+            if (string.IsNullOrWhiteSpace(subject) || string.IsNullOrWhiteSpace(body))
+                return Result.Error($"The {targetName} translation came back empty, no text was changed.");
+
+            // the subject column holds 200 characters, same limit as the edit form
+            if (subject.Length > 200)
+                return Result.Error($"The {targetName} subject is longer than 200 characters, no text was changed.");
+
+            translations.Add((target, subject, body));
+        }
+
+        foreach (var (language, subject, body) in translations)
+            template.SetTranslation(language, subject, body);
+        await dbContext.SaveChangesAsync(ct);
+
+        Log.Information("Email template {TemplateKey} translated from {Language} into {Targets}.", template.Key, source, targets);
+        return Result.Success<IEnumerable<string>>(targets);
     }
 
     public async Task<Result<EmailTemplateTestDefaultsDto>> GetTestDefaultsAsync(CancellationToken ct = default)

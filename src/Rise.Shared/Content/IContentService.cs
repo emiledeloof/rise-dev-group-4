@@ -18,4 +18,11 @@ public interface IContentService
     Task<Result<ContentDto.PageContent>> ResetPageAsync(
         ContentRequest.ResetPage request,
         CancellationToken ctx = default);
+
+    /// <summary>
+    /// machine translates the saved texts of a page in one language into all other languages, images stay as they are
+    /// </summary>
+    Task<Result<IEnumerable<string>>> TranslatePageAsync(
+        ContentRequest.Translate request,
+        CancellationToken ctx = default);
 }

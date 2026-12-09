@@ -239,4 +239,30 @@ public class MediaPickerShould : BunitContext
         cut.FindAll(".inline-alert").ShouldBeEmpty();
         cut.FindAll(".media-tile").Count.ShouldBe(2);
     }
+
+    [Fact]
+    public void ShowASmallSquareSlotWithShortButtonsWhenCompact()
+    {
+        var cut = Render<MediaPicker>(p => p
+            .Add(x => x.Id, "logo")
+            .Add(x => x.Label, "the logo")
+            .Add(x => x.Value, "api/media/1")
+            .Add(x => x.Compact, true));
+
+        cut.Find("#logo").ClassList.ShouldContain("is-compact");
+        cut.Find(".media-picker-upload").TextContent.Trim().ShouldBe("Upload");
+        var choose = cut.Find(".media-picker-choose");
+        choose.TextContent.Trim().ShouldBe("Library");
+        // the short text keeps a full name for a screen reader
+        choose.GetAttribute("aria-label").ShouldBe("Choose the logo from the library");
+    }
+
+    [Fact]
+    public void KeepTheFullSlotByDefault()
+    {
+        var cut = RenderPicker("api/media/1");
+
+        cut.Find("#hero").ClassList.ShouldNotContain("is-compact");
+        cut.Find(".media-picker-upload").TextContent.Trim().ShouldBe("Upload image");
+    }
 }

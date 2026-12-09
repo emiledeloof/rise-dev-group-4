@@ -18,6 +18,8 @@ public class SearchBarShould : BunitContext
     public SearchBarShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
+        // the calendar listens for clicks outside it through outside-click.js
+        JSInterop.SetupOutsideClick();
         Services.AddSingleton<IRoomService>(_roomService);
     }
 

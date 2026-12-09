@@ -71,6 +71,31 @@ public static partial class EmailTemplateRequest
     }
 
     /// <summary>
+    /// Machine translates the saved version of one language into all other languages, replacing their versions.
+    /// </summary>
+    public class Translate
+    {
+        public int Id { get; set; }
+
+        /// <summary>
+        /// language of the saved version that is translated
+        /// </summary>
+        public string Language { get; set; } = Languages.Default;
+
+        public class Validator : AbstractValidator<Translate>
+        {
+            public Validator()
+            {
+                RuleFor(x => x.Id).GreaterThan(0);
+                RuleFor(x => x.Language)
+                    .NotEmpty()
+                    .Must(l => Languages.IsSupported(l?.Trim().ToLowerInvariant()))
+                    .WithMessage("Unsupported language.");
+            }
+        }
+    }
+
+    /// <summary>
     /// Sends the saved template, filled with the data of a booking, to an address of the admin's choice.
     /// </summary>
     public class SendTest

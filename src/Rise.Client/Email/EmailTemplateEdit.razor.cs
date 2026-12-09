@@ -38,6 +38,7 @@ public partial class EmailTemplateEdit : ComponentBase, IDisposable
     private bool _testDefaultsLoaded;
     private bool _sendingTest;
     private string? _testError;
+    private bool _confirmTranslate;
 
     private enum EditorMode { Edit, Html, Preview }
 
@@ -178,6 +179,17 @@ public partial class EmailTemplateEdit : ComponentBase, IDisposable
             _testError = result.FirstError("The test email could not be sent.");
         }
     }
+
+    private void OpenTranslateDialog() => _confirmTranslate = true;
+
+    private void CloseTranslateDialog() => _confirmTranslate = false;
+
+    private Task<Result<IEnumerable<string>>> TranslateAsync()
+        => TemplateService.TranslateAsync(new EmailTemplateRequest.Translate
+        {
+            Id = _template!.Id,
+            Language = _selectedLanguage
+        });
 
     private async Task CopyTag(string tag)
     {

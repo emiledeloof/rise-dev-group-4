@@ -2,7 +2,9 @@ using Ardalis.Result;
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Content;
 using Rise.Persistence;
+using NSubstitute;
 using Rise.Services.Content;
+using Rise.Services.Translation;
 using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.Content;
 
@@ -15,11 +17,26 @@ public class ContentServiceShould(PostgresFixture database) : IAsyncLifetime
 
     public Task DisposeAsync() => Task.CompletedTask;
 
+    private readonly ITextTranslator _translator = CreateTranslator();
+
+    // "translates" by putting the target language in front of every text
+    private static ITextTranslator CreateTranslator()
+    {
+        var translator = Substitute.For<ITextTranslator>();
+        translator.TranslateHtmlAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>(), Arg.Any<CancellationToken>())
+            .Returns(call => Prefixed(call.ArgAt<IReadOnlyList<string>>(0), call.ArgAt<IReadOnlyList<string>>(2)));
+        return translator;
+    }
+
+    private static Result<IReadOnlyDictionary<string, IReadOnlyList<string>>> Prefixed(IReadOnlyList<string> texts, IReadOnlyList<string> targets)
+        => Result.Success<IReadOnlyDictionary<string, IReadOnlyList<string>>>(targets.ToDictionary(
+            target => target, IReadOnlyList<string> (target) => texts.Select(t => $"[{target}] {t}").ToList()));
+
     [Fact]
     public async Task ReturnAllEditablePages()
     {
         await using var db = database.CreateDbContext();
-        var service = new ContentService(db);
+        var service = new ContentService(db, _translator);
 
         var result = await service.GetPagesAsync();
 
@@ -37,7 +54,7 @@ public class ContentServiceShould(PostgresFixture database) : IAsyncLifetime
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
 
-        var service = new ContentService(db);
+        var service = new ContentService(db, _translator);
         var result = await service.GetPageAsync("home", "fr");
 
         result.IsSuccess.ShouldBeTrue();
@@ -50,7 +67,7 @@ public class ContentServiceShould(PostgresFixture database) : IAsyncLifetime
     public async Task UpdateAndReturnLocalizedPageContent()
     {
         await using var db = database.CreateDbContext();
-        var service = new ContentService(db);
+        var service = new ContentService(db, _translator);
 
         var update = await service.UpdatePageAsync(new ContentRequest.UpdatePage
         {
@@ -77,7 +94,7 @@ public class ContentServiceShould(PostgresFixture database) : IAsyncLifetime
     public async Task ResetNonDefaultLanguageBackToFallback()
     {
         await using var db = database.CreateDbContext();
-        var service = new ContentService(db);
+        var service = new ContentService(db, _translator);
 
         await service.UpdatePageAsync(new ContentRequest.UpdatePage
         {
@@ -99,31 +116,31 @@ public class ContentServiceShould(PostgresFixture database) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ShareLegalContentAcrossAllLanguages()
+    public async Task KeepTheLegalPageWithoutTextFields()
     {
+        // * the legal tab manages pdfs (LegalDocumentService), the old placeholder texts are gone
         await using var db = database.CreateDbContext();
-        var service = new ContentService(db);
+        var service = new ContentService(db, _translator);
 
-        await service.UpdatePageAsync(new ContentRequest.UpdatePage
+        var page = await service.GetPageAsync("legal", "de");
+        var update = await service.UpdatePageAsync(new ContentRequest.UpdatePage
         {
             PageKey = "legal",
-            Language = "fr",
-            Entries = [new ContentRequest.UpdateEntry { FieldKey = "privacy.title", Value = "Privacy PDF" }],
+            Language = "en",
+            Entries = [new ContentRequest.UpdateEntry { FieldKey = "privacy.title", Value = "Privacy" }],
         });
 
-        var deResult = await service.GetPageAsync("legal", "de");
-        deResult.IsSuccess.ShouldBeTrue();
-        deResult.Value.IsLocalized.ShouldBeFalse();
-        var title = deResult.Value.Entries.Single(x => x.FieldKey == "privacy.title");
-        title.Value.ShouldBe("Privacy PDF");
-        title.IsFallback.ShouldBeFalse();
+        page.IsSuccess.ShouldBeTrue();
+        page.Value.IsLocalized.ShouldBeFalse();
+        page.Value.Entries.ShouldBeEmpty();
+        update.Status.ShouldBe(ResultStatus.Invalid);
     }
 
     [Fact]
     public async Task ReturnNotFoundForUnknownPage()
     {
         await using var db = database.CreateDbContext();
-        var service = new ContentService(db);
+        var service = new ContentService(db, _translator);
 
         var result = await service.GetPageAsync("unknown-page", "en");
 
@@ -134,7 +151,7 @@ public class ContentServiceShould(PostgresFixture database) : IAsyncLifetime
     public async Task ReturnInvalidWhenDuplicateFieldKeysAreSubmitted()
     {
         await using var db = database.CreateDbContext();
-        var service = new ContentService(db);
+        var service = new ContentService(db, _translator);
 
         var result = await service.UpdatePageAsync(new ContentRequest.UpdatePage
         {
@@ -156,7 +173,7 @@ public class ContentServiceShould(PostgresFixture database) : IAsyncLifetime
     {
         await using (var db = database.CreateDbContext())
         {
-            var result = await new ContentService(db).UpdatePageAsync(new ContentRequest.UpdatePage
+            var result = await new ContentService(db, _translator).UpdatePageAsync(new ContentRequest.UpdatePage
             {
                 PageKey = "estate",
                 Language = "de",
@@ -190,7 +207,7 @@ public class ContentServiceShould(PostgresFixture database) : IAsyncLifetime
 
         await using (var act = database.CreateDbContext())
         {
-            var result = await new ContentService(act).UpdatePageAsync(new ContentRequest.UpdatePage
+            var result = await new ContentService(act, _translator).UpdatePageAsync(new ContentRequest.UpdatePage
             {
                 PageKey = "estate",
                 Language = "de",
@@ -200,7 +217,7 @@ public class ContentServiceShould(PostgresFixture database) : IAsyncLifetime
         }
 
         await using var assert = database.CreateDbContext();
-        var service = new ContentService(assert);
+        var service = new ContentService(assert, _translator);
         (await service.GetPageAsync("estate", "en")).Value.Get("hero.title").ShouldBe("A slower stay");
         (await service.GetPageAsync("estate", "de")).Value.Get("hero.title").ShouldBe("Langsame Tage in der Gallura");
     }
@@ -217,7 +234,7 @@ public class ContentServiceShould(PostgresFixture database) : IAsyncLifetime
         }
 
         await using var db = database.CreateDbContext();
-        var service = new ContentService(db);
+        var service = new ContentService(db, _translator);
 
         var english = (await service.GetPageAsync("estate", "en")).Value.Entries.Single(e => e.FieldKey == "hero.image");
         english.FollowedBy.ShouldBe(["nl", "de", "it", "pl"]);
@@ -237,7 +254,7 @@ public class ContentServiceShould(PostgresFixture database) : IAsyncLifetime
 
         await using (var act = database.CreateDbContext())
         {
-            var result = await new ContentService(act).UpdatePageAsync(new ContentRequest.UpdatePage
+            var result = await new ContentService(act, _translator).UpdatePageAsync(new ContentRequest.UpdatePage
             {
                 PageKey = "estate",
                 Language = "en",
@@ -250,7 +267,7 @@ public class ContentServiceShould(PostgresFixture database) : IAsyncLifetime
         }
 
         await using var assert = database.CreateDbContext();
-        var service = new ContentService(assert);
+        var service = new ContentService(assert, _translator);
         foreach (var (language, expected) in new[] { ("en", "api/media/3"), ("fr", "api/media/2"), ("nl", "api/media/1"), ("pl", "api/media/1") })
         {
             var image = (await service.GetPageAsync("estate", language)).Value.Entries.Single(e => e.FieldKey == "hero.image");
@@ -263,7 +280,7 @@ public class ContentServiceShould(PostgresFixture database) : IAsyncLifetime
     {
         await using (var act = database.CreateDbContext())
         {
-            var result = await new ContentService(act).UpdatePageAsync(new ContentRequest.UpdatePage
+            var result = await new ContentService(act, _translator).UpdatePageAsync(new ContentRequest.UpdatePage
             {
                 PageKey = "estate",
                 Language = "en",
@@ -273,7 +290,7 @@ public class ContentServiceShould(PostgresFixture database) : IAsyncLifetime
         }
 
         await using var assert = database.CreateDbContext();
-        var german = (await new ContentService(assert).GetPageAsync("estate", "de")).Value.Entries.Single(e => e.FieldKey == "hero.image");
+        var german = (await new ContentService(assert, _translator).GetPageAsync("estate", "de")).Value.Entries.Single(e => e.FieldKey == "hero.image");
         german.Value.ShouldBe("api/media/3");
         german.IsFallback.ShouldBeTrue();
     }
@@ -283,7 +300,7 @@ public class ContentServiceShould(PostgresFixture database) : IAsyncLifetime
     {
         await using (var act = database.CreateDbContext())
         {
-            (await new ContentService(act).UpdatePageAsync(new ContentRequest.UpdatePage
+            (await new ContentService(act, _translator).UpdatePageAsync(new ContentRequest.UpdatePage
             {
                 PageKey = "estate",
                 Language = "en",
@@ -293,7 +310,7 @@ public class ContentServiceShould(PostgresFixture database) : IAsyncLifetime
         }
 
         await using var assert = database.CreateDbContext();
-        (await new ContentService(assert).GetPageAsync("estate", "it")).Value.Get("gallery.image.2").ShouldBe("images/home/estate-2.jpg");
+        (await new ContentService(assert, _translator).GetPageAsync("estate", "it")).Value.Get("gallery.image.2").ShouldBe("images/home/estate-2.jpg");
     }
 
     [Fact]
@@ -306,7 +323,7 @@ public class ContentServiceShould(PostgresFixture database) : IAsyncLifetime
         }
 
         await using var db = database.CreateDbContext();
-        var result = await new ContentService(db).UpdatePageAsync(new ContentRequest.UpdatePage
+        var result = await new ContentService(db, _translator).UpdatePageAsync(new ContentRequest.UpdatePage
         {
             PageKey = "estate",
             Language = "fr",
@@ -317,5 +334,159 @@ public class ContentServiceShould(PostgresFixture database) : IAsyncLifetime
         var image = result.Value.Entries.Single(e => e.FieldKey == "gallery.image.1");
         image.IsFallback.ShouldBeTrue();
         image.Value.ShouldBe("images/home/estate.jpg");
+    }
+
+    [Fact]
+    public async Task TranslateEveryTextOfAPageIntoTheOtherLanguages()
+    {
+        await using (var arrange = database.CreateDbContext())
+        {
+            arrange.ContentEntries.Add(new ContentEntry("home", "hero.title", "en", ContentType.Text, "Vines & granite"));
+            await arrange.SaveChangesAsync();
+        }
+
+        await using (var db = database.CreateDbContext())
+        {
+            var result = await new ContentService(db, _translator).TranslatePageAsync(new ContentRequest.Translate { PageKey = "home", Language = "en" });
+
+            result.IsSuccess.ShouldBeTrue();
+            result.Value.ShouldBe(["nl", "fr", "de", "it", "pl"], ignoreOrder: true);
+        }
+
+        await using var assert = database.CreateDbContext();
+        var dutch = (await new ContentService(assert, _translator).GetPageAsync("home", "nl")).Value;
+        // the text goes html encoded to the translator and comes back as plain text
+        dutch.Get("hero.title").ShouldBe("[nl] Vines & granite");
+        dutch.Get("estate.cta").ShouldBe("[nl] Discover the estate");
+        dutch.Entries.Where(e => e.Type == ContentDto.TextType).ShouldAllBe(e => !e.IsFallback);
+    }
+
+    [Fact]
+    public async Task LeaveTheImagesAloneWhenTranslating()
+    {
+        await using (var db = database.CreateDbContext())
+            (await new ContentService(db, _translator).TranslatePageAsync(new ContentRequest.Translate { PageKey = "home", Language = "en" })).IsSuccess.ShouldBeTrue();
+
+        await using var assert = database.CreateDbContext();
+        (await assert.ContentEntries.AnyAsync(x => x.Type == ContentType.Image)).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task OverwriteAnExistingTranslation()
+    {
+        await using (var arrange = database.CreateDbContext())
+        {
+            arrange.ContentEntries.Add(new ContentEntry("home", "hero.title", "fr", ContentType.Text, "Ancien titre"));
+            await arrange.SaveChangesAsync();
+        }
+
+        await using (var db = database.CreateDbContext())
+            (await new ContentService(db, _translator).TranslatePageAsync(new ContentRequest.Translate { PageKey = "home", Language = "en" })).IsSuccess.ShouldBeTrue();
+
+        await using var assert = database.CreateDbContext();
+        (await assert.ContentEntries.Where(x => x.FieldKey == "hero.title" && x.Language == "fr").Select(x => x.Value).ToListAsync())
+            .ShouldBe(["[fr] Slow days among vines and granite"]);
+    }
+
+    [Fact]
+    public async Task RefuseToTranslateThePageThatIsTheSameInEveryLanguage()
+    {
+        await using var db = database.CreateDbContext();
+
+        var result = await new ContentService(db, _translator).TranslatePageAsync(new ContentRequest.Translate { PageKey = "legal", Language = "en" });
+
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        await _translator.DidNotReceiveWithAnyArgs().TranslateHtmlAsync(default!, default!, default!, default);
+    }
+
+    [Fact]
+    public async Task TranslateOnlyTheOwnTextsOfAnOtherLanguage()
+    {
+        await using (var arrange = database.CreateDbContext())
+        {
+            arrange.ContentEntries.Add(new ContentEntry("estate", "hero.title", "de", ContentType.Text, "Ein ruhiger Aufenthalt"));
+            arrange.ContentEntries.Add(new ContentEntry("estate", "hero.text", "nl", ContentType.Text, "Eigen Nederlandse tekst"));
+            await arrange.SaveChangesAsync();
+        }
+
+        await using (var db = database.CreateDbContext())
+            (await new ContentService(db, _translator).TranslatePageAsync(new ContentRequest.Translate { PageKey = "estate", Language = "de" })).IsSuccess.ShouldBeTrue();
+
+        await using var assert = database.CreateDbContext();
+        var dutch = (await new ContentService(assert, _translator).GetPageAsync("estate", "nl")).Value;
+        dutch.Get("hero.title").ShouldBe("[nl] Ein ruhiger Aufenthalt");
+        // the German page shows the English text here, the Dutch one keeps its own
+        dutch.Get("hero.text").ShouldBe("Eigen Nederlandse tekst");
+        (await assert.ContentEntries.CountAsync(x => x.Language == "en")).ShouldBe(1);
+        (await assert.ContentEntries.Where(x => x.Language == "en").Select(x => x.Value).SingleAsync()).ShouldBe("[en] Ein ruhiger Aufenthalt");
+    }
+
+    [Fact]
+    public async Task TranslateOnlyTheChosenTexts()
+    {
+        await using (var arrange = database.CreateDbContext())
+        {
+            arrange.ContentEntries.Add(new ContentEntry("estate", "hero.text", "nl", ContentType.Text, "Eigen Nederlandse tekst"));
+            await arrange.SaveChangesAsync();
+        }
+
+        await using (var db = database.CreateDbContext())
+        {
+            var result = await new ContentService(db, _translator).TranslatePageAsync(
+                new ContentRequest.Translate { PageKey = "estate", Language = "en", FieldKeys = ["Hero.Title"] });
+            result.IsSuccess.ShouldBeTrue();
+        }
+
+        await using var assert = database.CreateDbContext();
+        var dutch = (await new ContentService(assert, _translator).GetPageAsync("estate", "nl")).Value;
+        dutch.Get("hero.title").ShouldBe("[nl] A slower stay in the heart of Gallura");
+        dutch.Get("hero.text").ShouldBe("Eigen Nederlandse tekst");
+        // 1 own Dutch text + the title in 5 languages
+        (await assert.ContentEntries.CountAsync()).ShouldBe(6);
+    }
+
+    [Theory]
+    [InlineData("unknown.field")]
+    [InlineData("hero.image")]
+    public async Task RefuseChosenTextsThatCannotBeTranslated(string fieldKey)
+    {
+        await using var db = database.CreateDbContext();
+
+        var result = await new ContentService(db, _translator).TranslatePageAsync(
+            new ContentRequest.Translate { PageKey = "estate", Language = "en", FieldKeys = [fieldKey] });
+
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        result.ValidationErrors.ShouldHaveSingleItem().ErrorMessage.ShouldBe("None of the chosen texts can be translated.");
+        await _translator.DidNotReceiveWithAnyArgs().TranslateHtmlAsync(default!, default!, default!, default);
+    }
+
+    [Fact]
+    public async Task RefuseToTranslateALanguageWithoutTextsOfItsOwn()
+    {
+        await using var db = database.CreateDbContext();
+
+        var result = await new ContentService(db, _translator).TranslatePageAsync(new ContentRequest.Translate { PageKey = "home", Language = "fr" });
+
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        result.ValidationErrors.ShouldHaveSingleItem().ErrorMessage.ShouldBe("The French page has no texts of its own yet, save one before translating.");
+        await _translator.DidNotReceiveWithAnyArgs().TranslateHtmlAsync(default!, default!, default!, default);
+    }
+
+    [Fact]
+    public async Task SaveNothingWhenTheTranslatorFails()
+    {
+        _translator.TranslateHtmlAsync(Arg.Any<IReadOnlyList<string>>(), "en", Arg.Any<IReadOnlyList<string>>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Error());
+
+        await using (var db = database.CreateDbContext())
+        {
+            var result = await new ContentService(db, _translator).TranslatePageAsync(new ContentRequest.Translate { PageKey = "home", Language = "en" });
+
+            result.Status.ShouldBe(ResultStatus.Error);
+            result.Errors.ShouldHaveSingleItem().ShouldBe(TextTranslatorExtensions.UnavailableMessage);
+        }
+
+        await using var assert = database.CreateDbContext();
+        (await assert.ContentEntries.AnyAsync()).ShouldBeFalse();
     }
 }

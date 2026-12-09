@@ -418,5 +418,15 @@
   "SendReview": "Review versturen",
   "ReviewAfterYourStay": "Vanaf {0}, na uw verblijf, kunt u hier uw ervaring delen.",
   "ReviewNotPossible": "Voor dit verblijf kan geen review meer geschreven worden. Misschien is er al een.",
-  "ReviewError": "Uw review kon niet verstuurd worden. Probeer het opnieuw."
+  "ReviewError": "Uw review kon niet verstuurd worden. Probeer het opnieuw.",
+  "OpensInNewTab": "opent in een nieuw tabblad",
+  "LegalEyebrow": "Informatie",
+  "LegalLastUpdated": "Laatst bijgewerkt op {0}",
+  "LegalOpenPdf": "PDF openen",
+  "LegalDownloadPdf": "Downloaden",
+  "LegalOriginalVersion": "Dit document wordt in de originele versie getoond.",
+  "LegalNotAvailable": "Dit document is hier binnenkort beschikbaar.",
+  "LegalLoadFailed": "Het document kon niet geladen worden, probeer het later opnieuw.",
+  "LegalPreview": "Voorbeeld van het document",
+  "LegalPhoneHint": "Open de PDF om hem op uw telefoon te lezen."
 }

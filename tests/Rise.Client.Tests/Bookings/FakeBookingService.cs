@@ -16,8 +16,12 @@ public class FakeBookingService : IBookingService
     {
         BookingId = 1,
         BookingNumber = "20261012-SVM-000042",
+        AccessToken = FakeBookingService.CreatedAccessToken,
         TotalAmount = 327m,
     });
+
+    /// <summary>link token of the booking <see cref="CreateAnswer"/> saves by default</summary>
+    public const string CreatedAccessToken = "fedcba9876543210fedcba9876543210";
 
     /// <summary>
     /// every booking the page tried to save

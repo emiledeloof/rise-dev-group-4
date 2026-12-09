@@ -74,7 +74,7 @@ public class BookingService(HttpClient httpClient, Toolbelt.Blazor.I18nText.I18n
         CancellationToken cancellationToken = default)
     {
         var response = await httpClient.PostAsJsonAsync(
-            $"/api/bookings/{request.BookingId}/checkout-session",
+            "/api/bookings/checkout-session",
             request,
             cancellationToken);
 

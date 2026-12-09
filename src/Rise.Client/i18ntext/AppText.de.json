@@ -418,5 +418,15 @@
   "SendReview": "Bewertung senden",
   "ReviewAfterYourStay": "Ab dem {0}, nach Ihrem Aufenthalt, können Sie hier Ihre Erfahrung teilen.",
   "ReviewNotPossible": "Dieser Aufenthalt kann nicht mehr bewertet werden. Vielleicht gibt es bereits eine Bewertung.",
-  "ReviewError": "Ihre Bewertung konnte nicht gesendet werden. Bitte versuchen Sie es erneut."
+  "ReviewError": "Ihre Bewertung konnte nicht gesendet werden. Bitte versuchen Sie es erneut.",
+  "OpensInNewTab": "öffnet in einem neuen Tab",
+  "LegalEyebrow": "Informationen",
+  "LegalLastUpdated": "Zuletzt aktualisiert am {0}",
+  "LegalOpenPdf": "PDF öffnen",
+  "LegalDownloadPdf": "Herunterladen",
+  "LegalOriginalVersion": "Dieses Dokument wird in seiner Originalfassung angezeigt.",
+  "LegalNotAvailable": "Dieses Dokument ist hier bald verfügbar.",
+  "LegalLoadFailed": "Das Dokument konnte nicht geladen werden, bitte versuchen Sie es später erneut.",
+  "LegalPreview": "Vorschau des Dokuments",
+  "LegalPhoneHint": "Öffnen Sie das PDF, um es auf Ihrem Telefon zu lesen."
 }

@@ -38,4 +38,10 @@ public class EmailTemplateService(HttpClient httpClient) : IEmailTemplateService
         var response = await httpClient.PostAsJsonAsync($"{Url}/{Uri.EscapeDataString(request.Key)}/test-email", request, ct);
         return await ResultReader.ReadAsync(response, ct);
     }
+
+    public async Task<Result<IEnumerable<string>>> TranslateAsync(EmailTemplateRequest.Translate request, CancellationToken ct = default)
+    {
+        var response = await httpClient.PostAsJsonAsync($"{Url}/{request.Id}/translate", request, ct);
+        return await ResultReader.ReadAsync<IEnumerable<string>>(response, ct);
+    }
 }

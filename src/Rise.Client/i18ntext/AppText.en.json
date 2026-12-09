@@ -428,5 +428,15 @@
   "SendReview": "Send my review",
   "ReviewAfterYourStay": "From {0}, after your stay, you can share your experience here.",
   "ReviewNotPossible": "This stay can no longer be reviewed. It may already have a review.",
-  "ReviewError": "Your review could not be sent. Please try again."
+  "ReviewError": "Your review could not be sent. Please try again.",
+  "OpensInNewTab": "opens in a new tab",
+  "LegalEyebrow": "Information",
+  "LegalLastUpdated": "Last updated on {0}",
+  "LegalOpenPdf": "Open the PDF",
+  "LegalDownloadPdf": "Download",
+  "LegalOriginalVersion": "This document is shown in its original version.",
+  "LegalNotAvailable": "This document will be available here soon.",
+  "LegalLoadFailed": "The document could not be loaded, please try again later.",
+  "LegalPreview": "Preview of the document",
+  "LegalPhoneHint": "Open the PDF to read it on your phone."
 }

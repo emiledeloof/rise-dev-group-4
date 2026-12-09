@@ -418,5 +418,15 @@
   "SendReview": "Invia la recensione",
   "ReviewAfterYourStay": "Dal {0}, dopo il soggiorno, potrai condividere qui la tua esperienza.",
   "ReviewNotPossible": "Questo soggiorno non può più essere recensito. Forse ha già una recensione.",
-  "ReviewError": "Non è stato possibile inviare la recensione. Riprova."
+  "ReviewError": "Non è stato possibile inviare la recensione. Riprova.",
+  "OpensInNewTab": "si apre in una nuova scheda",
+  "LegalEyebrow": "Informazioni",
+  "LegalLastUpdated": "Ultimo aggiornamento il {0}",
+  "LegalOpenPdf": "Apri il PDF",
+  "LegalDownloadPdf": "Scarica",
+  "LegalOriginalVersion": "Questo documento è mostrato nella versione originale.",
+  "LegalNotAvailable": "Questo documento sarà presto disponibile qui.",
+  "LegalLoadFailed": "Non è stato possibile caricare il documento, riprova più tardi.",
+  "LegalPreview": "Anteprima del documento",
+  "LegalPhoneHint": "Apri il PDF per leggerlo sul telefono."
 }
