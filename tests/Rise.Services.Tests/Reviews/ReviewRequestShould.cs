@@ -6,6 +6,7 @@ using Rise.Domain.Email;
 using Rise.Domain.Guests;
 using Rise.Domain.Reviews;
 using Rise.Domain.Rooms;
+using Rise.Persistence.Seeding.EmailTemplates;
 using Rise.Services.Email;
 using Rise.Services.Reviews;
 using Rise.Services.Tests.Infrastructure;

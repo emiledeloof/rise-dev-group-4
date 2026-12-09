@@ -23,6 +23,8 @@ using Rise.Shared.ExtraServices;
 using Rise.Shared.Guests;
 using Rise.Shared.Invoice;
 using Rise.Shared.Media;
+using Rise.Services.Legal;
+using Rise.Shared.Legal;
 using Rise.Services.SocialLinks;
 using Rise.Shared.SocialLinks;
 using Rise.Services.Rooms;
@@ -61,6 +63,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IInvoiceService, InvoiceService>();
         services.AddScoped<IMediaService, MediaService>();
         services.AddScoped<ISocialLinkService, SocialLinkService>();
+        services.AddScoped<ILegalDocumentService, LegalDocumentService>();
+        services.AddScoped<LegalDocumentReader>();
         services.AddScoped<MediaFileReader>();
         services.AddScoped<IStripePaymentGateway, StripePaymentGateway>();
         services.AddScoped<IStripeWebhookService, StripeWebhookService>();

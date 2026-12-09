@@ -426,5 +426,14 @@
   "ShowPhotoLarge": "Powiększ zdjęcie",
   "Close": "Zamknij",
   "PhotoNumberOf": "{0}, zdjęcie {1} z {2}",
-  "PhotoOf": "Zdjęcie: {0}"
+  "PhotoOf": "Zdjęcie: {0}",
+  "LegalEyebrow": "Informacje",
+  "LegalLastUpdated": "Ostatnia aktualizacja: {0}",
+  "LegalOpenPdf": "Otwórz PDF",
+  "LegalDownloadPdf": "Pobierz",
+  "LegalOriginalVersion": "Ten dokument jest wyświetlany w wersji oryginalnej.",
+  "LegalNotAvailable": "Ten dokument będzie tu wkrótce dostępny.",
+  "LegalLoadFailed": "Nie udało się wczytać dokumentu, spróbuj ponownie później.",
+  "LegalPreview": "Podgląd dokumentu",
+  "LegalPhoneHint": "Otwórz PDF, aby przeczytać go na telefonie."
 }

@@ -38,15 +38,19 @@ public class ContentManagerShould : BunitContext
     }
 
     [Fact]
-    public void HideLanguageSwitcherForSharedPagesLikeLegal()
+    public void ManageTheLegalPdfsOnTheLegalTab()
     {
+        ArrangeHome();
         var cut = Render<ContentManager>();
 
         cut.FindAll(".cm-tab").Single(t => t.TextContent.Trim() == "Legal").Click();
 
+        // * each pdf has its own languages, so no switcher and no shared tag in the header
         cut.FindAll(".language-switcher-btn").ShouldBeEmpty();
-        cut.Find(".cm-shared-tag").TextContent.Trim().ShouldBe("Shared across all languages");
-        cut.Find(".cm-tab-title").TextContent.Trim().ShouldBe("Legal — All languages");
+        cut.FindAll(".cm-shared-tag").ShouldBeEmpty();
+        cut.Find(".cm-tab-title").TextContent.Trim().ShouldBe("Legal documents");
+        cut.FindAll(".legal-manager").ShouldHaveSingleItem();
+        cut.FindAll(".cm-image").ShouldBeEmpty();
     }
 
     [Fact]
@@ -168,18 +172,6 @@ public class ContentManagerShould : BunitContext
 
         cut.Find("#cm-hero-logo").QuerySelector(".media-picker-clear").ShouldBeNull();
         cut.Find("#cm-hero-image-1 .media-picker-clear").TextContent.Trim().ShouldBe("Use the default image");
-    }
-
-    [Fact]
-    public void KeepThePlaceholderOnPagesWithoutImageSlotsYet()
-    {
-        ArrangeHome();
-        var cut = Render<ContentManager>();
-
-        cut.FindAll(".cm-tab").Single(t => t.TextContent.Trim() == "Legal").Click();
-
-        cut.FindAll(".cm-image").ShouldBeEmpty();
-        cut.Find(".cm-card .cm-muted").TextContent.ShouldContain("upcoming content stories");
     }
 
     [Fact]

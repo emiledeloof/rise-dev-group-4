@@ -3,8 +3,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Rise.Domain.Content;
-using Rise.Domain.Email;
 using Rise.Persistence;
+using Rise.Persistence.Seeding;
+using Rise.Persistence.Seeding.EmailTemplates;
 using Rise.Services.Tests.Infrastructure;
 
 namespace Rise.Services.Tests.Seeding;

@@ -40,6 +40,9 @@ public class PostgresFixture : IAsyncLifetime
         });
     }
 
+    /// <summary>Connection string of the container, for tests that build their own services (eg Data Protection).</summary>
+    public string ConnectionString => container.GetConnectionString();
+
     /// <summary>Creates a new short lived context, use one for arrange, one for act and one for assert.</summary>
     /// <param name="interceptors">optional, eg to simulate another user saving at the same time</param>
     public ApplicationDbContext CreateDbContext(params IInterceptor[] interceptors)

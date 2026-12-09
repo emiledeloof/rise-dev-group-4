@@ -426,5 +426,14 @@
   "ShowPhotoLarge": "Toon de foto groot",
   "Close": "Sluiten",
   "PhotoNumberOf": "{0}, foto {1} van {2}",
-  "PhotoOf": "Foto van {0}"
+  "PhotoOf": "Foto van {0}",
+  "LegalEyebrow": "Informatie",
+  "LegalLastUpdated": "Laatst bijgewerkt op {0}",
+  "LegalOpenPdf": "PDF openen",
+  "LegalDownloadPdf": "Downloaden",
+  "LegalOriginalVersion": "Dit document wordt in de originele versie getoond.",
+  "LegalNotAvailable": "Dit document is hier binnenkort beschikbaar.",
+  "LegalLoadFailed": "Het document kon niet geladen worden, probeer het later opnieuw.",
+  "LegalPreview": "Voorbeeld van het document",
+  "LegalPhoneHint": "Open de PDF om hem op uw telefoon te lezen."
 }

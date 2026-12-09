@@ -436,5 +436,14 @@
   "ShowPhotoLarge": "Show photo large",
   "Close": "Close",
   "PhotoNumberOf": "{0}, photo {1} of {2}",
-  "PhotoOf": "Photo of the {0}"
+  "PhotoOf": "Photo of the {0}",
+  "LegalEyebrow": "Information",
+  "LegalLastUpdated": "Last updated on {0}",
+  "LegalOpenPdf": "Open the PDF",
+  "LegalDownloadPdf": "Download",
+  "LegalOriginalVersion": "This document is shown in its original version.",
+  "LegalNotAvailable": "This document will be available here soon.",
+  "LegalLoadFailed": "The document could not be loaded, please try again later.",
+  "LegalPreview": "Preview of the document",
+  "LegalPhoneHint": "Open the PDF to read it on your phone."
 }

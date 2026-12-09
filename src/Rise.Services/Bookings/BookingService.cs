@@ -50,10 +50,14 @@ public sealed class BookingService(
             .ThenInclude(x => x.Rate)
             .Include(x => x.Payments)
             .Include(x => x.BillLines)
-            .SingleOrDefaultAsync(x => x.Id == request.BookingId, cancellationToken);
+            // ! by the link token and the email like the booking page, an id can be guessed and would let anyone
+            // start a payment and read the booking with its session
+            .ForGuest(request)
+            .SingleOrDefaultAsync(cancellationToken);
 
+        // the same answer for a wrong token and a wrong email, nothing tells which bookings exist
         if (booking is null)
-            return Result.NotFound($"Booking with Id '{request.BookingId}' was not found.");
+            return Result.NotFound("Booking was not found.");
 
         if (booking.Rooms.Count == 0)
             return Result.Invalid(new ValidationError("The booking has no rooms."));
@@ -377,7 +381,8 @@ public sealed class BookingService(
             BookingId = booking.Id,
             BookingNumber = booking.BookingNumber,
             TotalAmount = booking.AmountDue,
-            AccessToken = isPayOnSite ? booking.AccessToken : null,
+            // * the guest who just booked gets the link token, a Stripe booking needs it to start its payment
+            AccessToken = booking.AccessToken,
         });
     }
 

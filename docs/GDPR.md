@@ -84,7 +84,7 @@ Anything new on this list needs a reason (a purpose), a retention period and a l
 
 ## 4. Open items
 
-- **Checkout session without token**: `BookingRequest.CreateCheckoutSession` only takes a `BookingId`, so it must require the booking `AccessToken` too, and answer `NotFound` when it does not match. The confirmation response should only hold what the page shows.
+- **Confirmation after Stripe**: `GET /api/bookings/checkout-session/{id}` should only hold what the page shows. Only the guest can get a session id (the checkout needs the token and the email), so it is no longer a way into someone else's booking.
 - **Privacy statement**: `Pages/Privacy.razor` is a placeholder. It needs: data collected, purposes, legal bases, retention, recipients (Stripe, SMTP, hosting), the Google reviews we show, the guest reviews (consent, shown name, deleted on request), guest rights and a contact. Link it, with the terms, under the booking button.
 - **Retention**: no automatic purge yet of guests whose last booking is older than the legal period.
 - **Right of access / portability (art. 15, 20)**: no export of a guest's data yet. When answering by hand: a booking made with the guest's email may hold what **someone else** typed (a partner sharing the email, or someone using it on purpose). Those are that other person's data: leave them out or redact them (art. 15(4), EDPB Guidelines 01/2022, case by case).

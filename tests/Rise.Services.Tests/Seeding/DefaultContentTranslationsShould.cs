@@ -1,7 +1,8 @@
 using Rise.Domain.Common;
 using Rise.Domain.Content;
+using Rise.Persistence.Seeding;
 
-namespace Rise.Domain.Tests.Content;
+namespace Rise.Services.Tests.Seeding;
 
 public class DefaultContentTranslationsShould
 {

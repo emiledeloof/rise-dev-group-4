@@ -426,5 +426,14 @@
   "ShowPhotoLarge": "Ingrandisci la foto",
   "Close": "Chiudi",
   "PhotoNumberOf": "{0}, foto {1} di {2}",
-  "PhotoOf": "Foto: {0}"
+  "PhotoOf": "Foto: {0}",
+  "LegalEyebrow": "Informazioni",
+  "LegalLastUpdated": "Ultimo aggiornamento il {0}",
+  "LegalOpenPdf": "Apri il PDF",
+  "LegalDownloadPdf": "Scarica",
+  "LegalOriginalVersion": "Questo documento è mostrato nella versione originale.",
+  "LegalNotAvailable": "Questo documento sarà presto disponibile qui.",
+  "LegalLoadFailed": "Non è stato possibile caricare il documento, riprova più tardi.",
+  "LegalPreview": "Anteprima del documento",
+  "LegalPhoneHint": "Apri il PDF per leggerlo sul telefono."
 }

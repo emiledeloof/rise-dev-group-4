@@ -287,6 +287,10 @@ that browser to the same pod (`secure`, `httponly`, `samesite: lax`). When that 
 the browser is moved to another one. The annotations are on the Service, not the Ingress,
 because Traefik reads load-balancer settings from the Service.
 
+The admin login no longer needs them: the Data Protection keys of the auth cookie are in the
+database and shared by every pod (see `docs/AUTHENTICATION.md`), so a cookie made by one pod
+works on the others and survives a deploy.
+
 Test it from inside the cluster:
 
 ```bash
@@ -332,17 +336,15 @@ rules:
 ```
 
 Traefik (installed by k3s) routes requests for the host to the Service. The host is a
-placeholder: each overlay's `patch-ingress.yaml` sets the real one.
+placeholder: each overlay's `kustomization.yaml` patches in the real one.
 
 - `pathType: Prefix` with `/` sends every path to the app, which is what the Blazor client and
   the API need.
 - There is no `tls:` section: the external reverse proxy terminates HTTPS and forwards plain
   HTTP to Traefik.
-- The overlays' patches also add the annotation
+- The overlays' patches also set the annotation
   `traefik.ingress.kubernetes.io/router.middlewares: <namespace>-maintenance@kubernetescrd`, which
   turns on the maintenance page (`maintenance/README.md`).
-- The `kubernetes.io/ingress.class: "traefik"` annotation is the deprecated way of choosing the
-  ingress controller and is redundant with `ingressClassName`. It can be removed.
 
 The app runs with `UseHttpsRedirection=false` (set in the `Dockerfile`), because TLS is meant
 to end at the ingress, not in the pod.
