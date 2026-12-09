@@ -50,23 +50,25 @@ spec:
           value: "20971520"
         - name: Serilog__WriteTo__1__Args__retainedFileCountLimit
           value: "10"
-        # The app has no health endpoint; `/` serves the Blazor index page from the app
-        # itself, so a 200 means Kestrel is up and serving.
+        # /health/live: the process answers, nothing else. /health/ready: the database can be
+        # reached too. Liveness never checks the database: a restart can't fix it (base/README.md).
         startupProbe:
           httpGet:
-            path: /
+            path: /health/live
             port: http
           periodSeconds: 5
           failureThreshold: 12
         readinessProbe:
           httpGet:
-            path: /
+            path: /health/ready
             port: http
           periodSeconds: 10
+          # opens a database connection, the default 1 s is too tight under load
+          timeoutSeconds: 3
           failureThreshold: 3
         livenessProbe:
           httpGet:
-            path: /
+            path: /health/live
             port: http
           periodSeconds: 20
           timeoutSeconds: 5

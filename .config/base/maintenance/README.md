@@ -37,7 +37,8 @@ Things to know:
 - **Status stays 503**, so search engines don't index the maintenance page as the real site.
   It reloads itself every 60 s.
 - A normal rolling update never shows it (`maxUnavailable: 0`). It shows up when every pod is
-  unready (crash loop, failed startup probe, all nodes with Rise pods down) or scaled to 0.
+  unready (crash loop, failed startup probe, database unreachable so `/health/ready` fails,
+  all nodes with Rise pods down) or scaled to 0.
 
 ## Planned maintenance (turning it on by hand)
 
