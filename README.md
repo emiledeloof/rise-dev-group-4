@@ -132,7 +132,7 @@ dotnet --version
 
    `onboarding@resend.dev` only delivers to the address of your own Resend account. For Docker, set `SMTP_HOST` and `SMTP_PASSWORD` in `.env` instead.
 
-   Optional: to use **Translate to other languages** in the email template editor and the content manager, create an [Azure AI Translator](https://learn.microsoft.com/azure/ai-services/translator/create-translator-resource) resource (the free tier F0 is enough) and copy **KEY 1** and **Location/Region** from its **Keys and Endpoint** page. Leave the region out for a resource in the `Global` region. Without a key, the translation is turned off.
+   Optional: to use **Translate to other languages** in the email template editor and the content manager, create an [Azure AI Translator](https://learn.microsoft.com/azure/ai-services/translator/create-translator-resource) resource (the free tier F0 is enough) and copy **KEY 1** and **Location/Region** from its **Keys and Endpoint** page. Leave the region out for a resource in the `Global` region. Without a key, the translation is turned off. In the content manager, **Save & translate** only translates the texts you just changed.
 
    ```bash
    dotnet user-secrets set "Translator:ApiKey" "<KEY 1>" --project src/Rise.Server
