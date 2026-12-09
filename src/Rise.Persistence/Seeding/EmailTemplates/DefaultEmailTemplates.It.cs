@@ -1,4 +1,4 @@
-namespace Rise.Domain.Email;
+namespace Rise.Persistence.Seeding.EmailTemplates;
 
 public static partial class DefaultEmailTemplates
 {

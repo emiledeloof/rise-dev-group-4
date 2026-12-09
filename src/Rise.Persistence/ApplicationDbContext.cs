@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -26,7 +27,7 @@ namespace Rise.Persistence;
 /// See https://enterprisecraftsmanship.com/posts/should-you-abstract-database/
 /// </summary>
 /// <param name="opts"></param>
-public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> opts) : IdentityDbContext<IdentityUser>(opts)
+public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> opts) : IdentityDbContext<IdentityUser>(opts), IDataProtectionKeyContext
 {
     public DbSet<Admin> Admins => Set<Admin>();
     public DbSet<Guest> Guests => Set<Guest>();
@@ -53,6 +54,12 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> opts) :
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<PlaceRating> PlaceRatings => Set<PlaceRating>();
     public DbSet<Rise.Domain.Email.EmailTemplate> EmailTemplates => Set<Rise.Domain.Email.EmailTemplate>();
+
+    /// <summary>
+    /// keys that encrypt and sign the admin auth cookie, shared by every pod so a cookie works on all of them
+    /// and survives a deploy (see docs/AUTHENTICATION.md)
+    /// </summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
