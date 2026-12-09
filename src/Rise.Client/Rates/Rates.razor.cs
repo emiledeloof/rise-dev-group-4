@@ -276,11 +276,20 @@ public partial class Rates : ComponentBase
         }
     }
 
+    // one entry per language other than english, so each input has an object to write to, a copy so typing doesnt change the table
+    private static Dictionary<string, RateDto.Texts> RateTranslations(IReadOnlyDictionary<string, RateDto.Texts>? existing)
+        => Languages.Supported
+            .Where(language => language != Languages.Default)
+            .ToDictionary(language => language, language => existing?.GetValueOrDefault(language) is { } texts
+                ? new RateDto.Texts { Name = texts.Name, Description = texts.Description }
+                : new RateDto.Texts());
+
     private static RateRequest.Create NewRateModel() => new()
     {
         Name = string.Empty,
         RoomName = string.Empty,
         Description = string.Empty,
+        Translations = RateTranslations(null),
         PricePerNight = 0,
     };
 
@@ -495,7 +504,8 @@ public partial class Rates : ComponentBase
             RefundPolicyId = rate.RefundPolicyId,
             StartDate = rate.StartDate,
             EndDate = rate.EndDate,
-            IncludedServiceIds = _editSelectedServiceIds.ToList()
+            IncludedServiceIds = _editSelectedServiceIds.ToList(),
+            Translations = RateTranslations(rate.Translations),
         };
     }
 

@@ -386,3 +386,24 @@
     color: var(--color-text-muted);
     font-size: 0.875rem;
 }
+
+/* name and conditions per language, folded away because most admins only touch the english text */
+.rate-translations {
+    margin: var(--space-sm) 0;
+}
+
+.rate-translations summary {
+    min-height: 44px;
+    padding: var(--space-xs) 0;
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.rate-translation {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+}

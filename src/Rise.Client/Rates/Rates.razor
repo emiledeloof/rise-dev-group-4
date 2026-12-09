@@ -3,6 +3,8 @@
 @attribute [Authorize(Policy = AppPolicies.AdministratorsOnly)]
 @using Rise.Shared.Identity
 @using Rise.Client.VatRates
+@using Rise.Shared.Common
+@using Rise.Shared.Rooms
 
 <AppPageTitle Admin="true" Title="Rates" />
 <div class="page">
@@ -344,6 +346,9 @@
                             }
                         </div>
 
+                        @TranslationFields(_editModel.Translations!)
+                        <ValidationMessage For="@(() => _editModel.Translations)" class="help is-danger" />
+
                         @* the api refused or failed the save *@
                         <InlineAlert Message="@_saveErrorMessage" />
 
@@ -490,6 +495,9 @@
                             }
                         </div>
 
+                        @TranslationFields(_createModel.Translations)
+                        <ValidationMessage For="@(() => _createModel.Translations)" class="help is-danger" />
+
                         <InlineAlert Message="@_createErrorMessage" />
 
                         <div class="rate-create-actions">
@@ -502,3 +510,27 @@
         }
     }
 </div>
+@code {
+    // the same fields in the create and edit dialogs, rendered by this page so its scoped css applies
+    private RenderFragment TranslationFields(Dictionary<string, RateDto.Texts> translations) =>
+        @<details class="rate-translations">
+            <summary>Name and conditions in other languages</summary>
+            <div class="rate-create-fields">
+                @foreach (var (language, texts) in translations)
+                {
+                    <fieldset class="rate-translation" lang="@language">
+                        <legend class="rate-field-label">@Languages.Names[language]</legend>
+                        <label class="rate-create-field">
+                            <span>Name</span>
+                            <input id="rate-name-@language" maxlength="100" @bind="texts.Name" />
+                        </label>
+                        <label class="rate-create-field">
+                            <span>Conditions / description</span>
+                            <input id="rate-description-@language" maxlength="500" @bind="texts.Description" />
+                        </label>
+                    </fieldset>
+                }
+            </div>
+            <p class="rate-muted">An empty field shows the English text to the guest.</p>
+        </details>;
+}
