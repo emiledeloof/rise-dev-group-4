@@ -1,6 +1,8 @@
 using Destructurama;
 using FastEndpoints.Swagger;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -128,7 +130,19 @@ try
         o.Cookie.SameSite = SameSiteMode.Strict; // client and API share one origin; defence-in-depth, Lax already blocks cross-site POST
         o.ExpireTimeSpan = TimeSpan.FromHours(8); // idle timeout, renewed on activity
         o.SlidingExpiration = true;
+        // The API answers 401/403 instead of redirecting to /Account/Login, which would fall back to index.html with a 200.
+        o.Events.OnRedirectToLogin = context => RefuseApiOrRedirect(context, StatusCodes.Status401Unauthorized);
+        o.Events.OnRedirectToAccessDenied = context => RefuseApiOrRedirect(context, StatusCodes.Status403Forbidden);
     });
+
+    static Task RefuseApiOrRedirect(RedirectContext<CookieAuthenticationOptions> context, int statusCode)
+    {
+        if (context.Request.Path.StartsWithSegments("/api"))
+            context.Response.StatusCode = statusCode;
+        else
+            context.Response.Redirect(context.RedirectUri);
+        return Task.CompletedTask;
+    }
 
     var app = builder.Build();
     // Kubernetes migration Job: migrate (and optionally seed), then exit without serving.
@@ -229,7 +243,7 @@ try
     app.MapFallbackToFile("index.html"); // Serves the Blazor app from the API, when no routes match.
     app.Run();
 }
-catch (Exception ex)
+catch (Exception ex) when (ex is not HostAbortedException) // WebApplicationFactory stops the app with it in the tests
 {
     Log.Fatal(ex, "An unhandled exception occured during bootstrapping");
     Environment.ExitCode = 1;

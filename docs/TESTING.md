@@ -4,38 +4,40 @@ This page explains how we test RISE: which kinds of tests we write, which projec
 
 The goal is simple: a change that breaks a booking, a price, an access rule or a page fails a test **before** it is merged. Every pull request to `main` runs all tests, and a red test blocks the merge.
 
-All code links point to commit [`dcb97ee`](https://github.com/emiledeloof/rise-dev-group-4/tree/dcb97ee6b1f914ecac04f0acc8c3f9cef7972850), so the line numbers stay correct when the code changes later.
+All code links point to a fixed commit, so the line numbers stay correct when the code changes later: [`dcb97ee`](https://github.com/emiledeloof/rise-dev-group-4/tree/dcb97ee6b1f914ecac04f0acc8c3f9cef7972850) for sections 1–3 and 5–6, and [`7da3e48`](https://github.com/emiledeloof/rise-dev-group-4/tree/7da3e480bf80e98f7bc58c1c8dabb160e9251159) for the API integration tests (section 4).
 
 ## Overview
 
-We have three test projects, one per layer of the architecture. Each project tests its layer and fakes only what lies outside our own code.
+We have four test projects: one per layer of the architecture, plus one that tests the whole server over HTTP. Each project fakes only what lies outside our own code.
 
 | Project | Tests | What it tests | Database | Fakes |
 | --- | --- | --- | --- | --- |
-| `Rise.Domain.Tests` | ~300 | Entities: constructors, invariants (`Guard.Against`), business rules such as settling a bill or cancelling rooms | none | Nothing, plain objects |
-| `Rise.Services.Tests` | ~760 | Services on a **real PostgreSQL**, pricing, emails, PDF/Excel exports, endpoint access rules, logging | PostgreSQL in Docker (Testcontainers) | NSubstitute for external systems (Stripe, Google Places) |
-| `Rise.Client.Tests` | ~1070 | Blazor pages and components, client services, the shared validators | none | Fake services (`Fake<Feature>Service`), bUnit |
+| `Rise.Domain.Tests` | ~310 | Entities: constructors, invariants (`Guard.Against`), business rules such as settling a bill or cancelling rooms | none | Nothing, plain objects |
+| `Rise.Services.Tests` | ~765 | Services on a **real PostgreSQL**, pricing, emails, PDF/Excel exports, endpoint access rules, logging | PostgreSQL in Docker (Testcontainers) | NSubstitute for external systems (Stripe, Google Places) |
+| `Rise.Client.Tests` | ~1110 | Blazor pages and components, client services, the shared validators | none | Fake services (`Fake<Feature>Service`), bUnit |
+| `Rise.Server.IntegrationTests` | ~25 | The **whole server over HTTP**: cookie login, policies, validation, `Result` → status code, complete admin workflows | PostgreSQL in Docker (Testcontainers), shared by all tests | Nothing inside the server; Stripe is never called |
 
 The counts are test methods (`[Fact]` and `[Theory]`). A theory runs once per `InlineData` line, so the real number of test cases is higher.
 
 ```
-                ┌──────────────────────────────┐
-                │  Rise.Client.Tests (bUnit)   │  pages + components: render, click, type, submit
-                └──────────────┬───────────────┘
-                               │ fake Shared services (no HTTP, no server)
-                ┌──────────────┴───────────────┐
-                │      Rise.Services.Tests     │  services + rules of the server
-                │   real PostgreSQL 17 (Docker) │  real SQL, migrations, trigger, constraints
-                └──────────────┬───────────────┘
-                               │ real entities
-                ┌──────────────┴───────────────┐
-                │       Rise.Domain.Tests      │  entities and invariants, no I/O
-                └──────────────────────────────┘
+┌──────────────────────────────┐   ┌──────────────────────────────────────┐
+│  Rise.Client.Tests (bUnit)   │   │    Rise.Server.IntegrationTests      │  real HTTP requests:
+│  pages + components          │   │    login → endpoint → service → SQL  │  auth, validation,
+└──────────────┬───────────────┘   └──────────────────┬───────────────────┘  status codes, flows
+               │ fake Shared services                 │ the real server (WebApplicationFactory)
+               │ (no HTTP, no server)                 │ on real PostgreSQL 17 (Docker)
+               │                ┌─────────────────────┴────────┐
+               └──────────────▶ │      Rise.Services.Tests     │  services + rules of the server
+                                │   real PostgreSQL 17 (Docker) │  real SQL, migrations, trigger
+                                └──────────────┬───────────────┘
+                                               │ real entities
+                                ┌──────────────┴───────────────┐
+                                │       Rise.Domain.Tests      │  entities and invariants, no I/O
+                                └──────────────────────────────┘
 ```
 
 What we don't have yet:
 
-- **HTTP-level integration tests** (a test server that sends real requests through FastEndpoints). The access rules of the endpoints are covered by reflection tests instead (section 2.3). When we add them, they get their own `…IntegrationTests` project, see the [FastEndpoints docs](https://fast-endpoints.com/docs/integration-unit-testing#integration-testing).
 - **End-to-end browser tests** (Playwright, Selenium). Flows that cross every layer, like a Stripe payment, are tested by hand on the local test deployment and on staging (see [DEPLOYMENT.md](DEPLOYMENT.md) and the Stripe section of the [README](../README.md#testing-stripe-payments-locally)).
 
 ## Tools
@@ -46,8 +48,9 @@ What we don't have yet:
 | [Shouldly](https://docs.shouldly.org/) | Assertions: `result.Status.ShouldBe(ResultStatus.Conflict)`, `names.ShouldBe(...)`, `_toasts.Items.ShouldHaveSingleItem()` |
 | [NSubstitute](https://nsubstitute.github.io/) | Mocks for systems we don't own, e.g. the Stripe gateway, and `Received(1)` checks |
 | [bUnit](https://bunit.dev/) | Renders Blazor components in memory, finds elements with CSS selectors and fires clicks, inputs and submits |
-| [Testcontainers](https://dotnet.testcontainers.org/) | Starts a real `postgres:17-alpine` container for the service tests |
-| [Respawn](https://github.com/jbogard/Respawn) | Empties all tables and restarts the ids between two tests |
+| [Testcontainers](https://dotnet.testcontainers.org/) | Starts a real `postgres:17-alpine` container for the service tests and the API tests |
+| [WebApplicationFactory](https://learn.microsoft.com/aspnet/core/test/integration-tests) (`Microsoft.AspNetCore.Mvc.Testing`) | Runs the real server in memory for the API integration tests, with an `HttpClient` that keeps the auth cookie |
+| [Respawn](https://github.com/jbogard/Respawn) | Empties all tables and restarts the ids between two service tests |
 | coverlet + ReportGenerator | Code coverage, shown in the summary of every CI run |
 
 ## Conventions
@@ -196,19 +199,85 @@ The building blocks:
 
 The FluentValidation validators live in `Rise.Shared` and run on both sides (the server via FastEndpoints, the client via Blazored.FluentValidation). They are tested as plain classes, mostly in the client project ([AmenityValidatorShould.cs](https://github.com/emiledeloof/rise-dev-group-4/blob/dcb97ee6b1f914ecac04f0acc8c3f9cef7972850/tests/Rise.Client.Tests/Amenities/AmenityValidatorShould.cs)). The pattern: one valid request as a starting point, then one test per rule that breaks exactly one field and checks the error message.
 
-## 4. Running the tests
+## 4. API integration tests
 
-Docker must be running, because `Rise.Services.Tests` starts its PostgreSQL container. The other two projects don't need Docker.
+`Rise.Server.IntegrationTests` starts the **real server** in memory and sends real HTTP requests to it. A request goes through everything a browser request goes through: the auth cookie, the `AdministratorsOnly` policy, FastEndpoints validation, the service, PostgreSQL, and `GlobalResponseSender`, which turns the `Result` into the HTTP status code.
+
+The service tests (section 2) already check the business rules in detail. The API tests check what only the HTTP level shows:
+
+| Question | Service test | API test |
+| --- | --- | --- |
+| Does the service return the right `Result` for every case? | ✔ | |
+| Does the route exist and does the JSON bind to the request? | | ✔ |
+| Does an invalid request get 400, a missing booking 404, a conflict 409? | | ✔ |
+| Does a visitor get refused and does the admin get in, with the real cookie login? | | ✔ |
+| Does a whole admin workflow work across several endpoints? | | ✔ |
+
+### 4.1 The server in a test
+
+[RiseApiFactory.cs#L10-L78](https://github.com/emiledeloof/rise-dev-group-4/blob/7da3e480bf80e98f7bc58c1c8dabb160e9251159/tests/Rise.Server.IntegrationTests/Infrastructure/RiseApiFactory.cs#L10-L78) is a `WebApplicationFactory<Program>` with its own `postgres:17-alpine` container:
+
+- [L23-L34](https://github.com/emiledeloof/rise-dev-group-4/blob/7da3e480bf80e98f7bc58c1c8dabb160e9251159/tests/Rise.Server.IntegrationTests/Infrastructure/RiseApiFactory.cs#L23-L34): the server runs in the environment `Testing`, not `Development`, because Development wipes the database and adds the demo bookings. With `Database:MigrateOnStartup` and `Database:Seed` the server applies the migrations and seeds the static data and the admin itself, just like a deployment. Stripe only gets a placeholder key: no test ever calls Stripe.
+- [L38-L43](https://github.com/emiledeloof/rise-dev-group-4/blob/7da3e480bf80e98f7bc58c1c8dabb160e9251159/tests/Rise.Server.IntegrationTests/Infrastructure/RiseApiFactory.cs#L38-L43): `CreateApiClient()` uses an `https://` base address, because the auth cookie is `Secure` and would otherwise not be sent. `allowAutoRedirect: false` makes sure a redirect is never followed: an `/api` call without the admin cookie must answer 401/403 itself.
+
+All test classes join one xUnit collection ([ApiCollection.cs](https://github.com/emiledeloof/rise-dev-group-4/blob/7da3e480bf80e98f7bc58c1c8dabb160e9251159/tests/Rise.Server.IntegrationTests/Infrastructure/ApiCollection.cs)), so the whole project starts **one** server and **one** container:
+
+```csharp
+[Collection(ApiCollection.Name)]
+public class BillShould(RiseApiFactory factory)
+{
+    [Fact]
+    public async Task RefuseAVatRateThatIsNotManaged()
+    {
+        var (admin, bookingId) = await ArrangeBookingAsync();
+
+        var response = await AddLineAsync(admin, bookingId, vatPercentage: 7m);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await BillAsync(admin, bookingId)).OtherServices.ShouldBeEmpty();
+    }
+}
+```
+
+### 4.2 One admin login for all tests
+
+The login endpoint allows only **5 logins a minute per IP**, and every test client has the same IP. A login per test would soon get `429 Too Many Requests`. So `GetAdminClientAsync()` logs in once and every test reuses that client ([RiseApiFactory.cs#L55-L70](https://github.com/emiledeloof/rise-dev-group-4/blob/7da3e480bf80e98f7bc58c1c8dabb160e9251159/tests/Rise.Server.IntegrationTests/Infrastructure/RiseApiFactory.cs#L55-L70)). Only the logout test logs in on its own with `LoginAsAdminAsync()`, because logging out the shared client would break all the other tests ([AdminAccessShould.cs#L49-L59](https://github.com/emiledeloof/rise-dev-group-4/blob/7da3e480bf80e98f7bc58c1c8dabb160e9251159/tests/Rise.Server.IntegrationTests/Security/AdminAccessShould.cs#L49-L59)).
+
+### 4.3 No reset: every test brings its own data
+
+Respawn would also delete the seeded admin, so the database is **not** reset between API tests. Instead, a test never relies on data it didn't create:
+
+- It sets up its data **through the admin API**, like the admin does in the admin pages. The helpers in [AdminApi.cs](https://github.com/emiledeloof/rise-dev-group-4/blob/7da3e480bf80e98f7bc58c1c8dabb160e9251159/tests/Rise.Server.IntegrationTests/Infrastructure/AdminApi.cs#L18-L114) create a room type, a room and a rate (`CreateRoomWithRateAsync`), book as a guest (`BookAsync`), and give unique names, e-mails and stays (`UniqueName`, `UniqueEmail`, `NextStay`).
+- It only asserts on the ids it created, never on how many rows a list has in total.
+- `ReadValueAsync<T>()` reads the `Result<T>` body and fails with the status and body when the call did not succeed, so a broken arrange step says why.
+
+### 4.4 What is covered
+
+| Class | Admin feature | Covered |
+| --- | --- | --- |
+| `Bookings/BookingFlowShould` | Core flow | Search, book, double booking refused (409), admin detail, cancel, room free again |
+| `Bookings/BookingAdminShould` | Bookings | Bookings of a guest in the list, the booking in the matrix, cancel one of two rooms, unknown booking (404), and the full refund flow ([L80-L138](https://github.com/emiledeloof/rise-dev-group-4/blob/7da3e480bf80e98f7bc58c1c8dabb160e9251159/tests/Rise.Server.IntegrationTests/Bookings/BookingAdminShould.cs#L80-L138)): pay on site allowed → guest books and pays at the desk → cancels online → admin decides the refund |
+| `Billing/BillShould` | Billing | Bill line + payment with the totals, settled bill refuses changes (409) until undone, unmanaged VAT rate (400), cancelled booking (409), bill as PDF |
+| `Rooms/RoomAndRateAdminShould` | Rooms & rates | New room and rate in the guest search, a closure hides the room until switched off, an edited price is charged, invalid room type (400), duplicate room number (409) |
+| `Guests/GuestAdminShould` | Guests (GDPR) | Search by e-mail in any case, duplicate e-mail (409), erase a guest and a second erase (404), no erase with a stay to come (409), Excel and PDF export |
+| `Security/AdminAccessShould` | Access | A visitor is refused and the admin gets in on 8 admin routes ([L15-L25](https://github.com/emiledeloof/rise-dev-group-4/blob/7da3e480bf80e98f7bc58c1c8dabb160e9251159/tests/Rise.Server.IntegrationTests/Security/AdminAccessShould.cs#L15-L25)), refused again after the logout |
+
+`AllEndpointsShould` (section 2.3) checks what every endpoint *declares*; `AdminAccessShould` checks that the real login and cookie really enforce it.
+
+## 5. Running the tests
+
+Docker must be running, because `Rise.Services.Tests` and `Rise.Server.IntegrationTests` each start a PostgreSQL container. The domain and client tests don't need Docker.
 
 ```bash
 dotnet test Rise.sln                                                               # everything
 dotnet test tests/Rise.Domain.Tests                                                # one project
+dotnet test tests/Rise.Server.IntegrationTests                                     # the API tests
 dotnet test --filter "FullyQualifiedName~RoomServiceShould.IgnoreDeletedBookings"  # one test
 ```
 
 On Windows, if Testcontainers can't find Docker Desktop, set the user environment variable `DOCKER_HOST=npipe://./pipe/dockerDesktopLinuxEngine` and restart the IDE or terminal.
 
-## 5. Tests in the pipeline
+## 6. Tests in the pipeline
 
 [.github/workflows/ci.yaml](https://github.com/emiledeloof/rise-dev-group-4/blob/dcb97ee6b1f914ecac04f0acc8c3f9cef7972850/.github/workflows/ci.yaml) runs on every pull request to `main` that changes code. `ci` is a required check, so a PR can only be merged when all steps are green:
 
@@ -223,7 +292,7 @@ restore + NuGet CVE audit ─▶ deprecated packages ─▶ dotnet format ─▶
 ```
 
 - [`--blame-hang-timeout 2m`](https://github.com/emiledeloof/rise-dev-group-4/blob/dcb97ee6b1f914ecac04f0acc8c3f9cef7972850/.github/workflows/ci.yaml#L82-L90) stops a test that hangs (e.g. a deadlock) and reports which one, instead of blocking the runner.
-- The runner has Docker, so the PostgreSQL tests run in CI exactly like they do locally.
+- The runner has Docker, so the PostgreSQL and API tests run in CI exactly like they do locally.
 - Coverage is collected with coverlet and turned into a table by ReportGenerator. It is shown in the summary of the run, and the full HTML report can be downloaded for two days. We don't enforce a minimum percentage: a missing test for new behavior is caught in the review.
 
 Run the same checks locally before you push:
@@ -241,6 +310,7 @@ dotnet test Rise.sln
 - **Service:** a database test class (`[Collection(DatabaseCollection.Name)]`) for the success path and every `Result` status the service can return (Invalid, NotFound, Conflict, …). Clear the change tracker before acting, and assert on freshly loaded data.
 - **Concurrency:** if two admins or guests can change the same row at once, a test with two contexts or an interceptor.
 - **Endpoint:** a new anonymous or logged-in endpoint is added to the list in `AllEndpointsShould` on purpose; everything else is admin-only automatically.
+- **Admin feature:** an API test (`[Collection(ApiCollection.Name)]`) for the main workflow and the status codes the admin can hit (400, 404, 409). Use the shared admin client and create your own data with `AdminApi`; never log in per test.
 - **Personal data:** new DTOs with guest data are masked and covered by a logging test (see [GDPR.md](GDPR.md)).
 - **Client:** a `<Page>Should` test that renders the page with a fake service and covers loading, a failed load (inline alert), a successful action (toast) and a refused action.
 - **Known bugs:** write the test anyway and mark it `Skip = "known bug, ..."` instead of leaving it out.
