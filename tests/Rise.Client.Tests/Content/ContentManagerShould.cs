@@ -577,11 +577,30 @@ public class ContentManagerShould : BunitContext
     }
 
     [Fact]
-    public void DisableTranslatingALanguageThatStillShowsEnglishTexts()
+    public void TranslateALanguageEvenWhenSomeTextsStillShowEnglish()
     {
         var cut = RenderEstate("DE");
 
-        cut.Find(".cm-translate-btn").HasAttribute("disabled").ShouldBeTrue();
-        cut.Find(".cm-translate-hint").TextContent.ShouldBe("Save the German texts first, then translate them.");
+        cut.Find(".cm-translate-btn").Click();
+        cut.Find(".translate-dialog").TextContent.ShouldContain("images and texts that still show English stay as they are.");
+        cut.Find(".translate-confirm-btn").Click();
+
+        _contentService.Translations.ShouldHaveSingleItem().Language.ShouldBe("de");
+    }
+
+    [Fact]
+    public void DisableTranslatingALanguageWithoutTextsOfItsOwn()
+    {
+        ArrangeEstate();
+        _contentService.Entries["estate:de"] = _contentService.Entries["estate:en"]
+            .Select(e => FakeContentService.Text(e.FieldKey, e.Value, isFallback: true, label: e.Label))
+            .Where(e => e.FieldKey != "hero.image")
+            .ToList();
+        var cut = Render<ContentManager>();
+        cut.FindAll(".cm-tab").Single(t => t.TextContent.Trim() == "Estate").Click();
+        SwitchTo(cut, "DE");
+
+        cut.WaitForAssertion(() => cut.Find(".cm-translate-btn").HasAttribute("disabled").ShouldBeTrue());
+        cut.Find(".cm-translate-hint").TextContent.ShouldBe("Every German text still shows the English one, save one of its own first.");
     }
 }

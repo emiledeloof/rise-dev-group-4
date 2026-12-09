@@ -202,7 +202,7 @@
 
 @if (_confirmTranslate)
 {
-    <TranslateDialog Language="@_selectedLanguage" What="@($"texts of the {SelectedPage?.Title} page")" Note="images stay as they are."
+    <TranslateDialog Language="@_selectedLanguage" What="@($"texts of the {SelectedPage?.Title} page")" Note="@(IsEnglish ? "images stay as they are." : "images and texts that still show English stay as they are.")"
                      Translate="TranslatePageAsync" OnTranslated="TranslatedAsync" OnClose="CloseTranslateDialog" />
 }
 

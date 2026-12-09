@@ -78,10 +78,10 @@ public partial class ContentManager
 
     private bool HasUnsavedTexts => _texts.Any(t => t.IsChanged);
 
-    // * the translation uses the saved texts, a text that still shows English would be translated as if it were this language
+    // * the translation uses the saved texts, a text that still shows English is skipped, so a language needs one of its own
     private string? TranslateBlockedReason
         => HasUnsavedTexts ? "Save your changes first, the translation uses the saved texts."
-            : _texts.Any(t => t.Entry.IsFallback) && !IsEnglish ? $"Save the {Languages.Names[_selectedLanguage]} texts first, then translate them."
+            : !IsEnglish && _texts.All(t => t.Entry.IsFallback) ? $"Every {Languages.Names[_selectedLanguage]} text still shows the English one, save one of its own first."
             : null;
 
     // the texts per section of the page, eg hero, story or places, in the order of the page
