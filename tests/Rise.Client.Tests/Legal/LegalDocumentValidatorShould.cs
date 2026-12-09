@@ -88,11 +88,14 @@ public class LegalDocumentValidatorShould
         ErrorsOf(request).ShouldBe(["FileName: The file name cannot exceed 255 characters."]);
     }
 
-    [Fact]
-    public void RequireAFileName()
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData(@"C:\fakepath\")]
+    public void RequireAFileName(string fileName)
     {
         var request = Valid();
-        request.FileName = "";
+        request.FileName = fileName;
 
         ErrorsOf(request).ShouldBe(["FileName: The file has no name."]);
     }

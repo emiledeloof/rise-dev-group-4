@@ -33,6 +33,10 @@ public static class LegalDocumentRequest
     public static bool IsPdf(byte[]? content)
         => content is not null && content.Length >= PdfSignature.Length && content.AsSpan(0, PdfSignature.Length).SequenceEqual(PdfSignature);
 
+    // name of the file without the folders a browser can add, the same rule as the entity
+    private static string NameWithoutFolders(string? fileName)
+        => (fileName ?? string.Empty).Replace('\\', '/').Split('/').Last().Trim();
+
     /// <summary>
     /// a pdf picked by the admin, it replaces the current version of the same text and language
     /// </summary>
@@ -70,8 +74,9 @@ public static class LegalDocumentRequest
                     .Must(language => language is null || Languages.IsSupported(language))
                     .WithMessage("This language is not offered on the site.");
 
+                // ! only the name after the last folder is kept, so C:\fakepath\ is a file without name
                 RuleFor(x => x.FileName)
-                    .NotEmpty()
+                    .Must(name => !string.IsNullOrWhiteSpace(NameWithoutFolders(name)))
                     .WithMessage("The file has no name.")
                     .MaximumLength(FileNameMaxLength)
                     .WithMessage($"The file name cannot exceed {FileNameMaxLength} characters.");
