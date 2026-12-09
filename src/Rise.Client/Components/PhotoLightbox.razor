@@ -1,9 +1,10 @@
+@inherits LocalizedComponentBase
 @* the photos large on a dark backdrop, opened by PhotoCarousel in a radzen dialog, styles in PhotoLightbox.razor.css *@
 
 <div class="lightbox">
     <div class="lightbox-bar">
         <span class="lightbox-counter">@(_index + 1) / @Photos.Count</span>
-        <button type="button" class="lightbox-close" aria-label="Close" title="Close" @onclick="Close">
+        <button type="button" class="lightbox-close" aria-label="@Text["Close"]" title="@Text["Close"]" @onclick="Close">
             <i class="fas fa-xmark" aria-hidden="true"></i>
         </button>
     </div>
@@ -11,14 +12,14 @@
     @* swipe or the arrows switch the photo, escape and a click on the backdrop close the dialog *@
     <RadzenCarousel class="lightbox-carousel" @bind-SelectedIndex="_index" Auto="false"
                     AllowNavigation="@(Photos.Count > 1)" AllowPaging="false" AllowScroll="@(Photos.Count > 1)"
-                    PrevIcon="chevron_left" NextIcon="chevron_right" AriaLabel="@Alt" PrevAriaLabel="Previous photo" NextAriaLabel="Next photo">
+                    PrevIcon="chevron_left" NextIcon="chevron_right" AriaLabel="@Alt" PrevAriaLabel="@Text["PreviousPhoto"]" NextAriaLabel="@Text["NextPhoto"]">
         <Items>
             @for (var i = 0; i < Photos.Count; i++)
             {
                 @* copy of i, the item renders its content after the loop *@
                 var index = i;
                 <RadzenCarouselItem>
-                    <img class="lightbox-photo" src="@Photos[index]" alt="@PhotoCarousel.PhotoAlt(Alt, index, Photos.Count)" />
+                    <img class="lightbox-photo" src="@Photos[index]" alt="@PhotoCarousel.PhotoAlt(Text, Alt, index, Photos.Count)" />
                 </RadzenCarouselItem>
             }
         </Items>

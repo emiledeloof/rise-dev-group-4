@@ -1,12 +1,14 @@
 using Microsoft.AspNetCore.Components;
 using Radzen;
+using Rise.Client.Common;
+using Rise.Client.I18nText;
 
 namespace Rise.Client.Components;
 
 /// <summary>
 /// shows one photo at a time with previous and next arrows, eg the photos of a room on the home
 /// </summary>
-public partial class PhotoCarousel
+public partial class PhotoCarousel : LocalizedComponentBase
 {
     [Inject] private DialogService DialogService { get; set; } = default!;
 
@@ -33,7 +35,10 @@ public partial class PhotoCarousel
     /// <summary>
     /// alt text with the position, eg Deluxe Room, photo 2 of 5
     /// </summary>
-    internal static string PhotoAlt(string alt, int index, int count) => $"{alt}, photo {index + 1} of {count}";
+    internal static string PhotoAlt(AppText text, string alt, int index, int count) => string.Format(text["PhotoNumberOf"], alt, index + 1, count);
+
+    // the arrows, dots and zoom button are read out in the guest language
+    protected override Task OnInitializedAsync() => LoadTextAsync();
 
     // shows the photos large, starting on the clicked one, the slider follows the photo shown last
     private async Task OpenAsync(int index)

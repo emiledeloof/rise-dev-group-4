@@ -419,5 +419,12 @@
   "ReviewAfterYourStay": "Dal {0}, dopo il soggiorno, potrai condividere qui la tua esperienza.",
   "ReviewNotPossible": "Questo soggiorno non può più essere recensito. Forse ha già una recensione.",
   "ReviewError": "Non è stato possibile inviare la recensione. Riprova.",
-  "OpensInNewTab": "si apre in una nuova scheda"
+  "OpensInNewTab": "si apre in una nuova scheda",
+  "PreviousPhoto": "Foto precedente",
+  "NextPhoto": "Foto successiva",
+  "ShowPhotoNumber": "Mostra la foto {0}",
+  "ShowPhotoLarge": "Ingrandisci la foto",
+  "Close": "Chiudi",
+  "PhotoNumberOf": "{0}, foto {1} di {2}",
+  "PhotoOf": "Foto: {0}"
 }

@@ -28,7 +28,7 @@ else
     <section class="room-hero @(HeroPhoto is null ? "is-empty" : "")">
         @if (HeroPhoto is not null)
         {
-            <img class="room-hero-photo" src="@HeroPhoto" alt="Photo of the @_room.Name" />
+            <img class="room-hero-photo" src="@HeroPhoto" alt="@string.Format(Text["PhotoOf"], _room.Name)" />
         }
 
         <div class="room-hero-content">

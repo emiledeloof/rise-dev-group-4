@@ -1,12 +1,14 @@
 using Microsoft.AspNetCore.Components;
 using Radzen;
+using Rise.Client.Common;
+using Rise.Client.I18nText;
 
 namespace Rise.Client.Components;
 
 /// <summary>
 /// shows the photos of a <see cref="PhotoCarousel"/> large in a radzen dialog, eg on the room detail
 /// </summary>
-public partial class PhotoLightbox
+public partial class PhotoLightbox : LocalizedComponentBase
 {
     [Inject] private DialogService DialogService { get; set; } = default!;
 
@@ -28,7 +30,11 @@ public partial class PhotoLightbox
     // position of the photo on screen in Photos
     private int _index;
 
-    protected override void OnInitialized() => _index = StartIndex;
+    protected override async Task OnInitializedAsync()
+    {
+        _index = StartIndex;
+        await LoadTextAsync();
+    }
 
     // closes the dialog with the photo on screen, so the carousel behind can show it too
     private void Close() => DialogService.Close(_index);
