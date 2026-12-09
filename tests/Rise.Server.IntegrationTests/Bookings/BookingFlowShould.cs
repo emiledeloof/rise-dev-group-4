@@ -1,10 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
-using Ardalis.Result;
 using Rise.Server.IntegrationTests.Infrastructure;
 using Rise.Shared.Bookings;
-using Rise.Shared.Guests;
-using Rise.Shared.Rooms;
 
 namespace Rise.Server.IntegrationTests.Bookings;
 
@@ -12,83 +9,51 @@ namespace Rise.Server.IntegrationTests.Bookings;
 [Collection(ApiCollection.Name)]
 public class BookingFlowShould(RiseApiFactory factory)
 {
-    private static readonly DateOnly CheckIn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(30);
-    private static readonly DateOnly CheckOut = CheckIn.AddDays(3);
-
     [Fact]
     public async Task BookCancelAndFreeTheRoomAgain()
     {
-        var guestClient = factory.CreateApiClient();
+        var adminClient = await factory.GetAdminClientAsync();
+        var room = await adminClient.CreateRoomWithRateAsync();
+        var (checkIn, checkOut) = AdminApi.NextStay(3);
+        var guestClient = factory.CreateApiClient(allowAutoRedirect: false);
 
-        // guest searches and picks the first free room with its cheapest rate
-        var available = await GetAvailableAsync(guestClient);
-        var roomType = available.Rooms.First();
-        var roomId = roomType.RoomIds[0];
-        var rateId = roomType.Rates.First().Id;
+        // guest finds the room in the search
+        (await guestClient.FreeRoomIdsAsync(checkIn, checkOut)).ShouldContain(room.RoomId);
 
         // guest books it
-        var request = CreateBookingRequest(roomId, rateId);
+        var request = AdminApi.BookingRequestFor(checkIn, checkOut, AdminApi.UniqueEmail(), room);
         var createResponse = await guestClient.PostAsJsonAsync("/api/bookings", request);
         createResponse.StatusCode.ShouldBe(HttpStatusCode.Created);
-        var booking = (await createResponse.Content.ReadFromJsonAsync<Result<BookingResponse.Create>>())!.Value;
+        var booking = await createResponse.ReadValueAsync<BookingResponse.Create>();
         booking.BookingId.ShouldBeGreaterThan(0);
         booking.BookingNumber.ShouldNotBeNullOrWhiteSpace();
         booking.TotalAmount.ShouldBeGreaterThan(0m);
 
         // the room is gone from the search and can't be booked twice
-        (await GetAvailableAsync(guestClient)).Rooms.SelectMany(x => x.RoomIds).ShouldNotContain(roomId);
+        (await guestClient.FreeRoomIdsAsync(checkIn, checkOut)).ShouldNotContain(room.RoomId);
         (await guestClient.PostAsJsonAsync("/api/bookings", request)).StatusCode.ShouldBe(HttpStatusCode.Conflict);
 
-        // the admin pages are closed to the guest (identity redirects to its login page instead of a 401)
-        (await guestClient.GetAsync($"/api/bookings/{booking.BookingId}")).IsSuccessStatusCode.ShouldBeFalse();
+        // the admin pages are closed to the guest
+        (await guestClient.GetAsync($"/api/bookings/{booking.BookingId}")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
 
-        // admin logs in and sees the booking
-        var adminClient = await factory.GetAdminClientAsync();
-
-        var detail = (await adminClient.GetFromJsonAsync<Result<BookingDto.AdminDetail>>($"/api/bookings/{booking.BookingId}"))!.Value;
+        // admin sees the booking
+        var detail = await (await adminClient.GetAsync($"/api/bookings/{booking.BookingId}")).ReadValueAsync<BookingDto.AdminDetail>();
         detail.BookingNumber.ShouldBe(booking.BookingNumber);
         detail.Status.ShouldBe(BookingStatus.Pending);
         detail.Guest.Email.ShouldBe(request.Guest.Email);
-        detail.Rooms.ShouldHaveSingleItem().RoomId.ShouldBe(roomId);
+        detail.Rooms.ShouldHaveSingleItem().RoomId.ShouldBe(room.RoomId);
 
         // admin cancels the whole booking
-        var cancelResponse = await adminClient.PostAsJsonAsync($"/api/bookings/{booking.BookingId}/cancel", new BookingRequest.Cancel
+        var cancel = await (await adminClient.PostAsJsonAsync($"/api/bookings/{booking.BookingId}/cancel", new BookingRequest.Cancel
         {
             BookingId = booking.BookingId,
             Reason = "Integration test",
             NotifyGuest = false,
             Rooms = [.. detail.Rooms.Select(x => new BookingRequest.Cancel.RoomSelection { BookingRoomId = x.BookingRoomId })],
-        });
-        cancelResponse.IsSuccessStatusCode.ShouldBeTrue();
-        var cancel = (await cancelResponse.Content.ReadFromJsonAsync<Result<BookingResponse.Cancel>>())!.Value;
+        })).ReadValueAsync<BookingResponse.Cancel>();
         cancel.RemainingRoomCount.ShouldBe(0);
 
         // the room can be found again
-        (await GetAvailableAsync(guestClient)).Rooms.SelectMany(x => x.RoomIds).ShouldContain(roomId);
+        (await guestClient.FreeRoomIdsAsync(checkIn, checkOut)).ShouldContain(room.RoomId);
     }
-
-    private static async Task<RoomResponse.Available> GetAvailableAsync(HttpClient client)
-    {
-        var url = $"/api/rooms/available?checkIn={CheckIn:yyyy-MM-dd}&checkOut={CheckOut:yyyy-MM-dd}&adults=2&rooms=1";
-        var result = await client.GetFromJsonAsync<Result<RoomResponse.Available>>(url);
-        return result!.Value;
-    }
-
-    private static BookingRequest.Create CreateBookingRequest(int roomId, int rateId) => new()
-    {
-        CheckIn = CheckIn,
-        CheckOut = CheckOut,
-        Adults = 2,
-        PaymentOption = BookingPaymentOptions.Stripe,
-        Rooms = [new BookingRequest.Create.RoomSelection { RoomId = roomId, RateId = rateId }],
-        Guest = new GuestRequest.Create
-        {
-            FirstName = "Ada",
-            LastName = "Lovelace",
-            Email = "ada@integration.test",
-            PhoneNumber = "+32 470 12 34 56",
-            AddressLine1 = "Main street 1",
-            Country = "Belgium",
-        },
-    };
 }
