@@ -578,7 +578,7 @@ public sealed class BookingService(
             })
             .SingleOrDefaultAsync(ctx);
 
-        var detail = ToGuestDetailDto(booking, today);
+        var detail = ToGuestDetailDto(booking, today, languageProvider.Language);
         detail.Review = review is { IsDeleted: false } ? review.Dto : null;
         // one review per booking, an existing one replaces the form, a deleted one leaves neither
         detail.CanReview = review is null && booking.CanBeReviewed(today);
@@ -590,7 +590,7 @@ public sealed class BookingService(
     /// </summary>
     private static decimal GuestRefundable(Booking booking) => Math.Max(booking.PaidAmount - booking.RefundedAmount, 0m);
 
-    private static BookingDto.GuestDetail ToGuestDetailDto(Booking booking, DateOnly today)
+    private static BookingDto.GuestDetail ToGuestDetailDto(Booking booking, DateOnly today, string language)
     {
         // same rooms and extras as the confirmation page
         var nights = booking.CheckOut.DayNumber - booking.CheckIn.DayNumber;
@@ -604,7 +604,7 @@ public sealed class BookingService(
             Rooms = ShownRooms(booking).Select(x => new BookingDto.GuestRoomDto
             {
                 Id = x.Id,
-                RoomName = x.Room.RoomType.Name,
+                RoomName = x.Room.RoomType.NameIn(language),
                 Total = PriceCalculator.Total(x.PricePerNight, nights),
                 IncludesVat = x.VatPercentage > 0m,
                 MaxGuests = x.Room.RoomType.MaxGuests,
@@ -647,7 +647,7 @@ public sealed class BookingService(
             return Result.NotFound("No booking was found for this Stripe Checkout Session.");
         }
 
-        return Result.Success(ToDetailDto(booking));
+        return Result.Success(ToDetailDto(booking, languageProvider.Language));
     }
 
     /// <summary>
@@ -657,10 +657,10 @@ public sealed class BookingService(
     public async Task<Result<BookingDto.Detail>> GetConfirmationAsync(BookingRequest.GuestDetail request, CancellationToken ctx = default)
     {
         var booking = await GuestBooking(request).AsNoTracking().SingleOrDefaultAsync(ctx);
-        return booking is null ? Result.NotFound() : Result.Success(ToDetailDto(booking));
+        return booking is null ? Result.NotFound() : Result.Success(ToDetailDto(booking, languageProvider.Language));
     }
 
-    private static BookingDto.Detail ToDetailDto(Booking booking)
+    private static BookingDto.Detail ToDetailDto(Booking booking, string language)
     {
         var nights = booking.CheckOut.DayNumber - booking.CheckIn.DayNumber;
 
@@ -682,7 +682,7 @@ public sealed class BookingService(
                 {
                     RoomNumber = x.Room.RoomNumber,
                     // same name as on the search and room pages
-                    RoomName = x.Room.RoomType.Name,
+                    RoomName = x.Room.RoomType.NameIn(language),
                     Total = total,
                     // from the VAT pct stored at booking time, so a later VAT change doesn't alter the breakdown
                     TotalExclVat = x.VatPercentage > 0m ? PriceCalculator.ExclusiveOfVat(total, x.VatPercentage) : null,

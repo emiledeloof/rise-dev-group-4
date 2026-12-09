@@ -1,3 +1,4 @@
+using Rise.Shared.Rooms;
 using FluentValidation.Validators;
 
 namespace Rise.Shared.Rates;
@@ -27,6 +28,11 @@ public static partial class RateRequest
         /// IDs of extra services included in this rate package.
         /// </summary>
         public IEnumerable<int> IncludedServiceIds { get; set; } = [];
+
+        /// <summary>
+        /// name and conditions per language code other than english, empty texts mean no translation
+        /// </summary>
+        public Dictionary<string, RateDto.Texts> Translations { get; set; } = [];
 
         public class Validator : AbstractValidator<Create>
         {
@@ -66,6 +72,10 @@ public static partial class RateRequest
                     .GreaterThan(0)
                     .WithMessage("Select a refund policy.")
                     .When(x => x.IsRefundable);
+
+                RuleFor(x => x.Translations)
+                    .Must(RateDto.Texts.AllFit)
+                    .WithMessage("A translation is too long or not a language of the site: name 100, conditions 500 characters at most.");
 
                 RuleFor(x => x.EndDate)
                     .Must((request, endDate) =>

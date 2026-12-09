@@ -159,6 +159,58 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         deluxeType.Policies = "Non-smoking room.";
         deluxeBathtubType.Policies = "Non-smoking room.";
 
+        // the texts above in nl, fr, de, it, pl, the english ones stay on the type itself
+        string[] nonSmokingRoom = ["Rookvrije kamer.", "Chambre non-fumeur.", "Nichtraucherzimmer.", "Camera per non fumatori.", "Pokój dla niepalących."];
+        SetTexts(standardType,
+            ["Standaardkamer", "Chambre standard", "Standardzimmer", "Camera standard", "Pokój standardowy"],
+            [
+                "Twin-kamer met eigen badkamer met douche, haardroger en bidet. Airconditioning, wifi, flatscreen-tv, koelkast, koffiezetapparaat en waterkoker. Ontbijt inbegrepen, babybedje beschikbaar, rookvrij.",
+                "Chambre à lits jumeaux avec salle de bains privative avec douche, sèche-cheveux et bidet. Climatisation, Wi-Fi, télévision à écran plat, réfrigérateur, machine à café et bouilloire. Petit-déjeuner inclus, lit bébé disponible, non-fumeur.",
+                "Zweibettzimmer mit eigenem Bad mit Dusche, Haartrockner und Bidet. Klimaanlage, WLAN, Flachbild-TV, Kühlschrank, Kaffeemaschine und Wasserkocher. Frühstück inklusive, Babybett verfügbar, Nichtraucherzimmer.",
+                "Camera con letti singoli e bagno privato con doccia, asciugacapelli e bidet. Aria condizionata, Wi-Fi, TV a schermo piatto, frigorifero, macchina da caffè e bollitore. Colazione inclusa, culla disponibile, non fumatori.",
+                "Pokój z dwoma pojedynczymi łóżkami i prywatną łazienką z prysznicem, suszarką do włosów i bidetem. Klimatyzacja, Wi-Fi, telewizor z płaskim ekranem, lodówka, ekspres do kawy i czajnik. Śniadanie w cenie, łóżeczko dziecięce dostępne, dla niepalących.",
+            ],
+            [
+                "Een babybedje is op aanvraag beschikbaar.\nRookvrije kamer.",
+                "Un lit bébé est disponible sur demande.\nChambre non-fumeur.",
+                "Ein Babybett ist auf Anfrage erhältlich.\nNichtraucherzimmer.",
+                "Una culla è disponibile su richiesta.\nCamera per non fumatori.",
+                "Łóżeczko dziecięce jest dostępne na życzenie.\nPokój dla niepalących.",
+            ]);
+        SetTexts(deluxeType,
+            ["Deluxe kamer", "Chambre Deluxe", "Deluxe-Zimmer", "Camera Deluxe", "Pokój Deluxe"],
+            [
+                "Lichte kamer met een Californian kingsize bed en een hoog plafond. Eigen badkamer met douche, badjassen, haardroger en make-upspiegel. Airconditioning, centrale verwarming, wifi, flatscreen-tv, koelkast, koffiezetapparaat en waterkoker. Rookvrij.",
+                "Chambre lumineuse avec un lit California King et un haut plafond. Salle de bains privative avec douche, peignoirs, sèche-cheveux et miroir de maquillage. Climatisation, chauffage central, Wi-Fi, télévision à écran plat, réfrigérateur, machine à café et bouilloire. Non-fumeur.",
+                "Helles Zimmer mit California-King-Bett und hoher Decke. Eigenes Bad mit Dusche, Bademänteln, Haartrockner und Schminkspiegel. Klimaanlage, Zentralheizung, WLAN, Flachbild-TV, Kühlschrank, Kaffeemaschine und Wasserkocher. Nichtraucherzimmer.",
+                "Camera luminosa con letto California King e soffitto alto. Bagno privato con doccia, accappatoi, asciugacapelli e specchio per il trucco. Aria condizionata, riscaldamento centralizzato, Wi-Fi, TV a schermo piatto, frigorifero, macchina da caffè e bollitore. Non fumatori.",
+                "Jasny pokój z łóżkiem California King i wysokim sufitem. Prywatna łazienka z prysznicem, szlafrokami, suszarką do włosów i lusterkiem kosmetycznym. Klimatyzacja, centralne ogrzewanie, Wi-Fi, telewizor z płaskim ekranem, lodówka, ekspres do kawy i czajnik. Dla niepalących.",
+            ],
+            nonSmokingRoom);
+        SetTexts(deluxeBathtubType,
+            ["Deluxe kamer met bad", "Chambre Deluxe avec baignoire", "Deluxe-Zimmer mit Badewanne", "Camera Deluxe con vasca da bagno", "Pokój Deluxe z wanną"],
+            [
+                "Kamer met een Californian kingsize bed, een hoog plafond en geluidsdichte ramen. Eigen badkamer met bad, badjassen, haardroger en make-upspiegel. Bureau, strijkijzer, airconditioning, centrale verwarming, wifi, flatscreen-tv, koelkast, koffiezetapparaat en waterkoker. Rookvrij.",
+                "Chambre avec un lit California King, un haut plafond et des fenêtres insonorisées. Salle de bains privative avec baignoire, peignoirs, sèche-cheveux et miroir de maquillage. Bureau, fer à repasser, climatisation, chauffage central, Wi-Fi, télévision à écran plat, réfrigérateur, machine à café et bouilloire. Non-fumeur.",
+                "Zimmer mit California-King-Bett, hoher Decke und schallisolierten Fenstern. Eigenes Bad mit Badewanne, Bademänteln, Haartrockner und Schminkspiegel. Schreibtisch, Bügeleisen, Klimaanlage, Zentralheizung, WLAN, Flachbild-TV, Kühlschrank, Kaffeemaschine und Wasserkocher. Nichtraucherzimmer.",
+                "Camera con letto California King, soffitto alto e finestre insonorizzate. Bagno privato con vasca da bagno, accappatoi, asciugacapelli e specchio per il trucco. Scrivania, ferro da stiro, aria condizionata, riscaldamento centralizzato, Wi-Fi, TV a schermo piatto, frigorifero, macchina da caffè e bollitore. Non fumatori.",
+                "Pokój z łóżkiem California King, wysokim sufitem i dźwiękoszczelnymi oknami. Prywatna łazienka z wanną, szlafrokami, suszarką do włosów i lusterkiem kosmetycznym. Biurko, żelazko, klimatyzacja, centralne ogrzewanie, Wi-Fi, telewizor z płaskim ekranem, lodówka, ekspres do kawy i czajnik. Dla niepalących.",
+            ],
+            nonSmokingRoom);
+
+        // every seeded rate is either the non refundable or the refundable one, see above
+        foreach (var rate in new[] { standardType, deluxeType, deluxeBathtubType }.SelectMany(t => t.Rates))
+        {
+            string[] names = rate.Name == "Refundable"
+                ? ["Terugbetaalbaar", "Remboursable", "Erstattbar", "Rimborsabile", "Zwrotna"]
+                : ["Niet-terugbetaalbaar", "Non remboursable", "Nicht erstattbar", "Non rimborsabile", "Bezzwrotna"];
+            string?[] conditions = rate.Description is null
+                ? [null, null, null, null, null]
+                : ["Geen terugbetaling na boeking", "Aucun remboursement après la réservation", "Keine Erstattung nach der Buchung", "Nessun rimborso dopo la prenotazione", "Brak zwrotu po dokonaniu rezerwacji"];
+            for (var i = 0; i < names.Length; i++)
+                rate.SetTranslation(Language.Supported[i + 1], names[i], conditions[i]);
+        }
+
         // shared amenities, icons from Font Awesome (see css/app.css), names in en, nl, fr, de, it, pl
         var wifi = CreateAmenity("fa-wifi", "Wi-Fi", "Wifi", "Wi-Fi", "WLAN", "Wi-Fi", "Wi-Fi");
         var airConditioning = CreateAmenity("fa-snowflake", "Air conditioning", "Airconditioning", "Climatisation", "Klimaanlage", "Aria condizionata", "Klimatyzacja");
@@ -192,6 +244,13 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         for (var i = 1; i < names.Length; i++)
             amenity.SetName(Language.Supported[i], names[i]);
         return amenity;
+    }
+
+    // the texts are given in the order of Language.Supported without english: nl, fr, de, it, pl
+    private static void SetTexts(RoomType roomType, string[] names, string[] descriptions, string[] policies)
+    {
+        for (var i = 0; i < names.Length; i++)
+            roomType.SetTexts(Language.Supported[i + 1], names[i], descriptions[i], null, policies[i]);
     }
 
     private static void SetBeds(RoomType roomType, params string[] bedConfigurations)
@@ -315,6 +374,13 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         await dbContext.SaveChangesAsync();
     }
 
+    // the texts of nl, fr, de, it, pl, in the order of Language.Supported after english
+    private static void Translate(ExtraService service, string[] names, string[] descriptions)
+    {
+        for (var i = 0; i < names.Length; i++)
+            service.SetTranslation(Language.Supported[i + 1], names[i], descriptions[i]);
+    }
+
     private async Task ExtraServicesAsync()
     {
         if (dbContext.ExtraServices.Any())
@@ -344,6 +410,29 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
             isPerPerson: true,
             "City bicycle rental per day.",
             vatPercentage: 22m);
+
+        // names and descriptions in nl, fr, de, it, pl
+        Translate(breakfast,
+            ["Ontbijt", "Petit-déjeuner", "Frühstück", "Colazione", "Śniadanie"],
+            ["Vers ontbijtbuffet met lokaal gebak, sappen, koffie en warme gerechten.",
+             "Buffet de petit-déjeuner frais avec viennoiseries locales, jus, café et plats chauds.",
+             "Frisches Frühstücksbuffet mit lokalem Gebäck, Säften, Kaffee und warmen Speisen.",
+             "Colazione a buffet con dolci locali, succhi, caffè e piatti caldi.",
+             "Świeże śniadanie w formie bufetu z lokalnymi wypiekami, sokami, kawą i daniami na ciepło."]);
+        Translate(extraCleaning,
+            ["Extra schoonmaak", "Ménage supplémentaire", "Zusätzliche Reinigung", "Pulizia extra", "Dodatkowe sprzątanie"],
+            ["Grondige schoonmaak op aanvraag tijdens het verblijf.",
+             "Ménage approfondi sur demande pendant le séjour.",
+             "Gründliche Reinigung auf Wunsch während des Aufenthalts.",
+             "Pulizia approfondita su richiesta durante il soggiorno.",
+             "Gruntowne sprzątanie na życzenie w trakcie pobytu."]);
+        Translate(bikeRental,
+            ["Fietsverhuur", "Location de vélos", "Fahrradverleih", "Noleggio bici", "Wypożyczenie roweru"],
+            ["Stadsfiets te huur per dag.",
+             "Location de vélo de ville à la journée.",
+             "Stadtfahrrad zur Miete pro Tag.",
+             "Noleggio di bicicletta da città al giorno.",
+             "Wypożyczenie roweru miejskiego na dzień."]);
 
         dbContext.ExtraServices.AddRange(breakfast, extraCleaning, bikeRental);
         await dbContext.SaveChangesAsync();

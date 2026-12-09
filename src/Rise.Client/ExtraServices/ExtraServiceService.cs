@@ -6,7 +6,7 @@ namespace Rise.Client.ExtraServices;
 /// <summary>
 /// Client-side implementation of IExtraServiceService invoking API endpoints via HttpClient.
 /// </summary>
-public class ExtraServiceService(HttpClient httpClient) : IExtraServiceService
+public class ExtraServiceService(HttpClient httpClient, Toolbelt.Blazor.I18nText.I18nText i18nText) : IExtraServiceService
 {
     private const string Url = "/api/extra-services";
 
@@ -19,7 +19,10 @@ public class ExtraServiceService(HttpClient httpClient) : IExtraServiceService
 
     public async Task<Result<ExtraServiceResponse.Index>> GetAvailableAsync(CancellationToken ctx = default)
     {
-        var response = await httpClient.GetAsync($"{Url}/available", ctx);
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{Url}/available");
+        // the guest sees the names and descriptions in the language picked on the site
+        request.Headers.AcceptLanguage.ParseAdd(await i18nText.GetCurrentLanguageAsync());
+        var response = await httpClient.SendAsync(request, ctx);
         return await ReadAsync<Result<ExtraServiceResponse.Index>>(response, ctx) ?? FailedRequest<ExtraServiceResponse.Index>(response);
     }
 

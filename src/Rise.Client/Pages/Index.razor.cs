@@ -94,18 +94,7 @@ public partial class Index : ContentPageBase
         // texts of the site and of the content manager, the msgs below are in the language of the guest
         await base.OnInitializedAsync();
 
-        var rooms = await roomsTask;
-        if (rooms.IsSuccess)
-        {
-            _rooms = rooms.Value.Rooms.ToList();
-            _totalCount = rooms.Value.TotalCount;
-            _totalCapacity = rooms.Value.TotalCapacity;
-        }
-
-        // an empty list gets the same msg as an error, the section never stays blank
-        if (_rooms.Count == 0)
-            _errorMessage = Text["RoomsCouldNotBeLoaded"];
-
+        ShowRooms(await roomsTask);
         _isLoading = false;
 
         // an error and an empty list each get their own msg, the empty list in the razor
@@ -116,6 +105,23 @@ public partial class Index : ContentPageBase
             _reviewsErrorMessage = Text["ReviewsCouldNotBeLoaded"];
 
         _reviewsLoading = false;
+    }
+
+    // the room names and descriptions come from the api in the language of the guest, so a new language needs a new call
+    protected override async Task OnLanguageChangedAsync()
+        => ShowRooms(await RoomService.GetListAsync(new RoomRequest.List { Take = FeaturedRoomsCount }));
+
+    private void ShowRooms(Result<RoomResponse.List> rooms)
+    {
+        if (rooms.IsSuccess)
+        {
+            _rooms = rooms.Value.Rooms.ToList();
+            _totalCount = rooms.Value.TotalCount;
+            _totalCapacity = rooms.Value.TotalCapacity;
+        }
+
+        // an empty list gets the same msg as an error, the section never stays blank
+        _errorMessage = _rooms.Count == 0 ? Text["RoomsCouldNotBeLoaded"] : null;
     }
 
     // hero.image.1 to hero.image.5, each slot falls back on its own default, the hero never shows broken images

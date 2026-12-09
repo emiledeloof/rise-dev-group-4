@@ -174,9 +174,9 @@ public class RatesPageShould : BunitContext
     {
         var cut = Render<Rates>();
         cut.Find("button").Click();
-        cut.FindAll(".rate-create-fields input")[0].Change("Standard");
+        cut.Find("#rate-name").Change("Standard");
         cut.Find("input[type='number']").Change("79");
-        cut.FindAll(".rate-create-fields")[0].QuerySelectorAll("input")[2].Change("Flexible cancellation");
+        cut.Find("#rate-description").Change("Flexible cancellation");
 
         cut.Find(".rate-create-panel form").Submit();
 
@@ -590,9 +590,9 @@ public class RatesPageShould : BunitContext
         checkboxes[0].Change(true);
 
         // Fill remaining required fields
-        cut.FindAll(".rate-create-fields input")[0].Change("Bed & Breakfast");
+        cut.Find("#rate-name").Change("Bed & Breakfast");
         cut.Find("input[type='number']").Change("99");
-        cut.FindAll(".rate-create-fields")[0].QuerySelectorAll("input")[2].Change("Breakfast included");
+        cut.Find("#rate-description").Change("Breakfast included");
         cut.Find(".rate-create-fields select").Change("Double Room");
 
         cut.Find(".rate-create-panel form").Submit();
@@ -709,9 +709,9 @@ public class RatesPageShould : BunitContext
     private static void OpenAndFillCreateForm(IRenderedComponent<Rates> cut)
     {
         cut.Find(".rate-page-heading button").Click();
-        cut.FindAll(".rate-create-fields input")[0].Change("Standard");
+        cut.Find("#rate-name").Change("Standard");
         cut.Find("input[type='number']").Change("79");
-        cut.FindAll(".rate-create-fields")[0].QuerySelectorAll("input")[2].Change("Flexible cancellation");
+        cut.Find("#rate-description").Change("Flexible cancellation");
         cut.Find(".rate-create-fields select").Change("Deluxe Room");
     }
 

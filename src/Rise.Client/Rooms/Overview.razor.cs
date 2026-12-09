@@ -73,22 +73,25 @@ public partial class Overview : ContentPageBase
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
+        await LoadRoomsAsync();
+        _isLoading = false;
+    }
 
+    // the names and descriptions come from the api in the language of the guest, so a new language needs a new call
+    protected override Task OnLanguageChangedAsync() => LoadRoomsAsync();
+
+    private async Task LoadRoomsAsync()
+    {
         var result = await RoomService.GetListAsync(new RoomRequest.List { Take = MaxRooms });
 
         if (!result.IsSuccess)
         {
             _errorMessage = Text["RoomsCouldNotBeLoaded"];
-        }
-        else
-        {
-            _rooms = result.Value.Rooms.ToList();
-
-            // no room in the db yet, a msg so the page never stays blank
-            if (_rooms.Count == 0)
-                _errorMessage = Text["RoomsBeingPrepared"];
+            return;
         }
 
-        _isLoading = false;
+        _rooms = result.Value.Rooms.ToList();
+        // no room in the db yet, a msg so the page never stays blank
+        _errorMessage = _rooms.Count == 0 ? Text["RoomsBeingPrepared"] : null;
     }
 }

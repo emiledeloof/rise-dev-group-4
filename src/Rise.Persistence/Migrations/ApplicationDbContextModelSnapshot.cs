@@ -1904,6 +1904,36 @@ namespace Rise.Persistence.Migrations
                     b.Navigation("Translations");
                 });
 
+            modelBuilder.Entity("Rise.Domain.ExtraServices.ExtraService", b =>
+                {
+                    b.OwnsMany("Rise.Domain.ExtraServices.ExtraServiceTranslation", "Translations", b1 =>
+                        {
+                            b1.Property<int>("ExtraServiceId")
+                                .HasColumnType("integer");
+
+                            b1.Property<string>("Language")
+                                .HasMaxLength(2)
+                                .HasColumnType("character varying(2)");
+
+                            b1.Property<string>("Description")
+                                .HasMaxLength(1000)
+                                .HasColumnType("character varying(1000)");
+
+                            b1.Property<string>("Name")
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)");
+
+                            b1.HasKey("ExtraServiceId", "Language");
+
+                            b1.ToTable("ExtraServiceTranslation", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("ExtraServiceId");
+                        });
+
+                    b.Navigation("Translations");
+                });
+
             modelBuilder.Entity("Rise.Domain.Guests.Guest", b =>
                 {
                     b.OwnsOne("Rise.Domain.Guests.GuestAddress", "Address", b1 =>
@@ -1993,9 +2023,36 @@ namespace Rise.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.OwnsMany("Rise.Domain.Rooms.RateTranslation", "Translations", b1 =>
+                        {
+                            b1.Property<int>("RateId")
+                                .HasColumnType("integer");
+
+                            b1.Property<string>("Language")
+                                .HasMaxLength(2)
+                                .HasColumnType("character varying(2)");
+
+                            b1.Property<string>("Description")
+                                .HasMaxLength(500)
+                                .HasColumnType("character varying(500)");
+
+                            b1.Property<string>("Name")
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)");
+
+                            b1.HasKey("RateId", "Language");
+
+                            b1.ToTable("RateTranslation", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("RateId");
+                        });
+
                     b.Navigation("RefundPolicy");
 
                     b.Navigation("RoomType");
+
+                    b.Navigation("Translations");
                 });
 
             modelBuilder.Entity("Rise.Domain.Rooms.Room", b =>
@@ -2032,7 +2089,22 @@ namespace Rise.Persistence.Migrations
                                 .HasColumnType("character varying(2)");
 
                             b1.Property<string>("BedConfiguration")
-                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)");
+
+                            b1.Property<string>("Description")
+                                .HasMaxLength(1000)
+                                .HasColumnType("character varying(1000)");
+
+                            b1.Property<string>("Name")
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)");
+
+                            b1.Property<string>("Policies")
+                                .HasMaxLength(4000)
+                                .HasColumnType("character varying(4000)");
+
+                            b1.Property<string>("View")
                                 .HasMaxLength(100)
                                 .HasColumnType("character varying(100)");
 

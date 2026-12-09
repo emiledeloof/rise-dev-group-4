@@ -386,3 +386,18 @@
     color: var(--color-text-muted);
     font-size: 0.875rem;
 }
+
+/* english name and conditions in the edit dialog, read only, the source of the translations */
+.rate-english-texts {
+    margin: 0;
+}
+
+.rate-english-texts dt {
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.rate-english-texts dd {
+    margin: 0;
+    color: var(--color-text-muted);
+}

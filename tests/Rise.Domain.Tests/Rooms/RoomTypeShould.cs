@@ -307,4 +307,39 @@ public class RoomTypeShould
         roomType.Activate();
         roomType.IsActive.ShouldBeTrue();
     }
+
+    [Fact]
+    public void KeepTheBedsWhenTheTextsOfALanguageAreCleared()
+    {
+        var roomType = new RoomType("Deluxe Room");
+        roomType.SetBedConfiguration("nl", "Kingsize bed");
+        roomType.SetTexts("nl", "Deluxe kamer", null, null, null);
+
+        roomType.SetTexts("nl", " ", null, null, null);
+
+        var translation = roomType.Translations.ShouldHaveSingleItem();
+        translation.Name.ShouldBeNull();
+        translation.BedConfiguration.ShouldBe("Kingsize bed");
+    }
+
+    [Fact]
+    public void RemoveTheLanguageWhenNoTextIsLeft()
+    {
+        var roomType = new RoomType("Deluxe Room");
+        roomType.SetTexts("nl", "Deluxe kamer", null, null, null);
+
+        roomType.SetTexts("nl", null, null, null, null);
+
+        roomType.Translations.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void GiveTheNameInTheAskedLanguageOrTheEnglishOne()
+    {
+        var roomType = new RoomType("Deluxe Room");
+        roomType.SetTexts("nl", "  Deluxe kamer  ", null, null, null);
+
+        roomType.NameIn("nl").ShouldBe("Deluxe kamer");
+        roomType.NameIn("fr").ShouldBe("Deluxe Room");
+    }
 }

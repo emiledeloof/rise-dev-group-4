@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
 using Rise.Persistence;
+using Rise.Shared.Common;
 using Rise.Shared.RatePricing;
 using Rise.Shared.Settings;
 using Rise.Services.VatRates;
@@ -66,6 +67,16 @@ public class RatePricingService(ApplicationDbContext dbContext) : IRatePricingSe
         rate.MinNights = request.MinNights;
         rate.StartDate = request.StartDate;
         rate.EndDate = request.EndDate;
+
+        // ! before the rename below, a rate renamed after its new policy drops the translations of its old name
+        if (request.Translations is not null)
+        {
+            foreach (var language in Languages.Supported.Where(l => l != Languages.Default))
+            {
+                var texts = request.Translations.GetValueOrDefault(language);
+                rate.SetTranslation(language, texts?.Name, texts?.Description);
+            }
+        }
 
         // * bool from the page back to the domain enum
         var newPolicy = request.IsRefundable ? CancellationPolicy.Refundable : CancellationPolicy.NonRefundable;
@@ -139,6 +150,7 @@ public class RatePricingService(ApplicationDbContext dbContext) : IRatePricingSe
         if (newPolicy == CancellationPolicy.Refundable && rate.Name == NonRefundableName)
         {
             rate.Name = RefundableName;
+            rate.ClearTranslations();
             // * no refund after booking is wrong now, the guest sees the refund rules instead
             if (rate.Description == NonRefundableConditions)
                 rate.Description = null;
@@ -146,6 +158,7 @@ public class RatePricingService(ApplicationDbContext dbContext) : IRatePricingSe
         else if (newPolicy == CancellationPolicy.NonRefundable && rate.Name == RefundableName)
         {
             rate.Name = NonRefundableName;
+            rate.ClearTranslations();
             rate.Description ??= NonRefundableConditions;
         }
     }

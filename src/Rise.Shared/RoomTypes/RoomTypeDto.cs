@@ -83,5 +83,28 @@ public static class RoomTypeDto
         /// beds per language code, only the languages that have a text
         /// </summary>
         public IReadOnlyDictionary<string, string> BedConfigurations { get; set; } = new Dictionary<string, string>();
+
+        /// <summary>
+        /// name, description, view and policies per language code other than english, only the languages that have a text
+        /// </summary>
+        public IReadOnlyDictionary<string, Texts> Translations { get; set; } = new Dictionary<string, Texts>();
+    }
+
+    /// <summary>
+    /// texts of a room type in one language, an empty one shows the english text to the guest
+    /// </summary>
+    public class Texts
+    {
+        /// <summary>name, eg Deluxe kamer</summary>
+        public string? Name { get; set; }
+
+        /// <summary>what the type offers</summary>
+        public string? Description { get; set; }
+
+        /// <summary>eg tuinzicht</summary>
+        public string? View { get; set; }
+
+        /// <summary>occupancy, pet and cot rules</summary>
+        public string? Policies { get; set; }
     }
 }

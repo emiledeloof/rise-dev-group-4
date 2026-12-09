@@ -131,7 +131,7 @@ else
                     @foreach (var photo in MosaicPhotos)
                     {
                         <a class="rooms-mosaic-tile" href="rooms/@photo.RoomId">
-                            <img src="@photo.Url" alt="Photo of the @photo.RoomName" loading="lazy" />
+                            <img src="@photo.Url" alt="@string.Format(Text["PhotoOf"], photo.RoomName)" loading="lazy" />
                             <span class="rooms-mosaic-label">@photo.RoomName</span>
                         </a>
                     }

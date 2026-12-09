@@ -238,6 +238,28 @@ public class OverviewShould : BunitContext
         cut.WaitForAssertion(() => cut.Find("h1").TextContent.ShouldBe("Camere per mattine tranquille"));
     }
 
+    /// <summary>
+    /// the room names come from the api in the language of the guest, a new language loads them again
+    /// </summary>
+    [Fact]
+    public void LoadTheRoomsAgainWhenTheGuestPicksAnOtherLanguage()
+    {
+        // arrange
+        var cut = Render<Overview>();
+        var italian = Room(1);
+        italian.Name = "Camera 1";
+        _roomService.ListAnswer = Result.Success(new RoomResponse.List { Rooms = [italian], TotalCount = 1 });
+
+        // act
+        var texts = (TestAppTextProvider)Services.GetRequiredService<IAppTextProvider>();
+        texts.Language = "it";
+        texts.RaiseLanguageChanged();
+
+        // assert
+        cut.WaitForAssertion(() => cut.Find(".rooms-feature-name").TextContent.ShouldBe("Camera 1"));
+        _roomService.ListRequests.Count.ShouldBe(2);
+    }
+
     [Fact]
     public void KeepTheTextsAndPhotosOfTheSiteWhenTheContentCannotBeLoaded()
     {

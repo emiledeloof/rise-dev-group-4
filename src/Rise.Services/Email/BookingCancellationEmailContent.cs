@@ -24,8 +24,8 @@ public static class BookingCancellationEmailContent
             [BookingCancellationPlaceholders.BookingNumber] = HtmlEncode(booking.BookingNumber),
             [BookingCancellationPlaceholders.CheckIn] = HtmlEncode(Date(booking.CheckIn)),
             [BookingCancellationPlaceholders.CheckOut] = HtmlEncode(Date(booking.CheckOut)),
-            [BookingCancellationPlaceholders.CancelledRooms] = Rooms(cancelledRooms),
-            [BookingCancellationPlaceholders.RemainingRooms] = Rooms(remainingRooms),
+            [BookingCancellationPlaceholders.CancelledRooms] = Rooms(cancelledRooms, booking.Language),
+            [BookingCancellationPlaceholders.RemainingRooms] = Rooms(remainingRooms, booking.Language),
         };
 
     /// <summary>
@@ -41,9 +41,10 @@ public static class BookingCancellationEmailContent
 
     private static string Date(DateOnly date) => date.ToString("d MMMM yyyy", CultureInfo.InvariantCulture);
 
-    private static string Rooms(IEnumerable<BookingRoom> rooms)
+    private static string Rooms(IEnumerable<BookingRoom> rooms, string language)
     {
-        var names = rooms.Select(x => x.Room.RoomType.Name).ToList();
+        // the room names in the language of the booking, like the rest of the mail
+        var names = rooms.Select(x => x.Room.RoomType.NameIn(language)).ToList();
         return names.Count > 0 ? EmailTemplateRenderer.List(names) : "<p>None, the whole booking is cancelled.</p>";
     }
 }

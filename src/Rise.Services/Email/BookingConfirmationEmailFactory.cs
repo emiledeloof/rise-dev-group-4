@@ -28,7 +28,7 @@ public static class BookingConfirmationEmailFactory
             .Select(r => new BookingConfirmationRoom
             {
                 RoomNumber = r.Room.RoomNumber,
-                RoomName = r.Room.RoomType.Name,
+                RoomName = r.Room.RoomType.NameIn(booking.Language),
                 RateName = r.RateName,
                 PricePerNight = r.PricePerNight,
                 Total = r.TotalPrice,

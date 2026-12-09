@@ -1,0 +1,34 @@
+@using Rise.Shared.Common
+
+<div class="language-tabs">
+    <div class="language-tab-list" role="tablist" aria-label="Languages">
+        @foreach (var language in Languages.Supported)
+        {
+            var lang = language;
+            <button type="button" role="tab" id="language-tab-@lang"
+                    class="language-tab @(lang == _active ? "is-active" : null)"
+                    aria-selected="@(lang == _active ? "true" : "false")"
+                    aria-controls="language-panel-@lang"
+                    @onclick="() => _active = lang">
+                @Languages.Names[lang]
+                @if (lang != Languages.Default && HasText?.Invoke(lang) == true)
+                {
+                    <span class="language-tab-filled" title="Translated" aria-label="translated">●</span>
+                }
+            </button>
+        }
+    </div>
+
+    @* ! every panel stays rendered and only the active one is shown, so a typed text survives a tab switch *@
+    @foreach (var language in Languages.Supported)
+    {
+        <div role="tabpanel" id="language-panel-@language" aria-labelledby="language-tab-@language" lang="@language"
+             class="language-tab-panel" hidden="@(language != _active)">
+            @ChildContent(language)
+            @if (language != Languages.Default)
+            {
+                <p class="language-tab-help">An empty field shows the English text to the guest.</p>
+            }
+        </div>
+    }
+</div>

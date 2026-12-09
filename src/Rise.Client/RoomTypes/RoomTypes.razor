@@ -81,17 +81,73 @@
 
                     <EditForm Model="_formModel" OnValidSubmit="SaveAsync">
                         <FluentValidationValidator />
-                        <label class="room-type-field">
-                            <span>Name</span>
-                            <InputText @bind-Value="_formModel.Name" id="room-type-name" />
-                            <ValidationMessage For="() => _formModel.Name" class="help is-danger" />
-                        </label>
+                        @* ---------- the texts the guest reads, one tab per language, the rest of the form is the same in every language ---------- *@
+                        <LanguageTabs HasText="HasTranslation" Context="language">
+                            @if (language == Languages.Default)
+                            {
+                                <label class="room-type-field">
+                                    <span>Name</span>
+                                    <InputText @bind-Value="_formModel.Name" id="room-type-name" />
+                                    <ValidationMessage For="() => _formModel.Name" class="help is-danger" />
+                                </label>
 
-                        <label class="room-type-field">
-                            <span>Description</span>
-                            <InputTextArea @bind-Value="_formModel.Description" id="room-type-description" rows="3" />
-                            <ValidationMessage For="() => _formModel.Description" class="help is-danger" />
-                        </label>
+                                <label class="room-type-field">
+                                    <span>Description</span>
+                                    <InputTextArea @bind-Value="_formModel.Description" id="room-type-description" rows="3" />
+                                    <ValidationMessage For="() => _formModel.Description" class="help is-danger" />
+                                </label>
+
+                                <label class="room-type-field">
+                                    <span>View (optional)</span>
+                                    <InputText @bind-Value="_formModel.View" id="room-type-view" placeholder="e.g. Garden view" />
+                                    <ValidationMessage For="() => _formModel.View" class="help is-danger" />
+                                </label>
+
+                                <label class="room-type-field">
+                                    <span>Policies (optional)</span>
+                                    <InputTextArea @bind-Value="_formModel.Policies" id="room-type-policies" rows="3"
+                                                   placeholder="e.g. A baby cot is available on request." />
+                                    <ValidationMessage For="() => _formModel.Policies" class="help is-danger" />
+                                </label>
+
+                                <label class="room-type-field">
+                                    <span>Bed configuration</span>
+                                    @* ! plain input, InputText cannot bind to a dictionary entry *@
+                                    <input id="room-type-bed-en" maxlength="100" placeholder="e.g. California king bed"
+                                           value="@_formModel.BedConfigurations.GetValueOrDefault(Languages.Default)"
+                                           @oninput="e => _formModel.BedConfigurations[Languages.Default] = e.Value?.ToString()" />
+                                </label>
+                            }
+                            else
+                            {
+                                var lang = language;
+                                var texts = _formModel.Translations[lang];
+                                <label class="room-type-field">
+                                    <span>Name</span>
+                                    <input id="room-type-name-@lang" maxlength="100" @bind="texts.Name" />
+                                </label>
+                                <label class="room-type-field">
+                                    <span>View</span>
+                                    <input id="room-type-view-@lang" maxlength="100" @bind="texts.View" />
+                                </label>
+                                <label class="room-type-field">
+                                    <span>Description</span>
+                                    <textarea id="room-type-description-@lang" rows="3" maxlength="1000" @bind="texts.Description"></textarea>
+                                </label>
+                                <label class="room-type-field">
+                                    <span>Policies</span>
+                                    <textarea id="room-type-policies-@lang" rows="3" maxlength="4000" @bind="texts.Policies"></textarea>
+                                </label>
+                                <label class="room-type-field">
+                                    <span>Bed configuration</span>
+                                    <input id="room-type-bed-@lang" maxlength="100"
+                                           value="@_formModel.BedConfigurations.GetValueOrDefault(lang)"
+                                           @oninput="e => _formModel.BedConfigurations[lang] = e.Value?.ToString()" />
+                                </label>
+                            }
+                        </LanguageTabs>
+                        <ValidationMessage For="() => _formModel.Translations" class="help is-danger" />
+                        <ValidationMessage For="() => _formModel.BedConfigurations" class="help is-danger" />
 
                         <label class="room-type-field">
                             <span>Max guests per room</span>
@@ -103,19 +159,6 @@
                             <span>Size in m² (optional)</span>
                             <InputNumber @bind-Value="_formModel.SizeInSquareMeters" id="room-type-size" min="1" />
                             <ValidationMessage For="() => _formModel.SizeInSquareMeters" class="help is-danger" />
-                        </label>
-
-                        <label class="room-type-field">
-                            <span>View (optional)</span>
-                            <InputText @bind-Value="_formModel.View" id="room-type-view" placeholder="e.g. Garden view" />
-                            <ValidationMessage For="() => _formModel.View" class="help is-danger" />
-                        </label>
-
-                        <label class="room-type-field">
-                            <span>Policies (optional)</span>
-                            <InputTextArea @bind-Value="_formModel.Policies" id="room-type-policies" rows="3"
-                                           placeholder="e.g. A baby cot is available on request." />
-                            <ValidationMessage For="() => _formModel.Policies" class="help is-danger" />
                         </label>
 
                         @* ---------- photos, the first one is shown on the room card ---------- *@
@@ -171,31 +214,6 @@
                                 </p>
                             }
 
-                            <label class="room-type-field room-type-bed">
-                                <span>Bed configuration (English)</span>
-                                @* ! plain input, InputText cannot bind to a dictionary entry *@
-                                <input id="room-type-bed-en" maxlength="100" placeholder="e.g. California king bed"
-                                       value="@_formModel.BedConfigurations.GetValueOrDefault(Languages.Default)"
-                                       @oninput="e => _formModel.BedConfigurations[Languages.Default] = e.Value?.ToString()" />
-                            </label>
-
-                            <details class="room-type-translations">
-                                <summary>Bed configuration in other languages</summary>
-                                <div class="room-type-translation-grid">
-                                    @foreach (var language in Languages.Supported.Skip(1))
-                                    {
-                                        var lang = language;
-                                        <label class="room-type-field">
-                                            <span>@Languages.Names[lang]</span>
-                                            <input id="room-type-bed-@lang" lang="@lang" maxlength="100"
-                                                   value="@_formModel.BedConfigurations.GetValueOrDefault(lang)"
-                                                   @oninput="e => _formModel.BedConfigurations[lang] = e.Value?.ToString()" />
-                                        </label>
-                                    }
-                                </div>
-                                <p class="room-type-help">An empty language shows the English text to the guest.</p>
-                            </details>
-                            <ValidationMessage For="() => _formModel.BedConfigurations" class="help is-danger" />
                             <ValidationMessage For="() => _formModel.AmenityIds" class="help is-danger" />
                         </fieldset>
 

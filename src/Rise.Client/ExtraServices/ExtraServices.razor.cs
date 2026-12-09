@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using Rise.Client.Common;
 using Rise.Client.VatRates;
+using Rise.Shared.Common;
 using Rise.Shared.ExtraServices;
 using Rise.Shared.VatRates;
 
@@ -66,7 +67,8 @@ public partial class ExtraServices : ComponentBase
             Price = 15m,
             Cadence = ChargeCadence.PerNight,
             IsPerPerson = true,
-            VatPercentage = VatRateOptions.Default(_vatRates)
+            VatPercentage = VatRateOptions.Default(_vatRates),
+            Translations = Translations(new Dictionary<string, ExtraServiceDto.Texts>()),
         };
     }
 
@@ -82,9 +84,23 @@ public partial class ExtraServices : ComponentBase
             Cadence = service.Cadence,
             IsPerPerson = service.IsPerPerson,
             VatPercentage = VatRateOptions.Match(_vatRates, service.VatPercentage),
-            IsActive = service.IsActive
+            IsActive = service.IsActive,
+            Translations = Translations(service.Translations),
         };
     }
+
+    // a copy with a row for every language other than english, so each tab has its own fields to bind to
+    private static Dictionary<string, ExtraServiceDto.Texts> Translations(IReadOnlyDictionary<string, ExtraServiceDto.Texts> existing)
+        => Languages.Supported.Where(language => language != Languages.Default).ToDictionary(
+            language => language,
+            language => existing.GetValueOrDefault(language) is { } texts
+                ? new ExtraServiceDto.Texts { Name = texts.Name, Description = texts.Description }
+                : new ExtraServiceDto.Texts());
+
+    // a language tab gets a dot when it has any text, so the admin sees which languages are still missing
+    private bool HasTranslation(string language)
+        => _formModel?.Translations?.GetValueOrDefault(language) is { } texts
+           && (!string.IsNullOrWhiteSpace(texts.Name) || !string.IsNullOrWhiteSpace(texts.Description));
 
     private void CloseForm()
     {
