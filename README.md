@@ -132,7 +132,7 @@ dotnet --version
 
    `onboarding@resend.dev` only delivers to the address of your own Resend account. For Docker, set `SMTP_HOST` and `SMTP_PASSWORD` in `.env` instead.
 
-   Optional: to use **Translate to other languages** in the email template editor, create an [Azure AI Translator](https://learn.microsoft.com/azure/ai-services/translator/create-translator-resource) resource (the free tier F0 is enough) and copy **KEY 1** and **Location/Region** from its **Keys and Endpoint** page. Leave the region out for a resource in the `Global` region. Without a key, the translation is turned off.
+   Optional: to use **Translate to other languages** in the email template editor and the content manager, create an [Azure AI Translator](https://learn.microsoft.com/azure/ai-services/translator/create-translator-resource) resource (the free tier F0 is enough) and copy **KEY 1** and **Location/Region** from its **Keys and Endpoint** page. Leave the region out for a resource in the `Global` region. Without a key, the translation is turned off.
 
    ```bash
    dotnet user-secrets set "Translator:ApiKey" "<KEY 1>" --project src/Rise.Server
@@ -204,7 +204,7 @@ Outside Development, the database is only migrated or seeded when these settings
 | `Database__Seed` | Run `DbSeeder` after migrating. Outside Development it only seeds the static data (roles, admin, rooms, extra services, email templates), no demo guests or bookings |
 | `Database__Admin__Email`, `Database__Admin__Password` | Login of the seeded admin, required when seeding (only `appsettings.Development.json` sets them) |
 | `Stripe__SecretKey`, `Stripe__WebhookSecret`, `Stripe__SuccessUrl`, `Stripe__CancelUrl`, `Stripe__Currency` | Stripe settings |
-| `Translator__ApiKey`, `Translator__Region` | Optional Azure AI Translator key and region for translating email templates. When the key is empty, translating is turned off |
+| `Translator__ApiKey`, `Translator__Region` | Optional Azure AI Translator key and region for translating email templates and content manager texts. When the key is empty, translating is turned off |
 | `UseHttpsRedirection` | `false` in the image, TLS is terminated by a reverse proxy |
 | `Loki__Url` | Optional Grafana Loki URL. When empty, logs only go to the console and files |
 
