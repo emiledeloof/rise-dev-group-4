@@ -105,15 +105,27 @@ developers reorder the sinks, these variables silently apply to the wrong sink.
 
 ### Probes
 
-The app has no dedicated health endpoint, so all three probes request `/`. That's the Blazor
-`index.html`, served by the ASP.NET Core app itself: a `200` means Kestrel runs and handles
-requests. It does **not** check the database.
+The app has two health endpoints (code: `Rise.Server/Health/HealthEndpoints.cs`). They answer
+`200 Healthy` or `503 Unhealthy`, never details, because they can also be reached through Traefik.
+
+| Endpoint | Checks | Used by |
+| --- | --- | --- |
+| `/health/live` | nothing: the process answers requests | startup and liveness |
+| `/health/ready` | the database can be reached (opens a connection, reads no table) | readiness |
 
 | Probe | Settings | Effect |
 | --- | --- | --- |
-| startup | every 5 s, 12 failures allowed | the app gets up to 60 s to start; liveness and readiness only begin after it succeeds |
-| readiness | every 10 s, 3 failures | a pod that fails 3 times in a row is taken out of the Service (no traffic) but not restarted |
-| liveness | every 20 s, 5 s timeout, 3 failures | a pod that hangs for about a minute is restarted |
+| startup | `/health/live`, every 5 s, 12 failures allowed | the app gets up to 60 s to start; liveness and readiness only begin after it succeeds |
+| readiness | `/health/ready`, every 10 s, 3 s timeout, 3 failures | a pod that fails 3 times in a row is taken out of the Service (no traffic) but not restarted |
+| liveness | `/health/live`, every 20 s, 5 s timeout, 3 failures | a pod that hangs for about a minute is restarted |
+
+Liveness never checks the database on purpose: when PostgreSQL is down, restarting every pod
+can't fix it and only adds a crash loop on top. Readiness does: when no pod can reach the
+database, all pods turn unready and Traefik shows the maintenance page (`maintenance/README.md`)
+instead of a site whose every API call fails. They become ready again on their own when the
+database is back.
+A database that hangs instead of refusing connections makes `/health/ready` wait too; the
+readiness probe's 3 s `timeoutSeconds` counts that as a failure, so it ends the same way.
 
 If startup takes longer, raise the startup probe's `failureThreshold` rather than the
 liveness settings. Migrations don't count here: they run in the `rise-migrate` Job.
@@ -285,6 +297,7 @@ kubectl run -it --rm curl -n staging --image=curlimages/curl --restart=Never -- 
 
 ```yaml
 maxUnavailable: 1
+unhealthyPodEvictionPolicy: AlwaysAllow
 selector:
   matchLabels:
     app: rise
@@ -296,6 +309,10 @@ before evicting the next one. Crashes and node failures aren't voluntary and are
 
 With `maxUnavailable: 1` a drain never blocks forever, even if the deployment is scaled down
 to 1 replica.
+
+`unhealthyPodEvictionPolicy: AlwaysAllow`: a pod that isn't ready can always be evicted. With
+the default policy, a database outage (every pod fails `/health/ready`, see Probes) would block
+every drain until the database is back, although evicting those pods takes nothing away.
 
 ## `ingress.yaml`
 

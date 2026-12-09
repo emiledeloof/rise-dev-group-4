@@ -5,6 +5,9 @@ metadata:
   name: rise-server
 spec:
   maxUnavailable: 1
+  # Pods that are already unready (e.g. all of them while the database is down, /health/ready) can
+  # always be evicted; with the default policy they would block node drains until they are ready.
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
       app: rise
