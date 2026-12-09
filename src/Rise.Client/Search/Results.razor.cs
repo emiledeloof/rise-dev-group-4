@@ -11,7 +11,7 @@ namespace Rise.Client.Search;
 /// <summary>
 /// results page of the stay search, shows the rooms free for the chosen dates, guests and rooms
 /// </summary>
-public partial class Results : LocalizedComponentBase
+public partial class Results : LocalizedComponentBase, IDisposable
 {
     private static CultureInfo DateDisplayCulture =>
         OperatingSystem.IsBrowser() ? CultureInfo.CurrentCulture : CultureInfo.InvariantCulture;
@@ -19,6 +19,7 @@ public partial class Results : LocalizedComponentBase
     protected override async Task OnInitializedAsync()
     {
         await LoadTextAsync();
+        TextProvider.LanguageChanged += HandleLanguageChanged;
     }
     /// <summary>
     /// arrival date read from the url, eg ?checkIn=2026-10-14
@@ -124,7 +125,14 @@ public partial class Results : LocalizedComponentBase
             return;
         }
 
-        // ask the api for the free rooms of the stay
+        // back from the guest form or the overview for the same dates, show the rooms picked before
+        if (await LoadRoomsAsync())
+            RestoreSelectionFromDraft();
+    }
+
+    // asks the api for the free rooms of the stay, in the language of the guest, false when the call failed
+    private async Task<bool> LoadRoomsAsync()
+    {
         var result = await RoomService.GetAvailableAsync(Stay);
 
         // the call failed, show a msg and an empty list instead of crashing
@@ -137,7 +145,7 @@ public partial class Results : LocalizedComponentBase
                 : "Sorry, we could not load the rooms. Please try again later.";
             _rooms = [];
             _alternativePeriods = [];
-            return;
+            return false;
         }
 
         // all good, keep the rooms so the page can show them
@@ -145,10 +153,25 @@ public partial class Results : LocalizedComponentBase
         _alternativePeriods = result.Value.AlternativePeriods?.ToList() ?? [];
         _totalCapacity = result.Value.TotalCapacity > 0 ? result.Value.TotalCapacity : null;
         _totalRooms = result.Value.TotalRooms > 0 ? result.Value.TotalRooms : null;
-
-        // back from the guest form or the overview for the same dates, show the rooms picked before
-        RestoreSelectionFromDraft();
+        return true;
     }
+
+    // the room and rate texts come from the api in the language of the guest, so a new language needs a new call
+    // * the selection is kept, the room types and rates stay the same in every language
+    private void HandleLanguageChanged(object? sender, EventArgs e)
+        => _ = InvokeAsync(async () =>
+        {
+            if (_rooms is null)
+                return;
+
+            await LoadRoomsAsync();
+            StateHasChanged();
+        });
+
+    /// <summary>
+    /// stops listening to the language changes when the guest leaves the page
+    /// </summary>
+    public void Dispose() => TextProvider.LanguageChanged -= HandleLanguageChanged;
 
     // puts the rooms of the draft back in the selection, only when the dates are the same
     // and only the rooms the api still sends as free, a room booked meanwhile is dropped

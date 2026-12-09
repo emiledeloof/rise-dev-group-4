@@ -54,9 +54,14 @@ public abstract class ContentPageBase : LocalizedComponentBase, IDisposable
     private void ReloadContentOnLanguageChange(object? sender, EventArgs e)
         => _ = InvokeAsync(async () =>
         {
-            await LoadContentAsync();
+            await Task.WhenAll(LoadContentAsync(), OnLanguageChangedAsync());
             StateHasChanged();
         });
+
+    /// <summary>
+    /// loads again the other data of the page that comes from the api in the language of the guest, eg the rooms
+    /// </summary>
+    protected virtual Task OnLanguageChangedAsync() => Task.CompletedTask;
 
     public void Dispose() => TextProvider.LanguageChanged -= ReloadContentOnLanguageChange;
 }
