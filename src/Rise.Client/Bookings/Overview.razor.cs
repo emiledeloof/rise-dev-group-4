@@ -224,7 +224,7 @@ public partial class Overview : LocalizedComponentBase
             }
 
             var checkout = await BookingService.CreateCheckoutSessionAsync(
-                new BookingRequest.CreateCheckoutSession { BookingId = _createdBookingId.Value });
+                new BookingRequest.CreateCheckoutSession { AccessToken = _createdAccessToken ?? string.Empty, Email = Draft.Guest?.Email ?? string.Empty });
 
             if (!checkout.IsSuccess)
             {

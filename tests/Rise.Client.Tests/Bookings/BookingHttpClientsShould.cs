@@ -38,12 +38,14 @@ public class BookingHttpClientsShould
         }));
         var sut = new BookingService(CreateClient(handler), null!);
 
-        var result = await sut.CreateCheckoutSessionAsync(new BookingRequest.CreateCheckoutSession { BookingId = 42 });
+        var result = await sut.CreateCheckoutSessionAsync(new BookingRequest.CreateCheckoutSession { AccessToken = "0123456789abcdef0123456789abcdef", Email = "marie@example.com" });
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.SessionId.ShouldBe("cs_1");
         handler.LastRequest!.Method.ShouldBe(HttpMethod.Post);
-        handler.LastRequest.RequestUri!.PathAndQuery.ShouldBe("/api/bookings/42/checkout-session");
+        // ! the token goes in the body, an url ends up in the logs and the traces
+        handler.LastRequest.RequestUri!.PathAndQuery.ShouldBe("/api/bookings/checkout-session");
+        (await handler.LastRequest.Content!.ReadAsStringAsync()).ShouldContain("0123456789abcdef0123456789abcdef");
     }
 
     [Fact]

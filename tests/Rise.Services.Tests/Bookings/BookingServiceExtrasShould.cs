@@ -162,7 +162,7 @@ public class BookingServiceExtrasShould(PostgresFixture database) : IAsyncLifeti
 
         // act
         var result = await seed.Service.CreateCheckoutSessionAsync(
-            new BookingRequest.CreateCheckoutSession { BookingId = created.Value.BookingId });
+            new BookingRequest.CreateCheckoutSession { AccessToken = created.Value.AccessToken!, Email = "marie@example.com" });
 
         // assert, rooms 330 and wine 49.50
         result.IsSuccess.ShouldBeTrue();
@@ -178,7 +178,7 @@ public class BookingServiceExtrasShould(PostgresFixture database) : IAsyncLifeti
         var seed = await SeedAsync();
         await using var _ = seed.DbContext;
         var created = await seed.Service.CreateAsync(Request(seed, (seed.WineId, 1)));
-        await seed.Service.CreateCheckoutSessionAsync(new BookingRequest.CreateCheckoutSession { BookingId = created.Value.BookingId });
+        await seed.Service.CreateCheckoutSessionAsync(new BookingRequest.CreateCheckoutSession { AccessToken = created.Value.AccessToken!, Email = "marie@example.com" });
 
         // act
         var result = await seed.Service.GetDetailByCheckoutSessionAsync("cs_new");

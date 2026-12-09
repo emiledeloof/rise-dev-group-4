@@ -99,7 +99,9 @@ public class CancelShould : BunitContext
         cut.Find("button.btn-retry").Click();
 
         // assert
-        _bookingService.CheckoutRequests.ShouldHaveSingleItem().BookingId.ShouldBe(42);
+        var retry = _bookingService.CheckoutRequests.ShouldHaveSingleItem();
+        retry.AccessToken.ShouldBe("0123456789abcdef0123456789abcdef");
+        retry.Email.ShouldBe("alice@example.com");
         Navigation.Uri.ShouldBe("https://checkout.stripe.com/pay/cs_retry_999");
     }
 }
