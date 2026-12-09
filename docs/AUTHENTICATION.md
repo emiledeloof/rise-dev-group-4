@@ -190,6 +190,8 @@ builder.Services.ConfigureApplicationCookie(o =>
     o.Cookie.SameSite = SameSiteMode.Strict;
     o.ExpireTimeSpan = TimeSpan.FromHours(8);
     o.SlidingExpiration = true;
+    o.Events.OnRedirectToLogin = context => RefuseApiOrRedirect(context, StatusCodes.Status401Unauthorized);
+    o.Events.OnRedirectToAccessDenied = context => RefuseApiOrRedirect(context, StatusCodes.Status403Forbidden);
 });
 ```
 
@@ -200,6 +202,7 @@ builder.Services.ConfigureApplicationCookie(o =>
 | `SameSite = Strict` | The browser only sends the cookie on requests from our own site | Cross-site request forgery (CSRF): another website cannot make the admin's browser call our API |
 | `ExpireTimeSpan = 8h` | The session expires after 8 hours without activity | Limits how long a stolen cookie or a forgotten logged-in PC stays usable (the default is 14 days) |
 | `SlidingExpiration = true` | Activity renews the 8 hours | An active admin is not logged out in the middle of their work |
+| `OnRedirectToLogin` / `OnRedirectToAccessDenied` | A call to `/api/*` without a valid cookie gets a 401, one without the role a 403, instead of a redirect to `/Account/Login` | The redirect would fall back to `index.html` and answer `200 text/html`, so a refused call would look like a success |
 
 The login also creates a session cookie (`isPersistent: false` in `Login.cs`). The browser normally deletes it when it is closed. The 8-hour limit is stored inside the encrypted ticket and checked by the server, so it applies even if a browser keeps the cookie longer.
 
@@ -248,9 +251,52 @@ The Swagger UI and the OpenAPI document (`/swagger`) are only registered in Deve
 | A stolen cookie in use | Logout removes the cookie from the browser, but a copied cookie stays valid until it expires | The 8-hour idle timeout; Identity re-validates the user's security stamp every 30 minutes (a password change invalidates old cookies) |
 | Lockout abuse | Anyone who knows the admin email can keep the account locked | Login is rate-limited per IP (5 requests per minute) |
 
+### The keys are shared by every server
+
+The Data Protection keys live in the database (table `DataProtectionKeys`), set up by `AddSharedDataProtection()` in `Rise.Persistence/DataProtection/DataProtectionExtensions.cs` and called from `Program.cs`:
+
+```csharp
+services.AddDataProtection()
+    .SetApplicationName("rise")
+    .PersistKeysToDbContext<ApplicationDbContext>();
+```
+
+- All 3 pods read the same keys, so a cookie made by one pod is accepted by the others.
+- The keys survive a deploy or a restart, so the admins stay logged in.
+- `SetApplicationName` keeps the keys valid whatever the install path of the app.
+- ASP.NET Core rotates the keys itself (a new key every 90 days). Old keys stay in the table so older cookies can still be read; don't delete rows by hand, it logs everyone out.
+- In Development the database is recreated on every start, so you log in again after each restart, as before.
+
+Without this, each pod kept its own keys in its file system: a deploy logged every admin out, and only the Traefik sticky sessions (`.config/base/README.md`) hid that a cookie didn't work on the other pods.
+
+### The keys are encrypted with a certificate
+
+Whoever can read the `DataProtectionKeys` table could otherwise forge an admin cookie. With a certificate configured, each key is encrypted with it before it is written (`ProtectKeysWithCertificate`), so the table alone is useless: the certificate lives in the cluster's secrets, not in the database.
+
+| Setting (environment variable) | Value |
+| --- | --- |
+| `DataProtection__Certificate` | the `.pfx` file (certificate + private key) in base64; empty = keys stored unencrypted, as in development and the tests |
+| `DataProtection__CertificatePassword` | the password of that `.pfx` |
+| `DataProtection__PreviousCertificate`, `DataProtection__PreviousCertificatePassword` | only while renewing: the old certificate, so the keys written with it stay readable |
+
+A certificate that can't be read (bad base64, wrong password, no private key) stops the server at startup instead of silently storing the keys unencrypted.
+
+Make one (ops, once, on any machine with OpenSSL; never commit the files):
+
+```bash
+openssl req -x509 -newkey rsa:3072 -sha256 -days 1825 -nodes -subj "/CN=rise-data-protection" -keyout dp.key -out dp.crt
+openssl pkcs12 -export -inkey dp.key -in dp.crt -out dp.pfx -passout pass:<a long random password>
+base64 -w0 dp.pfx   # -> DataProtection__Certificate
+rm dp.key dp.crt dp.pfx
+```
+
+Put the same values in staging and production, or one certificate per environment; every pod of one environment must have the same one.
+
+**Losing or replacing the certificate** makes the stored keys unreadable: nothing breaks, but every admin is logged out once and new keys are made. To renew without that, set the new certificate as `DataProtection__Certificate` and the old one as `DataProtection__PreviousCertificate`. Keep the old one for **at least 90 days**: the key in use was encrypted with the old certificate and stays in use until it expires (keys live 90 days), only the next key is encrypted with the new one. Then remove `DataProtection__PreviousCertificate`.
+
 ## Known limitations
 
-- Data Protection keys are not configured. By default they are stored in the container's own file system, so they are lost whenever the container is recreated (every deploy), which logs out all admins. With several replicas, each one has its own keys and a cookie from one replica is rejected by another. Persisting the keys in a shared place (for example the database or a mounted volume) fixes both.
+- The Data Protection keys are only encrypted when `DataProtection__Certificate` is set. Without it (development, the local Docker deployment by default) they are stored as plain XML in the table.
 
 ## Tests
 

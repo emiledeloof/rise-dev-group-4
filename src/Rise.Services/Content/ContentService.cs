@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Content;
 using Rise.Persistence;
+using Rise.Persistence.Seeding;
 using Rise.Services.Translation;
 using Rise.Shared.Common;
 using Rise.Shared.Content;

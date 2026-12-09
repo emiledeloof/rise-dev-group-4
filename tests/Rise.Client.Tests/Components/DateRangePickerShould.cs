@@ -21,6 +21,8 @@ public class DateRangePickerShould : BunitContext
     {
         // sends the app logs to the test output, handy when a test fails
         Services.AddXunitLogger(outputHelper);
+        // the calendar listens for clicks outside it through outside-click.js
+        JSInterop.SetupOutsideClick();
     }
 
     // finds a day btn by its aria label, eg 12 october 2026
@@ -193,5 +195,56 @@ public class DateRangePickerShould : BunitContext
         checkOut.ShouldBeNull();
         cut.Find(".drp-value").TextContent.ShouldBe("Add dates");
         cut.FindAll(".drp-reset-btn").ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// opening the calendar starts listening for clicks outside the picker
+    /// </summary>
+    [Fact]
+    public void ListenForOutsideClicksWhenOpened()
+    {
+        var cut = Render<DateRangePicker>();
+
+        cut.Find(".drp-field").Click();
+
+        JSInterop.Invocations["outsideClick.register"].ShouldHaveSingleItem();
+    }
+
+    /// <summary>
+    /// a click outside the calendar closes it, keeps the chosen dates and stops listening
+    /// </summary>
+    [Fact]
+    public async Task CloseOnClickOutside()
+    {
+        DateOnly? checkIn = Today.AddDays(2);
+        bool? isOpen = null;
+        var cut = Render<DateRangePicker>(p => p
+            .Add(x => x.CheckIn, checkIn)
+            .Add(x => x.IsOpenChanged, (bool open) => { isOpen = open; }));
+        cut.Find(".drp-field").Click();
+
+        // act, what outside-click.js calls on a click outside the picker
+        await cut.InvokeAsync(() => cut.Instance.CloseFromOutsideAsync(escapePressed: false));
+
+        cut.FindAll(".drp-panel").ShouldBeEmpty();
+        isOpen.ShouldBe(false);
+        cut.Find(".drp-value").TextContent.ShouldStartWith(Today.AddDays(2).ToString("d MMM yyyy", CultureInfo.InvariantCulture));
+        JSInterop.Invocations["dispose"].ShouldHaveSingleItem();
+        JSInterop.Invocations.ShouldNotContain(i => i.Identifier.Contains("focus", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// escape closes the calendar and puts the focus back on the field for keyboard users
+    /// </summary>
+    [Fact]
+    public async Task CloseOnEscapeAndFocusTheField()
+    {
+        var cut = Render<DateRangePicker>();
+        cut.Find(".drp-field").Click();
+
+        await cut.InvokeAsync(() => cut.Instance.CloseFromOutsideAsync(escapePressed: true));
+
+        cut.FindAll(".drp-panel").ShouldBeEmpty();
+        JSInterop.VerifyFocusAsyncInvoke();
     }
 }
