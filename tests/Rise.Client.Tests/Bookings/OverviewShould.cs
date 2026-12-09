@@ -1,6 +1,7 @@
 using Ardalis.Result;
 using Microsoft.AspNetCore.Components;
 using NSubstitute;
+using Rise.Client.Common;
 using Rise.Shared.Bookings;
 using Rise.Shared.Guests;
 using Rise.Client.Guests;
@@ -19,12 +20,14 @@ public class OverviewShould : BunitContext
 {
     private readonly FakeBookingService _bookingService = new();
     private readonly IPromotionCodeService _promotionCodeService = Substitute.For<IPromotionCodeService>();
+    private readonly ToastService _toasts = new();
 
     public OverviewShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IBookingService>(_bookingService);
         Services.AddSingleton<IPromotionCodeService>(_promotionCodeService);
+        Services.AddSingleton(_toasts);
     }
 
     private NavigationManager Navigation => Services.GetRequiredService<NavigationManager>();
@@ -248,6 +251,25 @@ public class OverviewShould : BunitContext
         // assert, the guest stays on the page and keeps the draft
         cut.Find(".overview-error").TextContent.ShouldContain("Double Room is no longer available");
         cut.Find(".overview-error a").TextContent.Trim().ShouldBe("Choose other rooms");
+        draft.HasRooms.ShouldBeTrue();
+        Navigation.Uri.ShouldEndWith("/booking/overview");
+    }
+
+    [Fact]
+    public void ShowAToastWhenTooManyBookingsWereMade()
+    {
+        // arrange, the server limits the bookings per IP address
+        _bookingService.CreateAnswer = Result.Unavailable("You made several bookings in a short time.");
+        var draft = TestDrafts.WithRooms(withGuest: true);
+        var cut = RenderWith(draft);
+
+        // act
+        cut.Find(".pay-btn").Click();
+
+        // assert, the guest stays on the page and keeps the draft
+        var toast = _toasts.Items.ShouldHaveSingleItem();
+        toast.Kind.ShouldBe(FeedbackKind.Error);
+        toast.Message.ShouldBe("You made several bookings in a short time.");
         draft.HasRooms.ShouldBeTrue();
         Navigation.Uri.ShouldEndWith("/booking/overview");
     }

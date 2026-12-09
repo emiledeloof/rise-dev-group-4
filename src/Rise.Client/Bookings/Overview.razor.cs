@@ -30,6 +30,8 @@ public partial class Overview : LocalizedComponentBase
 
     [Inject] public required NavigationManager Navigation { get; set; }
 
+    [Inject] public required ToastService Toasts { get; set; }
+
     [Inject] private IServiceProvider ServiceProvider { get; set; } = default!;
 
     // true when the current user is an authenticated administrator (can override calculated net prices)
@@ -191,6 +193,12 @@ public partial class Overview : LocalizedComponentBase
 
                 if (!result.IsSuccess)
                 {
+                    if (result.Status == ResultStatus.Unavailable)
+                    {
+                        Toasts.Error(result.FirstError("Please try again later."));
+                        return;
+                    }
+
                     if (result.Status == ResultStatus.Conflict)
                     {
                         _conflictMessage = result.FirstError("One of the rooms is no longer available for these dates.");

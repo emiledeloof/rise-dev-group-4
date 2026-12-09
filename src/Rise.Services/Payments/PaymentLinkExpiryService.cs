@@ -74,4 +74,73 @@ public sealed class PaymentLinkExpiryService(ApplicationDbContext dbContext, ISe
 
         return ended;
     }
+
+    /// <summary>
+    /// Frees the rooms of the website bookings still unpaid <see cref="Booking.UnpaidHold"/> after they were made,
+    /// see <see cref="Booking.ReleaseUnpaidHold"/>. Their open Stripe sessions are stopped first,
+    /// a session paid in the last seconds is left to the webhook.
+    /// </summary>
+    /// <returns>nb of bookings whose rooms were freed</returns>
+    public async Task<int> ReleaseUnpaidHoldsAsync(DateTime now, CancellationToken ct = default)
+    {
+        var createdBefore = now - Booking.UnpaidHold;
+        var today = DateOnly.FromDateTime(now);
+
+        // the query narrows down, Booking.UnpaidHoldExpired decides
+        var due = await dbContext.Bookings
+            .AsSplitQuery()
+            .Include(x => x.Payments)
+            .Include(x => x.Rooms)
+                .ThenInclude(x => x.Room)
+                    .ThenInclude(x => x.RoomType)
+            .Where(x => !x.IsDeleted
+                && x.Source == null
+                && x.PaymentOption == BookingPaymentOption.Stripe
+                && x.CreatedAt <= createdBefore
+                && x.CheckIn > today
+                && x.Rooms.Any(r => !r.IsDeleted && r.CancelledAt == null)
+                && !x.Payments.Any(p => !p.IsDeleted && (p.PaidAt != null || p.LinkExpiresAt != null)))
+            .ToListAsync(ct);
+
+        var released = 0;
+        IStripePaymentGateway? gateway = null;
+
+        foreach (var booking in due.Where(x => x.UnpaidHoldExpired(now)))
+        {
+            try
+            {
+                var open = booking.Payments.Where(x => !x.IsDeleted && !x.IsPaid).ToList();
+                var paidJustNow = false;
+
+                foreach (var session in open.Select(x => x.StripeCheckoutSession).OfType<string>())
+                {
+                    // ! resolved only when there is a session, the gateway refuses to start without a Stripe key (eg in a test setup)
+                    gateway ??= services.GetRequiredService<IStripePaymentGateway>();
+                    paidJustNow |= !await gateway.ExpireCheckoutSessionAsync(session, ct);
+                }
+
+                if (paidJustNow)
+                {
+                    // ponytail: asked again every minute until the webhook records the payment, a lost webhook keeps asking
+                    Log.Warning("Booking {BookingNumber} was paid on Stripe just before its hold ran out, the webhook has to record it.", booking.BookingNumber);
+                    continue;
+                }
+
+                booking.ReleaseUnpaidHold(now);
+                dbContext.Payments.RemoveRange(open);
+                await dbContext.SaveChangesAsync(ct);
+                released++;
+                Log.Information("Booking {BookingNumber} was not paid in time, its rooms are free again.", booking.BookingNumber);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // ! stop here, a half saved change must not go out with the next booking, the next run starts clean
+                Log.Error(ex, "The hold of booking {BookingNumber} could not be released, the open holds are tried again on the next run.", booking.BookingNumber);
+                dbContext.ChangeTracker.Clear();
+                break;
+            }
+        }
+
+        return released;
+    }
 }

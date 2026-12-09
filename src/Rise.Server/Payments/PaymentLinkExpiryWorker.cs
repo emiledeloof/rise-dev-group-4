@@ -3,8 +3,8 @@ using Rise.Services.Payments;
 namespace Rise.Server.Payments;
 
 /// <summary>
-/// Every minute, ends the e-mailed payment links that ran out, see <see cref="PaymentLinkExpiryService"/>.
-/// A link is valid 15 minutes, so a room is free again at most a minute late.
+/// Every minute, ends the e-mailed payment links that ran out and frees the rooms of website bookings
+/// not paid in time, see <see cref="PaymentLinkExpiryService"/>. A room is free again at most a minute late.
 /// </summary>
 public class PaymentLinkExpiryWorker(IServiceScopeFactory scopeFactory) : BackgroundService
 {
@@ -27,7 +27,9 @@ public class PaymentLinkExpiryWorker(IServiceScopeFactory scopeFactory) : Backgr
         {
             // the db context is scoped, a background service lives for the whole app, so a new scope per run
             await using var scope = scopeFactory.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<PaymentLinkExpiryService>().ExpireDueLinksAsync(DateTime.UtcNow, stoppingToken);
+            var expiry = scope.ServiceProvider.GetRequiredService<PaymentLinkExpiryService>();
+            await expiry.ExpireDueLinksAsync(DateTime.UtcNow, stoppingToken);
+            await expiry.ReleaseUnpaidHoldsAsync(DateTime.UtcNow, stoppingToken);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
