@@ -181,22 +181,8 @@
 
         @if (_confirmTranslate)
         {
-            <AdminDialog LabelledBy="translate-heading" OnClose="CloseTranslateDialog">
-                <section class="box translate-dialog" aria-labelledby="translate-heading">
-                    <h2 id="translate-heading" class="translate-title">Translate to other languages</h2>
-                    <p class="translate-hint">
-                        The saved @Languages.Names[_selectedLanguage] version is machine translated into
-                        @string.Join(", ", OtherLanguageNames). Their current texts are replaced, placeholders stay as they are.
-                    </p>
-
-                    <InlineAlert Message="@_translateError" />
-
-                    <div class="edit-actions">
-                        <Button Icon="fa-language" OnClick="TranslateAsync" IsLoading="@_translating" Class="translate-confirm-btn">Translate</Button>
-                        <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="CloseTranslateDialog">Cancel</Button>
-                    </div>
-                </section>
-            </AdminDialog>
+            <TranslateDialog Language="@_selectedLanguage" What="version" Note="placeholders stay as they are."
+                             Translate="TranslateAsync" OnTranslated="CloseTranslateDialog" OnClose="CloseTranslateDialog" />
         }
 
         @if (_testModel is not null)
