@@ -59,6 +59,8 @@ public class RoomService(
         }
 
         var unavailableRoomIds = UnavailableRoomIdsQuery(checkIn, checkOut);
+        // * every text below is the one of the guest language, the english column when it has no translation
+        var language = languageProvider.Language;
 
         var rows = await ActiveRooms
             .Where(r => !unavailableRoomIds.Contains(r.Id))
@@ -69,8 +71,8 @@ public class RoomService(
                 r.Id,
                 RoomTypeId = r.RoomType.Id,
                 // ! the guest sees the name of the type, so renaming the type shows everywhere at once
-                r.RoomType.Name,
-                r.RoomType.Description,
+                Name = r.RoomType.Translations.Where(t => t.Language == language).Select(t => t.Name).FirstOrDefault() ?? r.RoomType.Name,
+                Description = r.RoomType.Translations.Where(t => t.Language == language).Select(t => t.Description).FirstOrDefault() ?? r.RoomType.Description,
                 r.RoomType.MaxGuests,
                 // same order as the detail page
                 PhotoUrl = r.RoomType.Photos
@@ -92,8 +94,8 @@ public class RoomService(
                     .Select(x => new RateDto.Available
                     {
                         Id = x.Id,
-                        Name = x.Name,
-                        Description = x.Description,
+                        Name = x.Translations.Where(t => t.Language == language).Select(t => t.Name).FirstOrDefault() ?? x.Name,
+                        Description = x.Translations.Where(t => t.Language == language).Select(t => t.Description).FirstOrDefault() ?? x.Description,
                         PricePerNight = x.PricePerNight,
                         TotalPrice = PriceCalculator.Total(x.PricePerNight, nights),
                         // shared cant see the enum so a bool
@@ -336,9 +338,7 @@ public class RoomService(
                 },
                 // the beds and amenities belong to the room type, shared by all its rooms
                 // all languages are read, the one of the guest is picked below with the default language as fallback
-                Beds = r.RoomType.Translations
-                    .Select(t => new { t.Language, t.BedConfiguration })
-                    .ToList(),
+                r.RoomType.Translations,
                 // an inactive amenity stays assigned to the type but is hidden from the guest
                 Amenities = r.RoomType.Amenities
                     .Where(a => !a.IsDeleted && a.IsActive)
@@ -356,7 +356,14 @@ public class RoomService(
 
         var language = languageProvider.Language;
         var room = row.Detail;
-        room.BedConfiguration = Translations.Pick(row.Beds, b => b.Language, b => b.BedConfiguration, language);
+        // * a translated text replaces the english one, a missing text keeps it
+        var texts = row.Translations.FirstOrDefault(t => t.Language == language);
+        room.Name = texts?.Name ?? room.Name;
+        room.Description = texts?.Description ?? room.Description;
+        room.View = texts?.View ?? room.View;
+        room.Policies = texts?.Policies ?? room.Policies;
+        // ! only the rows with beds, a row with only a translated name must not hide the english beds
+        room.BedConfiguration = Translations.Pick(row.Translations.Where(t => t.BedConfiguration is not null), t => t.Language, t => t.BedConfiguration!, language);
         room.Amenities = row.Amenities
             .Select(a => new AmenityDto.Index
             {
@@ -378,6 +385,8 @@ public class RoomService(
         var totalCount = await ActiveRooms.CountAsync(ctx);
         var totalCapacity = await ActiveRooms.SumAsync(r => r.RoomType.MaxGuests, ctx);
 
+        var language = languageProvider.Language;
+
         // the rooms are seeded in display order, so the id keeps that order
         var rooms = await ActiveRooms
             .OrderBy(r => r.Id)
@@ -385,8 +394,9 @@ public class RoomService(
             .Select(r => new RoomDto.Summary
             {
                 Id = r.Id,
-                Name = r.RoomType.Name,
-                Description = r.RoomType.Description,
+                // the text of the guest language, the english column when it has no translation
+                Name = r.RoomType.Translations.Where(t => t.Language == language).Select(t => t.Name).FirstOrDefault() ?? r.RoomType.Name,
+                Description = r.RoomType.Translations.Where(t => t.Language == language).Select(t => t.Description).FirstOrDefault() ?? r.RoomType.Description,
                 MaxGuests = r.RoomType.MaxGuests,
                 // "from" price = cheapest rate, the cast to decimal? gives null when the room has no rate instead of 0
                 FromPrice = r.RoomType.Rates
