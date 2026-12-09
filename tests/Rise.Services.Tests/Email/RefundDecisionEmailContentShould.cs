@@ -1,15 +1,21 @@
 using Microsoft.EntityFrameworkCore;
-using Rise.Domain.Email;
 using Rise.Persistence;
+using Rise.Persistence.Seeding.EmailTemplates;
 using Rise.Services.Email;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.Email;
 using Shouldly;
 using Xunit;
 
 namespace Rise.Services.Tests.Email;
 
-public class RefundDecisionEmailContentShould
+[Collection(DatabaseCollection.Name)]
+public class RefundDecisionEmailContentShould(PostgresFixture database) : IAsyncLifetime
 {
+    public Task InitializeAsync() => database.ResetAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
     private static RefundDecisionEmail Email(decimal refund, int remainingRooms = 0, string reason = "Change of plans") => new()
     {
         GuestName = "John <Doe>",
@@ -78,11 +84,11 @@ public class RefundDecisionEmailContentShould
     [Fact]
     public async Task FillEveryPlaceholderOfTheDefaultTemplate()
     {
-        await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(nameof(FillEveryPlaceholderOfTheDefaultTemplate)).Options);
+        await using var db = database.CreateDbContext();
 
         var rendered = await new StoredEmailTemplateRenderer(db).RenderAsync(
             DefaultEmailTemplates.RefundDecisionKey,
+            "en",
             RefundDecisionEmailContent.SubjectValues(Email(100m)),
             RefundDecisionEmailContent.BodyValues(Email(100m)));
 

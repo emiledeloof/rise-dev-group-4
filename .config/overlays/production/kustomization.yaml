@@ -6,8 +6,12 @@ resources:
 - ../../base
 - namespace.yaml
 
+# Ingress rules is a list without merge key: patch only the host, the backend stays in base.
 patches:
-- path: patch-ingress.yaml
+- target: {kind: Ingress, name: rise-server-ingress}
+  patch: |-
+    - {op: replace, path: /spec/rules/0/host, value: bnb1-gent01.vichogent.be}
+    - {op: add, path: /metadata/annotations, value: {traefik.ingress.kubernetes.io/router.middlewares: production-maintenance@kubernetescrd}}
 
 # The release pipeline (.github/workflows/uat.yaml, job "Update production manifest")
 # sets newTag to the released version and commits it to `release`; Argo CD then rolls

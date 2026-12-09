@@ -23,9 +23,11 @@ public partial class Cancel : LocalizedComponentBase
     [Inject]
     public required BookingDraft Draft { get; set; }
 
+    [Inject]
+    public required ToastService Toasts { get; set; }
+
     private BookingDto.Detail? _booking;
     private bool _isRetrying;
-    private string? _retryError;
 
     protected override async Task OnInitializedAsync()
     {
@@ -47,17 +49,15 @@ public partial class Cancel : LocalizedComponentBase
             return;
 
         _isRetrying = true;
-        _retryError = null;
 
         try
         {
             var result = await BookingService.CreateCheckoutSessionAsync(
-                new BookingRequest.CreateCheckoutSession { BookingId = _booking.Id });
+                new BookingRequest.CreateCheckoutSession { Token = _booking.AccessToken, Email = _booking.Guest.Email });
 
             if (!result.IsSuccess)
             {
-                _retryError = result.Errors.FirstOrDefault()
-                    ?? "Could not start payment. Please try again or choose other dates.";
+                Toasts.Error(result.FirstError("Could not start payment. Please try again or choose other dates."));
                 return;
             }
 

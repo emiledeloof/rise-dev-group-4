@@ -16,7 +16,8 @@ kubectl kustomize .config/overlays/staging   # base + staging changes
 | `pdb.yaml` | PodDisruptionBudget | `rise-server` |
 | `ingress.yaml` | Ingress (Traefik) | `rise-server-ingress` |
 | `migrate-job.yaml` | Job (Argo CD PreSync hook) | `rise-migrate` |
-| `networkpolicy.yaml` | NetworkPolicies | `default-deny`, `allow-dns`, `allow-from-traefik`, `rise-egress` |
+| `smoke-test-job.yaml` | Job (Argo CD PostSync hook) | `rise-smoke-test` |
+| `networkpolicy.yaml` | NetworkPolicies | `default-deny`, `allow-dns`, `allow-from-traefik`, `rise-egress`, `allow-from-smoke-test`, `smoke-test-egress` |
 | `maintenance/` | Deployment, Service, Middleware | `rise-maintenance` (see `maintenance/README.md`) |
 
 Every resource is selected by the label `app: rise`. Keep that label consistent: the Service,
@@ -104,15 +105,27 @@ developers reorder the sinks, these variables silently apply to the wrong sink.
 
 ### Probes
 
-The app has no dedicated health endpoint, so all three probes request `/`. That's the Blazor
-`index.html`, served by the ASP.NET Core app itself: a `200` means Kestrel runs and handles
-requests. It does **not** check the database.
+The app has two health endpoints (code: `Rise.Server/Health/HealthEndpoints.cs`). They answer
+`200 Healthy` or `503 Unhealthy`, never details, because they can also be reached through Traefik.
+
+| Endpoint | Checks | Used by |
+| --- | --- | --- |
+| `/health/live` | nothing: the process answers requests | startup and liveness |
+| `/health/ready` | the database can be reached (opens a connection, reads no table) | readiness |
 
 | Probe | Settings | Effect |
 | --- | --- | --- |
-| startup | every 5 s, 12 failures allowed | the app gets up to 60 s to start; liveness and readiness only begin after it succeeds |
-| readiness | every 10 s, 3 failures | a pod that fails 3 times in a row is taken out of the Service (no traffic) but not restarted |
-| liveness | every 20 s, 5 s timeout, 3 failures | a pod that hangs for about a minute is restarted |
+| startup | `/health/live`, every 5 s, 12 failures allowed | the app gets up to 60 s to start; liveness and readiness only begin after it succeeds |
+| readiness | `/health/ready`, every 10 s, 3 s timeout, 3 failures | a pod that fails 3 times in a row is taken out of the Service (no traffic) but not restarted |
+| liveness | `/health/live`, every 20 s, 5 s timeout, 3 failures | a pod that hangs for about a minute is restarted |
+
+Liveness never checks the database on purpose: when PostgreSQL is down, restarting every pod
+can't fix it and only adds a crash loop on top. Readiness does: when no pod can reach the
+database, all pods turn unready and Traefik shows the maintenance page (`maintenance/README.md`)
+instead of a site whose every API call fails. They become ready again on their own when the
+database is back.
+A database that hangs instead of refusing connections makes `/health/ready` wait too; the
+readiness probe's 3 s `timeoutSeconds` counts that as a failure, so it ends the same way.
 
 If startup takes longer, raise the startup probe's `failureThreshold` rather than the
 liveness settings. Migrations don't count here: they run in the `rise-migrate` Job.
@@ -216,6 +229,39 @@ kubectl -n staging get jobs,pods -l app=rise-migrate
 kubectl -n staging logs job/rise-migrate
 ```
 
+## `smoke-test-job.yaml`
+
+A quick check that the new version works, once per sync, **after** the rollout:
+
+```
+Argo CD sync ──▶ PreSync: rise-migrate ──▶ rolling update ──▶ all resources Healthy
+                   ──▶ PostSync: Job rise-smoke-test (curl → rise-server-service)
+                         ├─ succeeds ─▶ sync Succeeded ─▶ Discord "✅ rise-<env> deployed"
+                         └─ fails    ─▶ sync Failed    ─▶ Discord "❌ rise-<env> sync failed"
+```
+
+| Check | Request | Proves |
+| --- | --- | --- |
+| Blazor client | `GET /` | Kestrel serves the client |
+| API + database | `GET /api/rooms?take=0` | the API works and reaches PostgreSQL (anonymous endpoint, reads the rooms table) |
+
+- Argo CD only starts PostSync hooks when every resource is Healthy, so the Discord success message
+  means: migrated, rolled out **and** answering. The messages are defined in the ops repo
+  (`kubernetes/argocd-notifications.yaml`).
+- It calls the Service directly, not through Traefik or the public URL; the public URL is covered
+  by the ops repo's blackbox probes. The NetworkPolicies `allow-from-smoke-test` and
+  `smoke-test-egress` open exactly that path.
+- A failure **doesn't roll back**: the new pods already serve. It marks the sync as failed so the
+  team hears about it. Roll back by reverting the deploy commit (`../overlays/README.md`).
+- curl retries every check 5 times (3 s apart, 10 s timeout), the Job runs once (`backoffLimit: 0`)
+  and at most 2 minutes. `hook-delete-policy: BeforeHookCreation` keeps the last Job for its logs.
+- Like `rise-migrate`, it runs on every sync, also self-heal syncs; the Discord messages are sent
+  once per revision, so those stay quiet.
+
+```bash
+kubectl -n staging logs job/rise-smoke-test
+```
+
 ## `service.yaml`
 
 ```yaml
@@ -241,6 +287,10 @@ that browser to the same pod (`secure`, `httponly`, `samesite: lax`). When that 
 the browser is moved to another one. The annotations are on the Service, not the Ingress,
 because Traefik reads load-balancer settings from the Service.
 
+The admin login no longer needs them: the Data Protection keys of the auth cookie are in the
+database and shared by every pod (see `docs/AUTHENTICATION.md`), so a cookie made by one pod
+works on the others and survives a deploy.
+
 Test it from inside the cluster:
 
 ```bash
@@ -251,6 +301,7 @@ kubectl run -it --rm curl -n staging --image=curlimages/curl --restart=Never -- 
 
 ```yaml
 maxUnavailable: 1
+unhealthyPodEvictionPolicy: AlwaysAllow
 selector:
   matchLabels:
     app: rise
@@ -262,6 +313,10 @@ before evicting the next one. Crashes and node failures aren't voluntary and are
 
 With `maxUnavailable: 1` a drain never blocks forever, even if the deployment is scaled down
 to 1 replica.
+
+`unhealthyPodEvictionPolicy: AlwaysAllow`: a pod that isn't ready can always be evicted. With
+the default policy, a database outage (every pod fails `/health/ready`, see Probes) would block
+every drain until the database is back, although evicting those pods takes nothing away.
 
 ## `ingress.yaml`
 
@@ -281,17 +336,15 @@ rules:
 ```
 
 Traefik (installed by k3s) routes requests for the host to the Service. The host is a
-placeholder: each overlay's `patch-ingress.yaml` sets the real one.
+placeholder: each overlay's `kustomization.yaml` patches in the real one.
 
 - `pathType: Prefix` with `/` sends every path to the app, which is what the Blazor client and
   the API need.
 - There is no `tls:` section: the external reverse proxy terminates HTTPS and forwards plain
   HTTP to Traefik.
-- The overlays' patches also add the annotation
+- The overlays' patches also set the annotation
   `traefik.ingress.kubernetes.io/router.middlewares: <namespace>-maintenance@kubernetescrd`, which
   turns on the maintenance page (`maintenance/README.md`).
-- The `kubernetes.io/ingress.class: "traefik"` annotation is the deprecated way of choosing the
-  ingress controller and is redundant with `ingressClassName`. It can be removed.
 
 The app runs with `UseHttpsRedirection=false` (set in the `Dockerfile`), because TLS is meant
 to end at the ingress, not in the pod.
@@ -305,7 +358,9 @@ Each namespace starts from **default deny**, in and out, and opens only what Ris
 | `default-deny` | all | nothing (in and out) |
 | `allow-dns` | all | out to CoreDNS in `kube-system`, port 53 UDP/TCP |
 | `allow-from-traefik` | `app: rise`, `app: rise-maintenance` | in from Traefik in `kube-system`, port 8080 |
-| `rise-egress` | `app: rise`, `app: rise-migrate` | out to PostgreSQL `10.11.2.113:5432`, Loki in `monitoring` port 3100, and any **public** address on 443 (Stripe) and 587/465 (SMTP) |
+| `rise-egress` | `app: rise`, `app: rise-migrate` | out to PostgreSQL `10.11.2.113:5432`, Loki in `monitoring` port 3100, Alloy (OTLP collector) in `monitoring` ports 4317/4318, and any **public** address on 443 (Stripe) and 587/465 (SMTP) |
+| `allow-from-smoke-test` | `app: rise` | in from the `rise-smoke-test` Job, port 8080 |
+| `smoke-test-egress` | `app: rise-smoke-test` | out to the `app: rise` pods, port 8080 |
 
 - The DB server is outside the cluster, so it's an `ipBlock`. If its IP changes, change it here.
 - NetworkPolicies can't match hostnames, so Stripe is "any address outside the private ranges on

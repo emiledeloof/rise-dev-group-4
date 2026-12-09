@@ -1,0 +1,89 @@
+@using Rise.Shared.Media
+@* an image slot of an admin form: tap or drop a file on the image to replace it, or pick one already in the library *@
+<div class="media-picker @(Compact ? "is-compact" : null)" id="@Id">
+    <div class="media-picker-preview @(_isUploading ? "is-busy" : null) @(HasValue ? null : "is-empty")">
+        @if (HasValue)
+        {
+            <img src="@Value" alt="@Label" />
+        }
+        else
+        {
+            <span class="media-picker-empty">
+                <i class="fas fa-cloud-arrow-up" aria-hidden="true"></i>
+                <span>Tap or drop an image</span>
+            </span>
+        }
+
+        @* ! invisible input on top of the preview, a click or a drop of a file lands on it without any javascript *@
+        <InputFile id="@InputId" class="media-picker-input" accept="@ImageSignature.AcceptedExtensions"
+                   disabled="@_isUploading" OnChange="UploadAsync" aria-label="@($"Upload {Label}")" />
+
+        @if (_isUploading)
+        {
+            <span class="media-picker-badge"><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Uploading...</span>
+        }
+        else if (HasValue)
+        {
+            <span class="media-picker-badge" aria-hidden="true"><i class="fas fa-camera"></i> Replace</span>
+        }
+    </div>
+
+    @* * one column of btns of the same size, centered next to the image, under it on phones *@
+    <div class="media-picker-side">
+        <div class="media-picker-actions">
+            @* the label opens the same file input as the preview, a real btn for who does not think of tapping the image *@
+            <label for="@InputId" class="button is-primary media-picker-upload @(_isUploading ? "is-loading" : null)">
+                <i class="fas fa-upload" aria-hidden="true"></i>
+                <span>@(Compact ? "Upload" : "Upload image")</span>
+            </label>
+            <Button Icon="fa-images" Variant="ButtonVariant.Secondary" OnClick="OpenAsync" Class="media-picker-choose"
+                    aria-label="@($"Choose {Label} from the library")">@(Compact ? "Library" : "Choose from library")</Button>
+            @if (AllowClear && HasValue)
+            {
+                <Button Icon="fa-rotate-left" Variant="ButtonVariant.Secondary" OnClick="ClearAsync" Class="media-picker-clear"
+                        aria-label="@($"{ClearText} for {Label}")">@ClearText</Button>
+            }
+            @ChildContent
+        </div>
+
+        <span class="media-picker-hint">JPG, PNG or WebP, up to 10 MB.</span>
+
+        <div class="media-picker-error"><InlineAlert Message="@_uploadError" /></div>
+    </div>
+</div>
+
+@if (_isOpen)
+{
+    @* ! escape stays in this popup, without it the popup of the form around the picker would close too *@
+    <div class="media-picker-layer" @onkeydown:stopPropagation="true">
+        <AdminDialog LabelledBy="@TitleId" OnClose="Close">
+            <section class="media-picker-panel" aria-labelledby="@TitleId">
+                <h3 id="@TitleId">Choose @Label</h3>
+
+                <MediaUploader InputId="@($"{Id}-library-upload")" OnUploaded="SelectUploaded" />
+
+                <div class="media-picker-message"><InlineAlert Message="@_libraryMessage" /></div>
+
+                <div class="media-picker-library">
+                    @if (_files is null && _libraryMessage is null)
+                    {
+                        <p class="admin-muted">Loading the library...</p>
+                    }
+                    else if (_files is { Count: 0 })
+                    {
+                        <p class="admin-muted media-picker-no-files">The library is empty, upload a first image above.</p>
+                    }
+                    else if (_files is not null)
+                    {
+                        <MediaGrid Files="_files" SelectedUrl="@_selectedUrl" OnSelect="Select" OnDelete="DeleteAsync" />
+                    }
+                </div>
+
+                <div class="media-picker-dialog-actions">
+                    <Button Icon="fa-check" OnClick="ConfirmAsync" IsDisabled="_selectedUrl is null" Class="media-picker-confirm">Use this image</Button>
+                    <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="Close" Class="media-picker-cancel">Cancel</Button>
+                </div>
+            </section>
+        </AdminDialog>
+    </div>
+}

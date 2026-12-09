@@ -34,6 +34,11 @@ public partial class Bill
 
     [Inject] public required IVatRateService VatRateService { get; set; }
 
+    /// <summary>
+    /// why a settlement or its undo failed, the question is closed by then
+    /// </summary>
+    [Inject] public required ToastService Toasts { get; set; }
+
     // the managed VAT rates for the line sheet, loaded the 1st time the sheet opens
     private IReadOnlyList<VatRateDto.Index>? _vatRates;
 
@@ -105,6 +110,12 @@ public partial class Bill
 
     private string? _createdPaymentLinkUrl;
 
+    // payment of the link just created in the sheet, to send it by e-mail from there
+    private int? _createdPaymentId;
+
+    // payment whose link is being e-mailed, its buttons wait meanwhile
+    private int? _sendingPaymentId;
+
     private bool _copiedLink;
 
     private int? _copiedPaymentId;
@@ -121,16 +132,10 @@ public partial class Bill
 
     private bool _isSettling;
 
-    // why the server refused the settlement, shown under the buttons
-    private string? _settleError;
-
     // undoing a settlement asks for a confirmation first, the bill can be changed again afterwards
     private bool _confirmUndoSettlement;
 
     private bool _isUndoingSettlement;
-
-    // why the server refused to undo the settlement, shown under the buttons
-    private string? _undoSettlementError;
 
     /// <summary>print the bill with its VAT details, the VAT setting is the default</summary>
     private bool _withVatDetails;
@@ -169,9 +174,7 @@ public partial class Bill
         _paymentForm = null;
         _confirmDeletePaymentId = null;
         _confirmSettle = false;
-        _settleError = null;
         _confirmUndoSettlement = false;
-        _undoSettlementError = null;
 
         var result = await BillingService.GetBillAsync(BookingId);
 
@@ -250,7 +253,7 @@ public partial class Bill
 
         if (!result.IsSuccess)
         {
-            _lineError = ErrorOf(result, "Sorry, the line could not be saved. Please try again later.");
+            _lineError = result.FirstError("Sorry, the line could not be saved. Please try again later.");
             return;
         }
 
@@ -294,7 +297,7 @@ public partial class Bill
 
         if (!result.IsSuccess)
         {
-            _extraError = ErrorOf(result, "Sorry, the extra service could not be added. Please try again later.");
+            _extraError = result.FirstError("Sorry, the extra service could not be added. Please try again later.");
             return;
         }
 
@@ -333,7 +336,7 @@ public partial class Bill
 
         if (!result.IsSuccess)
         {
-            _deleteError = ErrorOf(result, "Sorry, the line could not be deleted. Please try again later.");
+            _deleteError = result.FirstError("Sorry, the line could not be deleted. Please try again later.");
             return;
         }
 
@@ -372,7 +375,7 @@ public partial class Bill
 
         if (!result.IsSuccess)
         {
-            _paymentError = ErrorOf(result, "Sorry, the payment could not be recorded. Please try again later.");
+            _paymentError = result.FirstError("Sorry, the payment could not be recorded. Please try again later.");
             return;
         }
 
@@ -384,6 +387,7 @@ public partial class Bill
     {
         _paymentLinkError = null;
         _createdPaymentLinkUrl = null;
+        _createdPaymentId = null;
         _copiedLink = false;
         _paymentLinkForm = new BillingRequest.CreatePaymentLink
         {
@@ -394,11 +398,12 @@ public partial class Bill
 
     private void ClosePaymentLinkSheet()
     {
-        if (!_isCreatingPaymentLink)
+        if (!_isCreatingPaymentLink && _sendingPaymentId is null)
         {
             _paymentLinkForm = null;
             _paymentLinkError = null;
             _createdPaymentLinkUrl = null;
+            _createdPaymentId = null;
             _copiedLink = false;
         }
     }
@@ -419,14 +424,67 @@ public partial class Bill
 
         if (!result.IsSuccess)
         {
-            _paymentLinkError = result.ValidationErrors.Select(x => x.ErrorMessage)
-                .Concat(result.Errors)
-                .FirstOrDefault() ?? "Sorry, the payment link could not be created. Please try again later.";
+            _paymentLinkError = result.FirstError("Sorry, the payment link could not be created. Please try again later.");
             return;
         }
 
         _createdPaymentLinkUrl = result.Value.PaymentLinkUrl;
+        _createdPaymentId = result.Value.PaymentId;
         _bill = result.Value.Bill;
+    }
+
+    /// <summary>
+    /// the link of the payment, sent now and not sent again, or still valid from an earlier e-mail
+    /// </summary>
+    private bool IsLinkSent(BillingDto.Payment payment) => payment.LinkExpiresAt > DateTime.UtcNow;
+
+    /// <summary>
+    /// "rooms held" only when the server says the link holds them (online booking, nothing paid, stay not started),
+    /// any other booking keeps its rooms when the link runs out
+    /// </summary>
+    private string HeldText(BillingDto.Payment payment)
+    {
+        var until = payment.LinkExpiresAt!.Value.ToLocalTime().ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+        return _bill!.LinkHoldsRooms ? $"rooms held until {until}" : $"valid until {until}";
+    }
+
+    private async Task SendPaymentLinkAsync(int paymentId)
+    {
+        if (_sendingPaymentId is not null)
+            return;
+
+        _sendingPaymentId = paymentId;
+        Result<BillingDto.Bill> result;
+        try
+        {
+            result = await BillingService.SendPaymentLinkAsync(new BillingRequest.SendPaymentLink
+            {
+                BookingId = BookingId,
+                PaymentId = paymentId,
+            });
+        }
+        catch (HttpRequestException)
+        {
+            // the server can't be reached, the admin tries again
+            result = Result.Error();
+        }
+        finally
+        {
+            // ! also when the call throws, otherwise every send button stays disabled
+            _sendingPaymentId = null;
+        }
+
+        if (!result.IsSuccess)
+        {
+            Toasts.Error(result.FirstError("Sorry, the payment link could not be sent. Please try again later."));
+            return;
+        }
+
+        _bill = result.Value;
+        var payment = _bill.Payments.SingleOrDefault(x => x.Id == paymentId);
+        Toasts.Success(payment?.LinkExpiresAt is not null
+            ? $"Payment link sent to the guest, {HeldText(payment)}."
+            : "Payment link sent to the guest.");
     }
 
     private async Task CopyToClipboardAsync(string? url, int? paymentId = null)
@@ -481,7 +539,7 @@ public partial class Bill
 
         if (!result.IsSuccess)
         {
-            _deletePaymentError = ErrorOf(result, "Sorry, the payment could not be deleted. Please try again later.");
+            _deletePaymentError = result.FirstError("Sorry, the payment could not be deleted. Please try again later.");
             return;
         }
 
@@ -504,7 +562,6 @@ public partial class Bill
 
     private void AskSettle()
     {
-        _settleError = null;
         _confirmSettle = true;
     }
 
@@ -517,7 +574,6 @@ public partial class Bill
     private async Task SettleAsync()
     {
         _isSettling = true;
-        _settleError = null;
 
         var result = await BillingService.SettleAsync(new BillingRequest.Settle { BookingId = BookingId });
 
@@ -526,7 +582,7 @@ public partial class Bill
 
         if (!result.IsSuccess)
         {
-            _settleError = ErrorOf(result, "Sorry, the bill could not be settled. Please try again later.");
+            Toasts.Error(result.FirstError("Sorry, the bill could not be settled. Please try again later."));
             return;
         }
 
@@ -535,24 +591,18 @@ public partial class Bill
 
     private void AskUndoSettlement()
     {
-        _undoSettlementError = null;
         _confirmUndoSettlement = true;
     }
 
     private void KeepSettled()
     {
         if (!_isUndoingSettlement)
-        {
             _confirmUndoSettlement = false;
-            // the error of a failed undo no longer matches anything once the question is closed
-            _undoSettlementError = null;
-        }
     }
 
     private async Task UndoSettlementAsync()
     {
         _isUndoingSettlement = true;
-        _undoSettlementError = null;
 
         var result = await BillingService.UndoSettlementAsync(new BillingRequest.UndoSettlement { BookingId = BookingId });
 
@@ -561,18 +611,12 @@ public partial class Bill
 
         if (!result.IsSuccess)
         {
-            _undoSettlementError = ErrorOf(result, "Sorry, the settlement could not be undone. Please try again later.");
+            Toasts.Error(result.FirstError("Sorry, the settlement could not be undone. Please try again later."));
             return;
         }
 
         _bill = result.Value;
     }
-
-    // the server checks again, eg the booking was cancelled in another tab
-    private static string ErrorOf(Result<BillingDto.Bill> result, string fallback)
-        => result.ValidationErrors.Select(x => x.ErrorMessage)
-            .Concat(result.Errors)
-            .FirstOrDefault() ?? fallback;
 
     // css class of the balance, highlighted while something is still open
     private string BalanceClass => _bill!.OutstandingBalance switch

@@ -3,17 +3,19 @@
 @attribute [Authorize(Policy = AppPolicies.AdministratorsOnly)]
 @using Rise.Shared.Identity
 @using Rise.Client.VatRates
+@using Rise.Shared.Common
+@using Rise.Shared.Rooms
 
-<PageTitle>Rates</PageTitle>
+<AppPageTitle Admin="true" Title="Rates" />
 <div class="page">
 <div class="rate-page-heading">
     <h1 class="title">Rates</h1>
     <div class="rate-page-actions">
-        <Button OnClick="OpenCreateFormAsync">New Rate</Button>
-        <Button Variant="ButtonVariant.Secondary"
+        <Button Icon="fa-plus" OnClick="OpenCreateFormAsync">New rate</Button>
+        <Button Icon="fa-gear" Variant="ButtonVariant.Secondary"
                 OnClick="ToggleSettingsForm"
                 IsDisabled="@(!_settingsLoaded || _generalSettings is null)">
-            General Settings
+            General settings
         </Button>
     </div>
 </div>
@@ -24,7 +26,7 @@
     }
     else
     {
-        <FilterBar>
+        <div class="filter-bar">
             <SelectField Label="Room type">
                 <select @bind="_selectedRoomName" @bind:after="ApplyFiltersAsync">
                     <option value="">All rooms</option>
@@ -54,9 +56,9 @@
                     }
                 </select>
             </SelectField>
-        </FilterBar>
+        </div>
         
-        <div class="box rate-list">
+        <div class="box admin-list">
             @if (_generalSettings is not null)
             {
                 <p class="rate-vat-status @(_generalSettings.IsVatEnabled ? "rate-vat-enabled" : "rate-muted")">
@@ -72,91 +74,87 @@
             }
             else if (_settingsLoadErrorMessage is not null)
             {
-                <p class="notification is-danger is-light rate-vat-status">@_settingsLoadErrorMessage</p>
+                <InlineAlert Message="@_settingsLoadErrorMessage" />
             }
 
             @if (_errorMessage is not null)
             {
-                <p class="notification is-danger is-light">@_errorMessage</p>
+                <InlineAlert Message="@_errorMessage" />
             }
             else if (!_rates.Any())
             {
-                <p class="rate-muted">No rates yet.</p>
+                <p class="admin-muted">No rates yet.</p>
             }
             else
             {
-                <div class="rate-table-scroll">
-                    <table class="rate-table">
-                        <thead>
-                        <tr>
-                            <th scope="col">Name</th>
-                            <th scope="col">Room type</th>
-                            <th scope="col">Included services</th>
-                            <th scope="col">From–to</th>
-                            <th scope="col">Min nights</th>
-                            <th scope="col">Policy</th>
-                            <th scope="col">Price/night</th>
-                            <th scope="col">Active</th>
-                            <th scope="col"><span class="is-sr-only">Actions</span></th>
+                @* shared admin table of theme.css, one card per rate on phones *@
+                <table class="admin-table rate-table">
+                    <thead>
+                    <tr>
+                        <th scope="col">Name</th>
+                        <th scope="col">Room type</th>
+                        <th scope="col">Included services</th>
+                        <th scope="col">From–to</th>
+                        <th scope="col">Min nights</th>
+                        <th scope="col">Policy</th>
+                        <th scope="col">Price/night</th>
+                        <th scope="col">Status</th>
+                        <th scope="col"><span class="is-sr-only">Actions</span></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var rate in _rates)
+                    {
+                        <tr @key="rate.Id" class="@(rate.IsActive ? null : "is-inactive")">
+                            <td class="admin-cell-title">@rate.Name</td>
+                            <td data-label="Room type">@rate.RoomName</td>
+                            <td data-label="Included services">
+                                @if (rate.IncludedServices?.Any() == true)
+                                {
+                                    <div class="rate-package-tags">
+                                        @foreach (var service in rate.IncludedServices)
+                                        {
+                                            <span class="rate-package-tag">@service.Name</span>
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    <span>—</span>
+                                }
+                            </td>
+                            <td data-label="From–to">@FormatDateRange(rate.StartDate, rate.EndDate)</td>
+                            <td data-label="Min nights">@rate.MinNights</td>
+                            @* real cancellation policy, green pill when refundable, red when not *@
+                            <td data-label="Policy">
+                                <span class="@(rate.IsRefundable ? "rate-policy-fully" : "rate-policy-non")">@FormatPolicy(rate)</span>
+                            </td>
+                            <td class="rate-price" data-label="Price/night">
+                                @if (IsVatApplied)
+                                {
+                                    <span>@FormatPriceIncludingVat(rate.PricePerNight)</span>
+                                    <span class="rate-price-before-vat">@FormatPrice(rate.PricePerNight)</span>
+                                }
+                                else
+                                {
+                                    @FormatPrice(rate.PricePerNight)
+                                }
+                            </td>
+                            <td data-label="Status">
+                                <div class="admin-status">
+                                    <ToggleSwitch Checked="@rate.IsActive"
+                                                  CheckedChanged="isActive => SetRateActiveAsync(rate, isActive)"
+                                                  Label="@(rate.IsActive ? $"Deactivate {rate.Name}" : $"Activate {rate.Name}")" />
+                                    <span>@(rate.IsActive ? "Active" : "Inactive")</span>
+                                </div>
+                            </td>
+                            <td class="admin-cell-actions">
+                                <RowActions Name="@rate.Name" OnEdit="() => StartEdit(rate)" />
+                            </td>
                         </tr>
-                        </thead>
-                        <tbody>
-                        @foreach (var rate in _rates)
-                        {
-                            <tr @key="rate.Id" class="@(rate.IsActive ? null : "rate-inactive-row")">
-                                <td>@rate.Name</td>
-                                <td>@rate.RoomName</td>
-                                <td>
-                                    @if (rate.IncludedServices?.Any() == true)
-                                    {
-                                        <div class="rate-package-tags">
-                                            @foreach (var service in rate.IncludedServices)
-                                            {
-                                                <span class="rate-package-tag">@service.Name</span>
-                                            }
-                                        </div>
-                                    }
-                                    else
-                                    {
-                                        <span class="rate-muted">—</span>
-                                    }
-                                </td>
-                                <td>@FormatDateRange(rate.StartDate, rate.EndDate)</td>
-                                <td>@rate.MinNights</td>
-                                @* real cancellation policy, green pill when refundable, red when not *@
-                                <td>
-                                    <span class="@(rate.IsRefundable ? "rate-policy-fully" : "rate-policy-non")">@FormatPolicy(rate)</span>
-                                </td>
-                                <td class="rate-price">
-                                    @if (IsVatApplied)
-                                    {
-                                        <span>@FormatPriceIncludingVat(rate.PricePerNight)</span>
-                                        <span class="rate-price-before-vat">@FormatPrice(rate.PricePerNight)</span>
-                                    }
-                                    else
-                                    {
-                                        @FormatPrice(rate.PricePerNight)
-                                    }
-                                </td>
-                                <td>
-                                    <label class="rate-switch">
-                                        <input type="checkbox"
-                                               role="switch"
-                                               aria-label="@(rate.IsActive ? $"Deactivate {rate.Name}" : $"Activate {rate.Name}")"
-                                               checked="@rate.IsActive"
-                                               disabled="@_pendingRateActivations.Contains(rate.Id)"
-                                               @onchange="args => SetRateActiveAsync(rate, args)" />
-                                        <span aria-hidden="true"></span>
-                                    </label>
-                                </td>
-                                <td>
-                                    <Button Variant="ButtonVariant.Secondary" OnClick="() => StartEdit(rate)" Class="rate-edit-btn">Edit</Button>
-                                </td>
-                            </tr>
-                        }
-                        </tbody>
-                    </table>
-                </div>
+                    }
+                    </tbody>
+                </table>
 
                 @if (TotalPages > 1)
                 {
@@ -194,22 +192,12 @@
             }
         </div>
 
-        @* what the last save changed, hidden again when an other edit starts *@
-        @if (_successMessage is not null)
-        {
-            <p class="notification is-success is-light rate-success">@_successMessage</p>
-        }
-
-        @if (_activationErrorMessage is not null)
-        {
-            <p class="notification is-danger is-light rate-success">@_activationErrorMessage</p>
-        }
 
         @if (_isSettingsOpen)
         {
             <AdminDialog LabelledBy="general-settings-heading" OnClose="CloseSettingsForm">
                 <section class="rate-create-panel rate-settings-panel" aria-labelledby="general-settings-heading">
-                    <h3 id="general-settings-heading">General Settings</h3>
+                    <h3 id="general-settings-heading">General settings</h3>
                     <EditForm Model="_generalSettingsModel" OnValidSubmit="SaveGeneralSettingsAsync">
                         <FluentValidationValidator />
                         <div class="rate-create-fields">
@@ -236,20 +224,17 @@
                         </div>
                         <label class="rate-settings-toggle">
                             <span>Enable VAT</span>
-                            <span class="rate-switch">
+                            <span class="toggle-switch">
                                 <InputCheckbox @bind-Value="_generalSettingsModel.IsVatEnabled"
                                                role="switch"
                                                aria-label="Enable VAT" />
                                 <span aria-hidden="true"></span>
                             </span>
                         </label>
-                        @if (_settingsErrorMessage is not null)
-                        {
-                            <p class="notification is-danger is-light">@_settingsErrorMessage</p>
-                        }
+                        <InlineAlert Message="@_settingsErrorMessage" />
                         <div class="rate-create-actions">
-                            <Button Type="submit" IsDisabled="_isSavingSettings">Save settings</Button>
-                            <Button Variant="ButtonVariant.Secondary" OnClick="CloseSettingsForm">Cancel</Button>
+                            <Button Icon="fa-floppy-disk" Type="submit" IsDisabled="_isSavingSettings">Save settings</Button>
+                            <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="CloseSettingsForm">Cancel</Button>
                         </div>
                     </EditForm>
                 </section>
@@ -266,6 +251,9 @@
                     @* same validator as the server, SaveEditAsync only runs when every rule passes *@
                     <EditForm Model="_editModel" OnValidSubmit="SaveEditAsync">
                         <FluentValidationValidator />
+                        @TranslationFields(_editModel.Translations!, EditEnglishTexts)
+                        <ValidationMessage For="@(() => _editModel.Translations)" class="help is-danger" />
+
                         <div class="rate-create-fields">
                             <label class="rate-create-field">
                                 <span>Price per night (€)</span>
@@ -288,7 +276,7 @@
                                                      ShowDuration="false"
                                                      AllowPastDates="true"
                                                      MonthsShown="1" />
-                                    <Button Variant="ButtonVariant.Secondary" OnClick="ClearEditDates">Clear dates</Button>
+                                    <Button Icon="fa-eraser" Variant="ButtonVariant.Secondary" OnClick="ClearEditDates">Clear dates</Button>
                                     <ValidationMessage For="@(() => _editModel.EndDate)" class="help is-danger" />
                                 </div>
                             </label>
@@ -362,14 +350,11 @@
                         </div>
 
                         @* the api refused or failed the save *@
-                        @if (_saveErrorMessage is not null)
-                        {
-                            <p class="notification is-danger is-light">@_saveErrorMessage</p>
-                        }
+                        <InlineAlert Message="@_saveErrorMessage" />
 
                         <div class="rate-create-actions">
-                            <Button Type="submit">Save</Button>
-                            <Button Variant="ButtonVariant.Secondary" OnClick="CancelEdit">Cancel</Button>
+                            <Button Icon="fa-floppy-disk" Type="submit">Save</Button>
+                            <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="CancelEdit">Cancel</Button>
                         </div>
                     </EditForm>
                 </section>
@@ -384,13 +369,10 @@
 
                     <EditForm Model="_createModel" OnValidSubmit="CreateRateAsync">
                         <FluentValidationValidator/>
+                        @TranslationFields(_createModel.Translations, CreateEnglishFields)
+                        <ValidationMessage For="@(() => _createModel.Translations)" class="help is-danger" />
+
                         <div class="rate-create-fields">
-                            <label class="rate-create-field">
-                                <span>Name</span>
-                                <InputText @bind-Value="_createModel.Name" />
-                                <ValidationMessage For="@(() => _createModel.Name)" class="help is-danger"/>
-                            </label>
-                        
                             <SelectField Label="Room type">
                                 <ChildContent>
                                     <InputSelect @bind-Value="_createModel.RoomName">
@@ -413,12 +395,6 @@
                             </label>
 
                             <label class="rate-create-field">
-                                <span>Conditions / description</span>
-                                <InputText @bind-Value="_createModel.Description" />
-                                <ValidationMessage For="@(() => _createModel.Description)" class="help is-danger" />
-                            </label>
-
-                            <label class="rate-create-field">
                                 <span>Availability</span>
                                 <div class="rate-date-picker">
                                     <DateRangePicker @bind-CheckIn="_createModel.StartDate"
@@ -427,7 +403,7 @@
                                                      ShowDuration="false"
                                                      AllowPastDates="true"
                                                      MonthsShown="1" />
-                                    <Button Variant="ButtonVariant.Secondary" OnClick="ClearCreateDates">Clear dates</Button>
+                                    <Button Icon="fa-eraser" Variant="ButtonVariant.Secondary" OnClick="ClearCreateDates">Clear dates</Button>
                                     <ValidationMessage For="@(() => _createModel.EndDate)" class="help is-danger"/>
                                 </div>
                             </label>
@@ -510,14 +486,11 @@
                             }
                         </div>
 
-                        @if (_createErrorMessage is not null)
-                        {
-                            <p class="notification is-danger is-light">@_createErrorMessage</p>
-                        }
+                        <InlineAlert Message="@_createErrorMessage" />
 
                         <div class="rate-create-actions">
-                            <Button Type="submit" IsDisabled="_isCreating">Save rate</Button>
-                            <Button Variant="ButtonVariant.Secondary" OnClick="CloseCreateForm">Cancel</Button>
+                            <Button Icon="fa-floppy-disk" Type="submit" IsDisabled="_isCreating">Save rate</Button>
+                            <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="CloseCreateForm">Cancel</Button>
                         </div>
                     </EditForm>
                 </section>
@@ -525,3 +498,56 @@
         }
     }
 </div>
+@code {
+    // the name and conditions per language, the same tabs in the create and edit dialogs, rendered by this page so its scoped css applies
+    private RenderFragment TranslationFields(Dictionary<string, RateDto.Texts> translations, RenderFragment english) =>
+        @<LanguageTabs HasText="@(language => translations.GetValueOrDefault(language) is { } texts && (!string.IsNullOrWhiteSpace(texts.Name) || !string.IsNullOrWhiteSpace(texts.Description)))"
+                       Context="language">
+            @if (language == Languages.Default)
+            {
+                @english
+            }
+            else
+            {
+                var texts = translations[language];
+                <div class="rate-create-fields">
+                    <label class="rate-create-field">
+                        <span>Name</span>
+                        <input id="rate-name-@language" maxlength="100" @bind="texts.Name" />
+                    </label>
+                    <label class="rate-create-field">
+                        <span>Conditions / description</span>
+                        <input id="rate-description-@language" maxlength="500" @bind="texts.Description" />
+                    </label>
+                </div>
+            }
+        </LanguageTabs>;
+
+    // english name and conditions of a new rate, required like the other fields
+    private RenderFragment CreateEnglishFields =>
+        @<div class="rate-create-fields">
+            <label class="rate-create-field">
+                <span>Name</span>
+                <InputText @bind-Value="_createModel.Name" id="rate-name" />
+                <ValidationMessage For="@(() => _createModel.Name)" class="help is-danger" />
+            </label>
+            <label class="rate-create-field">
+                <span>Conditions / description</span>
+                <InputText @bind-Value="_createModel.Description" id="rate-description" />
+                <ValidationMessage For="@(() => _createModel.Description)" class="help is-danger" />
+            </label>
+        </div>;
+
+    // ? the english texts are set when the rate is created, the edit dialog only shows them as the source of the translations
+    private RenderFragment EditEnglishTexts =>
+        @<dl class="rate-create-fields rate-english-texts">
+            <div class="rate-create-field">
+                <dt>Name</dt>
+                <dd>@_originalRate!.Name</dd>
+            </div>
+            <div class="rate-create-field">
+                <dt>Conditions / description</dt>
+                <dd>@(_originalRate!.Description ?? "—")</dd>
+            </div>
+        </dl>;
+}

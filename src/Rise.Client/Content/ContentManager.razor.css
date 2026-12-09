@@ -1,0 +1,352 @@
+.cm-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: var(--space-md);
+    margin-bottom: var(--space-md);
+}
+
+.cm-subtitle {
+    margin-top: 0.25rem;
+    color: var(--color-text-muted);
+    font-size: 0.9rem;
+}
+
+.cm-tabs-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-md);
+    border-bottom: 1px solid var(--color-border);
+    padding-bottom: 0.5rem;
+}
+
+.cm-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.cm-tab {
+    padding: 0.45rem 0.85rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--color-text-muted);
+    font-weight: 500;
+    font-size: 0.875rem;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.cm-tab:hover {
+    color: var(--color-text);
+    background: color-mix(in srgb, var(--color-text) 5%, transparent);
+}
+
+.cm-tab.is-active {
+    color: var(--color-primary-dark);
+    background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+    border-color: color-mix(in srgb, var(--color-primary) 35%, transparent);
+    font-weight: 600;
+}
+
+.cm-tab-title {
+    margin-bottom: var(--space-xs);
+    font-size: 1.15rem;
+    font-weight: 600;
+}
+
+.cm-muted {
+    color: var(--color-text-muted);
+    font-size: 0.9rem;
+}
+
+/* ---------- image slots, one per image of the page ---------- */
+
+/* mobile first, one slot per row, two from large screens on */
+.cm-images {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-md);
+    margin-top: var(--space-md);
+}
+
+@media (min-width: 1100px) {
+    .cm-images {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.cm-image {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    padding: var(--space-md);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+}
+
+.cm-image-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+    align-items: center;
+    justify-content: space-between;
+}
+
+.cm-image-label {
+    color: var(--color-primary-dark);
+    font-family: var(--font-title);
+    font-size: 1.15rem;
+    font-weight: 600;
+}
+
+.cm-image-tag {
+    font-size: 0.75rem;
+}
+
+/* ! the logo of the hero is white, on the cream preview it would be invisible */
+.cm-image.is-logo ::deep .media-picker-preview {
+    background: var(--color-footer);
+}
+
+.cm-image.is-logo ::deep .media-picker-preview img {
+    padding: var(--space-md);
+    object-fit: contain;
+}
+
+/* ---------- photos and texts of a page with both ---------- */
+
+.cm-part-title {
+    margin-top: var(--space-lg);
+    margin-bottom: var(--space-xs);
+    color: var(--color-primary-dark);
+    font-family: var(--font-title);
+    font-size: 1.35rem;
+    font-weight: 600;
+}
+
+.cm-part-title:first-of-type {
+    margin-top: var(--space-md);
+}
+
+/* ---------- texts, one block per section of the page ---------- */
+
+.cm-texts {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+    margin-top: var(--space-md);
+}
+
+.cm-text-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    min-width: 0;
+    margin: 0;
+    padding: var(--space-md);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+}
+
+.cm-text-section-title {
+    padding: 0 0.4rem;
+    color: var(--color-primary-dark);
+    font-family: var(--font-title);
+    font-size: 1.15rem;
+    font-weight: 600;
+}
+
+/* bulma puts a margin under every field, the gap of the section already spaces them */
+.cm-text.field {
+    margin-bottom: 0;
+}
+
+.cm-text-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs) var(--space-sm);
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.4rem;
+}
+
+.cm-text-head .label {
+    margin-bottom: 0;
+    font-weight: 500;
+}
+
+.cm-text .textarea {
+    min-height: 6rem;
+    resize: vertical;
+}
+
+/* the save btns stay in sight while the admin scrolls through a long page */
+.cm-save-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    padding: var(--space-sm) var(--space-md);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+    box-shadow: 0 -6px 18px color-mix(in srgb, var(--color-text) 8%, transparent);
+}
+
+.cm-save-state {
+    color: var(--color-text-muted);
+    font-size: 0.9rem;
+}
+
+.cm-save-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+}
+
+/* full width btns on phones, easy to tap */
+.cm-save-actions ::deep .button {
+    flex: 1;
+}
+
+/* own row on phones, above discard and save */
+.cm-save-actions ::deep .cm-save-translate {
+    flex-basis: 100%;
+}
+
+@media (min-width: 769px) {
+    .cm-save-bar {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .cm-save-actions ::deep .button {
+        flex: 0 0 auto;
+        min-width: 8rem;
+    }
+
+    .cm-save-actions {
+        flex-wrap: nowrap;
+    }
+}
+
+/* ---------- machine translation of the texts ---------- */
+.cm-translate {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    margin-bottom: var(--space-md);
+}
+
+.cm-translate ::deep .button {
+    width: 100%;
+}
+
+@media (min-width: 769px) {
+    .cm-translate {
+        flex-direction: row;
+        align-items: center;
+        gap: var(--space-sm);
+    }
+
+    .cm-translate ::deep .button {
+        width: auto;
+    }
+}
+
+/* ---------- English image: the languages that follow it ---------- */
+
+.cm-followed {
+    display: flex;
+    gap: 0.4rem;
+    align-items: baseline;
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+}
+
+/* the choice of the languages a new English image is for */
+.cm-scope {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+    padding: var(--space-md);
+}
+
+.cm-scope-title {
+    color: var(--color-primary-dark);
+    font-family: var(--font-title);
+    font-size: 1.35rem;
+    font-weight: 600;
+}
+
+.cm-scope-options {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.cm-scope-option {
+    display: flex;
+    gap: var(--space-sm);
+    align-items: flex-start;
+    padding: var(--space-sm) var(--space-md);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.cm-scope-option.is-selected {
+    border-color: color-mix(in srgb, var(--color-primary) 55%, transparent);
+    background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+}
+
+.cm-scope-option input {
+    margin-top: 0.3rem;
+    accent-color: var(--color-primary);
+}
+
+.cm-scope-option span {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.cm-scope-option small {
+    color: var(--color-text-muted);
+}
+
+.cm-scope-actions {
+    display: flex;
+    gap: var(--space-sm);
+}
+
+.cm-scope-actions ::deep .button {
+    flex: 1;
+}
+
+@media (min-width: 769px) {
+    .cm-scope-actions {
+        justify-content: flex-end;
+    }
+
+    .cm-scope-actions ::deep .button {
+        flex: 0 0 auto;
+        min-width: 7rem;
+    }
+}

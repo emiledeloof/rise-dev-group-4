@@ -1,7 +1,9 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Rise.Services.Email;
 using Rise.Services.Payments;
+using Rise.Services.Reviews;
 using Rise.Shared.Bookings;
 using Rise.Shared.Email;
 
@@ -79,8 +81,47 @@ public class ServiceRegistrationShould
     {
         var services = new ServiceCollection().AddApplicationServices(EmptyConfiguration);
 
-        services
+        var appServices = services
             .Where(descriptor => descriptor.ServiceType.Name.EndsWith("Service", StringComparison.Ordinal))
-            .ShouldAllBe(descriptor => descriptor.Lifetime == ServiceLifetime.Scoped);
+            .ToList();
+
+        appServices.ShouldNotBeEmpty();
+        appServices.ShouldAllBe(descriptor => descriptor.Lifetime == ServiceLifetime.Scoped);
+    }
+
+    /// <summary>
+    /// ! an hour the clock never reaches would switch the review e-mails off without a word
+    /// </summary>
+    [Theory]
+    [InlineData("24")]
+    [InlineData("-1")]
+    public void RefuseAReviewEmailHourOutsideTheDay(string hour)
+    {
+        using var provider = ProviderWithReviewEmailHour(hour);
+
+        Should.Throw<OptionsValidationException>(() => provider.GetRequiredService<IOptions<ReviewRequestOptions>>().Value);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("23")]
+    public void AcceptAReviewEmailHourOfTheDay(string hour)
+    {
+        using var provider = ProviderWithReviewEmailHour(hour);
+
+        provider.GetRequiredService<IOptions<ReviewRequestOptions>>().Value.SendFromHour.ShouldBe(int.Parse(hour));
+    }
+
+    // ! BindConfiguration reads IConfiguration from the container, the host registers it, here it is done by hand
+    private static ServiceProvider ProviderWithReviewEmailHour(string hour)
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection([new KeyValuePair<string, string?>("ReviewRequests:SendFromHour", hour)])
+            .Build();
+
+        return new ServiceCollection()
+            .AddSingleton<IConfiguration>(configuration)
+            .AddApplicationServices(configuration)
+            .BuildServiceProvider();
     }
 }

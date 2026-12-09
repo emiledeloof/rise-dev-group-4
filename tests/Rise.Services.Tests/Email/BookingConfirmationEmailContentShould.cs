@@ -1,15 +1,21 @@
 using Microsoft.EntityFrameworkCore;
-using Rise.Domain.Email;
 using Rise.Persistence;
+using Rise.Persistence.Seeding.EmailTemplates;
 using Rise.Services.Email;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.Email;
 using Shouldly;
 using Xunit;
 
 namespace Rise.Services.Tests.Email;
 
-public class BookingConfirmationEmailContentShould
+[Collection(DatabaseCollection.Name)]
+public class BookingConfirmationEmailContentShould(PostgresFixture database) : IAsyncLifetime
 {
+    public Task InitializeAsync() => database.ResetAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
     private static BookingConfirmationEmail Email(decimal discount = 0m) => new()
     {
         GuestName = "John <Doe>",
@@ -77,11 +83,11 @@ public class BookingConfirmationEmailContentShould
     [Fact]
     public async Task FillEveryPlaceholderOfTheDefaultTemplate()
     {
-        await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(nameof(FillEveryPlaceholderOfTheDefaultTemplate)).Options);
+        await using var db = database.CreateDbContext();
 
         var rendered = await new StoredEmailTemplateRenderer(db).RenderAsync(
             DefaultEmailTemplates.BookingConfirmationKey,
+            "en",
             BookingConfirmationEmailContent.SubjectValues(Email()),
             BookingConfirmationEmailContent.BodyValues(Email()));
 

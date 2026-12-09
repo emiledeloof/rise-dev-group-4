@@ -1,43 +1,52 @@
-/* photo slider styles, scoped to PhotoCarousel.razor */
+/* photo slider styles, scoped to PhotoCarousel.razor, the radzen parts are reached with ::deep */
 
 /* frame of the photos, 4:3 like most room photos, the arrows and dots are placed on top of it */
 .carousel {
     position: relative;
+    /* Keep Radzen's internal arrow/pager z-index values scoped inside the carousel so they stay beneath mobile navigation bars on scroll. */
+    isolation: isolate;
     aspect-ratio: 4 / 3;
     overflow: hidden;
     background-color: var(--color-border); /* shown while a photo loads */
 }
 
-/* photo fills the frame without being stretched, with a short fade when it changes */
+/* radzen fills the frame, no rounded corners of its own, the page decides them */
+.carousel ::deep .carousel-slider {
+    height: 100%;
+    --rz-carousel-border-radius: 0;
+}
+
+/*
+  radzen slides with the native smooth scroll and scroll snap, so a swipe follows the finger on the gpu
+  ! radzen sets touch-action pan-y (none with one photo), which blocks the horizontal swipe and, with one photo,
+  scrolling the page from the photo, manipulation allows both and drops the double tap zoom delay
+  contain stops a swipe past the last photo from going back in the browser history
+*/
+.carousel ::deep .rz-carousel-items {
+    touch-action: manipulation;
+    overscroll-behavior-x: contain;
+}
+
+/* photo fills the frame without being stretched */
 .carousel-photo {
     display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
-    animation: carousel-fade 0.35s ease-out;
-}
-
-@keyframes carousel-fade {
-    from {
-        opacity: 0.4;
-    }
-    to {
-        opacity: 1;
-    }
 }
 
 /* ---------- glass arrows ---------- */
 
 /* round frosted glass btns on both sides, the photo stays visible through them */
-.carousel-btn {
-    position: absolute;
-    top: 50%;
-    transform: translateY(-50%);
+.carousel ::deep .rz-carousel-prev,
+.carousel ::deep .rz-carousel-next {
+    z-index: 2;
     display: flex;
     align-items: center;
     justify-content: center;
     width: 2.5rem;
     height: 2.5rem;
+    min-width: 0;
     padding: 0;
     border: 1px solid rgba(255, 255, 255, 0.45);
     border-radius: 50%;
@@ -46,63 +55,94 @@
     -webkit-backdrop-filter: blur(10px) saturate(1.6);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 4px 14px rgba(0, 0, 0, 0.18);
     color: #fff;
-    font-size: 0.9rem;
-    cursor: pointer;
     /* hidden until the mouse is on the photo, see below */
     opacity: 0;
     transition: opacity 0.2s ease, background-color 0.2s ease;
 }
 
-.carousel-prev {
-    left: var(--space-sm);
+.carousel ::deep .rz-carousel-prev {
+    inset-inline-start: var(--space-sm);
 }
 
-.carousel-next {
-    right: var(--space-sm);
+.carousel ::deep .rz-carousel-next {
+    inset-inline-end: var(--space-sm);
+}
+
+/* the chevrons in white, radzen would turn the next one around */
+.carousel ::deep .rz-carousel-prev .rzi,
+.carousel ::deep .rz-carousel-next .rzi {
+    color: #fff !important;
+    font-size: 1.4rem;
+    transform: none;
 }
 
 /* arrows appear when the mouse is on the photo, or when a keyboard user tabs to them */
-.carousel:hover .carousel-btn,
-.carousel-btn:focus-visible {
+.carousel:hover ::deep .rz-carousel-prev,
+.carousel:hover ::deep .rz-carousel-next,
+.carousel ::deep .rz-carousel-prev:focus-visible,
+.carousel ::deep .rz-carousel-next:focus-visible {
     opacity: 1;
 }
 
-.carousel-btn:hover {
+.carousel ::deep .rz-carousel-prev:hover,
+.carousel ::deep .rz-carousel-next:hover {
     background: rgba(255, 255, 255, 0.32);
 }
 
-/* touch screens have no hover, so the arrows are always visible */
+/*
+  touch screens have no hover, so the arrows are always visible
+  no blur there, phones would redraw it on every frame of a swipe, a darker glass keeps the white arrows readable
+*/
 @media (hover: none) {
-    .carousel-btn {
+    .carousel ::deep .rz-carousel-prev,
+    .carousel ::deep .rz-carousel-next {
         opacity: 1;
+        background: rgba(0, 0, 0, 0.28);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+    }
+
+    .carousel ::deep .rz-carousel-pager {
+        background: rgba(0, 0, 0, 0.32);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
     }
 }
 
 /* ---------- dots ---------- */
 
-/* small dots at the bottom, one per photo */
-.carousel-dots {
-    position: absolute;
-    bottom: var(--space-sm);
+/* small dots in a dark glass pill at the bottom, one per photo */
+.carousel ::deep .rz-carousel-pager {
+    z-index: 2;
     left: 50%;
+    right: auto;
+    bottom: var(--space-sm);
     transform: translateX(-50%);
-    display: flex;
+    width: max-content;
+    height: auto;
     gap: 6px;
     padding: 4px 8px;
     border-radius: 999px;
     background: rgba(0, 0, 0, 0.18);
     backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);
+    opacity: 1;
 }
 
-.carousel-dot {
+.carousel ::deep .rz-carousel-pager-button {
     width: 6px;
     height: 6px;
-    border-radius: 50%;
+    padding: 0;
     background-color: rgba(255, 255, 255, 0.5);
 }
 
-.carousel-dot.is-active {
+.carousel ::deep .rz-carousel-pager-button:hover {
+    background-color: rgba(255, 255, 255, 0.8);
+}
+
+.carousel ::deep .rz-carousel-pager-button.rz-state-active {
+    width: 6px;
+    height: 6px;
     background-color: #fff;
 }
 
@@ -124,156 +164,14 @@
     outline-offset: -4px;
 }
 
-/* ---------- detail mode ---------- */
-
-/* the whole screen, dark and blurred behind the photo, above the navbar */
-.lightbox {
-    position: fixed;
-    inset: 0;
-    z-index: 1000;
-    display: flex;
-    flex-direction: column;
-    background: rgba(20, 20, 22, 0.94);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    animation: lightbox-fade 0.3s ease-out;
-    outline: none;
-}
-
-@keyframes lightbox-fade {
-    from {
-        opacity: 0;
-    }
-    to {
-        opacity: 1;
-    }
-}
-
-/* counter on the left, size and close btns on the right */
-.lightbox-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-shrink: 0;
-    padding: var(--space-sm) var(--space-md);
-    color: #fff;
-}
-
-.lightbox-counter {
-    font-family: var(--font-title);
-    font-size: 1.15rem;
-    letter-spacing: 0.08em;
-}
-
-.lightbox-actions {
-    display: flex;
-    gap: var(--space-sm);
-}
-
-/* same frosted glass as the slider arrows, 44px so they are easy to tap on phones */
-.lightbox-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 2.75rem;
-    height: 2.75rem;
-    padding: 0;
-    border: 1px solid rgba(255, 255, 255, 0.35);
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.12);
-    backdrop-filter: blur(10px) saturate(1.6);
-    -webkit-backdrop-filter: blur(10px) saturate(1.6);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 14px rgba(0, 0, 0, 0.3);
-    color: #fff;
-    font-size: 1rem;
-    cursor: pointer;
-    transition: background-color 0.2s ease;
-}
-
-.lightbox-btn:hover {
-    background: rgba(255, 255, 255, 0.26);
-}
-
-.lightbox-btn:focus-visible {
-    outline: 2px solid #fff;
-    outline-offset: 2px;
-}
-
-/* the photo area, fitted mode centers the photo inside it */
-.lightbox-stage {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    /* room at the bottom for the arrows on phones */
-    padding: 0 var(--space-sm) calc(2.75rem + var(--space-lg));
-}
-
-/* fitted to the screen, never cropped */
-.lightbox-photo {
-    display: block;
-    max-width: 100%;
-    max-height: 100%;
-    object-fit: contain;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
-    cursor: zoom-in;
-    animation: carousel-fade 0.35s ease-out;
-}
-
-/* original size, the photo keeps its own pixel size and the stage scrolls to see all of it */
-.lightbox-stage.is-original {
-    display: block;
-    overflow: auto;
-    text-align: center;
-}
-
-.lightbox-stage.is-original .lightbox-photo {
-    display: inline-block;
-    max-width: none;
-    max-height: none;
-    cursor: zoom-out;
-}
-
-/* arrows on the sides, at the bottom on phones so they do not cover the photo */
-.lightbox-nav {
-    position: absolute;
-    bottom: var(--space-md);
-}
-
-.lightbox-prev {
-    left: var(--space-md);
-}
-
-.lightbox-next {
-    right: var(--space-md);
-}
-
-/* bigger screens get more room around the photo and the arrows in the middle of the sides */
-@media (min-width: 768px) {
-    .lightbox-bar {
-        padding: var(--space-md) var(--space-lg);
+/* guests who asked for less motion get the next photo at once, without the sliding */
+@media (prefers-reduced-motion: reduce) {
+    .carousel ::deep .rz-carousel-items {
+        scroll-behavior: auto;
     }
 
-    .lightbox-stage {
-        padding: 0 calc(var(--space-lg) + 3rem) var(--space-lg);
-    }
-
-    .lightbox-stage.is-original {
-        padding: 0 var(--space-lg) var(--space-lg);
-    }
-
-    .lightbox-nav {
-        top: 50%;
-        bottom: auto;
-        transform: translateY(-50%);
-    }
-
-    .lightbox-prev {
-        left: var(--space-lg);
-    }
-
-    .lightbox-next {
-        right: var(--space-lg);
+    .carousel ::deep .rz-carousel-prev,
+    .carousel ::deep .rz-carousel-next {
+        transition: none;
     }
 }

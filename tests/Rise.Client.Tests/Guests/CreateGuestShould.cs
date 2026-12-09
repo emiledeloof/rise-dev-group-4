@@ -35,7 +35,7 @@ public class CreateGuestShould : BunitContext
         cut.Find("input[placeholder*='John']").Change("John");
         cut.Find("input[placeholder*='Doe']").Change("Doe");
         cut.Find("input[type='email']").Change("john.doe@example.com");
-        cut.Find("input[placeholder*='123 456']").Change("+32123456789");
+        cut.Find("#guest-phone-number").Change("+32123456789");
         cut.Find("input[placeholder*='Street']").Change("Kerkstraat 1");
         cut.Find("input[placeholder*='Belgium']").Change("Belgium");
     }
@@ -47,14 +47,14 @@ public class CreateGuestShould : BunitContext
         var cut = RenderWith(TestDrafts.WithRooms());
 
         // Assert: Verify title and subtitle
-        cut.Find("h2.title").TextContent.ShouldContain("Guest Registration");
+        cut.Find("h1").TextContent.ShouldBe("Your details");
         cut.Find("p.subtitle").TextContent.ShouldContain("Please enter your personal details");
 
         // Assert: Verify all 7 form input fields are present
         cut.Find("input[placeholder*='John']").ShouldNotBeNull();
         cut.Find("input[placeholder*='Doe']").ShouldNotBeNull();
         cut.Find("input[type='email']").ShouldNotBeNull();
-        cut.Find("input[placeholder*='123 456']").ShouldNotBeNull();
+        cut.Find("#guest-phone-number").ShouldNotBeNull();
         cut.Find("input[placeholder*='Street']").ShouldNotBeNull();
         cut.Find("input[placeholder*='Apartment']").ShouldNotBeNull();
         cut.Find("input[placeholder*='Belgium']").ShouldNotBeNull();
@@ -63,11 +63,55 @@ public class CreateGuestShould : BunitContext
         cut.Find("button[type='submit']").TextContent.Trim().ShouldBe("Continue");
     }
 
+    [Fact]
+    public void ShowGuestDetailsAsTitleForAManualBooking()
+    {
+        // Arrange: an admin books for a guest, the page is not about "your" details
+        var draft = new BookingDraft();
+        draft.StartManualBooking("Phone");
+        draft.SetRooms(TestDrafts.CheckIn, TestDrafts.CheckOut, TestDrafts.Adults, [TestDrafts.DoubleRoom]);
+
+        // Act
+        var cut = RenderWith(draft);
+
+        // Assert
+        cut.Find("h1").TextContent.ShouldBe("Guest details");
+    }
+
+    [Fact]
+    public void ShowTheDetailsStepAsCurrent()
+    {
+        // Act
+        var cut = RenderWith(TestDrafts.WithRooms());
+
+        // Assert: 3rd pill is the current one, the 2 before link back to the room and extras pages
+        cut.Find(".booking-step.is-current").TextContent.ShouldContain("Details and payment");
+        var links = cut.FindAll(".booking-step.is-done a").Select(link => link.GetAttribute("href")).ToList();
+        links.Count.ShouldBe(2);
+        links[0].ShouldEndWith($"&adults={TestDrafts.Adults}&rooms=1");
+        links[1].ShouldBe("/booking/extras");
+    }
+
+    [Fact]
+    public void GroupTheFieldsInContactDetailsAndAddress()
+    {
+        // Act
+        var cut = RenderWith(TestDrafts.WithRooms());
+
+        // Assert: 2 fieldsets, the phone in the first one and the country in the second one
+        var groups = cut.FindAll("fieldset.guest-card");
+        groups.Count.ShouldBe(2);
+        groups[0].QuerySelector("legend")!.TextContent.ShouldBe("Contact details");
+        groups[0].QuerySelector("#guest-phone-number").ShouldNotBeNull();
+        groups[1].QuerySelector("legend")!.TextContent.ShouldBe("Address");
+        groups[1].QuerySelector("#guest-country").ShouldNotBeNull();
+    }
+
     [Theory]
     [InlineData("guest-first-name", "given-name")]
     [InlineData("guest-last-name", "family-name")]
     [InlineData("guest-email", "email")]
-    [InlineData("guest-phone-number", "tel")]
+    [InlineData("guest-phone-number", "tel-national")]
     [InlineData("guest-address-line1", "address-line1")]
     [InlineData("guest-address-line2", "address-line2")]
     [InlineData("guest-country", "country-name")]
@@ -131,14 +175,14 @@ public class CreateGuestShould : BunitContext
         // Arrange: everything filled except the phone number
         var cut = RenderWith(TestDrafts.WithRooms());
         FillValidForm(cut);
-        cut.Find("input[placeholder*='123 456']").Change("");
+        cut.Find("#guest-phone-number").Change("");
 
         // Act
         cut.Find("form").Submit();
 
         // Assert: the summary lists the missing field and the input is marked invalid
         cut.Find(".form-error-summary").TextContent.ShouldContain("Phone number is required.");
-        cut.Find("input[placeholder*='123 456']").ClassList.ShouldContain("invalid");
+        cut.Find("#guest-phone-number").ClassList.ShouldContain("invalid");
     }
 
     [Fact]
@@ -147,11 +191,11 @@ public class CreateGuestShould : BunitContext
         // Arrange: a failed submit with a missing phone number
         var cut = RenderWith(TestDrafts.WithRooms());
         FillValidForm(cut);
-        cut.Find("input[placeholder*='123 456']").Change("");
+        cut.Find("#guest-phone-number").Change("");
         cut.Find("form").Submit();
 
         // Act
-        cut.Find("input[placeholder*='123 456']").Change("+32123456789");
+        cut.Find("#guest-phone-number").Change("+32123456789");
 
         // Assert
         cut.FindAll(".form-error-summary").ShouldBeEmpty();
@@ -175,5 +219,53 @@ public class CreateGuestShould : BunitContext
 
         // Assert
         cut.Find("input[type='email']").GetAttribute("value").ShouldBe("marie@example.com");
+    }
+
+    [Fact]
+    public void KeepWhatIsTypedBeforeContinuing()
+    {
+        // Arrange
+        var tab = new FakeBookingDraftStore();
+        var draft = new BookingDraft(tab);
+        draft.SetRooms(TestDrafts.CheckIn, TestDrafts.CheckOut, TestDrafts.Adults, [TestDrafts.DoubleRoom]);
+        var cut = RenderWith(draft);
+
+        // Act: the guest types the name and leaves the page without "Continue"
+        cut.Find("input[placeholder*='John']").Change("Marie");
+
+        // Assert
+        tab.Stored.ShouldNotBeNull().GuestInProgress.ShouldNotBeNull().FirstName.ShouldBe("Marie");
+        draft.Guest.ShouldBeNull();
+    }
+
+    [Fact]
+    public void PrefillWhatWasTypedBeforeTheDetour()
+    {
+        // Arrange: the guest typed the name, went to another page and came back
+        var draft = TestDrafts.WithRooms();
+        draft.KeepGuestForm(new() { FirstName = "Marie", Email = "marie@example.com" });
+
+        // Act
+        var cut = RenderWith(draft);
+
+        // Assert
+        cut.Find("input[placeholder*='John']").GetAttribute("value").ShouldBe("Marie");
+        cut.Find("input[type='email']").GetAttribute("value").ShouldBe("marie@example.com");
+    }
+
+    [Fact]
+    public void PrefillTheLatestTypingOverTheSubmittedDetails()
+    {
+        // Arrange: back from the overview with "Edit", the guest changed the e-mail, then went away
+        var draft = TestDrafts.WithRooms(withGuest: true);
+        var typed = TestDrafts.Guest;
+        typed.Email = "marie.peeters@example.com";
+        draft.KeepGuestForm(typed);
+
+        // Act
+        var cut = RenderWith(draft);
+
+        // Assert
+        cut.Find("input[type='email']").GetAttribute("value").ShouldBe("marie.peeters@example.com");
     }
 }

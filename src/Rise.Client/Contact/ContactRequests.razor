@@ -1,0 +1,102 @@
+@page "/admin/contact-requests"
+@layout AdminLayout
+@attribute [Authorize(Policy = AppPolicies.AdministratorsOnly)]
+@using Rise.Shared.Identity
+
+<AppPageTitle Admin="true" Title="Contact requests" />
+
+<div class="page">
+    <div class="contact-admin-heading">
+        <div>
+            <h1 class="title">Contact requests</h1>
+            <p class="contact-admin-intro">Review incoming enquiries from the website, mark handled messages as read, or permanently delete them.</p>
+        </div>
+    </div>
+
+    @if (_requests is null)
+    {
+        <p><em>Loading...</em></p>
+    }
+    else
+    {
+        @* stays on the page, a toast would be gone before the admin sees the empty list *@
+        <InlineAlert Message="@(_loadFailed ? "The contact requests could not be loaded." : null)" />
+
+        @if (_requests.Count == 0 && !_loadFailed)
+        {
+            <div class="box contact-admin-empty">
+                <p class="contact-admin-muted">No contact requests yet.</p>
+            </div>
+        }
+        else if (_requests.Count > 0)
+        {
+            <div class="contact-request-list">
+                @foreach (var request in _requests)
+                {
+                    var isUnread = request.ReadAt is null;
+                    <article @key="request.Id" class="box contact-request-card @(isUnread ? "is-unread" : null)">
+                        <header class="contact-request-header">
+                            <div>
+                                <div class="contact-request-title-row">
+                                    @if (isUnread)
+                                    {
+                                        <span class="tag is-primary is-light contact-request-new">New</span>
+                                    }
+                                    <h2 class="contact-request-subject">@request.Subject</h2>
+                                </div>
+                                <p class="contact-request-meta">
+                                    <span class="contact-request-name">@request.Name</span>
+                                    <span aria-hidden="true">·</span>
+                                    <a href="mailto:@request.Email" class="contact-request-email">@request.Email</a>
+                                    @if (!string.IsNullOrWhiteSpace(request.PhoneNumber))
+                                    {
+                                        <span aria-hidden="true">·</span>
+                                        <span class="contact-request-phone">@request.PhoneNumber</span>
+                                    }
+                                </p>
+                            </div>
+                            <div class="contact-request-status">
+                                <time class="contact-request-date" datetime="@request.CreatedAt.ToString("O")">
+                                    @request.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                                </time>
+                                @if (!isUnread)
+                                {
+                                    <span class="contact-request-read">Read</span>
+                                }
+                            </div>
+                        </header>
+
+                        <p class="contact-request-message">@request.Message</p>
+
+                        <footer class="contact-request-actions">
+                            @if (_confirmDeleteId == request.Id)
+                            {
+                                <span class="contact-admin-confirm">Permanently delete this request?</span>
+                                <Button Icon="fa-trash-can" Variant="ButtonVariant.Danger"
+                                        IsLoading="_isDeleting"
+                                        OnClick="() => DeleteAsync(request)"
+                                        Class="contact-delete-confirm">Delete</Button>
+                                <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary"
+                                        OnClick="CancelDelete"
+                                        Class="contact-delete-cancel">Keep</Button>
+                            }
+                            else
+                            {
+                                @if (isUnread)
+                                {
+                                    <Button Icon="fa-envelope-open" Variant="ButtonVariant.Secondary"
+                                            IsLoading="_markingReadId == request.Id"
+                                            OnClick="() => MarkAsReadAsync(request)"
+                                            Class="contact-mark-read">Mark as read</Button>
+                                }
+                                <Button Icon="fa-trash-can" Variant="ButtonVariant.Danger"
+                                        OnClick="() => AskDelete(request)"
+                                        Class="contact-delete">Delete</Button>
+                            }
+                        </footer>
+                    </article>
+                }
+            </div>
+        }
+    }
+</div>

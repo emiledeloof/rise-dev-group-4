@@ -1,0 +1,170 @@
+/* review of the stay on the guest booking page, mobile first, quiet like the review cards: gold stars and a serif quote */
+
+.guest-review {
+    margin: 0;
+    background-color: var(--color-surface);
+    padding: var(--space-lg) var(--space-lg);
+}
+
+.guest-review-eyebrow {
+    display: block;
+    margin-bottom: var(--space-xs);
+    color: var(--color-gold);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.guest-review-title {
+    margin: 0;
+    font-family: var(--font-title);
+    font-size: clamp(1.5rem, 5vw, 2rem);
+    font-weight: 500;
+    line-height: 1.2;
+}
+
+.guest-review-muted {
+    margin: var(--space-xs) 0 var(--space-md);
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+}
+
+/* ── the stars ── */
+
+.guest-review-rating {
+    border: none;
+    margin: 0 0 var(--space-md);
+    padding: 0;
+}
+
+.guest-review-stars,
+.guest-review-star-input {
+    display: flex;
+    gap: 0.25em;
+    line-height: 1;
+}
+
+.guest-review-stars {
+    margin: var(--space-md) 0 var(--space-sm);
+    font-size: 1.25rem;
+}
+
+.guest-review-star {
+    color: var(--color-border); /* empty star */
+    transition: color 0.15s ease, transform 0.15s ease;
+}
+
+.is-filled > .guest-review-star,
+.guest-review-star.is-filled {
+    color: var(--color-gold);
+}
+
+/* big enough to tap with a thumb, 44px at least */
+.guest-review-star-option {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    font-size: 2rem;
+    cursor: pointer;
+}
+
+/* the radio stays for the keyboard and the screen readers, the star is what the guest sees */
+.guest-review-star-option input {
+    position: absolute;
+    opacity: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    cursor: pointer;
+}
+
+.guest-review-star-option input:focus-visible + .guest-review-star {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 4px;
+    border-radius: 2px;
+}
+
+@media (hover: hover) {
+    .guest-review-star-option:hover .guest-review-star {
+        transform: scale(1.12);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .guest-review-star {
+        transition: none;
+    }
+}
+
+/* ── the form ── */
+
+.guest-review-counter {
+    text-align: right;
+    color: var(--color-text-muted);
+}
+
+.guest-review-consent {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-sm);
+    font-size: 0.875rem;
+    line-height: 1.4;
+}
+
+.guest-review-consent ::deep input {
+    flex: none;
+    margin-top: 0.2em;
+}
+
+.guest-review-error {
+    margin: var(--space-sm) 0;
+}
+
+.guest-review-actions {
+    margin-top: var(--space-md);
+}
+
+/* ── the review sent ── */
+
+.guest-review-quote {
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    font-family: var(--font-title);
+    font-size: 1.2rem;
+    line-height: 1.5;
+    color: var(--color-text);
+    white-space: pre-line; /* keep the paragraphs of the guest */
+    overflow-wrap: anywhere;
+}
+
+.guest-review-author {
+    margin: var(--space-sm) 0 0;
+    color: var(--color-text-muted);
+}
+
+.guest-review-state {
+    margin-top: var(--space-md);
+    padding-top: var(--space-md);
+    border-top: 1px solid var(--color-border);
+}
+
+.guest-review-later {
+    margin-top: var(--space-md);
+}
+
+/* from 600px the send btn keeps its own width */
+@media (min-width: 600px) {
+    .guest-review {
+        padding: var(--space-lg) var(--space-xl);
+    }
+
+    .guest-review-actions ::deep .button {
+        width: auto;
+    }
+}

@@ -94,4 +94,22 @@ public sealed class StripePaymentGateway : IStripePaymentGateway
             card?.Last4,
             charge?.Created);
     }
+
+    public async Task<bool> ExpireCheckoutSessionAsync(
+        string sessionId,
+        CancellationToken cancellationToken = default)
+    {
+        var service = stripeClient.V1.Checkout.Sessions;
+        var session = await service.GetAsync(sessionId, cancellationToken: cancellationToken);
+
+        // the guest paid in the last seconds, the webhook brings the payment in
+        if (session.Status == "complete")
+            return false;
+
+        // "expired" already, eg after Stripe's own 24 h, nothing left to stop
+        if (session.Status == "open")
+            await service.ExpireAsync(sessionId, cancellationToken: cancellationToken);
+
+        return true;
+    }
 }

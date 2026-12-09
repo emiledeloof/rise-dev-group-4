@@ -27,6 +27,15 @@ internal class BookingConfiguration : EntityConfiguration<Booking>
         // two letter code, eg nl
         builder.Property(x => x.Language).IsRequired().HasMaxLength(2);
         builder.Property(x => x.Source).HasMaxLength(Booking.SourceMaxLength);
+        // ! the servers run the review e-mail job side by side, only the one that saves the sent time first sends it
+        builder.Property(x => x.ReviewRequestSentAt).IsConcurrencyToken();
+        // copy of the guest on a settled bill, same lengths as the guest columns
+        builder.Property(x => x.BilledName).HasMaxLength(250);
+        builder.Property(x => x.BilledAddressLine1).HasMaxLength(250);
+        builder.Property(x => x.BilledAddressLine2).HasMaxLength(250);
+        builder.Property(x => x.BilledCountry).HasMaxLength(100);
+        // same length as Guest.Phone, the phone typed for this booking
+        builder.Property(x => x.ContactPhone).HasMaxLength(50);
         // stored as text so the rows stay readable, existing bookings default to Stripe
         builder.Property(x => x.PaymentOption)
             .HasConversion<string>()

@@ -139,4 +139,34 @@ public class ButtonShould : BunitContext
         button.ClassList.ShouldContain("mt-4");
         button.ClassList.ShouldContain("is-fullwidth");
     }
+
+    /// <summary>
+    /// the icon comes before the label and is hidden from screen readers, the label alone names the btn
+    /// </summary>
+    [Fact]
+    public void ShowTheIconBeforeTheLabel()
+    {
+        // arrange and act
+        var cut = Render<Button>(p => p
+            .Add(x => x.Icon, "fa-plus")
+            .AddChildContent("New room"));
+
+        // assert
+        var icon = cut.Find("button > i:first-child");
+        icon.ClassList.ShouldContain("fas");
+        icon.ClassList.ShouldContain("fa-plus");
+        icon.GetAttribute("aria-hidden").ShouldBe("true");
+        cut.Find("button").TextContent.Trim().ShouldBe("New room");
+    }
+
+    /// <summary>
+    /// without an icon nothing extra is rendered
+    /// </summary>
+    [Fact]
+    public void ShowNoIconByDefault()
+    {
+        var cut = Render<Button>(p => p.AddChildContent("Save"));
+
+        cut.FindAll("button i").ShouldBeEmpty();
+    }
 }

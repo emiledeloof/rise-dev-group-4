@@ -5,29 +5,28 @@ using Rise.Domain.Guests;
 using Rise.Domain.Rooms;
 using Rise.Persistence;
 using Rise.Services.Rooms;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.Rooms;
 using Shouldly;
 
 namespace Rise.Services.Tests.Rooms;
 
-public class RoomClosureServiceShould
+[Collection(DatabaseCollection.Name)]
+public class RoomClosureServiceShould(PostgresFixture database) : IAsyncLifetime
 {
-    private static ApplicationDbContext NewDbContext(string name)
-    {
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(name)
-            .Options;
-        return new ApplicationDbContext(options);
-    }
+    public Task InitializeAsync() => database.ResetAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
 
     [Fact]
     public async Task Create_ReturnsId()
     {
-        await using var dbContext = NewDbContext(nameof(Create_ReturnsId));
+        await using var dbContext = database.CreateDbContext();
         var type = new RoomType("Standard");
         var room = new Room("101", type);
         dbContext.Rooms.Add(room);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var service = new RoomClosureService(dbContext);
         var result = await service.CreateAsync(new RoomClosureRequest.Create
@@ -50,12 +49,13 @@ public class RoomClosureServiceShould
     [Fact]
     public async Task Create_ReturnsConflict_WhenOverlappingActiveClosureExists()
     {
-        await using var dbContext = NewDbContext(nameof(Create_ReturnsConflict_WhenOverlappingActiveClosureExists));
+        await using var dbContext = database.CreateDbContext();
         var type = new RoomType("Standard");
         var room = new Room("101", type);
         room.AddClosure(new DateOnly(2026, 7, 5), new DateOnly(2026, 7, 15), "Maintenance");
         dbContext.Rooms.Add(room);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var service = new RoomClosureService(dbContext);
         var result = await service.CreateAsync(new RoomClosureRequest.Create
@@ -72,12 +72,13 @@ public class RoomClosureServiceShould
     [Fact]
     public async Task Create_AllowsNonOverlappingDates()
     {
-        await using var dbContext = NewDbContext(nameof(Create_AllowsNonOverlappingDates));
+        await using var dbContext = database.CreateDbContext();
         var type = new RoomType("Standard");
         var room = new Room("101", type);
         room.AddClosure(new DateOnly(2026, 7, 5), new DateOnly(2026, 7, 10), "Block 1");
         dbContext.Rooms.Add(room);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var service = new RoomClosureService(dbContext);
         var result = await service.CreateAsync(new RoomClosureRequest.Create
@@ -94,18 +95,19 @@ public class RoomClosureServiceShould
     [Fact]
     public async Task Delete_SoftDeletes()
     {
-        await using var dbContext = NewDbContext(nameof(Delete_SoftDeletes));
+        await using var dbContext = database.CreateDbContext();
         var type = new RoomType("Standard");
         var room = new Room("101", type);
         var closure = room.AddClosure(new DateOnly(2026, 7, 5), new DateOnly(2026, 7, 10));
         dbContext.Rooms.Add(room);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var service = new RoomClosureService(dbContext);
         var result = await service.DeleteAsync(closure.Id);
 
         result.IsSuccess.ShouldBeTrue();
-        closure.IsDeleted.ShouldBeTrue();
+        (await dbContext.RoomClosures.SingleAsync(x => x.Id == closure.Id)).IsDeleted.ShouldBeTrue();
 
         var indexResult = await service.GetIndexAsync();
         indexResult.Value.ShouldBeEmpty();
@@ -114,42 +116,44 @@ public class RoomClosureServiceShould
     [Fact]
     public async Task Activate_SetsIsActiveTrue()
     {
-        await using var dbContext = NewDbContext(nameof(Activate_SetsIsActiveTrue));
+        await using var dbContext = database.CreateDbContext();
         var type = new RoomType("Standard");
         var room = new Room("101", type);
         var closure = room.AddClosure(new DateOnly(2026, 7, 5), new DateOnly(2026, 7, 10));
         closure.IsActive = false;
         dbContext.Rooms.Add(room);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var service = new RoomClosureService(dbContext);
         var result = await service.ActivateAsync(closure.Id);
 
         result.IsSuccess.ShouldBeTrue();
-        closure.IsActive.ShouldBeTrue();
+        (await dbContext.RoomClosures.SingleAsync(x => x.Id == closure.Id)).IsActive.ShouldBeTrue();
     }
 
     [Fact]
     public async Task Deactivate_SetsIsActiveFalse()
     {
-        await using var dbContext = NewDbContext(nameof(Deactivate_SetsIsActiveFalse));
+        await using var dbContext = database.CreateDbContext();
         var type = new RoomType("Standard");
         var room = new Room("101", type);
         var closure = room.AddClosure(new DateOnly(2026, 7, 5), new DateOnly(2026, 7, 10));
         dbContext.Rooms.Add(room);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var service = new RoomClosureService(dbContext);
         var result = await service.DeactivateAsync(closure.Id);
 
         result.IsSuccess.ShouldBeTrue();
-        closure.IsActive.ShouldBeFalse();
+        (await dbContext.RoomClosures.SingleAsync(x => x.Id == closure.Id)).IsActive.ShouldBeFalse();
     }
 
     [Fact]
     public async Task Create_ReturnsConflict_WhenOverlappingActiveBookingExists()
     {
-        await using var dbContext = NewDbContext(nameof(Create_ReturnsConflict_WhenOverlappingActiveBookingExists));
+        await using var dbContext = database.CreateDbContext();
         var type = new RoomType("Standard");
         var room = new Room("101", type);
         var rate = room.RoomType.AddRate("Standard", 100m);
@@ -162,6 +166,7 @@ public class RoomClosureServiceShould
         dbContext.Guests.Add(guest);
         dbContext.Bookings.Add(booking);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var service = new RoomClosureService(dbContext);
         // closure covers July 8 to July 12 -> overlaps with active booking
@@ -180,7 +185,7 @@ public class RoomClosureServiceShould
     [Fact]
     public async Task Create_Succeeds_WhenClosureStartsOnSameDayBookingChecksOut()
     {
-        await using var dbContext = NewDbContext(nameof(Create_Succeeds_WhenClosureStartsOnSameDayBookingChecksOut));
+        await using var dbContext = database.CreateDbContext();
         var type = new RoomType("Standard");
         var room = new Room("101", type);
         var rate = room.RoomType.AddRate("Standard", 100m);
@@ -193,6 +198,7 @@ public class RoomClosureServiceShould
         dbContext.Guests.Add(guest);
         dbContext.Bookings.Add(booking);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var service = new RoomClosureService(dbContext);
         // closure starts July 10 -> guest has checked out, so no overlap!
@@ -210,7 +216,7 @@ public class RoomClosureServiceShould
     [Fact]
     public async Task Activate_ReturnsConflict_WhenOverlappingActiveBookingExists()
     {
-        await using var dbContext = NewDbContext(nameof(Activate_ReturnsConflict_WhenOverlappingActiveBookingExists));
+        await using var dbContext = database.CreateDbContext();
         var type = new RoomType("Standard");
         var room = new Room("101", type);
         var rate = room.RoomType.AddRate("Standard", 100m);
@@ -225,6 +231,7 @@ public class RoomClosureServiceShould
         dbContext.Guests.Add(guest);
         dbContext.Bookings.Add(booking);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var service = new RoomClosureService(dbContext);
         var result = await service.ActivateAsync(closure.Id);

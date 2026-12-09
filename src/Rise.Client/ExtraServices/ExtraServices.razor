@@ -2,16 +2,17 @@
 @layout AdminLayout
 @attribute [Authorize(Policy = AppPolicies.AdministratorsOnly)]
 @using Rise.Client.Components
+@using Rise.Shared.Common
 @using Rise.Shared.Identity
 @using Rise.Shared.ExtraServices
 @using Rise.Client.VatRates
 
-<PageTitle>Extra Services</PageTitle>
+<AppPageTitle Admin="true" Title="Extra Services" />
 <div class="page">
     <div class="rate-page-heading service-heading">
         <h1 class="title">Extra Services</h1>
         <div class="rate-page-actions">
-            <Button OnClick="OpenCreateForm">New extra service</Button>
+            <Button Icon="fa-plus" OnClick="OpenCreateForm">New extra service</Button>
         </div>
     </div>
 
@@ -21,73 +22,57 @@
     }
     else
     {
-        <div class="box rate-list">
+        <div class="box admin-list">
             @if (_services.Count == 0 && !_loadFailed)
             {
-                <p class="rate-muted">No extra services yet.</p>
+                <p class="admin-muted">No extra services yet.</p>
             }
             else
             {
-                <div class="rate-table-scroll">
-                    <table class="rate-table service-table">
-                        <thead>
-                        <tr>
-                            <th scope="col">Name</th>
-                            <th scope="col">Description</th>
-                            <th scope="col">Price</th>
-                            <th scope="col">VAT</th>
-                            <th scope="col">Cadence</th>
-                            <th scope="col">Charging basis</th>
-                            <th scope="col">Active</th>
-                            <th scope="col"><span class="is-sr-only">Actions</span></th>
+                @* shared admin table of theme.css, one card per service on phones *@
+                <table class="admin-table service-table">
+                    <thead>
+                    <tr>
+                        <th scope="col">Name</th>
+                        <th scope="col">Description</th>
+                        <th scope="col">Price</th>
+                        <th scope="col">VAT</th>
+                        <th scope="col">Cadence</th>
+                        <th scope="col">Charging basis</th>
+                        <th scope="col">Status</th>
+                        <th scope="col"><span class="is-sr-only">Actions</span></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var service in _services)
+                    {
+                        <tr @key="service.Id" class="@(service.IsActive ? null : "is-inactive")">
+                            <td class="admin-cell-title">@service.Name</td>
+                            <td class="service-description" data-label="Description">@(service.Description ?? "—")</td>
+                            <td class="service-price" data-label="Price">@Format.Amount(service.Price)</td>
+                            <td data-label="VAT">@Format.Percent(service.VatPercentage)</td>
+                            <td data-label="Cadence">@(service.Cadence == ChargeCadence.PerNight ? "Per night" : "Once")</td>
+                            <td data-label="Charging basis">@(service.IsPerPerson ? "Per person" : "Per booking")</td>
+                            <td data-label="Status">
+                                <div class="admin-status">
+                                    <ToggleSwitch Checked="@service.IsActive"
+                                                  CheckedChanged="isActive => SetServiceActiveAsync(service, isActive)"
+                                                  Label="@(service.IsActive ? $"Deactivate {service.Name}" : $"Activate {service.Name}")" />
+                                    <span>@(service.IsActive ? "Active" : "Inactive")</span>
+                                </div>
+                            </td>
+                            <td class="admin-cell-actions">
+                                <RowActions Name="@service.Name" OnEdit="() => OpenEditForm(service)" />
+                            </td>
                         </tr>
-                        </thead>
-                        <tbody>
-                        @foreach (var service in _services)
-                        {
-                            <tr @key="service.Id" class="@(service.IsActive ? null : "rate-inactive-row")">
-                                <td class="rate-name">
-                                    <strong>@service.Name</strong>
-                                </td>
-                                <td class="service-description">@(service.Description ?? "—")</td>
-                                <td class="rate-price">@Format.Amount(service.Price)</td>
-                                <td>@Format.Percent(service.VatPercentage)</td>
-                                <td>@(service.Cadence == ChargeCadence.PerNight ? "Per night" : "Once")</td>
-                                <td>@(service.IsPerPerson ? "Per person" : "Per booking")</td>
-                                <td>
-                                    <label class="rate-switch">
-                                        <input type="checkbox"
-                                               role="switch"
-                                               aria-label="@(service.IsActive ? $"Deactivate {service.Name}" : $"Activate {service.Name}")"
-                                               checked="@service.IsActive"
-                                               disabled="@_pendingActivations.Contains(service.Id)"
-                                               @onchange="args => SetServiceActiveAsync(service, args)" />
-                                        <span aria-hidden="true"></span>
-                                    </label>
-                                    <span class="is-sr-only">@(service.IsActive ? "Active" : "Inactive")</span>
-                                </td>
-                                <td>
-                                    <Button Variant="ButtonVariant.Secondary"
-                                            OnClick="() => OpenEditForm(service)"
-                                            Class="rate-edit-btn">
-                                        Edit
-                                    </Button>
-                                </td>
-                            </tr>
-                        }
-                        </tbody>
-                    </table>
-                </div>
+                    }
+                    </tbody>
+                </table>
             }
         </div>
 
-        @if (_message is not null)
-        {
-            <div class="notification @(_messageIsError ? "is-danger" : "is-success") is-light rate-success" role="status">
-                <button class="delete" aria-label="close" @onclick="() => _message = null"></button>
-                @_message
-            </div>
-        }
+        <InlineAlert Message="@(_vatRatesLoadFailed ? "The VAT rates could not be loaded." : null)" />
+        <InlineAlert Message="@(_loadFailed ? "The extra services could not be loaded." : null)" />
 
         @if (_formModel is not null)
         {
@@ -98,13 +83,42 @@
                     <EditForm Model="_formModel" OnValidSubmit="SaveAsync">
                         <FluentValidationValidator />
 
-                        <div class="rate-create-fields">
-                            <label class="rate-create-field">
-                                <span>Name</span>
-                                <InputText @bind-Value="_formModel.Name" id="service-name" placeholder="e.g. Breakfast" />
-                                <ValidationMessage For="() => _formModel.Name" class="help is-danger" />
-                            </label>
+                        @* ---------- the texts the guest reads, one tab per language, the price and billing are the same in every language ---------- *@
+                        <LanguageTabs HasText="HasTranslation" Context="language">
+                            @if (language == Languages.Default)
+                            {
+                                <div class="rate-create-fields">
+                                    <label class="rate-create-field">
+                                        <span>Name</span>
+                                        <InputText @bind-Value="_formModel.Name" id="service-name" placeholder="e.g. Breakfast" />
+                                        <ValidationMessage For="() => _formModel.Name" class="help is-danger" />
+                                    </label>
 
+                                    <label class="rate-create-field">
+                                        <span>Description</span>
+                                        <InputText @bind-Value="_formModel.Description" id="service-description" placeholder="Optional details..." />
+                                        <ValidationMessage For="() => _formModel.Description" class="help is-danger" />
+                                    </label>
+                                </div>
+                            }
+                            else
+                            {
+                                var texts = _formModel.Translations![language];
+                                <div class="rate-create-fields">
+                                    <label class="rate-create-field">
+                                        <span>Name</span>
+                                        <input id="service-name-@language" maxlength="100" @bind="texts.Name" />
+                                    </label>
+                                    <label class="rate-create-field">
+                                        <span>Description</span>
+                                        <input id="service-description-@language" maxlength="1000" @bind="texts.Description" />
+                                    </label>
+                                </div>
+                            }
+                        </LanguageTabs>
+                        <ValidationMessage For="() => _formModel.Translations" class="help is-danger" />
+
+                        <div class="rate-create-fields">
                             <label class="rate-create-field">
                                 <span>Price (€)</span>
                                 <InputNumber @bind-Value="_formModel.Price" id="service-price" step="0.50" min="0" />
@@ -153,19 +167,13 @@
                                     <ValidationMessage For="() => _formModel.IsPerPerson" class="help is-danger" />
                                 </Validation>
                             </SelectField>
-
-                            <label class="rate-create-field rate-field-full">
-                                <span>Description</span>
-                                <InputText @bind-Value="_formModel.Description" id="service-description" placeholder="Optional details..." />
-                                <ValidationMessage For="() => _formModel.Description" class="help is-danger" />
-                            </label>
                         </div>
 
                         @if (_formModel is ExtraServiceRequest.Edit editModel)
                         {
                             <label class="rate-settings-toggle">
                                 <span>Active (available for bookings and rates)</span>
-                                <span class="rate-switch">
+                                <span class="toggle-switch">
                                     <InputCheckbox @bind-Value="editModel.IsActive"
                                                    id="service-active"
                                                    role="switch"
@@ -175,14 +183,11 @@
                             </label>
                         }
 
-                        @if (_formError is not null)
-                        {
-                            <p class="notification is-danger is-light mt-3">@_formError</p>
-                        }
+                        <InlineAlert Message="@_formError" />
 
                         <div class="rate-create-actions">
-                            <Button Type="submit" IsDisabled="_isSaving">Save extra service</Button>
-                            <Button Variant="ButtonVariant.Secondary" OnClick="CloseForm">Cancel</Button>
+                            <Button Icon="fa-floppy-disk" Type="submit" IsDisabled="_isSaving">Save extra service</Button>
+                            <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="CloseForm">Cancel</Button>
                         </div>
                     </EditForm>
                 </section>

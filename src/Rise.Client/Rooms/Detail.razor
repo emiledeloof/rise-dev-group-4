@@ -4,7 +4,7 @@
 @* the 1st photo is the static hero on top, the other photos are in the slider of the gallery *@
 @* TODO: translate the texts with the languages task *@
 
-<PageTitle>@(_room?.Name ?? Text["Room"])</PageTitle>
+<AppPageTitle Title="@(_room?.Name ?? Text["RoomLabel"])" />
 
 @if (_isLoading)
 {
@@ -18,7 +18,7 @@ else if (_room is null)
     @* unknown or deleted room, or the api call failed, msg set in the code-behind *@
     <div class="page">
         <p class="room-detail-empty">@_errorMessage</p>
-        <Button Variant="ButtonVariant.Secondary" Href="@BackUrl" Class="back-btn mt-3">@BackText</Button>
+        <Button Icon="fa-arrow-left" Variant="ButtonVariant.Secondary" Href="@BackUrl" Class="back-btn mt-3">@BackText</Button>
     </div>
 }
 else
@@ -28,11 +28,11 @@ else
     <section class="room-hero @(HeroPhoto is null ? "is-empty" : "")">
         @if (HeroPhoto is not null)
         {
-            <img class="room-hero-photo" src="@HeroPhoto" alt="Photo of the @_room.Name" />
+            <img class="room-hero-photo" src="@HeroPhoto" alt="@string.Format(Text["PhotoOf"], _room.Name)" />
         }
 
         <div class="room-hero-content">
-            @* back to the results of the same dates, or to the search when the page was opened without dates *@
+            @* back to the results of the same dates, or to the rooms when the page was opened without dates *@
             <a class="room-hero-back back-btn" href="@BackUrl">
                 <i class="fas fa-arrow-left" aria-hidden="true"></i><span>@BackText</span>
             </a>

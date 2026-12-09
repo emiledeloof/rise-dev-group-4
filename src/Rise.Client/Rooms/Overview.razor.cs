@@ -8,8 +8,13 @@ namespace Rise.Client.Rooms;
 /// <summary>
 /// overview of all the rooms, a showcase of the first ones then a list of every room with a link to its detail page
 /// </summary>
-public partial class Overview : LocalizedComponentBase
+public partial class Overview : ContentPageBase
 {
+    protected override string ContentPage => "rooms";
+
+    private const string DefaultHeroPhoto = "images/home/hero-2-room.jpg";
+
+    private const string DefaultWelcomeEmblem = "images/logo/emblem.png";
 
     // max nb of rooms asked to the api, the max of the list validator
     // TODO: paging once the hotel has more than 20 rooms
@@ -21,15 +26,16 @@ public partial class Overview : LocalizedComponentBase
     // nb of photos of the mosaic, the css grid is made for 5
     private const int MaxMosaicPhotos = 5;
 
-    private record ExperienceItem(string Icon, string Title, string Text);
+    // field of the content manager, eg stay.1, its AppText keys are shown until the content answers
+    private record ExperienceItem(string Icon, string Field, string TitleKey, string TextKey);
 
     // what every guest gets, same facts as the estate section of the landing page
     private static readonly ExperienceItem[] ExperienceList =
     [
-        new("fa-seedling", "Gardens & vineyards", "2.4 hectares of gardens and two small vineyards right outside your door."),
-        new("fa-mountain", "Granite wood", "A wood with granite rocks and caves, where the statue of Mary was found."),
-        new("fa-mug-hot", "Breakfast on the terrace", "Start the day slowly on the terrace, among the vines."),
-        new("fa-umbrella-beach", "Close to the coast", "The beaches and the coast are a short drive away."),
+        new("fa-seedling", "stay.1", "RoomsStayGardensTitle", "RoomsStayGardensText"),
+        new("fa-mountain", "stay.2", "RoomsStayWoodTitle", "RoomsStayWoodText"),
+        new("fa-mug-hot", "stay.3", "RoomsStayBreakfastTitle", "RoomsStayBreakfastText"),
+        new("fa-umbrella-beach", "stay.4", "RoomsStayCoastTitle", "RoomsStayCoastText"),
     ];
 
     /// <summary>
@@ -66,23 +72,26 @@ public partial class Overview : LocalizedComponentBase
     /// </summary>
     protected override async Task OnInitializedAsync()
     {
-        await LoadTextAsync();
+        await base.OnInitializedAsync();
+        await LoadRoomsAsync();
+        _isLoading = false;
+    }
 
+    // the names and descriptions come from the api in the language of the guest, so a new language needs a new call
+    protected override Task OnLanguageChangedAsync() => LoadRoomsAsync();
+
+    private async Task LoadRoomsAsync()
+    {
         var result = await RoomService.GetListAsync(new RoomRequest.List { Take = MaxRooms });
 
         if (!result.IsSuccess)
         {
-            _errorMessage = "Our rooms could not be loaded right now.";
-        }
-        else
-        {
-            _rooms = result.Value.Rooms.ToList();
-
-            // no room in the db yet, a msg so the page never stays blank
-            if (_rooms.Count == 0)
-                _errorMessage = "Our rooms are being prepared, please come back soon.";
+            _errorMessage = Text["RoomsCouldNotBeLoaded"];
+            return;
         }
 
-        _isLoading = false;
+        _rooms = result.Value.Rooms.ToList();
+        // no room in the db yet, a msg so the page never stays blank
+        _errorMessage = _rooms.Count == 0 ? Text["RoomsBeingPrepared"] : null;
     }
 }

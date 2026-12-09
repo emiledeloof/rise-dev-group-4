@@ -7,35 +7,6 @@ namespace Rise.Client.Bookings;
 
 public class BookingService(HttpClient httpClient, Toolbelt.Blazor.I18nText.I18nText i18nText) : IBookingService
 {
-    public async Task<Result<BookingDto.AdminDetail>> GetDetailAsync(
-        int bookingId,
-        CancellationToken cancellationToken = default)
-    {
-        // GetAsync and not GetFromJsonAsync, an unknown booking comes back as a 404 that still holds the NotFound Result
-        var response = await httpClient.GetAsync($"/api/bookings/{bookingId}", cancellationToken);
-
-        // any other error, eg a 401 or a 503, has no Result body, so the page shows its error msg instead of crashing
-        if (!response.IsSuccessStatusCode && response.StatusCode != System.Net.HttpStatusCode.NotFound)
-            return Result.Error($"The server answered {(int)response.StatusCode}.");
-
-        return (await response.Content.ReadFromJsonAsync<Result<BookingDto.AdminDetail>>(
-            cancellationToken: cancellationToken))!;
-    }
-
-    public async Task<Result<BookingDto.Summary>> GetSummaryAsync(
-        int bookingId,
-        CancellationToken cancellationToken = default)
-    {
-        // same error handling as GetDetailAsync, a 404 still holds the NotFound Result
-        var response = await httpClient.GetAsync($"/api/bookings/{bookingId}/summary", cancellationToken);
-
-        if (!response.IsSuccessStatusCode && response.StatusCode != System.Net.HttpStatusCode.NotFound)
-            return Result.Error($"The server answered {(int)response.StatusCode}.");
-
-        return (await response.Content.ReadFromJsonAsync<Result<BookingDto.Summary>>(
-            cancellationToken: cancellationToken))!;
-    }
-
     public async Task<Result<BookingDto.GuestDetail>> GetGuestDetailAsync(
         BookingRequest.GuestDetail request,
         CancellationToken ctx = default)
@@ -67,6 +38,15 @@ public class BookingService(HttpClient httpClient, Toolbelt.Blazor.I18nText.I18n
         return await ResultReader.ReadAsync<BookingDto.Detail>(response, cancellationToken);
     }
 
+    // POST so the email stays in the body
+    public async Task<Result<BookingDto.Detail>> GetConfirmationAsync(
+        BookingRequest.GuestDetail request,
+        CancellationToken cancellationToken = default)
+    {
+        var response = await httpClient.PostAsJsonAsync("/api/bookings/confirmation", request, cancellationToken);
+        return await ResultReader.ReadAsync<BookingDto.Detail>(response, cancellationToken);
+    }
+
     public async Task<Result<BookingResponse.Create>> CreateAsync(
         BookingRequest.Create request,
         CancellationToken cancellationToken = default)
@@ -80,6 +60,10 @@ public class BookingService(HttpClient httpClient, Toolbelt.Blazor.I18nText.I18n
         message.Headers.AcceptLanguage.ParseAdd(await i18nText.GetCurrentLanguageAsync());
         var response = await httpClient.SendAsync(message, cancellationToken);
 
+        // the rate limiter answers without a Result body
+        if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            return Result.Unavailable("You made several bookings in a short time. Please try again in 30 minutes or contact us.");
+
         return (await response.Content
             .ReadFromJsonAsync<Result<BookingResponse.Create>>(
                 cancellationToken: cancellationToken))!;
@@ -90,7 +74,7 @@ public class BookingService(HttpClient httpClient, Toolbelt.Blazor.I18nText.I18n
         CancellationToken cancellationToken = default)
     {
         var response = await httpClient.PostAsJsonAsync(
-            $"/api/bookings/{request.BookingId}/checkout-session",
+            "/api/bookings/checkout-session",
             request,
             cancellationToken);
 
@@ -99,49 +83,10 @@ public class BookingService(HttpClient httpClient, Toolbelt.Blazor.I18nText.I18n
                 cancellationToken: cancellationToken))!;
     }
 
-    public async Task<Result<BookingResponse.Index>> GetIndexAsync(
-        BookingRequest.Index request,
-        CancellationToken cancellationToken = default)
-    {
-        var response = await httpClient.GetAsync($"/api/bookings{request}", cancellationToken);
-
-        return await ResultReader.ReadAsync<BookingResponse.Index>(response, cancellationToken);
-    }
-
-    public async Task<Result<BookingResponse.Cancel>> CancelAsync(
-        BookingRequest.Cancel request,
-        CancellationToken cancellationToken = default)
-    {
-        var response = await httpClient.PostAsJsonAsync(
-            $"/api/bookings/{request.BookingId}/cancel", request, cancellationToken);
-
-        return await ReadCommandResultAsync<BookingResponse.Cancel>(response, cancellationToken);
-    }
-
-    public async Task<Result<BookingResponse.Refund>> RecordRefundAsync(
-        BookingRequest.RecordRefund request,
-        CancellationToken ctx = default)
-    {
-        var response = await httpClient.PostAsJsonAsync(
-            $"/api/bookings/{request.BookingId}/rooms/{request.BookingRoomId}/refund", request, ctx);
-
-        return await ReadCommandResultAsync<BookingResponse.Refund>(response, ctx);
-    }
-
-    public async Task<Result<BookingResponse.Refund>> UndoRefundAsync(
-        BookingRequest.UndoRefund request,
-        CancellationToken ctx = default)
-    {
-        var response = await httpClient.DeleteAsync(
-            $"/api/bookings/{request.BookingId}/rooms/{request.BookingRoomId}/refund", ctx);
-
-        return await ReadCommandResultAsync<BookingResponse.Refund>(response, ctx);
-    }
-
     /// <summary>
     /// reads the Result of a command that changes a booking, any answer without a Result becomes an error
     /// </summary>
-    private static async Task<Result<T>> ReadCommandResultAsync<T>(HttpResponseMessage response, CancellationToken ctx)
+    internal static async Task<Result<T>> ReadCommandResultAsync<T>(HttpResponseMessage response, CancellationToken ctx)
     {
         // only these codes hold a Result body, a 401 or a 503 has none
         var result = response.StatusCode is HttpStatusCode.OK or HttpStatusCode.BadRequest
@@ -154,15 +99,5 @@ public class BookingService(HttpClient httpClient, Toolbelt.Blazor.I18nText.I18n
             return Result.Error($"The server answered {(int)response.StatusCode}.");
 
         return result;
-    }
-
-    public async Task<Result<BookingResponse.Matrix>> GetMatrixAsync(
-        BookingRequest.Matrix request,
-        CancellationToken cancellationToken = default)
-    {
-        var qs = $"?windowStart={request.WindowStart:yyyy-MM-dd}&windowDays={request.WindowDays}";
-        var response = await httpClient.GetAsync($"/api/bookings/matrix{qs}", cancellationToken);
-
-        return await ResultReader.ReadAsync<BookingResponse.Matrix>(response, cancellationToken);
     }
 }

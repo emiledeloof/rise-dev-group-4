@@ -73,6 +73,17 @@ spec:
           app.kubernetes.io/name: loki
     ports:
     - { protocol: TCP, port: 3100 }
+  # OTLP to Alloy (gRPC 4317, HTTP 4318).
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: monitoring
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: alloy
+    ports:
+    - { protocol: TCP, port: 4317 }
+    - { protocol: TCP, port: 4318 }
   # Stripe API (443) and SMTP (587 STARTTLS, 465 TLS). NetworkPolicies can't match hostnames, so: any public address.
   - to:
     - ipBlock:
@@ -82,3 +93,38 @@ spec:
     - { protocol: TCP, port: 443 }
     - { protocol: TCP, port: 587 }
     - { protocol: TCP, port: 465 }
+---
+# The rise-smoke-test PostSync Job calls rise-server through the Service, not through Traefik.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-from-smoke-test
+spec:
+  podSelector:
+    matchLabels:
+      app: rise
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: rise-smoke-test
+    ports:
+    - { protocol: TCP, port: 8080 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: smoke-test-egress
+spec:
+  podSelector:
+    matchLabels:
+      app: rise-smoke-test
+  policyTypes: [Egress]
+  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          app: rise
+    ports:
+    - { protocol: TCP, port: 8080 }

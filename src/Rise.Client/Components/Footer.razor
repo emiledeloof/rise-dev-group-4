@@ -1,0 +1,32 @@
+@inherits LocalizedComponentBase
+@* site footer, styled after the ba mockup, styles in Footer.razor.css *@
+<footer class="site-footer">
+    <div class="site-footer-left">
+        <a href="/terms">@Text["GeneralTerms"]</a>
+        <a href="/privacy">@Text["PrivacyStatement"]</a>
+    </div>
+
+    <div class="site-footer-right">
+        @* the links of the content manager, nothing at all while there are none *@
+        @if (_socialLinks.Count > 0)
+        {
+            <div class="site-footer-socials">
+                @foreach (var link in _socialLinks)
+                {
+                    @* only the logo, the name is in the tooltip and the label for a screen reader; a plain link, the channel is only contacted when the guest clicks it *@
+                    <a href="@link.Url" class="site-footer-social" target="_blank" rel="noopener noreferrer" title="@link.Name"
+                       aria-label="@($"{link.Name} ({Text["OpensInNewTab"]})")" @key="link.Id">
+                        <img src="@link.LogoUrl" alt="" class="site-footer-social-logo" width="16" height="16" loading="lazy" />
+                    </a>
+                }
+            </div>
+        }
+        <LanguageSelector FooterStyle="true" />
+        <div class="site-footer-meta">
+            @* discreet entry point for the admin, there is no login link in the navbar *@
+            <span class="site-footer-cin">CIN: <strong>@_cin</strong></span>
+            @* ! goes to /admin, not /login, a logged in admin lands on the dashboard, the others are sent to the login page first *@
+            <a href="/admin" class="site-footer-admin" title="@Text["Admin"]">@Text["Admin"]</a>
+        </div>
+    </div>
+</footer>

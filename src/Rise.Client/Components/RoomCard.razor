@@ -5,7 +5,7 @@
     @* photo of the room, a beige block is shown when there is no photo yet *@
     @if (!string.IsNullOrWhiteSpace(PhotoUrl))
     {
-        <img src="@PhotoUrl" alt="Photo of the @Name" class="room-card-photo" loading="lazy" />
+        <img src="@PhotoUrl" alt="@string.Format(Text["PhotoOf"], Name)" class="room-card-photo" loading="lazy" />
     }
     else
     {

@@ -5,16 +5,15 @@
 @* last step of the booking, everything the guest picked before paying, styles in Overview.razor.css *@
 @* TODO: translate the texts with the languages task *@
 
-<PageTitle>@Text["BookingOverview"]</PageTitle>
+<AppPageTitle Title="@Text["BookingOverview"]" />
 
-@if (Draft.IsComplete)
+@if (Draft.IsReadyForOverview)
 {
-    var guest = Draft.Guest!;
-
     <div class="page">
-        <span class="eyebrow">@Text["BookARoom"]</span>
-        <h1>@Text["ReviewYourBooking"]</h1>
-        <p class="subtitle">@Text["ReviewYourBookingSubtitle"]</p>
+        <SimulationBanner />
+        <span class="eyebrow">@(Draft.IsSimulation ? Text["PriceSimulation"] : Text["BookARoom"])</span>
+        <h1>@(Draft.IsSimulation ? Text["SimulatedBookingPrice"] : Text["ReviewYourBooking"])</h1>
+        <p class="subtitle">@(Draft.IsSimulation ? Text["SimulatedBookingPriceSubtitle"] : Text["ReviewYourBookingSubtitle"])</p>
 
         @if (Draft.IsManualBooking)
         {
@@ -30,17 +29,17 @@
         @if (_conflictMessage is not null)
         {
             @* a room was booked by someone else while the guest filled in the form *@
-            <div class="notification is-danger overview-error">
-                <p>@_conflictMessage</p>
-                <Button Variant="ButtonVariant.Secondary" Href="@RoomsUrl" Class="mt-3">@Text["ChooseOtherRooms"]</Button>
+            <div class="overview-error">
+                <InlineAlert Message="@_conflictMessage" />
+                <Button Icon="fa-arrow-left" Variant="ButtonVariant.Secondary" Href="@Draft.ResultsUrl" Class="mt-3">@Text["ChooseOtherRooms"]</Button>
             </div>
         }
         else if (_errors.Count > 0)
         {
-            <div class="notification is-danger overview-error">
+            <div class="overview-error">
                 @foreach (var error in _errors)
                 {
-                    <p>@error</p>
+                    <InlineAlert Message="@error" />
                 }
             </div>
         }
@@ -61,26 +60,90 @@
                 <section class="overview-section overview-rooms" aria-labelledby="overview-rooms-title">
                     <header class="overview-section-header">
                         <h2 id="overview-rooms-title" class="overview-section-title">@Text["RoomsLabel"]</h2>
-                        <a class="overview-edit" href="@RoomsUrl">@Text["Edit"]</a>
+                        <a class="overview-edit" href="@Draft.ResultsUrl">@Text["Edit"]</a>
                     </header>
                     <ul class="overview-room-list">
                         @foreach (var room in Draft.Rooms)
                         {
-                            <li class="overview-room">
-                                <div>
+                            var customNet = Draft.GetNetPriceOverride(room.RoomId);
+                            var effectivePerNight = Draft.EffectivePricePerNightOf(room);
+                            var effectiveTotal = Draft.EffectiveTotalPriceOf(room);
+                            <li @key="room.RoomId" class="overview-room">
+                                <div class="overview-room-info">
                                     <p class="overview-room-name">@room.RoomName</p>
-                                    <p class="overview-rate-name">@room.RateName · @Format.Amount(room.PricePerNight) / @Text["Night"]</p>
+                                    <p class="overview-rate-name">@room.RateName · @Format.Amount(effectivePerNight) / @Text["Night"]</p>
                                     @if (!string.IsNullOrWhiteSpace(room.RateDescription))
                                     {
                                         <p class="overview-rate-description">@room.RateDescription</p>
                                     }
                                     @* cancellation policy of the rate at booking time, always there so no if *@
                                     <p class="overview-rate-policy">@room.CancellationText</p>
+
+                                    @if (customNet is { } overriddenNet)
+                                    {
+                                        <p class="overview-override-badge">
+                                            <i class="fas fa-tag" aria-hidden="true"></i>
+                                            Custom net price: @Format.Amount(overriddenNet) / @Text["Night"]
+                                        </p>
+                                    }
+
+                                    @if (_isAdmin)
+                                    {
+                                        @if (_editingRoomId == room.RoomId)
+                                        {
+                                            <div class="overview-override-form">
+                                                <label class="overview-override-label" for="override-net-price-@room.RoomId">
+                                                    Custom net price / night (€ excl. VAT)
+                                                </label>
+                                                <p class="overview-muted">
+                                                    Calculated net price: @Format.Amount(Draft.OriginalNetPricePerNightOf(room)) / @Text["Night"]
+                                                </p>
+                                                <div class="overview-override-controls">
+                                                    <input id="override-net-price-@room.RoomId"
+                                                           type="number"
+                                                           class="input is-small overview-override-input"
+                                                           min="0.01"
+                                                           step="0.01"
+                                                           inputmode="decimal"
+                                                           @bind="_overrideNetPriceInput" />
+                                                    <Button Icon="fa-check" Class="is-small overview-override-apply" OnClick="() => ApplyPriceOverrideAsync(room.RoomId)">Apply</Button>
+                                                    <Button Variant="ButtonVariant.Secondary" Icon="fa-xmark" Class="is-small overview-override-cancel" OnClick="CancelPriceOverride">Cancel</Button>
+                                                    @if (customNet is not null)
+                                                    {
+                                                        <button type="button" class="overview-override-link overview-override-reset" @onclick="() => ResetPriceOverrideAsync(room.RoomId)">Reset</button>
+                                                    }
+                                                </div>
+                                                @if (_overrideError is not null)
+                                                {
+                                                    <p class="help is-danger overview-override-error" role="alert">@_overrideError</p>
+                                                }
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <div class="overview-override-actions">
+                                                <button type="button" class="overview-override-link overview-override-open" @onclick="() => OpenPriceOverride(room)">
+                                                    <i class="fas fa-pen" aria-hidden="true"></i>
+                                                    @(customNet is null ? "Override net price" : "Edit custom price")
+                                                </button>
+                                                @if (customNet is not null)
+                                                {
+                                                    <button type="button" class="overview-override-link overview-override-reset" @onclick="() => ResetPriceOverrideAsync(room.RoomId)">
+                                                        Reset to calculated price
+                                                    </button>
+                                                }
+                                            </div>
+                                        }
+                                    }
                                 </div>
                                 @* the price paid is the prominent one, the excl. VAT amount from the server is only informational *@
                                 <div class="overview-room-pricing">
-                                    <span class="overview-room-price">@Format.Amount(room.TotalPrice)</span>
-                                    @if (room.TotalPriceExclVat is { } exclVat)
+                                    @if (customNet is not null)
+                                    {
+                                        <span class="overview-room-original-price">@Format.Amount(room.TotalPrice)</span>
+                                    }
+                                    <span class="overview-room-price">@Format.Amount(effectiveTotal)</span>
+                                    @if (room.TotalPriceExclVat is not null || Draft.IncludesVat)
                                     {
                                         <span class="overview-room-price-label">@Text["InclVat"]</span>
                                     }
@@ -119,44 +182,47 @@
                     }
                 </section>
 
-                <section class="overview-section overview-guest" aria-labelledby="overview-guest-title">
-                    <header class="overview-section-header">
-                        <h2 id="overview-guest-title" class="overview-section-title">@Text["GuestDetails"]</h2>
-                        <a class="overview-edit" href="/guests/create">@Text["Edit"]</a>
-                    </header>
-                    <dl class="overview-guest-list">
-                        <div><dt>@Text["Name"]</dt><dd>@guest.FirstName @guest.LastName</dd></div>
-                        <div><dt>@Text["Email"]</dt><dd>@guest.Email</dd></div>
-                        <div><dt>@Text["Phone"]</dt><dd>@guest.PhoneNumber</dd></div>
-                        <div>
-                            <dt>@Text["Address"]</dt>
-                            <dd>
-                                @guest.AddressLine1
-                                @if (!string.IsNullOrWhiteSpace(guest.AddressLine2))
-                                {
-                                    <br />@guest.AddressLine2
-                                }
-                                <br />@guest.Country
-                            </dd>
-                        </div>
-                    </dl>
-                </section>
+                @if (!Draft.IsSimulation && Draft.Guest is { } guest)
+                {
+                    <section class="overview-section overview-guest" aria-labelledby="overview-guest-title">
+                        <header class="overview-section-header">
+                            <h2 id="overview-guest-title" class="overview-section-title">@Text["GuestDetails"]</h2>
+                            <a class="overview-edit" href="/guests/create">@Text["Edit"]</a>
+                        </header>
+                        <dl class="overview-guest-list">
+                            <div><dt>@Text["Name"]</dt><dd>@guest.FirstName @guest.LastName</dd></div>
+                            <div><dt>@Text["Email"]</dt><dd>@guest.Email</dd></div>
+                            <div><dt>@Text["Phone"]</dt><dd>@guest.PhoneNumber</dd></div>
+                            <div>
+                                <dt>@Text["Address"]</dt>
+                                <dd>
+                                    @guest.AddressLine1
+                                    @if (!string.IsNullOrWhiteSpace(guest.AddressLine2))
+                                    {
+                                        <br />@guest.AddressLine2
+                                    }
+                                    <br />@guest.Country
+                                </dd>
+                            </div>
+                        </dl>
+                    </section>
 
-                <section class="overview-section overview-remarks" aria-labelledby="overview-remarks-title">
-                    <header class="overview-section-header">
-                        <h2 id="overview-remarks-title" class="overview-section-title">@Text["SpecialRequests"]</h2>
-                    </header>
-                    <p class="overview-muted">@Text["SpecialRequestsSubtitle"]</p>
-                    <textarea class="textarea overview-remarks-input"
-                              maxlength="500"
-                              placeholder="@Text["SpecialRequestsPlaceholder"]"
-                              value="@Draft.Remarks"
-                              @oninput="OnRemarksInput">
-                    </textarea>
-                    <p class="overview-remarks-count @(RemarksNearLimit ? "is-warning" : "")">
-                        @(Draft.Remarks?.Length ?? 0) / 500
-                    </p>
-                </section>
+                    <section class="overview-section overview-remarks" aria-labelledby="overview-remarks-title">
+                        <header class="overview-section-header">
+                            <h2 id="overview-remarks-title" class="overview-section-title">@Text["SpecialRequests"]</h2>
+                        </header>
+                        <p class="overview-muted">@Text["SpecialRequestsSubtitle"]</p>
+                        <textarea class="textarea overview-remarks-input"
+                                  maxlength="500"
+                                  placeholder="@Text["SpecialRequestsPlaceholder"]"
+                                  value="@Draft.Remarks"
+                                  @oninput="OnRemarksInput">
+                        </textarea>
+                        <p class="overview-remarks-count @(RemarksNearLimit ? "is-warning" : "")">
+                            @(Draft.Remarks?.Length ?? 0) / 500
+                        </p>
+                    </section>
+                }
             </div>
 
             @* total and pay btn, on the right on big screens, under the details on phones *@
@@ -197,6 +263,54 @@
                     }
                 </div>
 
+                @if (Draft.IsSimulation)
+                {
+                    <dl class="overview-quote-breakdown">
+                        <div>
+                            <dt>@Text["RoomsLabel"]</dt>
+                            <dd>@Format.Amount(Draft.RoomsTotal)</dd>
+                        </div>
+                        @if (Draft.Extras.Count > 0)
+                        {
+                            <div>
+                                <dt>@Text["Extras"]</dt>
+                                <dd>@Format.Amount(Draft.ExtrasTotal)</dd>
+                            </div>
+                        }
+                        @if (Draft.IncludesVat && Draft.RoomsTotalExclVat is { } exclVat && Draft.RoomsVatAmount is { } vatAmount)
+                        {
+                            <div class="overview-quote-sub">
+                                <dt>@Text["RoomsExclVat"]</dt>
+                                <dd>@Format.Amount(exclVat)</dd>
+                            </div>
+                            <div class="overview-quote-sub">
+                                <dt>@Text["RoomVat"]</dt>
+                                <dd>@Format.Amount(vatAmount)</dd>
+                            </div>
+                        }
+                    </dl>
+                }
+                else if (Draft.HasPriceOverrides)
+                {
+                    <div class="overview-summary-breakdown">
+                        <div class="overview-summary-row overview-summary-original">
+                            <span>Calculated total</span>
+                            <span>@Format.Amount(Draft.OriginalTotal)</span>
+                        </div>
+                        <div class="overview-summary-row overview-summary-net">
+                            <span>Rooms net</span>
+                            <span>@Format.Amount(Draft.RoomsNetTotal)</span>
+                        </div>
+                        @if (Draft.EffectiveVatPercentage > 0m)
+                        {
+                            <div class="overview-summary-row overview-summary-vat">
+                                <span>VAT (@Format.Percent(Draft.EffectiveVatPercentage))</span>
+                                <span>@Format.Amount(Draft.Rooms.Sum(Draft.EffectiveTotalPriceOf) - Draft.RoomsNetTotal)</span>
+                            </div>
+                        }
+                    </div>
+                }
+
                 @if (Draft.PromotionDiscount > 0)
                 {
                     <div class="overview-summary-row">
@@ -208,53 +322,78 @@
                         <span class="overview-discount-amount">− @Format.Amount(Draft.PromotionDiscount)</span>
                     </div>
                 }
-
                 <p class="overview-total">
                     <span class="overview-total-label">@(Draft.IncludesVat ? Text["TotalInclVat"] : Text["Total"])</span>
                     <span class="overview-total-amount">@Format.Amount(Draft.Total)</span>
                 </p>
-
-                @if (Draft.IsManualBooking)
+                @if (Draft.IsSimulation)
                 {
-                    <fieldset class="overview-payment-options" aria-label="Payment method">
-                        <legend class="overview-payment-legend">Payment</legend>
-                        <label class="overview-payment-option @(Draft.PaymentOption == BookingPaymentOptions.Stripe ? "is-selected" : null)">
-                            <input type="radio"
-                                   name="manual-payment-option"
-                                   value="@BookingPaymentOptions.Stripe"
-                                   checked="@(Draft.PaymentOption == BookingPaymentOptions.Stripe)"
-                                   @onchange="() => SelectPaymentOption(BookingPaymentOptions.Stripe)" />
-                            <span class="overview-payment-option-text">
-                                <span class="overview-payment-option-title">Pay with Stripe</span>
-                                <span class="overview-muted">Pay directly with Stripe</span>
-                            </span>
-                        </label>
-                        <label class="overview-payment-option @(Draft.PaymentOption == BookingPaymentOptions.PayOnSite ? "is-selected" : null)">
-                            <input type="radio"
-                                   name="manual-payment-option"
-                                   value="@BookingPaymentOptions.PayOnSite"
-                                   checked="@(Draft.PaymentOption == BookingPaymentOptions.PayOnSite)"
-                                   @onchange="() => SelectPaymentOption(BookingPaymentOptions.PayOnSite)" />
-                            <span class="overview-payment-option-text">
-                                <span class="overview-payment-option-title">Pay on site</span>
-                                <span class="overview-muted">Allowed even if email is not eligible</span>
-                            </span>
-                        </label>
-                        <label class="overview-payment-option @(Draft.PaymentOption == BookingPaymentOptions.NoPaymentYet ? "is-selected" : null)">
-                            <input type="radio"
-                                   name="manual-payment-option"
-                                   value="@BookingPaymentOptions.NoPaymentYet"
-                                   checked="@(Draft.PaymentOption == BookingPaymentOptions.NoPaymentYet)"
-                                   @onchange="() => SelectPaymentOption(BookingPaymentOptions.NoPaymentYet)" />
-                            <span class="overview-payment-option-text">
-                                <span class="overview-payment-option-title">No payment yet</span>
-                                <span class="overview-muted">Register booking without payment</span>
-                            </span>
-                        </label>
-                    </fieldset>
+                    <p class="overview-muted overview-simulation-note">@Text["SimulationNoBookingSaved"]</p>
+                    <Button Icon="fa-flask" IsFullWidth="true" OnClick="StartNewSimulation" Class="simulation-new-btn">@Text["StartNewSimulation"]</Button>
+                    <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" IsFullWidth="true" OnClick="EndSimulation" Class="simulation-end-btn">@Text["EndSimulation"]</Button>
+                }
+                else
+                {
+                    @if (Draft.IsManualBooking)
+                    {
+                        <fieldset class="overview-payment-options" aria-label="Payment method">
+                            <legend class="overview-payment-legend">Payment</legend>
+                            <label class="overview-payment-option @(Draft.PaymentOption == BookingPaymentOptions.Stripe ? "is-selected" : null)">
+                                <input type="radio"
+                                       name="manual-payment-option"
+                                       value="@BookingPaymentOptions.Stripe"
+                                       checked="@(Draft.PaymentOption == BookingPaymentOptions.Stripe)"
+                                       @onchange="() => SelectPaymentOption(BookingPaymentOptions.Stripe)" />
+                                <span class="overview-payment-option-text">
+                                    <span class="overview-payment-option-title">Pay with Stripe</span>
+                                    <span class="overview-muted">Pay directly with Stripe</span>
+                                </span>
+                            </label>
+                            <label class="overview-payment-option @(Draft.PaymentOption == BookingPaymentOptions.PayOnSite ? "is-selected" : null)">
+                                <input type="radio"
+                                       name="manual-payment-option"
+                                       value="@BookingPaymentOptions.PayOnSite"
+                                       checked="@(Draft.PaymentOption == BookingPaymentOptions.PayOnSite)"
+                                       @onchange="() => SelectPaymentOption(BookingPaymentOptions.PayOnSite)" />
+                                <span class="overview-payment-option-text">
+                                    <span class="overview-payment-option-title">Pay on site</span>
+                                    <span class="overview-muted">Allowed even if email is not eligible</span>
+                                </span>
+                            </label>
+                            <label class="overview-payment-option @(Draft.PaymentOption == BookingPaymentOptions.NoPaymentYet ? "is-selected" : null)">
+                                <input type="radio"
+                                       name="manual-payment-option"
+                                       value="@BookingPaymentOptions.NoPaymentYet"
+                                       checked="@(Draft.PaymentOption == BookingPaymentOptions.NoPaymentYet)"
+                                       @onchange="() => SelectPaymentOption(BookingPaymentOptions.NoPaymentYet)" />
+                                <span class="overview-payment-option-text">
+                                    <span class="overview-payment-option-title">No payment yet</span>
+                                    <span class="overview-muted">Register booking without payment</span>
+                                </span>
+                            </label>
+                        </fieldset>
+                    }
+                    else if (_canPayOnSite)
+                    {
+                        @* same switch as the admin pages, only for a guest the admin allowed to pay on site *@
+                        @* ! a div, the switch brings its own label and labels cannot be nested *@
+                        <div class="overview-payment-option overview-pay-on-site">
+                            <label class="overview-payment-option-text" for="overview-pay-on-site">
+                                <span class="overview-payment-option-title">@Text["PayOnSite"]</span>
+                                <span class="overview-muted">@Text["PayOnSiteHint"]</span>
+                            </label>
+                            <ToggleSwitch Checked="@(Draft.PaymentOption == BookingPaymentOptions.PayOnSite)"
+                                          CheckedChanged="SetPayOnSite"
+                                          Label="@Text["PayOnSite"]"
+                                          id="overview-pay-on-site" />
+                        </div>
+                    }
+
+                    <Button IsFullWidth="true" IsLoading="_isPaying" OnClick="PayAsync" Class="pay-btn">@SubmitButtonLabel</Button>
                 }
 
-                <Button IsFullWidth="true" IsLoading="_isPaying" OnClick="PayAsync" Class="pay-btn">@SubmitButtonLabel</Button>
+                @* the step before, the guest details, or the extras for a simulation which skips the details *@
+                <Button Icon="fa-arrow-left" Variant="ButtonVariant.Secondary" IsFullWidth="true" IsDisabled="_isPaying" Href="@BackUrl" Class="overview-back-btn">@BackLabel</Button>
             </aside>
         </div>
     </div>

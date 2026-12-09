@@ -1,4 +1,4 @@
-﻿@inherits LocalizedComponentBase
+@inherits LocalizedComponentBase
 @page "/booking/details"
 @page "/booking/details/{Token}"
 @using Rise.Client.Common
@@ -7,7 +7,7 @@
 @* only opens from the link in the confirmation, /booking/details/{token}, then the guest types the email they booked with *@
 @* one box at a time: the error without a valid link, the email form, then the booking *@
 
-<PageTitle>@(_booking is null ? Text["Booking"] : $"{Text["Booking"]} {_booking.BookingNumber}")</PageTitle>
+<AppPageTitle Title="@(_booking is null ? Text["Booking"] : $"{Text["Booking"]} {_booking.BookingNumber}")" />
 
 <div class="page guest-booking">
     <span class="eyebrow">@Text["YourBooking"]</span>
@@ -19,8 +19,8 @@
             <h2 id="guest-booking-link-error-title" class="guest-booking-card-title">@Text["BookingLinkMissingTitle"]</h2>
             <p class="guest-booking-muted">@Text["BookingLinkMissing"]</p>
             <div class="buttons">
-                <Button Href="contact">@Text["ContactUs"]</Button>
-                <Button Variant="ButtonVariant.Secondary" Href="">@Text["BackToHome"]</Button>
+                <Button Icon="fa-envelope" Href="contact">@Text["ContactUs"]</Button>
+                <Button Icon="fa-arrow-left" Variant="ButtonVariant.Secondary" Href="">@Text["BackToHome"]</Button>
             </div>
         </section>
     }
@@ -40,12 +40,9 @@
                     <ValidationMessage For="() => _form.Email" class="help is-danger" />
                 </div>
 
-                @if (_errorMessage is not null)
-                {
-                    <p class="notification is-danger guest-booking-error" role="alert">@_errorMessage</p>
-                }
+                <InlineAlert Message="@_errorMessage" />
 
-                <Button Type="submit" IsFullWidth="true" IsLoading="_isLoading">@Text["FindBooking"]</Button>
+                <Button Icon="fa-magnifying-glass" Type="submit" IsFullWidth="true" IsLoading="_isLoading">@Text["FindBooking"]</Button>
             </EditForm>
         </section>
     }
@@ -56,7 +53,7 @@
             <section class="box guest-booking-card guest-booking-cancel-done" role="status" aria-labelledby="guest-booking-cancel-done-title">
                 <h2 id="guest-booking-cancel-done-title" class="guest-booking-card-title">@Text["CancellationConfirmedTitle"]</h2>
                 <p class="guest-booking-muted">@Text["CancellationConfirmed"]</p>
-                @* no amount on purpose, the admin decides and pays the refund by hand *@
+                @* no amount here, it was shown before the guest confirmed and the admin pays it by hand *@
                 <p class="guest-booking-muted guest-booking-refund-note">@Text["CancelRefundNote"]</p>
             </section>
         }
@@ -129,6 +126,9 @@
             </dl>
         </section>
 
+        @* after the stay: the review form or the review already written, before it a short note *@
+        <GuestReview Booking="_booking" Token="@_form.Token" Email="@_form.Email" />
+
         @if (CancellableRooms.Count > 0)
         {
             <section class="box guest-booking-card guest-booking-cancel" aria-labelledby="guest-booking-cancel-title">
@@ -146,6 +146,29 @@
                                     <span class="guest-booking-cancel-room-name">@room.RoomName</span>
                                     <span>@Format.Amount(room.Total)</span>
                                 </label>
+                                @if (room.RefundDeadlines.Count == 0)
+                                {
+                                    <p class="guest-booking-deadlines">@Text["NonRefundableRoom"]</p>
+                                }
+                                else
+                                {
+                                    <ul class="guest-booking-deadlines">
+                                        @foreach (var deadline in room.RefundDeadlines)
+                                        {
+                                            <li class="guest-booking-deadline @(IsCurrent(room, deadline) ? "is-current" : "")">
+                                                @string.Format(Text["RefundUntil"], Format.Date(deadline.Until), Format.Percent(deadline.Percent))
+                                                @if (deadline.Until < _booking.Today)
+                                                {
+                                                    @* razor trims the space before an element, so it is in the string *@
+                                                    @($" ({Text["RefundDeadlinePassed"]})")
+                                                }
+                                            </li>
+                                        }
+                                        <li class="guest-booking-deadline @(IsCurrent(room, null) ? "is-current" : "")">
+                                            @string.Format(Text["NoRefundAfter"], Format.Date(room.RefundDeadlines[^1].Until))
+                                        </li>
+                                    </ul>
+                                }
                             </li>
                         }
                     </ul>
@@ -161,23 +184,42 @@
                         </div>
                     }
 
+                    @* always rendered, a screen reader only announces changes inside an existing live region *@
+                    <div aria-live="polite">
+                        @if (_selected.Count > 0)
+                        {
+                            <p class="guest-booking-line guest-booking-refund">
+                                <span>@RefundLabel</span>
+                                <span>@Format.Amount(Refund)</span>
+                            </p>
+                            @if (IsRefundCapped)
+                            {
+                                <p class="guest-booking-muted guest-booking-refund-capped">@Text["RefundCappedNote"]</p>
+                            }
+                        }
+                    </div>
+                    @if (_booking.Extras.Count > 0)
+                    {
+                        <p class="guest-booking-muted guest-booking-refund-extras">@Text["RefundExtrasNote"]</p>
+                    }
                     <p class="guest-booking-muted guest-booking-refund-note">@Text["CancelRefundNote"]</p>
 
-                    @if (_cancelError is not null)
-                    {
-                        <p class="notification is-danger guest-booking-error" role="alert">@_cancelError</p>
-                    }
+                    <InlineAlert Message="@_cancelError" />
 
-                    <Button Variant="ButtonVariant.Secondary" IsFullWidth="true" IsDisabled="!CanAskConfirmation" OnClick="AskConfirmation">@Text["CancelSelectedRooms"]</Button>
+                    <Button Icon="fa-ban" Variant="ButtonVariant.Secondary" IsFullWidth="true" IsDisabled="!CanAskConfirmation" OnClick="AskConfirmation">@Text["CancelSelectedRooms"]</Button>
                 }
                 else
                 {
                     <div class="guest-booking-cancel-confirm" role="alert">
                         <p class="guest-booking-cancel-question">@Text["CancelAreYouSure"]</p>
                         <p class="guest-booking-cancel-summary">@SelectedRoomNames</p>
+                        <p class="guest-booking-line guest-booking-refund">
+                            <span>@RefundLabel</span>
+                            <span>@Format.Amount(Refund)</span>
+                        </p>
                     </div>
                     <div class="buttons guest-booking-cancel-buttons">
-                        <Button Variant="ButtonVariant.Danger" IsLoading="_isCancelling" OnClick="CancelAsync">@Text["YesCancel"]</Button>
+                        <Button Icon="fa-ban" Variant="ButtonVariant.Danger" IsLoading="_isCancelling" OnClick="CancelAsync">@Text["YesCancel"]</Button>
                         <Button Variant="ButtonVariant.Secondary" IsDisabled="_isCancelling" OnClick="KeepBooking">@Text["KeepMyBooking"]</Button>
                     </div>
                 }

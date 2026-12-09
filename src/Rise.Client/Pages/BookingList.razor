@@ -5,16 +5,21 @@
 @using Rise.Shared.Bookings
 @using Rise.Shared.Identity
 
-<PageTitle>Bookings</PageTitle>
+<AppPageTitle Admin="true" Title="Bookings" />
 
 <div class="page">
     <div class="booking-list-heading">
         <h1 class="title">Bookings</h1>
-        <Button OnClick="OpenManualBookingDialog" Class="booking-manual-open">New booking</Button>
+        <div class="booking-list-actions">
+            <Button Icon="fa-flask" Variant="ButtonVariant.Secondary" OnClick="StartSimulation" Class="booking-simulate-btn">
+                Simulate booking
+            </Button>
+            <Button Icon="fa-plus" OnClick="OpenManualBookingDialog" Class="booking-manual-open">New booking</Button>
+        </div>
     </div>
 
     @* outside the loading branch, so it stays available when a filter finds nothing *@
-    <FilterBar>
+    <div class="filter-bar">
         @* a short first choice, the detailed statuses only show up once payment or cancellation is chosen *@
         <SelectField Label="Show">
             <select class="booking-filter-category" @bind="_category" @bind:after="ApplyCategoryAsync">
@@ -36,7 +41,7 @@
                 </select>
             </SelectField>
         }
-    </FilterBar>
+    </div>
 
     @if (_bookings is null)
     {
@@ -50,7 +55,7 @@
 
             @if (_errorMessage is not null)
             {
-                <p class="notification is-danger is-light">@_errorMessage</p>
+                <InlineAlert Message="@_errorMessage" />
             }
             else if (!_bookings.Any())
             {
@@ -177,8 +182,8 @@
                     </label>
 
                     <div class="manual-booking-actions">
-                        <Button Type="submit" Class="manual-booking-start">Continue to search</Button>
-                        <Button Variant="ButtonVariant.Secondary" OnClick="CloseManualBookingDialog" Class="manual-booking-cancel">Cancel</Button>
+                        <Button Icon="fa-magnifying-glass" Type="submit" Class="manual-booking-start">Continue to search</Button>
+                        <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="CloseManualBookingDialog" Class="manual-booking-cancel">Cancel</Button>
                     </div>
                 </EditForm>
             </section>

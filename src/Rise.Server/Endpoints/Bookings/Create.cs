@@ -10,7 +10,7 @@ public class Create(IBookingService bookingService)
         Post("/api/bookings");
         // guests book without an account
         AllowAnonymous();
-        Options(x => x.RequireRateLimiting("anonymous-write"));
+        Options(x => x.RequireRateLimiting("booking-create"));
     }
 
     public override Task<Result<BookingResponse.Create>> ExecuteAsync(

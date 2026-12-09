@@ -76,6 +76,11 @@ public static class BookingDto
         public required bool IsPaid { get; set; }
 
         /// <summary>
+        /// True when the guest pays during the stay, the booking is confirmed without a payment.
+        /// </summary>
+        public bool IsPayOnSite { get; set; }
+
+        /// <summary>
         /// The bill lines, eg the extras booked with the rooms, empty when there are none.
         /// </summary>
         public List<ExtraDto> Extras { get; set; } = [];
@@ -119,6 +124,39 @@ public static class BookingDto
         /// The server decides with Booking.CanGuestCancel in estate time, so the page never guesses the rule.
         /// </summary>
         public List<int> CancellableRoomIds { get; set; } = [];
+
+        /// <summary>
+        /// Today in estate time, the day the refunds below are calculated for. The browser may be in another time zone.
+        /// </summary>
+        public DateOnly Today { get; set; }
+
+        /// <summary>
+        /// Paid and not refunded yet, the most the guest can get back for all rooms together.
+        /// </summary>
+        public decimal RefundableAmount { get; set; }
+
+        /// <summary>
+        /// True when the guest may review the stay now: it is over, fully paid and not reviewed yet.
+        /// The server decides with Booking.CanBeReviewed in estate time.
+        /// </summary>
+        public bool CanReview { get; set; }
+
+        /// <summary>
+        /// The review the guest already wrote about this stay, null when there is none.
+        /// </summary>
+        public Reviews.ReviewDto.Guest? Review { get; set; }
+    }
+
+    /// <summary>
+    /// A step of the refund policy, eg 50 pct back when cancelled on 7 Oct or before.
+    /// </summary>
+    public class RefundDeadlineDto
+    {
+        /// <summary>
+        /// Last day this refund is given.
+        /// </summary>
+        public required DateOnly Until { get; set; }
+        public required int Percent { get; set; }
     }
 
     /// <summary>
@@ -191,6 +229,17 @@ public static class BookingDto
         /// Most guests the room type sleeps, so the guest page knows when the guests no longer fit after a cancellation.
         /// </summary>
         public int MaxGuests { get; set; }
+
+        /// <summary>
+        /// Refund of this room by its policy when cancelled on <see cref="GuestDetail.Today"/>,
+        /// before the cap of <see cref="GuestDetail.RefundableAmount"/>.
+        /// </summary>
+        public decimal RefundAmount { get; set; }
+
+        /// <summary>
+        /// Biggest refund first, passed ones included, empty when the room is non-refundable.
+        /// </summary>
+        public List<RefundDeadlineDto> RefundDeadlines { get; set; } = [];
     }
 
     /// <summary>
@@ -343,7 +392,7 @@ public static class BookingDto
         /// </summary>
         public required int RefundPercent { get; set; }
         /// <summary>
-        /// Refund the policy gives for this room on <see cref="RefundReferenceDate"/>, prefills the cancel form.
+        /// Refund the policy gives for this room on <see cref="RefundReferenceDate"/>, prefills the cancel form and the refund decision.
         /// </summary>
         public required decimal RefundAmount { get; set; }
         /// <summary>
@@ -360,9 +409,9 @@ public static class BookingDto
         public required DateTime CancelledAt { get; set; }
         public required string Reason { get; set; }
         /// <summary>
-        /// Refund decided when cancelling, 0 means no refund.
+        /// Refund the admin decided on, 0 means no refund, null means it still has to be decided.
         /// </summary>
-        public required decimal RefundAmount { get; set; }
+        public required decimal? RefundAmount { get; set; }
         /// <summary>
         /// Day the refund was paid back, null while it is open.
         /// </summary>
@@ -446,6 +495,10 @@ public static class BookingDto
         public required string GuestName { get; set; }
         public required DateOnly CheckIn { get; set; }
         public required DateOnly CheckOut { get; set; }
+        /// <summary>
+        /// people in the booking, shown in the excel export
+        /// </summary>
+        public int Adults { get; set; }
         /// <summary>
         /// Visual cell status derived from the payment state of this booking.
         /// <see cref="CellStatus.Occupied"/> when at least one payment is settled,

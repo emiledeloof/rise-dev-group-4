@@ -13,126 +13,21 @@
 }
 
 .vat-intro,
-.vat-muted,
-.vat-help,
-.vat-confirm {
+.vat-help {
     color: var(--color-text-muted);
     font-size: 0.85rem;
 }
 
-/* ---------- list, mobile first: one card per rate ---------- */
-.vat-list {
-    overflow: hidden;
-    padding: 0;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-card);
-    background: var(--color-surface);
-}
-
-.vat-muted {
-    padding: var(--space-md);
-}
-
-.vat-table {
-    width: 100%;
-    border-collapse: collapse;
-    text-align: left;
-}
-
-.vat-table thead {
-    display: none;
-}
-
-.vat-table tr {
-    display: grid;
-    gap: var(--space-xs);
-    padding: var(--space-md);
-    border-bottom: 1px solid var(--color-border);
-}
-
-.vat-table tbody tr:last-child {
-    border-bottom: 0;
-}
-
-.vat-table td {
-    display: block;
-    color: var(--color-text);
-    font-size: 0.875rem;
-}
-
-.vat-table td[data-label]::before {
-    content: attr(data-label) ": ";
-    color: var(--color-text-muted);
-    font-size: 0.75rem;
-    font-weight: 600;
-}
-
-.vat-table .vat-percentage {
+/* ---------- list, the table itself is the shared admin table of theme.css ---------- */
+.vat-percentage {
     font-family: var(--font-title);
     font-size: 1.25rem;
-    font-weight: 600;
 }
 
-.vat-table .vat-actions {
-    margin-top: var(--space-xs);
-}
-
-.vat-actions-inner {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-xs);
-    align-items: center;
-}
-
-/* ---------- tablets and up: a real table ---------- */
 @media (min-width: 768px) {
-    .vat-table thead {
-        display: table-header-group;
-    }
-
-    .vat-table tr {
-        display: table-row;
-        padding: 0;
-    }
-
-    .vat-table th {
-        padding: 0.7rem 1rem;
-        background: var(--color-bg);
-        color: var(--color-text-muted);
-        font-size: 0.7rem;
-        font-weight: 600;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
-    }
-
-    .vat-table td {
-        display: table-cell;
-        padding: 0.8rem 1rem;
-        border-bottom: 1px solid var(--color-border);
-        vertical-align: middle;
-    }
-
-    .vat-table td[data-label]::before {
-        content: none;
-    }
-
-    .vat-table tbody tr:last-child td {
-        border-bottom: 0;
-    }
-
-    .vat-table .vat-percentage {
+    .vat-percentage {
         width: 8rem;
         white-space: nowrap;
-    }
-
-    .vat-table .vat-actions {
-        display: table-cell;
-        margin-top: 0;
-    }
-
-    .vat-actions-inner {
-        flex-wrap: nowrap;
-        justify-content: flex-end;
     }
 }
 

@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Components;
+using Rise.Client.Common;
 using Rise.Client.VatRates;
+using Rise.Shared.Common;
 using Rise.Shared.ExtraServices;
 using Rise.Shared.VatRates;
 
@@ -13,17 +15,17 @@ public partial class ExtraServices : ComponentBase
     private IReadOnlyList<ExtraServiceDto.Index>? _services;
     private bool _loadFailed;
 
-    private string? _message;
-    private bool _messageIsError;
+    // stays on the page, the table is not really empty
+    private bool _vatRatesLoadFailed;
 
     private ExtraServiceRequest.Form? _formModel;
     private string? _formError;
     private bool _isSaving;
-    private readonly HashSet<int> _pendingActivations = [];
     private IReadOnlyList<VatRateDto.Index> _vatRates = [];
 
     [Inject] public required IExtraServiceService ExtraServiceService { get; set; }
     [Inject] public required IVatRateService VatRateService { get; set; }
+    [Inject] public required ToastService Toasts { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
@@ -40,7 +42,7 @@ public partial class ExtraServices : ComponentBase
             return;
         }
 
-        ShowMessage("The VAT rates could not be loaded.", isError: true);
+        _vatRatesLoadFailed = true;
     }
 
     private async Task LoadAsync()
@@ -50,7 +52,6 @@ public partial class ExtraServices : ComponentBase
 
         if (_loadFailed)
         {
-            ShowMessage("The extra services could not be loaded.", isError: true);
             _services = [];
             return;
         }
@@ -66,7 +67,8 @@ public partial class ExtraServices : ComponentBase
             Price = 15m,
             Cadence = ChargeCadence.PerNight,
             IsPerPerson = true,
-            VatPercentage = VatRateOptions.Default(_vatRates)
+            VatPercentage = VatRateOptions.Default(_vatRates),
+            Translations = Translations(new Dictionary<string, ExtraServiceDto.Texts>()),
         };
     }
 
@@ -82,9 +84,23 @@ public partial class ExtraServices : ComponentBase
             Cadence = service.Cadence,
             IsPerPerson = service.IsPerPerson,
             VatPercentage = VatRateOptions.Match(_vatRates, service.VatPercentage),
-            IsActive = service.IsActive
+            IsActive = service.IsActive,
+            Translations = Translations(service.Translations),
         };
     }
+
+    // a copy with a row for every language other than english, so each tab has its own fields to bind to
+    private static Dictionary<string, ExtraServiceDto.Texts> Translations(IReadOnlyDictionary<string, ExtraServiceDto.Texts> existing)
+        => Languages.Supported.Where(language => language != Languages.Default).ToDictionary(
+            language => language,
+            language => existing.GetValueOrDefault(language) is { } texts
+                ? new ExtraServiceDto.Texts { Name = texts.Name, Description = texts.Description }
+                : new ExtraServiceDto.Texts());
+
+    // a language tab gets a dot when it has any text, so the admin sees which languages are still missing
+    private bool HasTranslation(string language)
+        => _formModel?.Translations?.GetValueOrDefault(language) is { } texts
+           && (!string.IsNullOrWhiteSpace(texts.Name) || !string.IsNullOrWhiteSpace(texts.Description));
 
     private void CloseForm()
     {
@@ -108,7 +124,7 @@ public partial class ExtraServices : ComponentBase
 
             if (result.Status != ResultStatus.Ok)
             {
-                _formError = FirstError(result, "The extra service could not be saved.");
+                _formError = result.FirstError("The extra service could not be saved.");
                 return;
             }
 
@@ -118,7 +134,7 @@ public partial class ExtraServices : ComponentBase
             CloseForm();
             await LoadAsync();
 
-            ShowMessage(isEdit
+            Toasts.Success(isEdit
                 ? $"Service '{savedName}' was updated."
                 : $"Service '{savedName}' was created.");
         }
@@ -128,53 +144,27 @@ public partial class ExtraServices : ComponentBase
         }
     }
 
-    private async Task SetServiceActiveAsync(ExtraServiceDto.Index service, ChangeEventArgs args)
+    private async Task SetServiceActiveAsync(ExtraServiceDto.Index service, bool targetActive)
     {
-        if (args.Value is not bool targetActive || targetActive == service.IsActive)
-            return;
-
-        if (!_pendingActivations.Add(service.Id))
-            return;
-
         try
         {
             var result = targetActive
                 ? await ExtraServiceService.ActivateAsync(service.Id)
                 : await ExtraServiceService.DeactivateAsync(service.Id);
 
-            if (!result.IsSuccess)
-            {
-                ShowMessage(FirstError(result, "Could not update service status."), isError: true);
+            var success = targetActive
+                ? $"Extra service '{service.Name}' activated."
+                : $"Extra service '{service.Name}' deactivated.";
+
+            if (!Toasts.FromResult(result, success, "Could not update service status."))
                 return;
-            }
 
             service.IsActive = targetActive;
-            _message = null;
         }
         catch (Exception)
         {
-            ShowMessage("Could not update the extra service status. Please try again.", isError: true);
-        }
-        finally
-        {
-            _pendingActivations.Remove(service.Id);
+            Toasts.Error("Could not update the extra service status. Please try again.");
         }
     }
 
-    private void ShowMessage(string message, bool isError = false)
-    {
-        _message = message;
-        _messageIsError = isError;
-    }
-
-    private static string FirstError(Ardalis.Result.IResult result, string fallback)
-    {
-        if (result.Errors.Any())
-            return result.Errors.First();
-
-        if (result.ValidationErrors.Any())
-            return result.ValidationErrors.First().ErrorMessage;
-
-        return fallback;
-    }
 }

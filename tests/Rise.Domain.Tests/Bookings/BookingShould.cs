@@ -703,6 +703,69 @@ public class BookingShould
         booking.ActiveAmount.ShouldBe(a.TotalPrice);
     }
 
+    [Fact]
+    public void WaitForARefundDecision()
+    {
+        var (booking, _, b) = CreatePaidBookingWithTwoRooms();
+
+        booking.CancelRooms([new RoomCancellation(b, null)], CancelledAt, "Cancelled by the guest");
+
+        b.NeedsRefundDecision.ShouldBeTrue();
+        b.HasOpenRefund.ShouldBeFalse();
+        booking.RefundedAmount.ShouldBe(0m);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(40)]
+    public void TakeTheRefundTheAdminDecides(decimal amount)
+    {
+        var (booking, _, b) = CreatePaidBookingWithTwoRooms();
+        booking.CancelRooms([new RoomCancellation(b, null)], CancelledAt, "Cancelled by the guest");
+
+        booking.DecideRefund(b, amount);
+
+        b.NeedsRefundDecision.ShouldBeFalse();
+        b.RefundAmount.ShouldBe(amount);
+        booking.RefundOpenAmount.ShouldBe(amount);
+    }
+
+    [Fact]
+    public void RefuseARefundDecisionOutsideTheLimits()
+    {
+        var (booking, a, b) = CreatePaidBookingWithTwoRooms();
+        booking.CancelRooms([new RoomCancellation(b, null)], CancelledAt, "Cancelled by the guest");
+
+        Should.Throw<ArgumentException>(() => booking.DecideRefund(b, -1m));
+        Should.Throw<ArgumentException>(() => booking.DecideRefund(b, b.DiscountedTotal + 0.01m));
+        // not cancelled
+        Should.Throw<InvalidOperationException>(() => booking.DecideRefund(a, 10m));
+        b.NeedsRefundDecision.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void NotDecideARefundTwice()
+    {
+        var (booking, _, b) = CreatePaidBookingWithTwoRooms();
+        booking.CancelRooms([new RoomCancellation(b, 40m)], CancelledAt, "Guest is ill");
+
+        Should.Throw<InvalidOperationException>(() => booking.DecideRefund(b, 10m));
+        b.RefundAmount.ShouldBe(40m);
+    }
+
+    [Fact]
+    public void NotSettleBeforeTheRefundIsDecided()
+    {
+        var (booking, _, b) = CreatePaidBookingWithTwoRooms();
+        booking.CancelRooms([new RoomCancellation(b, null)], CancelledAt, "Cancelled by the guest");
+        Should.Throw<InvalidOperationException>(() => booking.Settle(CancelledAt));
+
+        booking.DecideRefund(b, 0m);
+        booking.Settle(CancelledAt);
+
+        booking.IsSettled.ShouldBeTrue();
+    }
+
     private static readonly DateOnly RefundPaidOn = new(2026, 10, 7);
 
     [Fact]

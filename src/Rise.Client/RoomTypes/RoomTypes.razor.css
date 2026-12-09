@@ -11,89 +11,11 @@
     margin-bottom: 0;
 }
 
-.room-type-list {
-    overflow: hidden;
-    padding: 0;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-card);
-    background: var(--color-surface);
-}
-
-.room-type-muted {
-    padding: var(--space-md);
-    color: var(--color-text-muted);
-}
-
-/* ! relative so the hidden sr-only texts and the switches stay inside the scroll box, without it the whole page scrolled sideways on phones */
-.room-type-table-scroll {
-    position: relative;
-    overflow-x: auto;
-}
-
-.room-type-table {
-    width: 100%;
-    border-collapse: collapse;
-    text-align: left;
-}
-
-.room-type-table th {
-    padding: 0.7rem 1rem;
-    background: var(--color-bg);
-    color: var(--color-text-muted);
-    font-size: 0.7rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-}
-
-.room-type-table td {
-    padding: 0.8rem 1rem;
-    border-bottom: 1px solid var(--color-border);
-    color: var(--color-text);
-    font-size: 0.875rem;
-    vertical-align: middle;
-}
-
-.room-type-table tbody tr:last-child td {
-    border-bottom: 0;
-}
-
-/* a type closed for sale stays in the list, faded so the admin sees it at a glance */
-.room-type-table tr.is-inactive .room-type-name,
-.room-type-table tr.is-inactive .room-type-description {
-    opacity: 0.6;
-}
-
-.room-type-status {
-    white-space: nowrap;
-}
-
-.room-type-status-label {
-    margin-left: var(--space-xs);
-    color: var(--color-text-muted);
-    font-size: 0.8rem;
-}
-
-/* the switch itself is the global .rate-switch of theme.css, only lined up with the label here */
-.room-type-status .rate-switch {
-    vertical-align: middle;
-}
-
-.room-type-name {
-    font-weight: 600;
-    white-space: nowrap;
-}
-
-.room-type-description {
-    min-width: 14rem;
-    color: var(--color-text-muted);
-}
-
-.room-type-actions {
-    display: flex;
-    gap: var(--space-xs);
-    justify-content: flex-end;
-    white-space: nowrap;
+/* ---------- list, the table itself is the shared admin table of theme.css ---------- */
+@media (min-width: 768px) {
+    .room-type-description {
+        min-width: 14rem;
+    }
 }
 
 .room-type-panel {
@@ -217,37 +139,3 @@
     text-align: center;
 }
 
-.room-type-bed {
-    max-width: 32rem;
-}
-
-.room-type-translations {
-    margin-bottom: var(--space-sm);
-}
-
-.room-type-translations summary {
-    min-height: 44px;
-    padding: var(--space-xs) 0;
-    color: var(--color-text-muted);
-    font-size: 0.85rem;
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.room-type-translation-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0 var(--space-md);
-    margin-top: var(--space-sm);
-}
-
-@media (min-width: 768px) {
-    .room-type-translation-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-/* ! a grid item cannot shrink below its content by default, the inputs would overflow into the next column */
-.room-type-translation-grid > .room-type-field {
-    min-width: 0;
-}

@@ -1,0 +1,310 @@
+/* Location section on the public Contact page — mobile first */
+
+.location-section {
+    padding: var(--space-xl) var(--space-md);
+    border-top: 1px solid var(--color-border);
+    background-color: var(--color-bg);
+}
+
+.location-inner {
+    max-width: 72rem;
+    margin: 0 auto;
+}
+
+.location-heading {
+    max-width: 44rem;
+    margin-bottom: var(--space-lg);
+}
+
+.location-heading .eyebrow {
+    display: inline-block;
+    margin-bottom: var(--space-xs);
+}
+
+.location-heading h2 {
+    margin-bottom: var(--space-sm);
+    font-size: clamp(1.8rem, 4vw, 2.5rem);
+}
+
+.location-heading p {
+    color: var(--color-text-muted);
+    line-height: 1.65;
+}
+
+.location-overview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-lg);
+    margin-bottom: var(--space-xl);
+}
+
+.location-map-frame {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 20rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background-color: var(--color-surface);
+}
+
+.location-map {
+    display: block;
+    flex: 1;
+    width: 100%;
+    height: 100%;
+    min-height: 20rem;
+    border: 0;
+}
+
+.location-map-placeholder {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-sm);
+    align-items: center;
+    justify-content: center;
+    min-height: 20rem;
+    padding: var(--space-lg) var(--space-md);
+    background-color: var(--color-surface);
+    text-align: center;
+}
+
+.location-map-placeholder-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 3rem;
+    height: 3rem;
+    border: 1px solid color-mix(in srgb, var(--color-gold) 50%, transparent);
+    border-radius: 50%;
+    color: var(--color-primary);
+    font-size: 1.15rem;
+}
+
+.location-map-placeholder h3 {
+    margin: 0;
+    font-family: var(--font-title);
+    font-size: 1.35rem;
+}
+
+.location-map-placeholder p {
+    max-width: 26rem;
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.9rem;
+    line-height: 1.5;
+}
+
+/* ::deep, the btn is rendered by the Button component; spacing of its icon comes from theme.css */
+.location-map-placeholder ::deep .location-show-map-btn {
+    min-height: 44px;
+    margin-top: var(--space-xs);
+}
+
+.location-info-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    padding: var(--space-lg) var(--space-md);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background-color: var(--color-surface);
+}
+
+.location-info-label {
+    color: var(--color-text-muted);
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.location-info-card h3 {
+    margin: 0;
+    font-family: var(--font-title);
+    font-size: 1.45rem;
+}
+
+.location-address {
+    margin: 0;
+    color: var(--color-text);
+    font-weight: 500;
+    line-height: 1.5;
+}
+
+.location-car-tip {
+    display: flex;
+    gap: var(--space-sm);
+    align-items: flex-start;
+    margin: var(--space-xs) 0 var(--space-sm);
+    padding: var(--space-sm) var(--space-md);
+    border-radius: var(--radius);
+    background-color: var(--color-bg);
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    line-height: 1.5;
+}
+
+.location-car-tip i {
+    margin-top: 0.2rem;
+    color: var(--color-primary);
+}
+
+.location-info-card ::deep .location-directions-link {
+    align-self: flex-start;
+    margin-top: auto;
+    min-height: 44px;
+}
+
+.location-nearby-header {
+    margin-bottom: var(--space-md);
+}
+
+.location-nearby-header h3 {
+    margin-bottom: var(--space-xs);
+    font-family: var(--font-title);
+    font-size: 1.6rem;
+}
+
+.location-nearby-header p {
+    color: var(--color-text-muted);
+}
+
+.location-nearby-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-md);
+}
+
+.location-nearby-card {
+    padding: var(--space-md);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background-color: var(--color-surface);
+}
+
+.location-nearby-title {
+    display: flex;
+    gap: var(--space-sm);
+    align-items: center;
+    margin-bottom: var(--space-md);
+}
+
+.location-nearby-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    flex-shrink: 0;
+    border: 1px solid color-mix(in srgb, var(--color-gold) 50%, transparent);
+    border-radius: 50%;
+    color: var(--color-primary);
+}
+
+.location-nearby-title h4 {
+    margin: 0;
+    font-family: var(--font-title);
+    font-size: 1.25rem;
+}
+
+.location-nearby-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.location-nearby-list li {
+    padding-bottom: var(--space-xs);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.location-nearby-list li:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+.location-nearby-link {
+    display: flex;
+    gap: var(--space-sm);
+    align-items: center;
+    justify-content: space-between;
+    margin: -0.25rem -0.35rem;
+    padding: 0.25rem 0.35rem;
+    border-radius: var(--radius);
+    text-decoration: none;
+    transition: background-color 150ms ease;
+}
+
+.location-nearby-link:hover,
+.location-nearby-link:focus-visible {
+    background-color: color-mix(in srgb, var(--color-primary) 6%, transparent);
+}
+
+.location-nearby-link-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.location-nearby-link strong {
+    color: var(--color-text);
+    font-size: 0.92rem;
+    transition: color 150ms ease;
+}
+
+.location-nearby-link:hover strong,
+.location-nearby-link:focus-visible strong {
+    color: var(--color-primary);
+}
+
+.location-nearby-link-text span {
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+}
+
+.location-nearby-route-icon {
+    flex-shrink: 0;
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+    opacity: 0.55;
+    transition: color 150ms ease, opacity 150ms ease;
+}
+
+.location-nearby-link:hover .location-nearby-route-icon,
+.location-nearby-link:focus-visible .location-nearby-route-icon {
+    color: var(--color-primary);
+    opacity: 1;
+}
+
+@media (min-width: 768px) {
+    .location-section {
+        padding: var(--space-xl) var(--space-lg);
+    }
+
+    .location-info-card,
+    .location-nearby-card {
+        padding: var(--space-lg);
+    }
+}
+
+@media (min-width: 900px) {
+    .location-overview {
+        grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+    }
+
+    .location-map-frame,
+    .location-map,
+    .location-map-placeholder {
+        min-height: 24rem;
+    }
+
+    .location-nearby-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}

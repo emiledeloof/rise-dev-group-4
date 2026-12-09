@@ -2,10 +2,11 @@
 @page "/search/results"
 @* results of the stay search, shows the free rooms for the chosen dates *@
 
-<PageTitle>@Text["AvailableRooms"]</PageTitle>
+<AppPageTitle Title="@Text["AvailableRooms"]" />
 
 @* centered frame, see .page in theme.css *@
 <div class="page">
+    <SimulationBanner />
     <span class="eyebrow">@Text["BookARoom"]</span>
     <h1>@Text["AvailableRooms"]</h1>
     <p class="subtitle">
@@ -23,7 +24,7 @@
     else if (_errorMessage is not null)
     {
         @* api call failed, show the error msg *@
-        <p class="has-text-danger">@_errorMessage</p>
+        <InlineAlert Message="@_errorMessage" />
     }
     else if (_rooms.Count == 0)
     {
@@ -34,7 +35,7 @@
             @AlternativePeriodsSection
 
             @* btn back to the search page to change the dates *@
-            <Button Variant="ButtonVariant.Secondary" Href="search" Class="back-btn mt-4">@Text["ChangeDates"]</Button>
+            <Button Icon="fa-calendar-days" Variant="ButtonVariant.Secondary" Href="search" Class="back-btn mt-4">@Text["ChangeDates"]</Button>
         </div>
     }
     else
@@ -127,7 +128,7 @@
             </div>
 
             @* picked rooms and total, on the right on big screens, under the cards on phones *@
-            <SelectionSummary Rooms="@SelectedRooms" Nights="@Stay.Nights" OnContinue="Continue" />
+            <SelectionSummary Rooms="@SelectedRooms" Nights="@Stay.Nights" Guests="@Stay.Adults" Capacity="@SelectedCapacity" OnContinue="Continue" />
         </div>
     }
 </div>

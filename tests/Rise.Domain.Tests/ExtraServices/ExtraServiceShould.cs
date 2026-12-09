@@ -115,4 +115,23 @@ public class ExtraServiceShould
         service.Activate();
         service.IsActive.ShouldBeTrue();
     }
+    [Fact]
+    public void UpdateATranslationInPlaceAndRemoveItWhenItsTextsAreEmpty()
+    {
+        var service = new ExtraService("Breakfast", 15m);
+        service.SetTranslation("nl", " Ontbijt ", null);
+        var row = service.Translations.ShouldHaveSingleItem();
+        row.Name.ShouldBe("Ontbijt");
+
+        service.SetTranslation("nl", "Ontbijtbuffet", "Op het terras.");
+        service.Translations.ShouldHaveSingleItem().ShouldBeSameAs(row);
+        row.Description.ShouldBe("Op het terras.");
+
+        service.SetTranslation("nl", " ", null);
+        service.Translations.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void RefuseALanguageTheSiteDoesNotSupport()
+        => Should.Throw<ArgumentException>(() => new ExtraService("Breakfast", 15m).SetTranslation("es", "Desayuno", null));
 }

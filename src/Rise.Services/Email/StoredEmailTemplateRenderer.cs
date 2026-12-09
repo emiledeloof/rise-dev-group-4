@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using Rise.Domain.Email;
+using Rise.Persistence.Seeding.EmailTemplates;
 using Rise.Persistence;
 
 namespace Rise.Services.Email;
@@ -13,39 +13,34 @@ public sealed class StoredEmailTemplateRenderer(ApplicationDbContext dbContext)
     /// Subject and HTML body of the template with every placeholder replaced, see <see cref="EmailTemplateRenderer"/>.
     /// </summary>
     /// <param name="key">key of the template, eg <see cref="DefaultEmailTemplates.RefundDecisionKey"/></param>
+    /// <param name="language">language of the guest, eg the booking language, English when the template has no translation in it</param>
     /// <param name="subjectValues">placeholder tag, eg "{GuestName}", to its plain-text value for the subject</param>
     /// <param name="bodyValues">placeholder tag to its value for the HTML body
     /// ! these go into the HTML as they are, the caller HTML-encodes everything that comes from users</param>
     public async Task<RenderedEmail> RenderAsync(
         string key,
+        string language,
         IReadOnlyDictionary<string, string> subjectValues,
         IReadOnlyDictionary<string, string> bodyValues,
         CancellationToken ct = default)
     {
         var template = await dbContext.EmailTemplates
             .AsNoTracking()
-            .Where(t => t.Key == key && !t.IsDeleted)
-            .Select(t => new { t.Subject, t.Body })
-            .FirstOrDefaultAsync(ct);
+            .FirstOrDefaultAsync(t => t.Key == key && !t.IsDeleted, ct);
 
-        string subject;
-        string body;
         if (template is null)
         {
             // * the email still goes out, the seeder adds the template again on the next start
-            var fallback = DefaultEmailTemplates.All().SingleOrDefault(t => t.Key == key)
+            template = DefaultEmailTemplates.All().SingleOrDefault(t => t.Key == key)
                 ?? throw new ArgumentException($"There is no default email template with key '{key}'.", nameof(key));
-            (subject, body) = (fallback.Subject, fallback.Body);
             Log.Warning("Email template {TemplateKey} was not found, the default template is used.", key);
         }
-        else
-        {
-            (subject, body) = (template.Subject, template.Body);
-        }
+
+        var translation = template.TranslationIn(language);
 
         return new RenderedEmail(
-            EmailTemplateRenderer.Subject(subject, subjectValues),
-            EmailTemplateRenderer.Body(body, new Dictionary<string, string>(), bodyValues));
+            EmailTemplateRenderer.Subject(translation.Subject, subjectValues),
+            EmailTemplateRenderer.Body(translation.Body, new Dictionary<string, string>(), bodyValues));
     }
 }
 

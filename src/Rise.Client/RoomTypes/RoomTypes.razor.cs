@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Components;
+using Rise.Client.Common;
 using Rise.Client.Components;
 using Rise.Shared.Amenities;
 using Rise.Shared.Common;
@@ -19,24 +20,11 @@ public partial class RoomTypes : ComponentBase
     // the catalogue of amenities, active and inactive, empty when it could not be loaded
     private IReadOnlyList<AmenityDto.Admin> _amenities = [];
 
-    // feedback above the table, after a save or a delete
-    private string? _message;
-    private bool _messageIsError;
-
     // create or edit model, null when the form is closed
     private RoomTypeRequest.Form? _formModel;
     private string? _formSnapshot;
     private string? _formError;
     private bool _isSaving;
-
-    // row waiting for the second click on delete
-    private int? _pendingDeleteId;
-
-    // ids of the types whose switch waits for the server, so a double click sends only one call
-    private readonly HashSet<int> _pendingStatusChanges = [];
-
-    // bumped when the server refuses a change, the switches render again with the real state
-    private int _switchVersion;
 
     private UnsavedChangesGuard _guard = default!;
 
@@ -49,6 +37,11 @@ public partial class RoomTypes : ComponentBase
     /// reads the amenities the admin can tick
     /// </summary>
     [Inject] public required IAmenityService AmenityService { get; set; }
+
+    /// <summary>
+    /// feedback after a save, a delete or a status change
+    /// </summary>
+    [Inject] public required ToastService Toasts { get; set; }
 
     // the form differs from what it was when it opened
     private bool IsDirty => _formModel is not null && Snapshot(_formModel) != _formSnapshot;
@@ -80,7 +73,6 @@ public partial class RoomTypes : ComponentBase
 
         if (_loadFailed)
         {
-            ShowMessage("The room types could not be loaded.", isError: true);
             _roomTypes = [];
             return;
         }
@@ -89,7 +81,7 @@ public partial class RoomTypes : ComponentBase
     }
 
     private Task OpenCreateFormAsync()
-        => OpenFormAsync(() => Task.FromResult<RoomTypeRequest.Form?>(new RoomTypeRequest.Create { BedConfigurations = EmptyTexts() }));
+        => OpenFormAsync(() => Task.FromResult<RoomTypeRequest.Form?>(new RoomTypeRequest.Create { BedConfigurations = EmptyTexts(), Translations = EmptyTranslations() }));
 
     private Task OpenEditFormAsync(RoomTypeDto.Index roomType)
         => OpenFormAsync(async () =>
@@ -98,7 +90,7 @@ public partial class RoomTypes : ComponentBase
             var result = await RoomTypeService.GetForEditAsync(roomType.Id);
             if (!result.IsSuccess)
             {
-                ShowMessage(FirstError(result, "The room type could not be loaded."), isError: true);
+                Toasts.Error(result.FirstError("The room type could not be loaded."));
                 return null;
             }
 
@@ -107,6 +99,9 @@ public partial class RoomTypes : ComponentBase
             var beds = EmptyTexts();
             foreach (var (language, bed) in edit.BedConfigurations)
                 beds[language] = bed;
+            var translations = EmptyTranslations();
+            foreach (var (language, texts) in edit.Translations)
+                translations[language] = texts;
 
             return new RoomTypeRequest.Edit
             {
@@ -120,6 +115,7 @@ public partial class RoomTypes : ComponentBase
                 PhotoUrls = edit.PhotoUrls.ToList(),
                 AmenityIds = edit.AmenityIds.ToList(),
                 BedConfigurations = beds,
+                Translations = translations,
             };
         });
 
@@ -128,7 +124,6 @@ public partial class RoomTypes : ComponentBase
         if (!await _guard.ConfirmDiscardAsync())
             return;
 
-        _pendingDeleteId = null;
         _formError = null;
         var form = await createForm();
         _formModel = form;
@@ -181,13 +176,13 @@ public partial class RoomTypes : ComponentBase
             // * the common interface has no IsSuccess, the status says the same
             if (result.Status != ResultStatus.Ok)
             {
-                _formError = FirstError(result, "The room type could not be saved.");
+                _formError = result.FirstError("The room type could not be saved.");
                 return;
             }
 
             var name = _formModel!.Name.Trim();
             CloseForm();
-            ShowMessage($"Room type '{name}' saved.", isError: false);
+            Toasts.Success($"Room type '{name}' saved.");
             await LoadAsync();
         }
         finally
@@ -196,65 +191,43 @@ public partial class RoomTypes : ComponentBase
         }
     }
 
-    private async Task AskDeleteAsync(RoomTypeDto.Index roomType)
+    // the open form closes first, the guard asks when it has unsaved changes
+    private async Task<bool> AskDeleteAsync()
     {
         if (!await _guard.ConfirmDiscardAsync())
-            return;
+            return false;
 
         CloseForm();
-        _pendingDeleteId = roomType.Id;
+        return true;
     }
-
-    private void CancelDelete() => _pendingDeleteId = null;
 
     private async Task DeleteAsync(RoomTypeDto.Index roomType)
     {
-        _pendingDeleteId = null;
         var result = await RoomTypeService.DeleteAsync(roomType.Id);
 
         if (!result.IsSuccess)
         {
-            ShowMessage(FirstError(result, "The room type could not be deleted."), isError: true);
+            Toasts.Error(result.FirstError("The room type could not be deleted."));
             return;
         }
 
-        ShowMessage($"Room type '{roomType.Name}' deleted.", isError: false);
+        Toasts.Success($"Room type '{roomType.Name}' deleted.");
         await LoadAsync();
     }
 
-    private async Task SetActiveAsync(RoomTypeDto.Index roomType, ChangeEventArgs args)
+    private async Task SetActiveAsync(RoomTypeDto.Index roomType, bool isActive)
     {
-        if (args.Value is not bool isActive || isActive == roomType.IsActive || !_pendingStatusChanges.Add(roomType.Id))
-            return;
+        var result = isActive
+            ? await RoomTypeService.ActivateAsync(roomType.Id)
+            : await RoomTypeService.DeactivateAsync(roomType.Id);
 
-        try
-        {
-            var result = isActive
-                ? await RoomTypeService.ActivateAsync(roomType.Id)
-                : await RoomTypeService.DeactivateAsync(roomType.Id);
+        var success = isActive
+            ? $"'{roomType.Name}' is open for sale again."
+            : $"'{roomType.Name}' is closed for sale. Its rooms are hidden from guests, existing bookings are kept.";
 
-            if (!result.IsSuccess)
-            {
-                _switchVersion++;
-                ShowMessage(FirstError(result, "The room type could not be changed."), isError: true);
-                return;
-            }
-
-            ShowMessage(isActive
-                ? $"'{roomType.Name}' is open for sale again."
-                : $"'{roomType.Name}' is closed for sale. Its rooms are hidden from guests, existing bookings are kept.", isError: false);
+        // * the ToggleSwitch goes back by itself when the change is refused
+        if (Toasts.FromResult(result, success, "The room type could not be changed."))
             await LoadAsync();
-        }
-        finally
-        {
-            _pendingStatusChanges.Remove(roomType.Id);
-        }
-    }
-
-    private void ShowMessage(string message, bool isError)
-    {
-        _message = message;
-        _messageIsError = isError;
     }
 
     private static string NameOf(AmenityDto.Admin amenity)
@@ -263,6 +236,16 @@ public partial class RoomTypes : ComponentBase
     // every language in the dictionary, so each input has an entry to write to
     private static Dictionary<string, string?> EmptyTexts()
         => Languages.Supported.ToDictionary(language => language, string? (_) => string.Empty);
+
+    // one empty entry per language other than english, so each input has an object to write to
+    // a language tab gets a dot when it has any text, so the admin sees which languages are still missing
+    private bool HasTranslation(string language)
+        => !string.IsNullOrWhiteSpace(_formModel?.BedConfigurations.GetValueOrDefault(language))
+           || _formModel?.Translations.GetValueOrDefault(language) is { } texts
+              && new[] { texts.Name, texts.Description, texts.View, texts.Policies }.Any(text => !string.IsNullOrWhiteSpace(text));
+
+    private static Dictionary<string, RoomTypeDto.Texts> EmptyTranslations()
+        => Languages.Supported.Where(language => language != Languages.Default).ToDictionary(language => language, _ => new RoomTypeDto.Texts());
 
     // json of the form, compared to know if the admin changed something, the ids are sorted so ticking and unticking is no change
     private static string Snapshot(RoomTypeRequest.Form form)
@@ -277,11 +260,6 @@ public partial class RoomTypes : ComponentBase
             form.PhotoUrls,
             Ids = form.AmenityIds.Order(),
             form.BedConfigurations,
+            form.Translations,
         });
-
-    /// <summary>
-    /// message of the server, for example the name already exists, or the fallback when there is none
-    /// </summary>
-    private static string FirstError(Ardalis.Result.IResult result, string fallback)
-        => result.Errors.FirstOrDefault(error => !string.IsNullOrWhiteSpace(error)) ?? fallback;
 }

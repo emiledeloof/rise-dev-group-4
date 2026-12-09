@@ -6,6 +6,7 @@ using Rise.Domain.ExtraServices;
 using Rise.Domain.Settings;
 using Rise.Persistence;
 using Rise.Services.Bookings;
+using Rise.Services.Email;
 using Rise.Services.Payments;
 using Rise.Services.Pricing;
 using Rise.Shared.Billing;
@@ -23,7 +24,8 @@ namespace Rise.Services.Billing;
 public class BillingService(
     ApplicationDbContext dbContext,
     IStripePaymentGateway? stripePaymentGateway = null,
-    IConfiguration? configuration = null) : IBillingService
+    IConfiguration? configuration = null,
+    PaymentLinkMailer? paymentLinkMailer = null) : IBillingService
 {
     /// <summary>
     /// A deleted booking is treated as not found, a cancelled one still has its bill.
@@ -238,8 +240,10 @@ public class BillingService(
     public async Task<Result<BillingDto.Bill>> SettleAsync(BillingRequest.Settle request, CancellationToken ctx = default)
     {
         // tracked, the rooms are needed because a booking is cancelled when all its rooms are
+        // ! the guest too, settling copies his name and address on the bill
         var booking = await dbContext.Bookings
             .Include(x => x.Rooms)
+            .Include(x => x.Guest)
             .SingleOrDefaultAsync(x => x.Id == request.BookingId && !x.IsDeleted, ctx);
 
         if (booking is null)
@@ -256,6 +260,12 @@ public class BillingService(
         if (booking.IsSettled)
         {
             return Result.Conflict($"Booking {booking.BookingNumber} is already settled.");
+        }
+
+        // ! the decision changes what the guest pays for the cancelled room, so it comes before the bill is closed
+        if (booking.Rooms.Any(x => !x.IsDeleted && x.NeedsRefundDecision))
+        {
+            return Result.Conflict($"Decide the refund of the cancelled rooms of booking {booking.BookingNumber} before settling it.");
         }
 
         booking.Settle(DateTime.UtcNow);
@@ -454,9 +464,62 @@ public class BillingService(
 
         return Result.Success(new BillingDto.PaymentLinkResult
         {
+            PaymentId = payment.Id,
             PaymentLinkUrl = stripeSession.CheckoutUrl,
             Bill = bill
         });
+    }
+
+    /// <summary>
+    /// The e-mail goes out first, the link only starts to run out once the guest really got it.
+    /// </summary>
+    public async Task<Result<BillingDto.Bill>> SendPaymentLinkAsync(
+        BillingRequest.SendPaymentLink request,
+        CancellationToken ctx = default)
+    {
+        var booking = await BookingsWithBill()
+            .SingleOrDefaultAsync(x => x.Id == request.BookingId && !x.IsDeleted, ctx);
+
+        if (booking is null)
+        {
+            return Result.NotFound($"Booking with ID '{request.BookingId}' was not found.");
+        }
+
+        var payment = booking.Payments.SingleOrDefault(x => x.Id == request.PaymentId && !x.IsDeleted);
+        if (payment is null)
+        {
+            return Result.NotFound($"Payment with ID '{request.PaymentId}' was not found on this bill.");
+        }
+
+        if (booking.IsCancelled)
+        {
+            return Result.Conflict($"Booking {booking.BookingNumber} is cancelled, no payment link can be sent.");
+        }
+
+        if (booking.IsSettled)
+        {
+            return Result.Conflict($"Booking {booking.BookingNumber} is settled, no payment link can be sent.");
+        }
+
+        if (!payment.HasOpenLink)
+        {
+            return Result.Conflict("This payment has no open link to send, it is paid or was taken on site.");
+        }
+
+        if (paymentLinkMailer is null)
+        {
+            throw new InvalidOperationException("E-mail is not configured for payment links.");
+        }
+
+        if (!await paymentLinkMailer.SendAsync(booking, payment, ctx))
+        {
+            return Result.Error("The e-mail could not be sent, the rooms are not held. Please try again later.");
+        }
+
+        payment.MarkLinkSent(DateTime.UtcNow);
+        await dbContext.SaveChangesAsync(ctx);
+
+        return await GetBillAsync(booking.Id, ctx);
     }
 
     /// <summary>
@@ -556,7 +619,8 @@ public class BillingService(
             BookingId = booking.Id,
             BookingNumber = booking.BookingNumber,
             Status = BookingStatusRule.For(booking),
-            GuestName = booking.Guest.Name,
+            // the copy taken when the bill was settled, it outlives the erasure of the guest
+            GuestName = booking.BilledName ?? booking.Guest.Name,
             CheckIn = booking.CheckIn,
             CheckOut = booking.CheckOut,
             Nights = nights,
@@ -589,6 +653,7 @@ public class BillingService(
                     Method = x.Method.ToString(),
                     Reference = x.Reference,
                     CheckoutUrl = x.StripeCheckoutUrl,
+                    LinkExpiresAt = x.LinkExpiresAt,
                 })
                 .ToList(),
             PaidAmount = paidAmount,
@@ -596,6 +661,7 @@ public class BillingService(
             // a fully cancelled booking owes nothing, the refund decision is shown instead
             OutstandingBalance = booking.IsCancelled ? 0m : total - (paidAmount - refundedAmount),
             SettledAt = booking.SettledAt,
+            LinkHoldsRooms = booking.LinkHoldsRooms(DateTime.UtcNow),
         };
     }
 
@@ -640,6 +706,7 @@ public class BillingService(
                         CancelledAt = cancelledAt,
                         Reason = room.CancellationReason!,
                         RefundAmount = refund,
+                        NeedsRefundDecision = room.NeedsRefundDecision,
                     }
                     : null,
             });

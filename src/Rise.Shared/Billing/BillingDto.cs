@@ -88,6 +88,12 @@ public static class BillingDto
         public bool IsClosed => IsCancelled || IsSettled;
 
         /// <summary>
+        /// An e-mailed payment link that runs out unpaid frees the rooms: an online booking with nothing paid
+        /// whose stay hasn't started. False for pay on site or not yet paid bookings, they keep their rooms.
+        /// </summary>
+        public bool LinkHoldsRooms { get; set; }
+
+        /// <summary>
         /// Some rooms are cancelled, the bill of the remaining rooms stays open.
         /// </summary>
         public bool IsPartiallyCancelled => !IsCancelled && Accommodation.Any(x => x.IsCancelled);
@@ -166,6 +172,11 @@ public static class BillingDto
         public string? Reference { get; set; }
         public string? CheckoutUrl { get; set; }
 
+        /// <summary>
+        /// When the e-mailed link runs out, null while it was never sent.
+        /// </summary>
+        public DateTime? LinkExpiresAt { get; set; }
+
         public bool IsPaid => PaidAt is not null;
 
         /// <summary>
@@ -182,6 +193,11 @@ public static class BillingDto
         public required DateTime CancelledAt { get; set; }
         public required string Reason { get; set; }
         public required decimal RefundAmount { get; set; }
+
+        /// <summary>
+        /// The admin still has to decide the refund, until then <see cref="RefundAmount"/> is 0.
+        /// </summary>
+        public bool NeedsRefundDecision { get; set; }
     }
 
     /// <summary>
@@ -189,6 +205,10 @@ public static class BillingDto
     /// </summary>
     public class PaymentLinkResult
     {
+        /// <summary>
+        /// The new payment, to send its link by e-mail.
+        /// </summary>
+        public int PaymentId { get; set; }
         public required string PaymentLinkUrl { get; set; }
         public required Bill Bill { get; set; }
     }

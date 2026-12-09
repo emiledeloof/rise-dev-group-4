@@ -3,10 +3,14 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Rise.Domain.Admins;
 using Rise.Domain.Bookings;
+using Rise.Domain.Contact;
 using Rise.Domain.ExtraServices;
 using Rise.Domain.Common;
 using Rise.Domain.Guests;
+using Rise.Domain.Reviews;
 using Rise.Domain.Rooms;
+using Rise.Persistence.Seeding;
+using Rise.Persistence.Seeding.EmailTemplates;
 
 namespace Rise.Persistence;
 /// <summary>
@@ -33,6 +37,7 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         await RoomsAsync();
         await ExtraServicesAsync();
         await EmailTemplatesAsync();
+        await ContentEntriesAsync();
 
         if (!includeDemoData)
             return;
@@ -40,6 +45,8 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         // demo data for development only
         await GuestsAsync();
         await BookingsAsync();
+        await ContactRequestsAsync();
+        await ReviewsAsync();
     }
 
     // no default: an environment that seeds must supply its own admin credentials
@@ -152,6 +159,58 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         deluxeType.Policies = "Non-smoking room.";
         deluxeBathtubType.Policies = "Non-smoking room.";
 
+        // the texts above in nl, fr, de, it, pl, the english ones stay on the type itself
+        string[] nonSmokingRoom = ["Rookvrije kamer.", "Chambre non-fumeur.", "Nichtraucherzimmer.", "Camera per non fumatori.", "Pokój dla niepalących."];
+        SetTexts(standardType,
+            ["Standaardkamer", "Chambre standard", "Standardzimmer", "Camera standard", "Pokój standardowy"],
+            [
+                "Twin-kamer met eigen badkamer met douche, haardroger en bidet. Airconditioning, wifi, flatscreen-tv, koelkast, koffiezetapparaat en waterkoker. Ontbijt inbegrepen, babybedje beschikbaar, rookvrij.",
+                "Chambre à lits jumeaux avec salle de bains privative avec douche, sèche-cheveux et bidet. Climatisation, Wi-Fi, télévision à écran plat, réfrigérateur, machine à café et bouilloire. Petit-déjeuner inclus, lit bébé disponible, non-fumeur.",
+                "Zweibettzimmer mit eigenem Bad mit Dusche, Haartrockner und Bidet. Klimaanlage, WLAN, Flachbild-TV, Kühlschrank, Kaffeemaschine und Wasserkocher. Frühstück inklusive, Babybett verfügbar, Nichtraucherzimmer.",
+                "Camera con letti singoli e bagno privato con doccia, asciugacapelli e bidet. Aria condizionata, Wi-Fi, TV a schermo piatto, frigorifero, macchina da caffè e bollitore. Colazione inclusa, culla disponibile, non fumatori.",
+                "Pokój z dwoma pojedynczymi łóżkami i prywatną łazienką z prysznicem, suszarką do włosów i bidetem. Klimatyzacja, Wi-Fi, telewizor z płaskim ekranem, lodówka, ekspres do kawy i czajnik. Śniadanie w cenie, łóżeczko dziecięce dostępne, dla niepalących.",
+            ],
+            [
+                "Een babybedje is op aanvraag beschikbaar.\nRookvrije kamer.",
+                "Un lit bébé est disponible sur demande.\nChambre non-fumeur.",
+                "Ein Babybett ist auf Anfrage erhältlich.\nNichtraucherzimmer.",
+                "Una culla è disponibile su richiesta.\nCamera per non fumatori.",
+                "Łóżeczko dziecięce jest dostępne na życzenie.\nPokój dla niepalących.",
+            ]);
+        SetTexts(deluxeType,
+            ["Deluxe kamer", "Chambre Deluxe", "Deluxe-Zimmer", "Camera Deluxe", "Pokój Deluxe"],
+            [
+                "Lichte kamer met een Californian kingsize bed en een hoog plafond. Eigen badkamer met douche, badjassen, haardroger en make-upspiegel. Airconditioning, centrale verwarming, wifi, flatscreen-tv, koelkast, koffiezetapparaat en waterkoker. Rookvrij.",
+                "Chambre lumineuse avec un lit California King et un haut plafond. Salle de bains privative avec douche, peignoirs, sèche-cheveux et miroir de maquillage. Climatisation, chauffage central, Wi-Fi, télévision à écran plat, réfrigérateur, machine à café et bouilloire. Non-fumeur.",
+                "Helles Zimmer mit California-King-Bett und hoher Decke. Eigenes Bad mit Dusche, Bademänteln, Haartrockner und Schminkspiegel. Klimaanlage, Zentralheizung, WLAN, Flachbild-TV, Kühlschrank, Kaffeemaschine und Wasserkocher. Nichtraucherzimmer.",
+                "Camera luminosa con letto California King e soffitto alto. Bagno privato con doccia, accappatoi, asciugacapelli e specchio per il trucco. Aria condizionata, riscaldamento centralizzato, Wi-Fi, TV a schermo piatto, frigorifero, macchina da caffè e bollitore. Non fumatori.",
+                "Jasny pokój z łóżkiem California King i wysokim sufitem. Prywatna łazienka z prysznicem, szlafrokami, suszarką do włosów i lusterkiem kosmetycznym. Klimatyzacja, centralne ogrzewanie, Wi-Fi, telewizor z płaskim ekranem, lodówka, ekspres do kawy i czajnik. Dla niepalących.",
+            ],
+            nonSmokingRoom);
+        SetTexts(deluxeBathtubType,
+            ["Deluxe kamer met bad", "Chambre Deluxe avec baignoire", "Deluxe-Zimmer mit Badewanne", "Camera Deluxe con vasca da bagno", "Pokój Deluxe z wanną"],
+            [
+                "Kamer met een Californian kingsize bed, een hoog plafond en geluidsdichte ramen. Eigen badkamer met bad, badjassen, haardroger en make-upspiegel. Bureau, strijkijzer, airconditioning, centrale verwarming, wifi, flatscreen-tv, koelkast, koffiezetapparaat en waterkoker. Rookvrij.",
+                "Chambre avec un lit California King, un haut plafond et des fenêtres insonorisées. Salle de bains privative avec baignoire, peignoirs, sèche-cheveux et miroir de maquillage. Bureau, fer à repasser, climatisation, chauffage central, Wi-Fi, télévision à écran plat, réfrigérateur, machine à café et bouilloire. Non-fumeur.",
+                "Zimmer mit California-King-Bett, hoher Decke und schallisolierten Fenstern. Eigenes Bad mit Badewanne, Bademänteln, Haartrockner und Schminkspiegel. Schreibtisch, Bügeleisen, Klimaanlage, Zentralheizung, WLAN, Flachbild-TV, Kühlschrank, Kaffeemaschine und Wasserkocher. Nichtraucherzimmer.",
+                "Camera con letto California King, soffitto alto e finestre insonorizzate. Bagno privato con vasca da bagno, accappatoi, asciugacapelli e specchio per il trucco. Scrivania, ferro da stiro, aria condizionata, riscaldamento centralizzato, Wi-Fi, TV a schermo piatto, frigorifero, macchina da caffè e bollitore. Non fumatori.",
+                "Pokój z łóżkiem California King, wysokim sufitem i dźwiękoszczelnymi oknami. Prywatna łazienka z wanną, szlafrokami, suszarką do włosów i lusterkiem kosmetycznym. Biurko, żelazko, klimatyzacja, centralne ogrzewanie, Wi-Fi, telewizor z płaskim ekranem, lodówka, ekspres do kawy i czajnik. Dla niepalących.",
+            ],
+            nonSmokingRoom);
+
+        // every seeded rate is either the non refundable or the refundable one, see above
+        foreach (var rate in new[] { standardType, deluxeType, deluxeBathtubType }.SelectMany(t => t.Rates))
+        {
+            string[] names = rate.Name == "Refundable"
+                ? ["Terugbetaalbaar", "Remboursable", "Erstattbar", "Rimborsabile", "Zwrotna"]
+                : ["Niet-terugbetaalbaar", "Non remboursable", "Nicht erstattbar", "Non rimborsabile", "Bezzwrotna"];
+            string?[] conditions = rate.Description is null
+                ? [null, null, null, null, null]
+                : ["Geen terugbetaling na boeking", "Aucun remboursement après la réservation", "Keine Erstattung nach der Buchung", "Nessun rimborso dopo la prenotazione", "Brak zwrotu po dokonaniu rezerwacji"];
+            for (var i = 0; i < names.Length; i++)
+                rate.SetTranslation(Language.Supported[i + 1], names[i], conditions[i]);
+        }
+
         // shared amenities, icons from Font Awesome (see css/app.css), names in en, nl, fr, de, it, pl
         var wifi = CreateAmenity("fa-wifi", "Wi-Fi", "Wifi", "Wi-Fi", "WLAN", "Wi-Fi", "Wi-Fi");
         var airConditioning = CreateAmenity("fa-snowflake", "Air conditioning", "Airconditioning", "Climatisation", "Klimaanlage", "Aria condizionata", "Klimatyzacja");
@@ -187,6 +246,13 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         return amenity;
     }
 
+    // the texts are given in the order of Language.Supported without english: nl, fr, de, it, pl
+    private static void SetTexts(RoomType roomType, string[] names, string[] descriptions, string[] policies)
+    {
+        for (var i = 0; i < names.Length; i++)
+            roomType.SetTexts(Language.Supported[i + 1], names[i], descriptions[i], null, policies[i]);
+    }
+
     private static void SetBeds(RoomType roomType, params string[] bedConfigurations)
     {
         for (var i = 0; i < bedConfigurations.Length; i++)
@@ -205,6 +271,27 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
                 new GuestAddress("Rue de Rivoli 50", null, "France")),
             new Guest("Lukas Müller", "lukas.mueller@example.com", "+49 151 23456789",
                 new GuestAddress("Hauptstraße 5", "2. Stock", "Germany")));
+
+        await dbContext.SaveChangesAsync();
+    }
+
+    // demo reviews only, a real environment gets its reviews from Google (see ReviewSyncService), never made up ones
+    // * Direct and not Google, so the demo never looks like real Google reviews
+    private async Task ReviewsAsync()
+    {
+        if (dbContext.Reviews.Any())
+            return;
+
+        var today = DateTime.UtcNow.Date; // .Date keeps the utc kind
+        dbContext.Reviews.AddRange(
+            new Review(ReviewSource.Direct, "Anna", 5, "A quiet, beautiful place among the vines. Breakfast on the terrace every morning was a highlight. We will be back.", today.AddDays(-12), languageCode: "en"),
+            new Review(ReviewSource.Direct, "Marc", 5, "Des hôtes chaleureux, un petit-déjeuner superbe et un calme absolu.", today.AddDays(-30), languageCode: "fr"),
+            new Review(ReviewSource.Direct, "Sofia", 4, "Perfect base for exploring the coast. The room was spotless, the road to the estate is a bit narrow.", today.AddDays(-45), languageCode: "en"),
+            new Review(ReviewSource.Direct, "Lukas", 5, "Wunderschönes Anwesen zwischen Granitfelsen, sehr herzliche Gastgeber.", today.AddDays(-70), languageCode: "de"),
+            new Review(ReviewSource.Direct, "Giulia", 5, "Un angolo di pace in Gallura, camere curate e una colazione con prodotti locali.", today.AddDays(-95), languageCode: "it"),
+            new Review(ReviewSource.Direct, "Pieter", 4, "Mooie kamers en een prachtige tuin. Een auto is wel nodig.", today.AddDays(-120), languageCode: "nl"),
+            new Review(ReviewSource.Direct, "Emma", 3, "Lovely setting, but the Wi-Fi was slow in our room.", today.AddDays(-160), languageCode: "en"),
+            new Review(ReviewSource.Direct, "Tomasz", 5, "Cudowne miejsce na odpoczynek, polecam każdemu.", today.AddDays(-200), languageCode: "pl"));
 
         await dbContext.SaveChangesAsync();
     }
@@ -287,6 +374,13 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
         await dbContext.SaveChangesAsync();
     }
 
+    // the texts of nl, fr, de, it, pl, in the order of Language.Supported after english
+    private static void Translate(ExtraService service, string[] names, string[] descriptions)
+    {
+        for (var i = 0; i < names.Length; i++)
+            service.SetTranslation(Language.Supported[i + 1], names[i], descriptions[i]);
+    }
+
     private async Task ExtraServicesAsync()
     {
         if (dbContext.ExtraServices.Any())
@@ -317,20 +411,143 @@ public class DbSeeder(ApplicationDbContext dbContext, RoleManager<IdentityRole> 
             "City bicycle rental per day.",
             vatPercentage: 22m);
 
+        // names and descriptions in nl, fr, de, it, pl
+        Translate(breakfast,
+            ["Ontbijt", "Petit-déjeuner", "Frühstück", "Colazione", "Śniadanie"],
+            ["Vers ontbijtbuffet met lokaal gebak, sappen, koffie en warme gerechten.",
+             "Buffet de petit-déjeuner frais avec viennoiseries locales, jus, café et plats chauds.",
+             "Frisches Frühstücksbuffet mit lokalem Gebäck, Säften, Kaffee und warmen Speisen.",
+             "Colazione a buffet con dolci locali, succhi, caffè e piatti caldi.",
+             "Świeże śniadanie w formie bufetu z lokalnymi wypiekami, sokami, kawą i daniami na ciepło."]);
+        Translate(extraCleaning,
+            ["Extra schoonmaak", "Ménage supplémentaire", "Zusätzliche Reinigung", "Pulizia extra", "Dodatkowe sprzątanie"],
+            ["Grondige schoonmaak op aanvraag tijdens het verblijf.",
+             "Ménage approfondi sur demande pendant le séjour.",
+             "Gründliche Reinigung auf Wunsch während des Aufenthalts.",
+             "Pulizia approfondita su richiesta durante il soggiorno.",
+             "Gruntowne sprzątanie na życzenie w trakcie pobytu."]);
+        Translate(bikeRental,
+            ["Fietsverhuur", "Location de vélos", "Fahrradverleih", "Noleggio bici", "Wypożyczenie roweru"],
+            ["Stadsfiets te huur per dag.",
+             "Location de vélo de ville à la journée.",
+             "Stadtfahrrad zur Miete pro Tag.",
+             "Noleggio di bicicletta da città al giorno.",
+             "Wypożyczenie roweru miejskiego na dzień."]);
+
         dbContext.ExtraServices.AddRange(breakfast, extraCleaning, bikeRental);
         await dbContext.SaveChangesAsync();
     }
 
     /// <summary>
-    /// Adds the templates that are not there yet, the ones the admin already edited stay as they are.
+    /// Adds the templates and the languages of them that are not there yet, what the admin already edited stays as it is.
     /// </summary>
     public async Task EmailTemplatesAsync()
     {
-        // per key, a database that was seeded before still gets the templates added later
-        var existingKeys = await dbContext.EmailTemplates.Select(x => x.Key).ToListAsync();
+        // per key and language, a database that was seeded before still gets the templates and translations added later
+        var existing = await dbContext.EmailTemplates.ToListAsync();
 
-        dbContext.EmailTemplates.AddRange(
-            Rise.Domain.Email.DefaultEmailTemplates.All().Where(x => !existingKeys.Contains(x.Key)));
+        foreach (var template in DefaultEmailTemplates.All())
+        {
+            var stored = existing.SingleOrDefault(x => x.Key == template.Key);
+            if (stored is null)
+            {
+                dbContext.EmailTemplates.Add(template);
+                continue;
+            }
+
+            foreach (var translation in template.Translations.Where(t => !stored.HasTranslation(t.Language)))
+                stored.SetTranslation(translation.Language, translation.Subject, translation.Body);
+        }
+
+        await dbContext.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Seeds default English content entries that are not yet in the database, preserving any admin edits.
+    /// </summary>
+    public async Task ContentEntriesAsync()
+    {
+        var existingKeys = await dbContext.ContentEntries
+            .Where(x => !x.IsDeleted && x.Language == Language.Default)
+            .Select(x => new { x.PageKey, x.FieldKey })
+            .ToListAsync();
+
+        var existingSet = existingKeys
+            .Select(x => $"{x.PageKey}:{x.FieldKey}")
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var toAdd = DefaultContentEntries.Fields
+            .Where(f => !existingSet.Contains($"{f.PageKey}:{f.FieldKey}"))
+            .Select(f => new Rise.Domain.Content.ContentEntry(
+                f.PageKey,
+                f.FieldKey,
+                Language.Default,
+                f.Type,
+                f.DefaultValue))
+            .ToList();
+
+        if (toAdd.Count > 0)
+        {
+            dbContext.ContentEntries.AddRange(toAdd);
+            await dbContext.SaveChangesAsync();
+        }
+
+        await ContentTranslationsAsync();
+    }
+
+    /// <summary>
+    /// Seeds the shipped translations of the default texts, once per language and field.
+    /// </summary>
+    private async Task ContentTranslationsAsync()
+    {
+        // ! deleted rows count too: a translation the admin removed must not come back at the next deploy
+        var everSeeded = (await dbContext.ContentEntries
+                .Where(x => x.Language != Language.Default)
+                .Select(x => x.PageKey + ":" + x.FieldKey + ":" + x.Language)
+                .ToListAsync())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var toAdd = DefaultContentTranslations.All
+            .Where(t => !everSeeded.Contains($"{t.PageKey}:{t.FieldKey}:{t.Language}"))
+            .Select(t => new Rise.Domain.Content.ContentEntry(
+                t.PageKey,
+                t.FieldKey,
+                t.Language,
+                Rise.Domain.Content.ContentType.Text,
+                t.Value))
+            .ToList();
+
+        if (toAdd.Count == 0)
+            return;
+
+        dbContext.ContentEntries.AddRange(toAdd);
+        await dbContext.SaveChangesAsync();
+    }
+
+    private async Task ContactRequestsAsync()
+    {
+        if (dbContext.ContactRequests.Any())
+            return;
+
+        dbContext.ContactRequests.AddRange(
+            new ContactRequest(
+                "Claire Laurent",
+                "claire.laurent@example.com",
+                "Late arrival possibility",
+                "Hello, our flight lands in Olbia around 21:30. Would a late check-in be possible in September?",
+                "+33 6 45 78 90 12"),
+            new ContactRequest(
+                "Matteo Conti",
+                "matteo.conti@example.com",
+                "Gluten-free breakfast",
+                "Good morning, one guest in our party is coeliac. Can gluten-free options be arranged for breakfast?"),
+            new ContactRequest(
+                "Emma De Vries",
+                "emma.devries@example.com",
+                "Airport transfer & parking",
+                "Do you offer private parking on the estate for guests arriving with a rental car from Alghero?",
+                "+31 6 12 34 56 78"));
+
         await dbContext.SaveChangesAsync();
     }
 }

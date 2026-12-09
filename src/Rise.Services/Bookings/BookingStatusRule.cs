@@ -42,18 +42,25 @@ public static class BookingStatusRule
     public static string RefundStatusFor(Booking booking)
     {
         var cancelled = booking.Rooms.Where(x => !x.IsDeleted && x.IsCancelled).ToList();
-        return RefundStatusFor(cancelled.Count, cancelled.Count(x => x.RefundAmount > 0), cancelled.Count(x => x.HasOpenRefund));
+        return RefundStatusFor(
+            cancelled.Count,
+            cancelled.Count(x => x.NeedsRefundDecision),
+            cancelled.Count(x => x.RefundAmount > 0),
+            cancelled.Count(x => x.HasOpenRefund));
     }
 
     /// <summary>
-    /// an open refund wins, so a refund can't be forgotten behind a paid one, for a query that only selects the counts
+    /// what the admin still has to do wins, so a decision or an open refund can't be forgotten behind a paid one
+    /// for a query that only selects the counts
     /// </summary>
     /// <param name="cancelledRooms">nb of cancelled rooms</param>
+    /// <param name="undecidedRefunds">nb of cancelled rooms whose refund the admin still has to decide</param>
     /// <param name="roomsWithRefund">nb of cancelled rooms with a refund above 0</param>
     /// <param name="openRefunds">nb of those refunds not paid back yet</param>
-    public static string RefundStatusFor(int cancelledRooms, int roomsWithRefund, int openRefunds)
+    public static string RefundStatusFor(int cancelledRooms, int undecidedRefunds, int roomsWithRefund, int openRefunds)
     {
         if (cancelledRooms == 0) return BookingRefundStatus.None;
+        if (undecidedRefunds > 0) return BookingRefundStatus.RefundToDecide;
         if (openRefunds > 0) return BookingRefundStatus.RefundPending;
 
         return roomsWithRefund > 0 ? BookingRefundStatus.Refunded : BookingRefundStatus.NoRefund;

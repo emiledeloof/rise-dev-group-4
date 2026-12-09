@@ -9,12 +9,12 @@ namespace Rise.Client.Bookings;
 
 public class BookingMatrixShould : BunitContext
 {
-    private readonly FakeBookingService _bookingService = new();
+    private readonly FakeBookingAdminService _bookingService = new();
 
     public BookingMatrixShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
-        Services.AddSingleton<IBookingService>(_bookingService);
+        Services.AddSingleton<IBookingAdminService>(_bookingService);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 
@@ -290,5 +290,115 @@ public class BookingMatrixShould : BunitContext
         cut.Find(".matrix-today-btn").Click();
 
         cut.Find(".matrix-window-box").TextContent.ShouldBe($"{WindowStart:d MMM} – {WindowStart.AddDays(15):d MMM yyyy}");
+    }
+
+    // ──────────────────────────────────────────────
+    // Excel export
+    // ──────────────────────────────────────────────
+
+    private static string ExcelUrl(DateOnly from, DateOnly to)
+        => $"/api/bookings/matrix/excel{new BookingRequest.MatrixExport { From = from, To = to }}";
+
+    private IRenderedComponent<BookingMatrix> RenderWithExportOpen()
+    {
+        var cut = Render<BookingMatrix>();
+        cut.Find(".matrix-export-open").Click();
+        return cut;
+    }
+
+    [Fact]
+    public void OpenTheExportOptionsOnTheButton()
+    {
+        var cut = Render<BookingMatrix>();
+        cut.FindAll(".matrix-export-panel").ShouldBeEmpty();
+
+        cut.Find(".matrix-export-open").Click();
+
+        cut.Find("#matrix-export-heading").TextContent.ShouldBe("Export to Excel");
+    }
+
+    [Fact]
+    public void ExportTheVisibleDaysWithEverythingTickedByDefault()
+    {
+        var cut = RenderWithExportOpen();
+
+        var link = cut.Find("a.matrix-export-download");
+        link.GetAttribute("href").ShouldBe(ExcelUrl(WindowStart, WindowStart.AddDays(15)));
+        link.HasAttribute("download").ShouldBeTrue();
+        cut.Find(".matrix-export-period.is-picked").TextContent.Trim().ShouldBe("Visible days");
+        var checks = cut.FindAll(".matrix-export-check input");
+        checks.ShouldNotBeEmpty();
+        checks.ShouldAllBe(x => x.HasAttribute("checked"));
+    }
+
+    [Fact]
+    public void FillTheDatesOfAPickedPeriod()
+    {
+        var cut = RenderWithExportOpen();
+        var (from, to) = MatrixExportPeriods.Dates(MatrixExportPeriod.NextMonth, DateOnly.FromDateTime(DateTime.Today))!.Value;
+
+        cut.FindAll(".matrix-export-period").Single(x => x.TextContent.Trim() == "Next month").Click();
+
+        cut.Find("#matrix-export-from").GetAttribute("value").ShouldBe(from.ToString("yyyy-MM-dd"));
+        cut.Find("#matrix-export-to").GetAttribute("value").ShouldBe(to.ToString("yyyy-MM-dd"));
+        cut.Find("a.matrix-export-download").GetAttribute("href").ShouldBe(ExcelUrl(from, to));
+    }
+
+    [Fact]
+    public void SwitchToCustomDatesWhenADateIsTyped()
+    {
+        var cut = RenderWithExportOpen();
+
+        cut.Find("#matrix-export-from").Change("2027-01-01");
+        cut.Find("#matrix-export-to").Change("2027-01-31");
+
+        cut.Find(".matrix-export-period.is-picked").TextContent.Trim().ShouldBe("Custom dates");
+        cut.Find("a.matrix-export-download").GetAttribute("href")
+            .ShouldBe(ExcelUrl(new DateOnly(2027, 1, 1), new DateOnly(2027, 1, 31)));
+    }
+
+    [Fact]
+    public void LeaveATemporaryBookingOutOfTheUrlWhenUnticked()
+    {
+        var cut = RenderWithExportOpen();
+
+        cut.Find("#matrix-export-temporary").Change(false);
+
+        cut.Find("a.matrix-export-download").GetAttribute("href")!.ShouldContain("includeTemporary=false");
+    }
+
+    [Fact]
+    public void BlockTheDownloadWhenTheEndIsBeforeTheStart()
+    {
+        var cut = RenderWithExportOpen();
+
+        cut.Find("#matrix-export-from").Change("2027-01-31");
+        cut.Find("#matrix-export-to").Change("2027-01-01");
+
+        cut.Find(".matrix-export-download").HasAttribute("href").ShouldBeFalse();
+        cut.Find(".matrix-export-error").TextContent.ShouldBe("The end date can't be before the start date.");
+    }
+
+    [Fact]
+    public void BlockTheDownloadWhenNothingIsTicked()
+    {
+        var cut = RenderWithExportOpen();
+
+        cut.Find("#matrix-export-grid").Change(false);
+        cut.Find("#matrix-export-bookings").Change(false);
+        cut.Find("#matrix-export-closures").Change(false);
+
+        cut.Find(".matrix-export-download").HasAttribute("href").ShouldBeFalse();
+        cut.Find(".matrix-export-error").TextContent.ShouldBe("Pick at least one thing to export.");
+    }
+
+    [Fact]
+    public void CloseTheExportOptions()
+    {
+        var cut = RenderWithExportOpen();
+
+        cut.FindAll(".matrix-export-actions button").Single(x => x.TextContent.Trim() == "Close").Click();
+
+        cut.FindAll(".matrix-export-panel").ShouldBeEmpty();
     }
 }

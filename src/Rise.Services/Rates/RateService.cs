@@ -34,6 +34,13 @@ public sealed class RateService(ApplicationDbContext dbContext) : IRateService
 
         rate.MinNights = request.MinNights;
 
+        // the english texts are the name and description above
+        foreach (var language in Languages.Supported.Where(l => l != Languages.Default))
+        {
+            var texts = request.Translations.GetValueOrDefault(language);
+            rate.SetTranslation(language, texts?.Name, texts?.Description);
+        }
+
         // * a new rate is non refundable in the domain, a refundable one follows the policy picked in the form
         if (request.IsRefundable)
         {
@@ -157,29 +164,31 @@ public sealed class RateService(ApplicationDbContext dbContext) : IRateService
             .OrderBy(period => period)
             .ToList();
 
-        var rates = await query
+        var rows = await query
             .AsNoTracking()
             .Skip(request.Skip)
             .Take(request.Take)
-            .Select(rate => new RateDto.Index
+            .Select(rate => new
             {
-                Id = rate.Id,
-                Name = rate.Name,
-                RoomName = rate.RoomType.Name,
-                PricePerNight = rate.PricePerNight,
-                IsActive = rate.IsActive,
-                Description = rate.Description,
-                // what the edit form needs, same mapping as RoomService
-                MinNights = rate.MinNights,
-                IsRefundable = rate.CancellationPolicy == CancellationPolicy.Refundable,
-                RefundPolicyId = (object?)rate.RefundPolicy == null ? null : rate.RefundPolicy.Id,
-                RefundPolicyName = (object?)rate.RefundPolicy == null ? null : rate.RefundPolicy.Name,
-                FullRefundDays = (object?)rate.RefundPolicy == null ? 0 : rate.RefundPolicy.FullRefundDays,
-                PartialRefundDays = (object?)rate.RefundPolicy == null ? 0 : rate.RefundPolicy.PartialRefundDays,
-                PartialRefundPercent = (object?)rate.RefundPolicy == null ? 0 : rate.RefundPolicy.PartialRefundPercent,
-                StartDate = rate.StartDate,
-                EndDate = rate.EndDate,
-                IncludedServices = rate.IncludedServices
+                Dto = new RateDto.Index
+                {
+                    Id = rate.Id,
+                    Name = rate.Name,
+                    RoomName = rate.RoomType.Name,
+                    PricePerNight = rate.PricePerNight,
+                    IsActive = rate.IsActive,
+                    Description = rate.Description,
+                    // what the edit form needs, same mapping as RoomService
+                    MinNights = rate.MinNights,
+                    IsRefundable = rate.CancellationPolicy == CancellationPolicy.Refundable,
+                    RefundPolicyId = (object?)rate.RefundPolicy == null ? null : rate.RefundPolicy.Id,
+                    RefundPolicyName = (object?)rate.RefundPolicy == null ? null : rate.RefundPolicy.Name,
+                    FullRefundDays = (object?)rate.RefundPolicy == null ? 0 : rate.RefundPolicy.FullRefundDays,
+                    PartialRefundDays = (object?)rate.RefundPolicy == null ? 0 : rate.RefundPolicy.PartialRefundDays,
+                    PartialRefundPercent = (object?)rate.RefundPolicy == null ? 0 : rate.RefundPolicy.PartialRefundPercent,
+                    StartDate = rate.StartDate,
+                    EndDate = rate.EndDate,
+                    IncludedServices = rate.IncludedServices
                     .Where(s => !s.IsDeleted)
                     .Select(s => new RateDto.IncludedService
                     {
@@ -187,8 +196,17 @@ public sealed class RateService(ApplicationDbContext dbContext) : IRateService
                         Name = s.Name,
                         Price = s.Price
                     }).ToList()
+                },
+                // ! entity framework cant build a dictionary in the query, so the rows are read here and mapped below
+                Translations = rate.Translations.Select(t => new { t.Language, t.Name, t.Description }).ToList(),
             })
             .ToListAsync(ctx);
+
+        var rates = rows.Select(row =>
+        {
+            row.Dto.Translations = row.Translations.ToDictionary(t => t.Language, t => new RateDto.Texts { Name = t.Name, Description = t.Description });
+            return row.Dto;
+        }).ToList();
 
         return Result.Success(new RateResponse.Index
         {

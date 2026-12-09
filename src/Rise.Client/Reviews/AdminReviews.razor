@@ -1,0 +1,135 @@
+@page "/admin/reviews"
+@layout AdminLayout
+@attribute [Authorize(Policy = AppPolicies.AdministratorsOnly)]
+@using Rise.Shared.Identity
+@* admin list of all the reviews, the switch decides which ones the guests see, styles in AdminReviews.razor.css *@
+
+<AppPageTitle Admin="true" Title="Reviews" />
+
+<div class="page">
+    <div class="review-admin-heading">
+        <h1 class="title">Reviews</h1>
+        <p class="review-admin-intro">New Google reviews are shown on the website at once. Switch off the ones guests shouldn't see: they move to the back of the list, switch them on again to show them.</p>
+    </div>
+
+    @* stays on the page, a toast would be gone before the admin sees the empty list *@
+    <InlineAlert Message="@(_loadFailed ? "The reviews could not be loaded." : null)" />
+
+    @if (_reviews is null)
+    {
+        <p><em>Loading...</em></p>
+    }
+    else if (_reviews.Count == 0 && !_loadFailed)
+    {
+        <p class="review-admin-empty">No reviews yet.</p>
+    }
+    else
+    {
+        <p class="review-admin-count">@_reviews.Count of @_totalCount reviews</p>
+
+        @* one list, shown reviews first and the hidden ones at the back *@
+        @* ! never use the class is-hidden here, bulma hides it with display:none !important *@
+        <ul class="review-admin-list">
+            @foreach (var review in _reviews)
+            {
+                var isLong = review.Text.Length > LongTextLength;
+                var isExpanded = _expanded.Contains(review.Id);
+                <li @key="review.Id" class="review-admin-card @(review.IsPublished ? null : "is-unpublished") @(review.Id == _movedId ? "is-moved" : null)">
+                    <div class="review-admin-top">
+                        <div class="review-admin-author">
+                            <span class="review-admin-name">@review.AuthorName</span>
+                            <span class="review-admin-source">@SourceLabel(review)</span>
+                            @if (!review.IsPublished)
+                            {
+                                <span class="review-admin-hidden-badge"><i class="fas fa-eye-slash" aria-hidden="true"></i> Hidden</span>
+                            }
+                        </div>
+                        <span class="review-admin-stars" role="img" aria-label="@review.Rating out of 5 stars">
+                            @for (var star = 1; star <= 5; star++)
+                            {
+                                <i class="@(star <= review.Rating ? "fas" : "far") fa-star" aria-hidden="true"></i>
+                            }
+                        </span>
+                    </div>
+
+                    <p class="review-admin-date">
+                        <time datetime="@review.PublishedAt.ToString("yyyy-MM-dd")">@FormatDate(review.PublishedAt)</time>
+                        @if (review.BookingNumber is not null)
+                        {
+                            @* the stay the guest reviewed from their booking page *@
+                            <span class="review-admin-booking"> · Booking @review.BookingNumber</span>
+                        }
+                    </p>
+
+                    <p class="review-admin-text @(isLong && !isExpanded ? "is-clamped" : null)" lang="@review.LanguageCode">@review.Text</p>
+                    @if (isLong)
+                    {
+                        <button type="button" class="review-admin-more" aria-expanded="@(isExpanded ? "true" : "false")" @onclick="() => ToggleExpanded(review.Id)">
+                            @(isExpanded ? "Show less" : "Show more")
+                        </button>
+                    }
+
+                    <div class="review-admin-actions">
+                        @* same switch as on the amenities page, the @key renders it again when the server refuses the change *@
+                        <label class="review-admin-switch-field">
+                            <span class="review-admin-switch">
+                                <input @key="(review.Id, _switchVersion)"
+                                       @ref="_switches[review.Id]"
+                                       type="checkbox"
+                                       role="switch"
+                                       aria-label="Show the review of @review.AuthorName on the website"
+                                       checked="@review.IsPublished"
+                                       disabled="@_pendingChanges.Contains(review.Id)"
+                                       @onchange="args => SetPublishedAsync(review, args)" />
+                                <span aria-hidden="true"></span>
+                            </span>
+                            <span class="review-admin-switch-label">@(review.IsPublished ? "Shown on website" : "Hidden")</span>
+                        </label>
+
+                        @* no delete while the switch of the same review still waits for the server *@
+                        <Button Icon="fa-trash-can" Variant="ButtonVariant.Secondary" Class="review-admin-delete" IsDisabled="_pendingChanges.Contains(review.Id)" OnClick="() => AskDelete(review)">
+                            Delete
+                        </Button>
+                    </div>
+                </li>
+            }
+        </ul>
+
+        @if (_reviews.Count < _totalCount)
+        {
+            <div class="review-admin-load-more">
+                <Button Icon="fa-chevron-down" Variant="ButtonVariant.Secondary" IsLoading="_isLoadingMore" OnClick="LoadMoreAsync">Load more</Button>
+            </div>
+        }
+    }
+
+    @if (_reviewToDelete is { } reviewToDelete)
+    {
+        <AdminDialog LabelledBy="review-delete-heading" OnClose="CancelDelete">
+            <section class="review-delete-panel" aria-labelledby="review-delete-heading">
+                <h3 id="review-delete-heading">Delete the review of @reviewToDelete.AuthorName?</h3>
+                @if (reviewToDelete.Source == ReviewDto.Origin.Google)
+                {
+                    <p>The review is removed from this website for good and never comes back with the Google sync. It stays on Google, only its author can delete it there.</p>
+                }
+                else if (reviewToDelete.BookingNumber is not null)
+                {
+                    @* the redacted row keeps the booking, see ReviewService.DeleteAsync *@
+                    <p>The review is removed from this website for good. The guest can't write a new review of this stay. This can't be undone.</p>
+                }
+                else
+                {
+                    <p>The review is removed from this website for good. This can't be undone.</p>
+                }
+                <p class="review-delete-hint">To only take it off the website for now, use the switch instead.</p>
+
+                <InlineAlert Message="@_deleteError" />
+
+                <div class="review-delete-actions">
+                    <Button Icon="fa-trash-can" Variant="ButtonVariant.Danger" IsLoading="_isDeleting" Class="review-delete-confirm" OnClick="DeleteAsync">Delete review</Button>
+                    <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" Class="review-delete-cancel" OnClick="CancelDelete">Cancel</Button>
+                </div>
+            </section>
+        </AdminDialog>
+    }
+</div>

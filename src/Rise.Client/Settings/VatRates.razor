@@ -5,7 +5,7 @@
 @using Rise.Shared.VatRates
 @* the VAT pcts the admin can pick for the rooms, the extra services and the free bill lines, styles in VatRates.razor.css *@
 
-<PageTitle>VAT rates</PageTitle>
+<AppPageTitle Admin="true" Title="VAT rates" />
 <UnsavedChangesGuard @ref="_guard" IsDirty="IsDirty" />
 
 <div class="page">
@@ -14,7 +14,7 @@
             <h1 class="title">VAT rates</h1>
             <p class="vat-intro">The rates you can pick for the rooms, the extra services and the free lines of a bill. Existing bills keep their VAT.</p>
         </div>
-        <Button OnClick="OpenCreateFormAsync">New VAT rate</Button>
+        <Button Icon="fa-plus" OnClick="OpenCreateFormAsync">New VAT rate</Button>
     </div>
 
     @if (_rates is null)
@@ -23,21 +23,19 @@
     }
     else
     {
-        @if (_message is not null)
-        {
-            <p class="notification @(_messageIsError ? "is-danger" : "is-success") is-light" role="status">@_message</p>
-        }
+        @* stays on the page, a toast would be gone before the admin sees the empty table *@
+        <InlineAlert Message="@(_loadFailed ? "The VAT rates could not be loaded." : null)" />
 
-        <div class="box vat-list">
+        <div class="box admin-list">
             @* ! no empty state after a failed load, the list is not really empty *@
             @if (_rates.Count == 0 && !_loadFailed)
             {
-                <p class="vat-muted">No VAT rates yet.</p>
+                <p class="admin-muted">No VAT rates yet.</p>
             }
             else
             {
-                @* a table from tablets on, one card per rate on phones, see the css *@
-                <table class="vat-table">
+                @* shared admin table of theme.css, one card per rate on phones *@
+                <table class="admin-table vat-table">
                     <thead>
                     <tr>
                         <th scope="col">Rate</th>
@@ -48,23 +46,14 @@
                     <tbody>
                     @foreach (var rate in _rates)
                     {
-                        <tr @key="rate.Id" class="vat-row">
-                            <td class="vat-percentage">@Format.Percent(rate.Percentage)</td>
+                        <tr @key="rate.Id">
+                            <td class="admin-cell-title vat-percentage">@Format.Percent(rate.Percentage)</td>
                             <td class="vat-name" data-label="Name">@rate.Name</td>
-                            <td class="vat-actions">
-                                <div class="vat-actions-inner">
-                                @if (_confirmDeleteId == rate.Id)
-                                {
-                                    <span class="vat-confirm">Delete this rate?</span>
-                                    <Button Variant="ButtonVariant.Danger" IsLoading="_isDeleting" OnClick="() => DeleteAsync(rate)" Class="vat-delete-confirm">Delete</Button>
-                                    <Button Variant="ButtonVariant.Secondary" OnClick="CancelDelete" Class="vat-delete-cancel">Keep</Button>
-                                }
-                                else
-                                {
-                                    <Button Variant="ButtonVariant.Secondary" OnClick="() => OpenEditFormAsync(rate)" Class="vat-edit">Edit</Button>
-                                    <Button Variant="ButtonVariant.Danger" OnClick="() => AskDelete(rate)" Class="vat-delete">Delete</Button>
-                                }
-                                </div>
+                            <td class="admin-cell-actions">
+                                <RowActions Name="@Format.Percent(rate.Percentage)"
+                                            OnEdit="() => OpenEditFormAsync(rate)"
+                                            OnDelete="() => DeleteAsync(rate)"
+                                            IsBusy="_isDeleting" />
                             </td>
                         </tr>
                     }
@@ -102,14 +91,11 @@
                             <p class="vat-help">The rooms and extra services with the old percentage get the new one. Existing bills keep their VAT.</p>
                         }
 
-                        @if (_formError is not null)
-                        {
-                            <p class="notification is-danger is-light" role="alert">@_formError</p>
-                        }
+                        <InlineAlert Message="@_formError" />
 
                         <div class="vat-form-actions">
-                            <Button Type="submit" IsLoading="_isSaving" Class="vat-save">Save</Button>
-                            <Button Variant="ButtonVariant.Secondary" OnClick="CancelFormAsync" Class="vat-cancel">Cancel</Button>
+                            <Button Icon="fa-floppy-disk" Type="submit" IsLoading="_isSaving" Class="vat-save">Save</Button>
+                            <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="CancelFormAsync" Class="vat-cancel">Cancel</Button>
                         </div>
                     </EditForm>
                 </section>

@@ -3,6 +3,12 @@
 @* no own bulma colour modifier, so it never gets mixed up with the booking status tag next to it *@
 @switch (Status)
 {
+    case BookingRefundStatus.RefundToDecide:
+        <span class="tag @SizeClass refund-tag refund-tag-decide">
+            <i class="fas fa-scale-balanced" aria-hidden="true"></i>
+            <span>Refund to decide</span>
+        </span>
+        break;
     case BookingRefundStatus.RefundPending:
         <span class="tag @SizeClass refund-tag refund-tag-pending">
             <i class="fas fa-hourglass-half" aria-hidden="true"></i>

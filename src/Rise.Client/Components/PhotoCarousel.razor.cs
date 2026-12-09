@@ -1,13 +1,17 @@
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Web;
+using Radzen;
+using Rise.Client.Common;
+using Rise.Client.I18nText;
 
 namespace Rise.Client.Components;
 
 /// <summary>
 /// shows one photo at a time with previous and next arrows, eg the photos of a room on the home
 /// </summary>
-public partial class PhotoCarousel
+public partial class PhotoCarousel : LocalizedComponentBase
 {
+    [Inject] private DialogService DialogService { get; set; } = default!;
+
     /// <summary>
     /// paths of the photos, in order, eg images/rooms/standard-room-1.jpg
     /// </summary>
@@ -19,85 +23,46 @@ public partial class PhotoCarousel
     [Parameter] public string Alt { get; set; } = string.Empty;
 
     /// <summary>
-    /// when true a click on the photo opens it large, with a switch to its original size, eg on the room detail
+    /// when true a click on the photo opens it large in a dialog, eg on the room detail
     /// </summary>
     [Parameter] public bool Zoomable { get; set; }
 
     // position of the photo on screen in Photos, starts on the 1st one
     private int _index;
 
-    // true while the photo is shown large
-    private bool _isOpen;
+    private bool HasSeveralPhotos => Photos.Count > 1;
 
-    // true when the large photo has its own pixel size instead of fitting the screen
-    private bool _isOriginalSize;
+    /// <summary>
+    /// alt text with the position, eg Deluxe Room, photo 2 of 5
+    /// </summary>
+    internal static string PhotoAlt(AppText text, string alt, int index, int count) => string.Format(text["PhotoNumberOf"], alt, index + 1, count);
 
-    // true right after opening, so the dialog gets the focus once and the keys work at once
-    private bool _focusLightbox;
+    // the arrows, dots and zoom button are read out in the guest language
+    protected override Task OnInitializedAsync() => LoadTextAsync();
 
-    private ElementReference _lightbox;
-
-    // alt text with the position, eg Deluxe Room, photo 2 of 5
-    private string PhotoAlt => $"{Alt}, photo {_index + 1} of {Photos.Count}";
-
-    // next photo, back to the 1st one after the last one, a zoomed photo goes back to fitted
-    private void Next()
+    // shows the photos large, starting on the clicked one, the slider follows the photo shown last
+    private async Task OpenAsync(int index)
     {
-        _index = (_index + 1) % Photos.Count;
-        _isOriginalSize = false;
-    }
+        var result = await DialogService.OpenAsync<PhotoLightbox>(Alt,
+            new Dictionary<string, object?>
+            {
+                [nameof(PhotoLightbox.Photos)] = Photos,
+                [nameof(PhotoLightbox.Alt)] = Alt,
+                [nameof(PhotoLightbox.StartIndex)] = index,
+            },
+            new DialogOptions
+            {
+                ShowTitle = false,
+                Width = "100%",
+                Height = "100%",
+                CssClass = "photo-lightbox",
+                CloseDialogOnEsc = true,
+                CloseDialogOnOverlayClick = true,
+            });
 
-    // previous photo, goes to the last one before the 1st one, a zoomed photo goes back to fitted
-    private void Previous()
-    {
-        _index = (_index - 1 + Photos.Count) % Photos.Count;
-        _isOriginalSize = false;
-    }
-
-    // shows the current photo large
-    private void Open()
-    {
-        if (!Zoomable)
+        if (result is int shownIndex)
         {
-            return;
-        }
-
-        _isOpen = true;
-        _focusLightbox = true;
-    }
-
-    // back to the slider, the next open starts fitted to the screen again
-    private void Close()
-    {
-        _isOpen = false;
-        _isOriginalSize = false;
-    }
-
-    private void ToggleOriginalSize() => _isOriginalSize = !_isOriginalSize;
-
-    // escape closes, the arrow keys switch the photo
-    private void OnKeyDown(KeyboardEventArgs e)
-    {
-        switch (e.Key)
-        {
-            case "Escape":
-                Close();
-                break;
-            case "ArrowRight" when Photos.Count > 1:
-                Next();
-                break;
-            case "ArrowLeft" when Photos.Count > 1:
-                Previous();
-                break;
-        }
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (_focusLightbox)
-        {
-            _focusLightbox = false;
-            await _lightbox.FocusAsync();
+            _index = shownIndex;
         }
     }
 }

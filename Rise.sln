@@ -1,7 +1,7 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 18
-VisualStudioVersion = 18.10.12224.181 stable
+VisualStudioVersion = 18.10.12224.181
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{22ECA5D0-49E7-495A-8898-CF32CEF368AB}"
 EndProject
@@ -25,7 +25,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Rise.Services.Tests", "test
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Rise.Client.Tests", "tests\Rise.Client.Tests\Rise.Client.Tests.csproj", "{CBC3C9A6-904F-4FBF-969C-E9B93347A25C}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Rise.Services.IntegrationTests", "tests\Rise.Services.IntegrationTests\Rise.Services.IntegrationTests.csproj", "{A272CA60-44D0-4490-96A1-1D63BE686B2F}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Rise.Server.IntegrationTests", "tests\Rise.Server.IntegrationTests\Rise.Server.IntegrationTests.csproj", "{3B904E90-9AFD-4264-BA07-B121FDC0D480}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -69,10 +69,10 @@ Global
 		{CBC3C9A6-904F-4FBF-969C-E9B93347A25C}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{CBC3C9A6-904F-4FBF-969C-E9B93347A25C}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{CBC3C9A6-904F-4FBF-969C-E9B93347A25C}.Release|Any CPU.Build.0 = Release|Any CPU
-		{A272CA60-44D0-4490-96A1-1D63BE686B2F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{A272CA60-44D0-4490-96A1-1D63BE686B2F}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{A272CA60-44D0-4490-96A1-1D63BE686B2F}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{A272CA60-44D0-4490-96A1-1D63BE686B2F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3B904E90-9AFD-4264-BA07-B121FDC0D480}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3B904E90-9AFD-4264-BA07-B121FDC0D480}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3B904E90-9AFD-4264-BA07-B121FDC0D480}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3B904E90-9AFD-4264-BA07-B121FDC0D480}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -87,6 +87,6 @@ Global
 		{0DF94F5E-D191-4D4F-BBA7-F03117E3E282} = {C91B4EA7-1354-4829-B662-BB79D1CADCD9}
 		{5E847F1D-4CB7-4EAD-9D28-FF544CDF4524} = {C91B4EA7-1354-4829-B662-BB79D1CADCD9}
 		{CBC3C9A6-904F-4FBF-969C-E9B93347A25C} = {C91B4EA7-1354-4829-B662-BB79D1CADCD9}
-		{A272CA60-44D0-4490-96A1-1D63BE686B2F} = {C91B4EA7-1354-4829-B662-BB79D1CADCD9}
+		{3B904E90-9AFD-4264-BA07-B121FDC0D480} = {C91B4EA7-1354-4829-B662-BB79D1CADCD9}
 	EndGlobalSection
 EndGlobal

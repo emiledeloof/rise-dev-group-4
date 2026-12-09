@@ -1,3 +1,4 @@
+using Destructurama.Attributed;
 using Rise.Shared.Common;
 
 namespace Rise.Shared.PromotionCodes;
@@ -19,6 +20,9 @@ public static partial class PromotionCodeRequest
         public DateOnly? ValidTo { get; set; }
 
         private string? _emailRestriction;
+
+        // the email of a guest, never in the logs
+        [LogMasked]
         public string? EmailRestriction
         {
             get => _emailRestriction;

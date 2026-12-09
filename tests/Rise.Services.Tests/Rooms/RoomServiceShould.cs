@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Ardalis.Result;
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Bookings;
@@ -5,8 +6,11 @@ using Rise.Domain.Guests;
 using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
 using Rise.Persistence;
+using Rise.Services.Identity;
 using Rise.Services.Rooms;
 using Rise.Services.Tests.Fakers;
+using Rise.Services.Tests.Infrastructure;
+using Rise.Shared.Identity;
 using Rise.Shared.Rooms;
 using Rise.Shared.Search;
 
@@ -14,25 +18,25 @@ namespace Rise.Services.Tests.Rooms;
 
 /// <summary>
 /// tests for the availability search of <see cref="RoomService"/>
-/// same setup as InvoiceServiceShould, an in memory db filled for each test
+/// a postgres db filled for each test, so the overlap query and the rate sort really translate to sql
 /// </summary>
-public class RoomServiceShould
+[Collection(DatabaseCollection.Name)]
+public class RoomServiceShould(PostgresFixture database) : IAsyncLifetime
 {
+    public Task InitializeAsync() => database.ResetAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
     // the 2 rooms of every test, the double one is booked from the 10th to the 12th of october
     private const string DoubleRoom = "Double Room";
     private const string SingleRoom = "Single Room";
 
     /// <summary>
     /// fresh db with 2 rooms and 1 booking of the double room from oct 10 to oct 12
-    /// each test gives its own db name so the tests don't share data
     /// </summary>
-    private static async Task<ApplicationDbContext> CreateSeededDbContextAsync(string databaseName, Action<Room, Booking>? tweak = null, Action<Room, Room, Booking>? tweakRooms = null)
+    private async Task<ApplicationDbContext> CreateSeededDbContextAsync(Action<Room, Booking>? tweak = null, Action<Room, Room, Booking>? tweakRooms = null)
     {
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(databaseName: databaseName)
-            .Options;
-
-        var dbContext = new ApplicationDbContext(options);
+        var dbContext = database.CreateDbContext();
         dbContext.GeneralSettings.Add(new GeneralSettings(false, 0m));
 
         // the expensive rate is added first on purpose, the service must still sort them cheapest first
@@ -86,6 +90,8 @@ public class RoomServiceShould
     // names of the free rooms, easier to check than the full dtos
     private static async Task<List<string>> FreeRoomNamesAsync(ApplicationDbContext dbContext, SearchRequest.StayPeriod stay)
     {
+        // the service must load what it needs from the database, not reuse the tracked entities
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(stay);
         result.IsSuccess.ShouldBeTrue();
         return result.Value.Rooms.Select(r => r.Name).ToList();
@@ -104,7 +110,7 @@ public class RoomServiceShould
     public async Task HideARoomBookedDuringTheStay(int checkInDay, int checkOutDay)
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync($"{nameof(HideARoomBookedDuringTheStay)}-{checkInDay}-{checkOutDay}");
+        await using var dbContext = await CreateSeededDbContextAsync();
 
         // act
         var names = await FreeRoomNamesAsync(dbContext, Stay(checkInDay, checkOutDay));
@@ -123,7 +129,7 @@ public class RoomServiceShould
     public async Task ShowARoomWhenTheStayDoesNotOverlap(int checkInDay, int checkOutDay)
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync($"{nameof(ShowARoomWhenTheStayDoesNotOverlap)}-{checkInDay}-{checkOutDay}");
+        await using var dbContext = await CreateSeededDbContextAsync();
 
         // act
         var names = await FreeRoomNamesAsync(dbContext, Stay(checkInDay, checkOutDay));
@@ -135,13 +141,12 @@ public class RoomServiceShould
     [Fact]
     public async Task ReturnOnlyRatesThatCoverTheWholeStayAndKeepOverlappingRates()
     {
-        await using var dbContext = await CreateSeededDbContextAsync(
-            nameof(ReturnOnlyRatesThatCoverTheWholeStayAndKeepOverlappingRates),
-            (room, _) =>
+        await using var dbContext = await CreateSeededDbContextAsync((room, _) =>
             {
                 room.RoomType.AddRate("October offer", 99m, validFrom: new DateOnly(2026, 10, 1), validTo: new DateOnly(2026, 10, 21));
                 room.RoomType.AddRate("November offer", 89m, validFrom: new DateOnly(2026, 11, 1), validTo: new DateOnly(2026, 11, 30));
             });
+        dbContext.ChangeTracker.Clear();
 
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(Stay(20, 22));
 
@@ -159,8 +164,7 @@ public class RoomServiceShould
     public async Task IgnoreDeletedBookings()
     {
         // arrange, same data but the booking is flagged as deleted
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(IgnoreDeletedBookings),
-            (_, booking) => booking.IsDeleted = true);
+        await using var dbContext = await CreateSeededDbContextAsync((_, booking) => booking.IsDeleted = true);
 
         // act
         var names = await FreeRoomNamesAsync(dbContext, Stay(10, 12));
@@ -176,14 +180,15 @@ public class RoomServiceShould
     public async Task OnlyFreeTheCancelledRoomOfABooking()
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(OnlyFreeTheCancelledRoomOfABooking));
+        await using var dbContext = await CreateSeededDbContextAsync();
         var booking = await dbContext.Bookings.Include(x => x.Rooms).SingleAsync();
         var single = await dbContext.Rooms.Include(x => x.RoomType).ThenInclude(x => x.Rates).SingleAsync(x => x.RoomType.Name == SingleRoom);
         booking.AddRoom(single, single.RoomType.Rates.Single());
         await dbContext.SaveChangesAsync();
         (await FreeRoomNamesAsync(dbContext, Stay(10, 12))).ShouldBeEmpty();
 
-        // act
+        // act, the search cleared the tracked entities, so the booking is loaded again
+        booking = await dbContext.Bookings.Include(x => x.Rooms).ThenInclude(x => x.Room).ThenInclude(x => x.RoomType).SingleAsync();
         booking.CancelRooms(
             [new RoomCancellation(booking.Rooms.Single(x => x.Room.RoomType.Name == DoubleRoom), 0m)],
             DateTime.UtcNow,
@@ -203,8 +208,7 @@ public class RoomServiceShould
     public async Task IgnoreCancelledBookings()
     {
         // arrange, same data but the booking is cancelled
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(IgnoreCancelledBookings),
-            (_, booking) => booking.CancelRooms(booking.Rooms.Select(x => new RoomCancellation(x, 0m)).ToList(), DateTime.UtcNow, "Guest is ill"));
+        await using var dbContext = await CreateSeededDbContextAsync((_, booking) => booking.CancelRooms(booking.Rooms.Select(x => new RoomCancellation(x, 0m)).ToList(), DateTime.UtcNow, "Guest is ill"));
 
         // act
         var names = await FreeRoomNamesAsync(dbContext, Stay(10, 12));
@@ -220,8 +224,7 @@ public class RoomServiceShould
     public async Task HideDeletedRooms()
     {
         // arrange, the double room is deleted
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(HideDeletedRooms),
-            (room, _) => room.IsDeleted = true);
+        await using var dbContext = await CreateSeededDbContextAsync((room, _) => room.IsDeleted = true);
 
         // act, dates where the double room would be free
         var names = await FreeRoomNamesAsync(dbContext, Stay(20, 22));
@@ -237,9 +240,10 @@ public class RoomServiceShould
     public async Task FillTheRoomDetails()
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(FillTheRoomDetails));
+        await using var dbContext = await CreateSeededDbContextAsync();
 
         // act
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(Stay(20, 22));
 
         // assert, Single finds the one room with that name
@@ -262,9 +266,10 @@ public class RoomServiceShould
     public async Task FillTheTotalPriceOfTheStay()
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(FillTheTotalPriceOfTheStay));
+        await using var dbContext = await CreateSeededDbContextAsync();
 
         // act, oct 20 to 23 is 3 nights
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(Stay(20, 23));
 
         // assert, 109 x 3 for the double room and 79 x 3 for the single one
@@ -277,10 +282,11 @@ public class RoomServiceShould
     [Fact]
     public async Task IncludeVatInPricesReturnedForRoomSearch()
     {
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(IncludeVatInPricesReturnedForRoomSearch));
+        await using var dbContext = await CreateSeededDbContextAsync();
         var settings = await dbContext.GeneralSettings.SingleAsync();
         settings.Update(true, 20m);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(Stay(20, 22));
 
@@ -303,10 +309,11 @@ public class RoomServiceShould
     [InlineData(true, 0)]
     public async Task NotSendAVatExclusiveTotalWhenVatDoesNotApply(bool isVatEnabled, int vatPercentage)
     {
-        await using var dbContext = await CreateSeededDbContextAsync($"{nameof(NotSendAVatExclusiveTotalWhenVatDoesNotApply)}{isVatEnabled}{vatPercentage}");
+        await using var dbContext = await CreateSeededDbContextAsync();
         var settings = await dbContext.GeneralSettings.SingleAsync();
         settings.Update(isVatEnabled, vatPercentage);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(Stay(20, 22));
 
@@ -323,9 +330,10 @@ public class RoomServiceShould
     public async Task ReturnAllRatesCheapestFirst()
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnAllRatesCheapestFirst));
+        await using var dbContext = await CreateSeededDbContextAsync();
 
         // act, oct 20 to 23 is 3 nights
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(Stay(20, 23));
 
         // assert, 2 rates for the double room, sorted even though the expensive one was added first
@@ -339,12 +347,11 @@ public class RoomServiceShould
     [Fact]
     public async Task HideInactiveRatesAndPriceRoomsUsingOnlyActiveRates()
     {
-        await using var dbContext = await CreateSeededDbContextAsync(
-            nameof(HideInactiveRatesAndPriceRoomsUsingOnlyActiveRates),
-            (room, _) =>
+        await using var dbContext = await CreateSeededDbContextAsync((room, _) =>
             {
                 room.RoomType.Rates.Single(rate => rate.Name == "Non-refundable").IsActive = false;
             });
+        dbContext.ChangeTracker.Clear();
 
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(Stay(20, 23));
 
@@ -353,7 +360,7 @@ public class RoomServiceShould
         doubleRoom.Rates.ShouldHaveSingleItem();
     }
 
-    // id the in memory db gave to a room, the tests don't know it in advance
+    // id the db gave to a room, the tests don't know it in advance
     private static int IdOf(ApplicationDbContext dbContext, string name) =>
         dbContext.Rooms.Single(r => r.RoomType.Name == name).Id;
 
@@ -364,9 +371,10 @@ public class RoomServiceShould
     public async Task ReturnTheRoomDetail()
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnTheRoomDetail));
+        await using var dbContext = await CreateSeededDbContextAsync();
 
         // act
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetDetailAsync(IdOf(dbContext, DoubleRoom));
 
         // assert
@@ -383,9 +391,10 @@ public class RoomServiceShould
     public async Task ReturnNotFoundForAnUnknownRoom()
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnNotFoundForAnUnknownRoom));
+        await using var dbContext = await CreateSeededDbContextAsync();
 
         // act
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetDetailAsync(9999);
 
         // assert
@@ -399,10 +408,10 @@ public class RoomServiceShould
     public async Task ReturnNotFoundForADeletedRoom()
     {
         // arrange, the double room is deleted
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnNotFoundForADeletedRoom),
-            (room, _) => room.IsDeleted = true);
+        await using var dbContext = await CreateSeededDbContextAsync((room, _) => room.IsDeleted = true);
 
         // act
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetDetailAsync(IdOf(dbContext, DoubleRoom));
 
         // assert
@@ -416,9 +425,10 @@ public class RoomServiceShould
     public async Task ReturnTheRoomPhotosInOrder()
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnTheRoomPhotosInOrder));
+        await using var dbContext = await CreateSeededDbContextAsync();
 
         // act
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetDetailAsync(IdOf(dbContext, DoubleRoom));
 
         // assert
@@ -432,9 +442,10 @@ public class RoomServiceShould
     public async Task ReturnNoPhotosForARoomWithout()
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnNoPhotosForARoomWithout));
+        await using var dbContext = await CreateSeededDbContextAsync();
 
         // act
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetDetailAsync(IdOf(dbContext, SingleRoom));
 
         // assert
@@ -448,9 +459,10 @@ public class RoomServiceShould
     public async Task ReturnTheRoomCharacteristics()
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnTheRoomCharacteristics));
+        await using var dbContext = await CreateSeededDbContextAsync();
 
         // act
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetDetailAsync(IdOf(dbContext, DoubleRoom));
 
         // assert
@@ -466,9 +478,10 @@ public class RoomServiceShould
     public async Task ReturnNoCharacteristicsForARoomWithout()
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnNoCharacteristicsForARoomWithout));
+        await using var dbContext = await CreateSeededDbContextAsync();
 
         // act
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetDetailAsync(IdOf(dbContext, SingleRoom));
 
         // assert
@@ -484,9 +497,10 @@ public class RoomServiceShould
     public async Task ReturnTheRoomPolicies()
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnTheRoomPolicies));
+        await using var dbContext = await CreateSeededDbContextAsync();
 
         // act
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetDetailAsync(IdOf(dbContext, DoubleRoom));
 
         // assert
@@ -500,9 +514,10 @@ public class RoomServiceShould
     public async Task ReturnNoPoliciesForARoomWithout()
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnNoPoliciesForARoomWithout));
+        await using var dbContext = await CreateSeededDbContextAsync();
 
         // act
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetDetailAsync(IdOf(dbContext, SingleRoom));
 
         // assert
@@ -516,9 +531,10 @@ public class RoomServiceShould
     public async Task ReturnTheRoomAmenitiesSortedByName()
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnTheRoomAmenitiesSortedByName));
+        await using var dbContext = await CreateSeededDbContextAsync();
 
         // act
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetDetailAsync(IdOf(dbContext, DoubleRoom));
 
         // assert
@@ -533,10 +549,10 @@ public class RoomServiceShould
     public async Task IgnoreDeletedAmenities()
     {
         // arrange, the hairdryer is deleted
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(IgnoreDeletedAmenities),
-            (room, _) => room.RoomType.Amenities.Single(a => a.DefaultName == "Hairdryer").IsDeleted = true);
+        await using var dbContext = await CreateSeededDbContextAsync((room, _) => room.RoomType.Amenities.Single(a => a.DefaultName == "Hairdryer").IsDeleted = true);
 
         // act
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetDetailAsync(IdOf(dbContext, DoubleRoom));
 
         // assert
@@ -550,10 +566,10 @@ public class RoomServiceShould
     public async Task IgnoreInactiveAmenities()
     {
         // arrange, the hairdryer is deactivated by the admin
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(IgnoreInactiveAmenities),
-            (room, _) => room.RoomType.Amenities.Single(a => a.DefaultName == "Hairdryer").Deactivate());
+        await using var dbContext = await CreateSeededDbContextAsync((room, _) => room.RoomType.Amenities.Single(a => a.DefaultName == "Hairdryer").Deactivate());
 
         // act
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetDetailAsync(IdOf(dbContext, DoubleRoom));
 
         // assert
@@ -567,9 +583,10 @@ public class RoomServiceShould
     public async Task ReturnTheCharacteristicsInTheGuestLanguage()
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnTheCharacteristicsInTheGuestLanguage));
+        await using var dbContext = await CreateSeededDbContextAsync();
 
         // act
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider("nl")).GetDetailAsync(IdOf(dbContext, DoubleRoom));
 
         // assert
@@ -584,14 +601,82 @@ public class RoomServiceShould
     public async Task FallBackToEnglishForAMissingTranslation()
     {
         // arrange, nothing is translated in french
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(FallBackToEnglishForAMissingTranslation));
+        await using var dbContext = await CreateSeededDbContextAsync();
 
         // act
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider("fr")).GetDetailAsync(IdOf(dbContext, DoubleRoom));
 
         // assert
         result.Value.BedConfiguration.ShouldBe("Double bed");
         result.Value.Amenities.Select(a => a.Name).ShouldBe(new[] { "Hairdryer", "Wi-Fi" });
+    }
+
+    /// <summary>
+    /// the name, description, view and policies the admin translated replace the english ones on the detail page
+    /// </summary>
+    [Fact]
+    public async Task ReturnTheRoomTextsInTheGuestLanguage()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync((room, _) =>
+            room.RoomType.SetTexts("nl", "Tweepersoonskamer", "Ruime kamer met een tweepersoonsbed.", "Tuinzicht", "Een babybedje is op aanvraag beschikbaar."));
+
+        // act
+        dbContext.ChangeTracker.Clear();
+        var result = await new RoomService(dbContext, new FakeLanguageProvider("nl")).GetDetailAsync(IdOf(dbContext, DoubleRoom));
+
+        // assert
+        result.Value.Name.ShouldBe("Tweepersoonskamer");
+        result.Value.Description.ShouldBe("Ruime kamer met een tweepersoonsbed.");
+        result.Value.View.ShouldBe("Tuinzicht");
+        result.Value.Policies.ShouldBe("Een babybedje is op aanvraag beschikbaar.");
+    }
+
+    /// <summary>
+    /// each text falls back on its own, a translated name does not hide the english description or beds
+    /// </summary>
+    [Fact]
+    public async Task FallBackToEnglishPerTextWhenOnlyTheNameIsTranslated()
+    {
+        // arrange, only the name in french, no french beds
+        await using var dbContext = await CreateSeededDbContextAsync((room, _) =>
+            room.RoomType.SetTexts("fr", "Chambre double", null, null, null));
+
+        // act
+        dbContext.ChangeTracker.Clear();
+        var result = await new RoomService(dbContext, new FakeLanguageProvider("fr")).GetDetailAsync(IdOf(dbContext, DoubleRoom));
+
+        // assert
+        result.Value.Name.ShouldBe("Chambre double");
+        result.Value.Description.ShouldBe("Spacious room with a double bed.");
+        result.Value.Policies.ShouldBe("A baby cot is available on request.");
+        result.Value.BedConfiguration.ShouldBe("Double bed");
+    }
+
+    /// <summary>
+    /// the search shows the room and rate names in the guest language, an untranslated text stays english
+    /// </summary>
+    [Fact]
+    public async Task ReturnTheSearchTextsInTheGuestLanguage()
+    {
+        // arrange, the non refundable rate only has a translated name
+        await using var dbContext = await CreateSeededDbContextAsync((room, _) =>
+        {
+            room.RoomType.SetTexts("nl", "Tweepersoonskamer", null, null, null);
+            room.RoomType.Rates.Single(r => r.Name == "Non-refundable").SetTranslation("nl", "Niet-terugbetaalbaar", null);
+        });
+
+        // act
+        dbContext.ChangeTracker.Clear();
+        var result = await new RoomService(dbContext, new FakeLanguageProvider("nl")).GetAvailableAsync(Stay(20, 22));
+
+        // assert
+        var doubleRoom = result.Value.Rooms.Single(r => r.Description == "Spacious room with a double bed.");
+        doubleRoom.Name.ShouldBe("Tweepersoonskamer");
+        var rate = doubleRoom.Rates.First();
+        rate.Name.ShouldBe("Niet-terugbetaalbaar");
+        rate.Description.ShouldBe("No refund after booking");
     }
 
     /// <summary>
@@ -601,9 +686,10 @@ public class RoomServiceShould
     public async Task ReturnNoAmenitiesForARoomWithout()
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnNoAmenitiesForARoomWithout));
+        await using var dbContext = await CreateSeededDbContextAsync();
 
         // act
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetDetailAsync(IdOf(dbContext, SingleRoom));
 
         // assert
@@ -617,9 +703,10 @@ public class RoomServiceShould
     public async Task ListAllRoomsWithTheirCheapestRate()
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(ListAllRoomsWithTheirCheapestRate));
+        await using var dbContext = await CreateSeededDbContextAsync();
 
         // act
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetListAsync(new RoomRequest.List());
 
         // assert, 109 and not 139 for the double room, the expensive rate was added first
@@ -639,9 +726,10 @@ public class RoomServiceShould
     public async Task ListThePhotosOfEachRoomInOrder()
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(ListThePhotosOfEachRoomInOrder));
+        await using var dbContext = await CreateSeededDbContextAsync();
 
         // act
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetListAsync(new RoomRequest.List());
 
         // assert
@@ -658,9 +746,10 @@ public class RoomServiceShould
     public async Task ListAtMostTheRequestedNumberOfRooms()
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(ListAtMostTheRequestedNumberOfRooms));
+        await using var dbContext = await CreateSeededDbContextAsync();
 
         // act
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetListAsync(new RoomRequest.List { Take = 1 });
 
         // assert
@@ -675,9 +764,10 @@ public class RoomServiceShould
     public async Task ReturnOnlyTheTotalsWhenTakeIsZero()
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnOnlyTheTotalsWhenTakeIsZero));
+        await using var dbContext = await CreateSeededDbContextAsync();
 
         // act
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetListAsync(new RoomRequest.List { Take = 0 });
 
         // assert
@@ -694,10 +784,10 @@ public class RoomServiceShould
     public async Task SkipDeletedRoomsInTheList()
     {
         // arrange, the double room is deleted
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(SkipDeletedRoomsInTheList),
-            (room, _) => room.IsDeleted = true);
+        await using var dbContext = await CreateSeededDbContextAsync((room, _) => room.IsDeleted = true);
 
         // act
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetListAsync(new RoomRequest.List());
 
         // assert
@@ -712,18 +802,19 @@ public class RoomServiceShould
     public async Task KeepARoomWhenTheStayIsShorterThanItsMinNights()
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(KeepARoomWhenTheStayIsShorterThanItsMinNights),
-            (room, _) =>
+        await using var dbContext = await CreateSeededDbContextAsync((room, _) =>
             {
                 foreach (var rate in room.RoomType.Rates)
                     rate.MinNights = 5;
             });
 
         // act, oct 20 to 22 is 2 nights
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(Stay(20, 22));
 
         // assert, the room is there and each rate carries its min nb of nights
         var doubleRoom = result.Value.Rooms.Single(r => r.Name == DoubleRoom);
+        doubleRoom.Rates.ShouldNotBeEmpty();
         doubleRoom.Rates.ShouldAllBe(r => r.MinNights == 5);
     }
 
@@ -734,10 +825,10 @@ public class RoomServiceShould
     public async Task PutTheRatesThatNeedALongerStayLast()
     {
         // arrange, the non-refundable rate is the cheapest, so without the min nights it would come 1st
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(PutTheRatesThatNeedALongerStayLast),
-            (room, _) => room.RoomType.Rates.Single(r => r.Name == "Non-refundable").MinNights = 5);
+        await using var dbContext = await CreateSeededDbContextAsync((room, _) => room.RoomType.Rates.Single(r => r.Name == "Non-refundable").MinNights = 5);
 
         // act, 2 nights
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(Stay(20, 22));
 
         // assert
@@ -752,10 +843,10 @@ public class RoomServiceShould
     public async Task ReturnTheMinNightsOfEachRate()
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnTheMinNightsOfEachRate),
-            (room, _) => room.RoomType.Rates.Single(r => r.Name == "Fully refundable").MinNights = 2);
+        await using var dbContext = await CreateSeededDbContextAsync((room, _) => room.RoomType.Rates.Single(r => r.Name == "Fully refundable").MinNights = 2);
 
         // act, 3 nights
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(Stay(20, 23));
 
         // assert
@@ -771,10 +862,10 @@ public class RoomServiceShould
     public async Task BaseTheFromPriceOnTheBookableRates()
     {
         // arrange, the 109 rate needs 5 nights so only the 139 one fits
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(BaseTheFromPriceOnTheBookableRates),
-            (room, _) => room.RoomType.Rates.Single(r => r.Name == "Non-refundable").MinNights = 5);
+        await using var dbContext = await CreateSeededDbContextAsync((room, _) => room.RoomType.Rates.Single(r => r.Name == "Non-refundable").MinNights = 5);
 
         // act, 2 nights
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(Stay(20, 22));
 
         // assert, 139 x 2
@@ -790,8 +881,7 @@ public class RoomServiceShould
     public async Task KeepARoomWhenTheStayEqualsItsMinNights()
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(KeepARoomWhenTheStayEqualsItsMinNights),
-            (room, _) =>
+        await using var dbContext = await CreateSeededDbContextAsync((room, _) =>
             {
                 foreach (var rate in room.RoomType.Rates)
                     rate.MinNights = 2;
@@ -811,10 +901,11 @@ public class RoomServiceShould
     public async Task IncludeTotalEstateCapacityInAvailabilityResponse()
     {
         // arrange: seeded db has DoubleRoom (2) + SingleRoom (1) = 3 total capacity
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(IncludeTotalEstateCapacityInAvailabilityResponse));
+        await using var dbContext = await CreateSeededDbContextAsync();
         var stay = Stay(15, 18);
 
         // act
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(stay);
 
         // assert
@@ -826,8 +917,7 @@ public class RoomServiceShould
     public async Task ExcludeRoomsBlockedByActiveClosure()
     {
         // arrange: close SingleRoom during Oct 15-18
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(ExcludeRoomsBlockedByActiveClosure),
-            tweakRooms: (doubleRoom, singleRoom, _) =>
+        await using var dbContext = await CreateSeededDbContextAsync(tweakRooms: (doubleRoom, singleRoom, _) =>
             {
                 singleRoom.AddClosure(new DateOnly(2026, 10, 14), new DateOnly(2026, 10, 19), "Maintenance");
             });
@@ -843,8 +933,7 @@ public class RoomServiceShould
     public async Task IncludeRoomsBlockedByInactiveOrDeletedClosure()
     {
         // arrange: add inactive and deleted closures
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(IncludeRoomsBlockedByInactiveOrDeletedClosure),
-            tweakRooms: (doubleRoom, singleRoom, _) =>
+        await using var dbContext = await CreateSeededDbContextAsync(tweakRooms: (doubleRoom, singleRoom, _) =>
             {
                 var d1 = singleRoom.AddClosure(new DateOnly(2026, 10, 14), new DateOnly(2026, 10, 19), "Inactive");
                 d1.IsActive = false;
@@ -861,8 +950,7 @@ public class RoomServiceShould
     public async Task AllowStayEndingOnSameDayClosureBegins()
     {
         // arrange: closure starts on Oct 18; guest checks out on Oct 18 (stay Oct 15-18)
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(AllowStayEndingOnSameDayClosureBegins),
-            tweakRooms: (doubleRoom, singleRoom, _) =>
+        await using var dbContext = await CreateSeededDbContextAsync(tweakRooms: (doubleRoom, singleRoom, _) =>
             {
                 singleRoom.AddClosure(new DateOnly(2026, 10, 18), new DateOnly(2026, 10, 20), "Maintenance");
             });
@@ -882,8 +970,7 @@ public class RoomServiceShould
     public async Task SuggestAlternativePeriodsWhenNoSuitableCombinationExists()
     {
         // arrange: double room booked jun 10-12 2027; request 2 rooms on jun 11 → only 1 room free, no 2-room combo
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(SuggestAlternativePeriodsWhenNoSuitableCombinationExists),
-            (_, booking) => booking.IsDeleted = true); // remove the Oct 2026 seed booking
+        await using var dbContext = await CreateSeededDbContextAsync((_, booking) => booking.IsDeleted = true); // remove the Oct 2026 seed booking
         var doubleRoom = await dbContext.Rooms.Include(r => r.RoomType).ThenInclude(r => r.Rates).SingleAsync(r => r.RoomType.Name == DoubleRoom);
         var guest = await dbContext.Guests.SingleAsync();
         var futureBooking = new Booking("20270601-0001", guest, new DateOnly(2027, 6, 10), new DateOnly(2027, 6, 12), 2);
@@ -898,6 +985,7 @@ public class RoomServiceShould
             Rooms = 2,
             Adults = 1,
         };
+        dbContext.ChangeTracker.Clear();
 
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(stay);
 
@@ -920,8 +1008,7 @@ public class RoomServiceShould
     {
         // arrange: double booked jun 10-12 2027; single also booked jun 12-13;
         // so the first night where both rooms are free is jun 13
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(SkipBookedDatesWhenSuggestingAlternatives),
-            (_, booking) => booking.IsDeleted = true); // remove the Oct 2026 seed booking
+        await using var dbContext = await CreateSeededDbContextAsync((_, booking) => booking.IsDeleted = true); // remove the Oct 2026 seed booking
         var doubleRoom = await dbContext.Rooms.Include(r => r.RoomType).ThenInclude(r => r.Rates).SingleAsync(r => r.RoomType.Name == DoubleRoom);
         var singleRoom = await dbContext.Rooms.Include(r => r.RoomType).ThenInclude(r => r.Rates).SingleAsync(r => r.RoomType.Name == SingleRoom);
         var guest = await dbContext.Guests.SingleAsync();
@@ -943,6 +1030,7 @@ public class RoomServiceShould
             Rooms = 2,
             Adults = 1,
         };
+        dbContext.ChangeTracker.Clear();
 
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(stay);
 
@@ -957,7 +1045,7 @@ public class RoomServiceShould
     public async Task SuggestNoAlternativeWhenTheRoomsCanNeverFitTheGuests()
     {
         // the double and the single room together fit 3 guests, 4 can never be placed
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(SuggestNoAlternativeWhenTheRoomsCanNeverFitTheGuests));
+        await using var dbContext = await CreateSeededDbContextAsync();
         var stay = new SearchRequest.StayPeriod
         {
             CheckIn = new DateOnly(2027, 6, 11),
@@ -965,6 +1053,7 @@ public class RoomServiceShould
             Rooms = 2,
             Adults = 4,
         };
+        dbContext.ChangeTracker.Clear();
 
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(stay);
 
@@ -976,11 +1065,10 @@ public class RoomServiceShould
     public async Task ShowTheNameOfTheRoomTypeToTheGuest()
     {
         // the admin renamed the type after the room was created
-        await using var dbContext = await CreateSeededDbContextAsync(
-            nameof(ShowTheNameOfTheRoomTypeToTheGuest),
-            (room, _) => room.RoomType.Name = "Garden Suite");
+        await using var dbContext = await CreateSeededDbContextAsync((room, _) => room.RoomType.Name = "Garden Suite");
 
         var doubleRoomId = dbContext.Rooms.Single(r => r.RoomNumber == "102").Id;
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetDetailAsync(doubleRoomId);
 
         result.Value.Name.ShouldBe("Garden Suite");
@@ -993,8 +1081,7 @@ public class RoomServiceShould
     public async Task HideRoomsOfAClosedRoomTypeFromTheSearch()
     {
         // arrange, the type of the double room is closed for sale
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(HideRoomsOfAClosedRoomTypeFromTheSearch),
-            (room, _) => room.RoomType.Deactivate());
+        await using var dbContext = await CreateSeededDbContextAsync((room, _) => room.RoomType.Deactivate());
 
         // act, dates where the double room would be free
         var names = await FreeRoomNamesAsync(dbContext, Stay(20, 22));
@@ -1010,10 +1097,10 @@ public class RoomServiceShould
     public async Task LeaveRoomsOfAClosedRoomTypeOutOfTheEstateCapacity()
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(LeaveRoomsOfAClosedRoomTypeOutOfTheEstateCapacity),
-            (room, _) => room.RoomType.Deactivate());
+        await using var dbContext = await CreateSeededDbContextAsync((room, _) => room.RoomType.Deactivate());
 
         // act
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(Stay(20, 22));
 
         // assert, only the single room is left
@@ -1028,10 +1115,10 @@ public class RoomServiceShould
     public async Task ReturnNotFoundForARoomOfAClosedRoomType()
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(ReturnNotFoundForARoomOfAClosedRoomType),
-            (room, _) => room.RoomType.Deactivate());
+        await using var dbContext = await CreateSeededDbContextAsync((room, _) => room.RoomType.Deactivate());
 
         // act
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetDetailAsync(IdOf(dbContext, DoubleRoom));
 
         // assert
@@ -1045,10 +1132,10 @@ public class RoomServiceShould
     public async Task SkipRoomsOfAClosedRoomTypeInTheList()
     {
         // arrange
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(SkipRoomsOfAClosedRoomTypeInTheList),
-            (room, _) => room.RoomType.Deactivate());
+        await using var dbContext = await CreateSeededDbContextAsync((room, _) => room.RoomType.Deactivate());
 
         // act
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetListAsync(new RoomRequest.List());
 
         // assert
@@ -1071,11 +1158,12 @@ public class RoomServiceShould
     public async Task GroupTheFreeRoomsOfATypeInOneResult()
     {
         // arrange, the double type gets a second room
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(GroupTheFreeRoomsOfATypeInOneResult));
+        await using var dbContext = await CreateSeededDbContextAsync();
         await AddSecondDoubleRoomAsync(dbContext);
         var roomIds = dbContext.Rooms.Where(r => r.RoomType.Name == DoubleRoom).OrderBy(r => r.RoomNumber).Select(r => r.Id).ToList();
 
         // act, dates where both double rooms are free
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(Stay(20, 22));
 
         // assert, one result per type and the double one knows its 2 rooms
@@ -1092,11 +1180,12 @@ public class RoomServiceShould
     public async Task KeepOnlyTheFreeRoomsOfAType()
     {
         // arrange, room 102 is booked from the 10th to the 12th, room 103 is free
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(KeepOnlyTheFreeRoomsOfAType));
+        await using var dbContext = await CreateSeededDbContextAsync();
         await AddSecondDoubleRoomAsync(dbContext);
         var room103 = dbContext.Rooms.Single(r => r.RoomNumber == "103").Id;
 
         // act, the booked nights
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(Stay(10, 12));
 
         // assert
@@ -1110,16 +1199,120 @@ public class RoomServiceShould
     public async Task CountEveryFreeRoomOfATypeToFitTheGroup()
     {
         // arrange, the 2 double rooms sleep 4, the single room 1
-        await using var dbContext = await CreateSeededDbContextAsync(nameof(CountEveryFreeRoomOfATypeToFitTheGroup));
+        await using var dbContext = await CreateSeededDbContextAsync();
         await AddSecondDoubleRoomAsync(dbContext);
         var stay = Stay(20, 22);
         stay.Adults = 4;
         stay.Rooms = 2;
 
         // act
+        dbContext.ChangeTracker.Clear();
         var result = await new RoomService(dbContext, new FakeLanguageProvider()).GetAvailableAsync(stay);
 
         // assert
         result.Value.AlternativePeriods.ShouldBeEmpty();
+    }
+
+    private static async Task LimitStaysToAsync(ApplicationDbContext dbContext, int maxBookingNights)
+    {
+        var settings = await dbContext.GeneralSettings.SingleAsync();
+        settings.ChangeMaxBookingNights(maxBookingNights);
+        await dbContext.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task RefuseAGuestSearchLongerThanTheMaxBookingLength()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync();
+        await LimitStaysToAsync(dbContext, 2);
+        var guest = new FakeSessionContextProvider(new ClaimsPrincipal());
+
+        // act
+        var result = await new RoomService(dbContext, new FakeLanguageProvider(), guest).GetAvailableAsync(Stay(20, 23));
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        result.ValidationErrors.ShouldContain(x => x.ErrorMessage.Contains("2 nights"));
+    }
+
+    [Fact]
+    public async Task ReturnRoomsToAnAdminSearchingLongerThanTheMaxBookingLength()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync();
+        await LimitStaysToAsync(dbContext, 2);
+        var admin = new FakeSessionContextProvider(new ClaimsPrincipal(
+            new ClaimsIdentity([new Claim(ClaimTypes.Role, AppRoles.Administrator)], "Test")));
+
+        // act
+        var result = await new RoomService(dbContext, new FakeLanguageProvider(), admin).GetAvailableAsync(Stay(20, 23));
+
+        // assert
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Rooms.ShouldNotBeEmpty();
+    }
+
+    private static async Task SetBookingWindowAsync(ApplicationDbContext dbContext, int months)
+    {
+        var settings = await dbContext.GeneralSettings.SingleAsync();
+        settings.ChangeBookingWindowMonths(months);
+        await dbContext.SaveChangesAsync();
+    }
+
+    // a stay of 2 nights that starts the given nb of months from today
+    private static SearchRequest.StayPeriod StayInMonths(int months)
+    {
+        var checkIn = DateOnly.FromDateTime(DateTime.UtcNow).AddMonths(months);
+        return new SearchRequest.StayPeriod { CheckIn = checkIn, CheckOut = checkIn.AddDays(2), Adults = 1 };
+    }
+
+    [Fact]
+    public async Task RefuseAGuestSearchBeyondTheBookingWindow()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync();
+        await SetBookingWindowAsync(dbContext, 1);
+        var guest = new FakeSessionContextProvider(new ClaimsPrincipal());
+
+        // act
+        var result = await new RoomService(dbContext, new FakeLanguageProvider(), guest).GetAvailableAsync(StayInMonths(2));
+
+        // assert
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        result.ValidationErrors.ShouldContain(x => x.ErrorMessage.Contains("1 months in advance"));
+    }
+
+    [Fact]
+    public async Task ReturnRoomsToAGuestSearchingInsideTheBookingWindow()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync();
+        await SetBookingWindowAsync(dbContext, 1);
+        var guest = new FakeSessionContextProvider(new ClaimsPrincipal());
+
+        // act
+        var result = await new RoomService(dbContext, new FakeLanguageProvider(), guest).GetAvailableAsync(StayInMonths(1));
+
+        // assert
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Rooms.ShouldNotBeEmpty();
+    }
+
+    [Fact]
+    public async Task ReturnRoomsToAnAdminSearchingBeyondTheBookingWindow()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync();
+        await SetBookingWindowAsync(dbContext, 1);
+        var admin = new FakeSessionContextProvider(new ClaimsPrincipal(
+            new ClaimsIdentity([new Claim(ClaimTypes.Role, AppRoles.Administrator)], "Test")));
+
+        // act
+        var result = await new RoomService(dbContext, new FakeLanguageProvider(), admin).GetAvailableAsync(StayInMonths(2));
+
+        // assert
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Rooms.ShouldNotBeEmpty();
     }
 }

@@ -42,4 +42,10 @@ public interface IBillingService
     /// Creates a Stripe payment link for an additional amount on a booking, eg for an added service.
     /// </summary>
     Task<Result<BillingDto.PaymentLinkResult>> CreatePaymentLinkAsync(BillingRequest.CreatePaymentLink request, CancellationToken ctx = default);
+
+    /// <summary>
+    /// E-mails the link of an open Stripe payment to the guest, the link is then valid for 15 minutes.
+    /// When nothing is paid on the booking yet, its rooms are given back once the link runs out.
+    /// </summary>
+    Task<Result<BillingDto.Bill>> SendPaymentLinkAsync(BillingRequest.SendPaymentLink request, CancellationToken ctx = default);
 }

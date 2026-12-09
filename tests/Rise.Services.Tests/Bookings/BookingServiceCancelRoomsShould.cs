@@ -11,6 +11,7 @@ using Rise.Domain.Settings;
 using Rise.Persistence;
 using Rise.Services.Bookings;
 using Rise.Services.Payments;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.Bookings;
 using Rise.Shared.Email;
 using Rise.Shared.Guests;
@@ -23,21 +24,32 @@ namespace Rise.Services.Tests.Bookings;
 /// the flexible room (fits 2, 100 a night, total 200, 100 pct from 30 days, 50 pct from 7 days)
 /// the saver room (fits 1, 50 a night, total 100, non-refundable)
 /// </summary>
-public class BookingServiceCancelRoomsShould
+[Collection(DatabaseCollection.Name)]
+public class BookingServiceCancelRoomsShould(PostgresFixture database) : IAsyncLifetime
 {
+    public Task InitializeAsync() => database.ResetAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
     private const string Reason = "Guest asked to cancel by phone";
 
-    private sealed record Seed(ApplicationDbContext DbContext, BookingService Service, int BookingId, int FlexibleId, int SaverId, IEmailService Email);
+    private sealed record Seed(ApplicationDbContext DbContext, BookingAdminService Service, BookingService GuestService, int BookingId, int FlexibleId, int SaverId, IEmailService Email);
 
-    private static async Task<Seed> SeedAsync(
-        string databaseName,
+    // the guest starts the payment with the link token and the email of the booking, as the booking pages do
+    private static async Task<BookingRequest.CreateCheckoutSession> CheckoutRequestAsync(Seed seed) => new()
+    {
+        Token = await seed.DbContext.Bookings.Where(x => x.Id == seed.BookingId).Select(x => x.AccessToken).SingleAsync(),
+        Email = await seed.DbContext.Bookings.Where(x => x.Id == seed.BookingId).Select(x => x.Guest.Email).SingleAsync(),
+    };
+
+    private async Task<Seed> SeedAsync(
         int daysUntilCheckIn = 60,
         decimal paid = 300m,
         IStripePaymentGateway? stripe = null,
         IConfiguration? configuration = null,
         IInterceptor? interceptor = null)
     {
-        await using (var seedContext = CreateContext(databaseName))
+        await using (var seedContext = CreateContext())
         {
             seedContext.GeneralSettings.Add(new GeneralSettings(false, 0m));
 
@@ -62,27 +74,24 @@ public class BookingServiceCancelRoomsShould
             await seedContext.SaveChangesAsync();
         }
 
-        var dbContext = CreateContext(databaseName, interceptor);
+        var dbContext = CreateContext(interceptor);
         var rooms = await dbContext.BookingRooms.AsNoTracking().Include(x => x.Room).ThenInclude(x => x.RoomType).ToListAsync();
         var email = Substitute.For<IEmailService>();
-        var service = new BookingService(dbContext, stripe ?? Substitute.For<IStripePaymentGateway>(), configuration ?? Substitute.For<IConfiguration>(), new FakeLanguageProvider(), email);
+        var service = new BookingAdminService(dbContext, email);
+        var guestService = new BookingService(dbContext, stripe ?? Substitute.For<IStripePaymentGateway>(), configuration ?? Substitute.For<IConfiguration>(), new FakeLanguageProvider());
 
         return new Seed(
             dbContext,
             service,
+            guestService,
             (await dbContext.Bookings.AsNoTracking().SingleAsync()).Id,
             rooms.Single(x => x.Room.RoomType.Name == "Flexible Room").Id,
             rooms.Single(x => x.Room.RoomType.Name == "Saver Room").Id,
             email);
     }
 
-    private static ApplicationDbContext CreateContext(string databaseName, IInterceptor? interceptor = null)
-    {
-        var builder = new DbContextOptionsBuilder<ApplicationDbContext>().UseInMemoryDatabase(databaseName);
-        if (interceptor is not null)
-            builder.AddInterceptors(interceptor);
-        return new ApplicationDbContext(builder.Options);
-    }
+    private ApplicationDbContext CreateContext(IInterceptor? interceptor = null)
+        => interceptor is null ? database.CreateDbContext() : database.CreateDbContext(interceptor);
 
     private static BookingRequest.Cancel Request(int bookingId, int? adults, params (int Id, decimal Refund)[] rooms) => new()
     {
@@ -93,17 +102,17 @@ public class BookingServiceCancelRoomsShould
     };
 
     // what is really stored, read with a new context so nothing comes from the tracked entities of the service
-    private static async Task<Booking> StoredAsync(string databaseName)
+    private async Task<Booking> StoredAsync()
     {
-        await using var dbContext = CreateContext(databaseName);
+        await using var dbContext = CreateContext();
         return await dbContext.Bookings.AsNoTracking()
             .Include(x => x.Rooms).ThenInclude(x => x.Room).ThenInclude(x => x.RoomType)
             .SingleAsync();
     }
 
-    private static async Task ShouldBeUntouchedAsync(string databaseName)
+    private async Task ShouldBeUntouchedAsync()
     {
-        var stored = await StoredAsync(databaseName);
+        var stored = await StoredAsync();
         stored.ActiveRooms.Count.ShouldBe(2);
         stored.RefundedAmount.ShouldBe(0m);
         stored.Adults.ShouldBe(3);
@@ -123,7 +132,7 @@ public class BookingServiceCancelRoomsShould
     public async Task ApplyTheOwnPolicyOfEachRoom(int daysUntilCheckIn, int flexiblePercent, decimal flexibleRefund)
     {
         // arrange
-        var seed = await SeedAsync($"{nameof(ApplyTheOwnPolicyOfEachRoom)}-{daysUntilCheckIn}", daysUntilCheckIn);
+        var seed = await SeedAsync(daysUntilCheckIn);
         await using var _ = seed.DbContext;
 
         // act
@@ -146,8 +155,7 @@ public class BookingServiceCancelRoomsShould
     public async Task CancelOnlyTheSelectedRoom()
     {
         // arrange
-        var databaseName = nameof(CancelOnlyTheSelectedRoom);
-        var seed = await SeedAsync(databaseName);
+        var seed = await SeedAsync();
         await using var _ = seed.DbContext;
 
         // act, only the flexible room for 2 stays, so the 3 guests become 2
@@ -158,7 +166,7 @@ public class BookingServiceCancelRoomsShould
         result.Value.CancelledRoomCount.ShouldBe(1);
         result.Value.RemainingRoomCount.ShouldBe(1);
         result.Value.RefundAmount.ShouldBe(0m);
-        var stored = await StoredAsync(databaseName);
+        var stored = await StoredAsync();
         stored.IsPartiallyCancelled.ShouldBeTrue();
         stored.IsCancelled.ShouldBeFalse();
         stored.ActiveRooms.Single().Id.ShouldBe(seed.FlexibleId);
@@ -169,8 +177,7 @@ public class BookingServiceCancelRoomsShould
     public async Task RecordADifferentRefundPerRoomWhenCancellingTheWholeBooking()
     {
         // arrange
-        var databaseName = nameof(RecordADifferentRefundPerRoomWhenCancellingTheWholeBooking);
-        var seed = await SeedAsync(databaseName);
+        var seed = await SeedAsync();
         await using var _ = seed.DbContext;
 
         // act
@@ -180,7 +187,7 @@ public class BookingServiceCancelRoomsShould
         result.Status.ShouldBe(ResultStatus.Ok);
         result.Value.RefundAmount.ShouldBe(200m);
         result.Value.RemainingRoomCount.ShouldBe(0);
-        var stored = await StoredAsync(databaseName);
+        var stored = await StoredAsync();
         stored.IsCancelled.ShouldBeTrue();
         stored.Rooms.Single(x => x.Id == seed.FlexibleId).RefundAmount.ShouldBe(200m);
         stored.Rooms.Single(x => x.Id == seed.SaverId).RefundAmount.ShouldBe(0m);
@@ -193,8 +200,7 @@ public class BookingServiceCancelRoomsShould
     public async Task LetTheAdminOverruleThePolicyUpToThePriceOfTheRoom()
     {
         // arrange
-        var databaseName = nameof(LetTheAdminOverruleThePolicyUpToThePriceOfTheRoom);
-        var seed = await SeedAsync(databaseName);
+        var seed = await SeedAsync();
         await using var _ = seed.DbContext;
 
         // act
@@ -202,7 +208,7 @@ public class BookingServiceCancelRoomsShould
 
         // assert
         result.Status.ShouldBe(ResultStatus.Ok);
-        (await StoredAsync(databaseName)).RefundedAmount.ShouldBe(100m);
+        (await StoredAsync()).RefundedAmount.ShouldBe(100m);
     }
 
     /// <summary>
@@ -212,8 +218,7 @@ public class BookingServiceCancelRoomsShould
     public async Task KeepTheDateAndRefundOfEachRoomOverSeveralCancellations()
     {
         // arrange, arrival in 10 days, the flexible room was already cancelled 40 days before arrival, so at 100 pct
-        var databaseName = nameof(KeepTheDateAndRefundOfEachRoomOverSeveralCancellations);
-        var seed = await SeedAsync(databaseName, daysUntilCheckIn: 10);
+        var seed = await SeedAsync(daysUntilCheckIn: 10);
         await using var _ = seed.DbContext;
         var booking = await seed.DbContext.Bookings
             .Include(x => x.Rooms).ThenInclude(x => x.Room).ThenInclude(x => x.RoomType)
@@ -246,7 +251,7 @@ public class BookingServiceCancelRoomsShould
     {
         // arrange
         var stripe = Substitute.For<IStripePaymentGateway>();
-        var seed = await SeedAsync(nameof(NotTouchStripeWhenCancellingARoom), stripe: stripe);
+        var seed = await SeedAsync(stripe: stripe);
         await using var _ = seed.DbContext;
 
         // act
@@ -262,8 +267,7 @@ public class BookingServiceCancelRoomsShould
     public async Task ReturnNotFoundForARoomOfAnotherBooking()
     {
         // arrange
-        var databaseName = nameof(ReturnNotFoundForARoomOfAnotherBooking);
-        var seed = await SeedAsync(databaseName);
+        var seed = await SeedAsync();
         await using var _ = seed.DbContext;
 
         // act, the valid room in the same request must not be cancelled
@@ -271,15 +275,14 @@ public class BookingServiceCancelRoomsShould
 
         // assert
         result.Status.ShouldBe(ResultStatus.NotFound);
-        await ShouldBeUntouchedAsync(databaseName);
+        await ShouldBeUntouchedAsync();
     }
 
     [Fact]
     public async Task ReturnConflictForARoomThatIsAlreadyCancelled()
     {
         // arrange
-        var databaseName = nameof(ReturnConflictForARoomThatIsAlreadyCancelled);
-        var seed = await SeedAsync(databaseName);
+        var seed = await SeedAsync();
         await using var _ = seed.DbContext;
         (await seed.Service.CancelAsync(Request(seed.BookingId, adults: 2, (seed.SaverId, 10m)))).IsSuccess.ShouldBeTrue();
 
@@ -289,7 +292,7 @@ public class BookingServiceCancelRoomsShould
         // assert, the 1st cancellation is kept and the other room stays booked
         result.Status.ShouldBe(ResultStatus.Conflict);
         result.Errors.Single().ShouldContain("202");
-        var stored = await StoredAsync(databaseName);
+        var stored = await StoredAsync();
         stored.Rooms.Single(x => x.Id == seed.SaverId).RefundAmount.ShouldBe(10m);
         stored.Rooms.Single(x => x.Id == seed.FlexibleId).IsCancelled.ShouldBeFalse();
     }
@@ -298,7 +301,7 @@ public class BookingServiceCancelRoomsShould
     public async Task ReturnConflictWhenTheWholeBookingIsAlreadyCancelled()
     {
         // arrange
-        var seed = await SeedAsync(nameof(ReturnConflictWhenTheWholeBookingIsAlreadyCancelled));
+        var seed = await SeedAsync();
         await using var _ = seed.DbContext;
         await seed.Service.CancelAsync(Request(seed.BookingId, null, (seed.FlexibleId, 0m), (seed.SaverId, 0m)));
 
@@ -314,8 +317,7 @@ public class BookingServiceCancelRoomsShould
     public async Task RejectARefundAboveThePriceOfTheRoom()
     {
         // arrange, more than enough paid, the saver room costs 100
-        var databaseName = nameof(RejectARefundAboveThePriceOfTheRoom);
-        var seed = await SeedAsync(databaseName);
+        var seed = await SeedAsync();
         await using var _ = seed.DbContext;
 
         // act
@@ -325,15 +327,14 @@ public class BookingServiceCancelRoomsShould
         result.Status.ShouldBe(ResultStatus.Invalid);
         result.ValidationErrors.Single().ErrorMessage.ShouldContain("100.00");
         result.ValidationErrors.Single().ErrorMessage.ShouldContain("202");
-        await ShouldBeUntouchedAsync(databaseName);
+        await ShouldBeUntouchedAsync();
     }
 
     [Fact]
     public async Task RejectRefundsAboveTheDepositPaid()
     {
         // arrange, only 150 paid, each refund alone is fine but together they are too much
-        var databaseName = nameof(RejectRefundsAboveTheDepositPaid);
-        var seed = await SeedAsync(databaseName, paid: 150m);
+        var seed = await SeedAsync(paid: 150m);
         await using var _ = seed.DbContext;
 
         // act
@@ -342,15 +343,14 @@ public class BookingServiceCancelRoomsShould
         // assert
         result.Status.ShouldBe(ResultStatus.Invalid);
         result.ValidationErrors.Single().ErrorMessage.ShouldContain("150.00");
-        await ShouldBeUntouchedAsync(databaseName);
+        await ShouldBeUntouchedAsync();
     }
 
     [Fact]
     public async Task RejectRefundsAboveWhatIsLeftAfterAnEarlierCancellation()
     {
         // arrange, 150 paid and 100 refunded for the saver room, 50 is left
-        var databaseName = nameof(RejectRefundsAboveWhatIsLeftAfterAnEarlierCancellation);
-        var seed = await SeedAsync(databaseName, paid: 150m);
+        var seed = await SeedAsync(paid: 150m);
         await using var _ = seed.DbContext;
         (await seed.Service.CancelAsync(Request(seed.BookingId, adults: 2, (seed.SaverId, 100m)))).IsSuccess.ShouldBeTrue();
 
@@ -360,7 +360,7 @@ public class BookingServiceCancelRoomsShould
         // assert
         result.Status.ShouldBe(ResultStatus.Invalid);
         result.ValidationErrors.Single().ErrorMessage.ShouldContain("50.00");
-        (await StoredAsync(databaseName)).IsCancelled.ShouldBeFalse();
+        (await StoredAsync()).IsCancelled.ShouldBeFalse();
     }
 
     // ── nb of guests ───────────────────────────────────────────────────────────
@@ -372,8 +372,7 @@ public class BookingServiceCancelRoomsShould
     public async Task RejectACancellationThatLeavesTooManyGuests()
     {
         // arrange
-        var databaseName = nameof(RejectACancellationThatLeavesTooManyGuests);
-        var seed = await SeedAsync(databaseName);
+        var seed = await SeedAsync();
         await using var _ = seed.DbContext;
 
         // act
@@ -382,15 +381,14 @@ public class BookingServiceCancelRoomsShould
         // assert
         result.Status.ShouldBe(ResultStatus.Invalid);
         result.ValidationErrors.Single().ErrorMessage.ShouldContain("at most 2 guests");
-        await ShouldBeUntouchedAsync(databaseName);
+        await ShouldBeUntouchedAsync();
     }
 
     [Fact]
     public async Task RejectANewGuestCountAboveTheRemainingCapacity()
     {
         // arrange, only the saver room for 1 stays
-        var databaseName = nameof(RejectANewGuestCountAboveTheRemainingCapacity);
-        var seed = await SeedAsync(databaseName);
+        var seed = await SeedAsync();
         await using var _ = seed.DbContext;
 
         // act
@@ -398,15 +396,14 @@ public class BookingServiceCancelRoomsShould
 
         // assert
         result.Status.ShouldBe(ResultStatus.Invalid);
-        await ShouldBeUntouchedAsync(databaseName);
+        await ShouldBeUntouchedAsync();
     }
 
     [Fact]
     public async Task SaveTheNewGuestCount()
     {
         // arrange
-        var databaseName = nameof(SaveTheNewGuestCount);
-        var seed = await SeedAsync(databaseName);
+        var seed = await SeedAsync();
         await using var _ = seed.DbContext;
 
         // act
@@ -414,15 +411,14 @@ public class BookingServiceCancelRoomsShould
 
         // assert
         result.Status.ShouldBe(ResultStatus.Ok);
-        (await StoredAsync(databaseName)).Adults.ShouldBe(1);
+        (await StoredAsync()).Adults.ShouldBe(1);
     }
 
     [Fact]
     public async Task NotAskForAGuestCountWhenCancellingTheWholeBooking()
     {
         // arrange
-        var databaseName = nameof(NotAskForAGuestCountWhenCancellingTheWholeBooking);
-        var seed = await SeedAsync(databaseName);
+        var seed = await SeedAsync();
         await using var _ = seed.DbContext;
 
         // act
@@ -430,7 +426,7 @@ public class BookingServiceCancelRoomsShould
 
         // assert, the nb of the stay stays as history
         result.Status.ShouldBe(ResultStatus.Ok);
-        (await StoredAsync(databaseName)).Adults.ShouldBe(3);
+        (await StoredAsync()).Adults.ShouldBe(3);
     }
 
     // ── concurrency ────────────────────────────────────────────────────────────
@@ -442,8 +438,7 @@ public class BookingServiceCancelRoomsShould
     public async Task ReturnConflictWhenTheRoomIsCancelledAtTheSameTime()
     {
         // arrange
-        var databaseName = nameof(ReturnConflictWhenTheRoomIsCancelledAtTheSameTime);
-        var seed = await SeedAsync(databaseName, interceptor: new CompetingCancellation(databaseName));
+        var seed = await SeedAsync(interceptor: new CompetingCancellation(() => database.CreateDbContext()));
         await using var _ = seed.DbContext;
 
         // act
@@ -451,7 +446,7 @@ public class BookingServiceCancelRoomsShould
 
         // assert
         result.Status.ShouldBe(ResultStatus.Conflict);
-        var stored = await StoredAsync(databaseName);
+        var stored = await StoredAsync();
         stored.Rooms.Single(x => x.Id == seed.SaverId).CancellationReason.ShouldBe("Other admin");
         stored.Rooms.Single(x => x.Id == seed.SaverId).RefundAmount.ShouldBe(5m);
     }
@@ -459,14 +454,14 @@ public class BookingServiceCancelRoomsShould
     /// <summary>
     /// cancels the saver room in a second context right before the service saves
     /// </summary>
-    private sealed class CompetingCancellation(string databaseName) : SaveChangesInterceptor
+    private sealed class CompetingCancellation(Func<ApplicationDbContext> createContext) : SaveChangesInterceptor
     {
         public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
             DbContextEventData eventData,
             InterceptionResult<int> result,
             CancellationToken cancellationToken = default)
         {
-            await using var other = CreateContext(databaseName);
+            await using var other = createContext();
             var booking = await other.Bookings
                 .Include(x => x.Rooms).ThenInclude(x => x.Room).ThenInclude(x => x.RoomType)
                 .Include(x => x.Payments)
@@ -505,7 +500,7 @@ public class BookingServiceCancelRoomsShould
     public async Task MakeOnlyTheCancelledRoomBookableAgain()
     {
         // arrange
-        var seed = await SeedAsync(nameof(MakeOnlyTheCancelledRoomBookableAgain));
+        var seed = await SeedAsync();
         await using var _ = seed.DbContext;
         await seed.Service.CancelAsync(Request(seed.BookingId, adults: 2, (seed.SaverId, 0m)));
         var checkIn = (await seed.DbContext.Bookings.AsNoTracking().SingleAsync()).CheckIn;
@@ -514,8 +509,8 @@ public class BookingServiceCancelRoomsShould
         var flexible = rooms.Single(x => x.RoomType.Name == "Flexible Room");
 
         // act
-        var cancelledRoom = await seed.Service.CreateAsync(NewBooking(checkIn, saver.Id, saver.RoomType.Rates.Single().Id));
-        var keptRoom = await seed.Service.CreateAsync(NewBooking(checkIn, flexible.Id, flexible.RoomType.Rates.Single().Id));
+        var cancelledRoom = await seed.GuestService.CreateAsync(NewBooking(checkIn, saver.Id, saver.RoomType.Rates.Single().Id));
+        var keptRoom = await seed.GuestService.CreateAsync(NewBooking(checkIn, flexible.Id, flexible.RoomType.Rates.Single().Id));
 
         // assert
         cancelledRoom.Status.ShouldBe(ResultStatus.Created);
@@ -526,7 +521,7 @@ public class BookingServiceCancelRoomsShould
     public async Task HideOnlyTheCancelledRoomFromTheMatrix()
     {
         // arrange
-        var seed = await SeedAsync(nameof(HideOnlyTheCancelledRoomFromTheMatrix));
+        var seed = await SeedAsync();
         await using var _ = seed.DbContext;
         await seed.Service.CancelAsync(Request(seed.BookingId, adults: 2, (seed.SaverId, 0m)));
         var checkIn = (await seed.DbContext.Bookings.AsNoTracking().SingleAsync()).CheckIn;
@@ -557,12 +552,12 @@ public class BookingServiceCancelRoomsShould
     {
         // arrange, nothing paid, the saver room of 100 is cancelled
         var (stripe, configuration) = StripeThatAccepts();
-        var seed = await SeedAsync(nameof(OnlyChargeTheRemainingRoomsAtCheckout), paid: 0m, stripe: stripe, configuration: configuration);
+        var seed = await SeedAsync(paid: 0m, stripe: stripe, configuration: configuration);
         await using var _ = seed.DbContext;
         await seed.Service.CancelAsync(Request(seed.BookingId, adults: 2, (seed.SaverId, 0m)));
 
         // act
-        var result = await seed.Service.CreateCheckoutSessionAsync(new BookingRequest.CreateCheckoutSession { BookingId = seed.BookingId });
+        var result = await seed.GuestService.CreateCheckoutSessionAsync(await CheckoutRequestAsync(seed));
 
         // assert
         result.IsSuccess.ShouldBeTrue();
@@ -580,14 +575,14 @@ public class BookingServiceCancelRoomsShould
     {
         // arrange, an earlier checkout failed and left a payment of the full 300 without a session
         var (stripe, configuration) = StripeThatAccepts();
-        var seed = await SeedAsync(nameof(UpdateTheAmountOfAReusedPaymentAtCheckout), paid: 0m, stripe: stripe, configuration: configuration);
+        var seed = await SeedAsync(paid: 0m, stripe: stripe, configuration: configuration);
         await using var _ = seed.DbContext;
         (await seed.DbContext.Bookings.SingleAsync()).AddPayment(300m);
         await seed.DbContext.SaveChangesAsync();
         await seed.Service.CancelAsync(Request(seed.BookingId, adults: 2, (seed.SaverId, 0m)));
 
         // act
-        await seed.Service.CreateCheckoutSessionAsync(new BookingRequest.CreateCheckoutSession { BookingId = seed.BookingId });
+        await seed.GuestService.CreateCheckoutSessionAsync(await CheckoutRequestAsync(seed));
 
         // assert
         var payment = await seed.DbContext.Payments.SingleAsync();
@@ -599,12 +594,12 @@ public class BookingServiceCancelRoomsShould
     public async Task RefuseACheckoutWhenAllRoomsAreCancelled()
     {
         // arrange
-        var seed = await SeedAsync(nameof(RefuseACheckoutWhenAllRoomsAreCancelled), paid: 0m);
+        var seed = await SeedAsync(paid: 0m);
         await using var _ = seed.DbContext;
         await seed.Service.CancelAsync(Request(seed.BookingId, null, (seed.FlexibleId, 0m), (seed.SaverId, 0m)));
 
         // act
-        var result = await seed.Service.CreateCheckoutSessionAsync(new BookingRequest.CreateCheckoutSession { BookingId = seed.BookingId });
+        var result = await seed.GuestService.CreateCheckoutSessionAsync(await CheckoutRequestAsync(seed));
 
         // assert
         result.Status.ShouldBe(ResultStatus.Conflict);
@@ -616,7 +611,7 @@ public class BookingServiceCancelRoomsShould
     public async Task KeepThePaidStatusAndShowTheAmountsOfAPartlyCancelledBooking()
     {
         // arrange
-        var seed = await SeedAsync(nameof(KeepThePaidStatusAndShowTheAmountsOfAPartlyCancelledBooking));
+        var seed = await SeedAsync();
         await using var _ = seed.DbContext;
         await seed.Service.CancelAsync(Request(seed.BookingId, adults: 2, (seed.SaverId, 30m)));
 
@@ -647,7 +642,7 @@ public class BookingServiceCancelRoomsShould
     public async Task KeepShowingWhatWasBookedOnTheListWhenAllRoomsAreCancelled()
     {
         // arrange
-        var seed = await SeedAsync(nameof(KeepShowingWhatWasBookedOnTheListWhenAllRoomsAreCancelled));
+        var seed = await SeedAsync();
         await using var _ = seed.DbContext;
         await seed.Service.CancelAsync(Request(seed.BookingId, null, (seed.FlexibleId, 0m), (seed.SaverId, 0m)));
 
@@ -672,7 +667,7 @@ public class BookingServiceCancelRoomsShould
     public async Task ShowAPartlyCancelledBookingWhenFilteringNotCancelled()
     {
         // arrange
-        var seed = await SeedAsync(nameof(ShowAPartlyCancelledBookingWhenFilteringNotCancelled));
+        var seed = await SeedAsync();
         await using var _ = seed.DbContext;
         await seed.Service.CancelAsync(Request(seed.BookingId, adults: 2, (seed.SaverId, 30m)));
 
@@ -688,7 +683,7 @@ public class BookingServiceCancelRoomsShould
     public async Task HideAPartlyCancelledBookingWhenFilteringOnlyCancelled()
     {
         // arrange
-        var seed = await SeedAsync(nameof(HideAPartlyCancelledBookingWhenFilteringOnlyCancelled));
+        var seed = await SeedAsync();
         await using var _ = seed.DbContext;
         await seed.Service.CancelAsync(Request(seed.BookingId, adults: 2, (seed.SaverId, 30m)));
 
@@ -704,7 +699,7 @@ public class BookingServiceCancelRoomsShould
     public async Task ShowABookingWithAllRoomsCancelledOnlyWhenFilteringOnlyCancelled()
     {
         // arrange
-        var seed = await SeedAsync(nameof(ShowABookingWithAllRoomsCancelledOnlyWhenFilteringOnlyCancelled));
+        var seed = await SeedAsync();
         await using var _ = seed.DbContext;
         await seed.Service.CancelAsync(Request(seed.BookingId, null, (seed.FlexibleId, 0m), (seed.SaverId, 0m)));
 
@@ -724,7 +719,7 @@ public class BookingServiceCancelRoomsShould
     public async Task MoveABookingToOnlyCancelledWhenItsLastRoomIsCancelled()
     {
         // arrange
-        var seed = await SeedAsync(nameof(MoveABookingToOnlyCancelledWhenItsLastRoomIsCancelled));
+        var seed = await SeedAsync();
         await using var _ = seed.DbContext;
         await seed.Service.CancelAsync(Request(seed.BookingId, adults: 2, (seed.SaverId, 0m)));
 
@@ -743,14 +738,14 @@ public class BookingServiceCancelRoomsShould
     public async Task ListOnlyTheRemainingRoomsForTheGuest()
     {
         // arrange
-        var seed = await SeedAsync(nameof(ListOnlyTheRemainingRoomsForTheGuest));
+        var seed = await SeedAsync();
         await using var _ = seed.DbContext;
         (await seed.DbContext.Bookings.SingleAsync()).AddPayment(10m, "cs_guest");
         await seed.DbContext.SaveChangesAsync();
         await seed.Service.CancelAsync(Request(seed.BookingId, adults: 2, (seed.SaverId, 0m)));
 
         // act
-        var result = await seed.Service.GetDetailByCheckoutSessionAsync("cs_guest");
+        var result = await seed.GuestService.GetDetailByCheckoutSessionAsync("cs_guest");
 
         // assert
         result.Value.Rooms.ShouldHaveSingleItem().RoomNumber.ShouldBe("201");
@@ -765,7 +760,7 @@ public class BookingServiceCancelRoomsShould
     public async Task EmailTheRefundDecisionToTheGuest()
     {
         // arrange
-        var seed = await SeedAsync(nameof(EmailTheRefundDecisionToTheGuest));
+        var seed = await SeedAsync();
         await using var _ = seed.DbContext;
         RefundDecisionEmail? sent = null;
         await seed.Email.SendRefundDecisionAsync(Arg.Do<RefundDecisionEmail>(x => sent = x), Arg.Any<CancellationToken>());
@@ -791,7 +786,7 @@ public class BookingServiceCancelRoomsShould
     public async Task NotEmailTheGuestWhenTheAdminUnticksIt()
     {
         // arrange
-        var seed = await SeedAsync(nameof(NotEmailTheGuestWhenTheAdminUnticksIt));
+        var seed = await SeedAsync();
         await using var _ = seed.DbContext;
         var request = Request(seed.BookingId, adults: 2, (seed.SaverId, 0m));
         request.NotifyGuest = false;
@@ -811,8 +806,7 @@ public class BookingServiceCancelRoomsShould
     public async Task KeepTheCancellationWhenTheRefundEmailFails()
     {
         // arrange
-        var databaseName = nameof(KeepTheCancellationWhenTheRefundEmailFails);
-        var seed = await SeedAsync(databaseName);
+        var seed = await SeedAsync();
         await using var _ = seed.DbContext;
         seed.Email.SendRefundDecisionAsync(Arg.Any<RefundDecisionEmail>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromException(new InvalidOperationException("SMTP down")));
@@ -823,14 +817,14 @@ public class BookingServiceCancelRoomsShould
         // assert
         result.Status.ShouldBe(ResultStatus.Ok);
         result.Value.GuestNotified.ShouldBeFalse();
-        (await StoredAsync(databaseName)).Rooms.Single(x => x.Id == seed.SaverId).IsCancelled.ShouldBeTrue();
+        (await StoredAsync()).Rooms.Single(x => x.Id == seed.SaverId).IsCancelled.ShouldBeTrue();
     }
 
     [Fact]
     public async Task NotEmailTheGuestWhenTheCancellationIsRefused()
     {
         // arrange
-        var seed = await SeedAsync(nameof(NotEmailTheGuestWhenTheCancellationIsRefused));
+        var seed = await SeedAsync();
         await using var _ = seed.DbContext;
 
         // act, more than the price of the room

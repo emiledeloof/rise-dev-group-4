@@ -97,10 +97,6 @@
     color: var(--color-text-muted);
 }
 
-.booking-detail-error {
-    color: var(--color-text-muted);
-}
-
 .booking-detail-subtitle {
     margin: var(--space-md) 0 var(--space-sm);
     font-family: var(--font-body);
@@ -538,10 +534,6 @@
     color: var(--color-text-muted);
 }
 
-.booking-cancel-error {
-    margin-top: var(--space-md);
-}
-
 /* main action on top when stacked on phones */
 .booking-cancel-actions {
     display: flex;
@@ -841,7 +833,8 @@
         justify-content: flex-end;
     }
 
-    .booking-detail-refund-payment.is-open:not(:has(.booking-refund-form)) {
+    /* the recommendation needs the full width, its button stays below it */
+    .booking-detail-refund-payment.is-open:not(:has(.booking-refund-form), .booking-detail-refund-decision) {
         grid-template-columns: minmax(0, 1fr) auto;
         align-items: center;
     }

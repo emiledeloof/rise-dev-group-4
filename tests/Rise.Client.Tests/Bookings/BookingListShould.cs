@@ -1,4 +1,5 @@
 using Ardalis.Result;
+using Microsoft.AspNetCore.Components;
 using Rise.Client.Pages;
 using Rise.Shared.Bookings;
 using Rise.Shared.Identity;
@@ -13,12 +14,12 @@ namespace Rise.Client.Bookings;
 /// </summary>
 public class BookingListShould : BunitContext
 {
-    private readonly FakeBookingService _bookingService = new();
+    private readonly FakeBookingAdminService _bookingService = new();
 
     public BookingListShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
-        Services.AddSingleton<IBookingService>(_bookingService);
+        Services.AddSingleton<IBookingAdminService>(_bookingService);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 
@@ -116,7 +117,7 @@ public class BookingListShould : BunitContext
 
         var cut = Render<BookingList>();
 
-        cut.Find(".notification.is-danger").TextContent.ShouldContain("could not be loaded");
+        cut.Find(".inline-alert.is-error").TextContent.ShouldContain("could not be loaded");
     }
 
     [Fact]
@@ -203,6 +204,7 @@ public class BookingListShould : BunitContext
     [InlineData(BookingStatusFilters.Pending, "Pending bookings")]
     [InlineData(BookingStatusFilters.Paid, "Paid bookings")]
     [InlineData(BookingStatusFilters.PartiallyCancelled, "Partially cancelled bookings")]
+    [InlineData(BookingStatusFilters.RefundToDecide, "Refund to decide bookings")]
     [InlineData(BookingStatusFilters.RefundPending, "Refund pending bookings")]
     [InlineData(BookingStatusFilters.Refunded, "Refunded bookings")]
     public async Task SendSelectedFilterToService(string filter, string title)
@@ -342,6 +344,21 @@ public class BookingListShould : BunitContext
     }
 
     [Fact]
+    public void StartSimulationAndNavigateToSearchWhenSimulateButtonIsClicked()
+    {
+        var draft = new BookingDraft();
+        Services.AddSingleton(draft);
+        var navigation = Services.GetRequiredService<NavigationManager>();
+        var cut = Render<BookingList>();
+
+        cut.Find(".booking-simulate-btn").Click();
+
+        draft.IsSimulation.ShouldBeTrue();
+        draft.HasRooms.ShouldBeFalse();
+        navigation.Uri.ShouldEndWith("/search");
+    }
+
+    [Fact]
     public void RequireSourceBeforeStartingAManualBooking()
     {
         var draft = new BookingDraft();
@@ -360,7 +377,7 @@ public class BookingListShould : BunitContext
     {
         var draft = new BookingDraft();
         Services.AddSingleton(draft);
-        var navigation = Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>();
+        var navigation = Services.GetRequiredService<NavigationManager>();
         var cut = Render<BookingList>();
 
         cut.Find(".booking-manual-open").Click();

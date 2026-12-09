@@ -69,6 +69,17 @@
                 @if (!IsCollapsed("emails"))
                 {
                     <NavLink href="/admin/email-templates">Email templates</NavLink>
+                    <NavLink href="/admin/contact-requests">Contact requests</NavLink>
+                }
+
+                <button type="button" class="admin-nav-title" aria-expanded="@(IsCollapsed("website") ? "false" : "true")" @onclick='() => Toggle("website")'>
+                    Website
+                    <i class="fas fa-chevron-down admin-nav-chevron" aria-hidden="true"></i>
+                </button>
+                @if (!IsCollapsed("website"))
+                {
+                    <NavLink href="/admin/content">Content manager</NavLink>
+                    <NavLink href="/admin/reviews">Reviews</NavLink>
                 }
 
                 <button type="button" class="admin-nav-title" aria-expanded="@(IsCollapsed("settings") ? "false" : "true")" @onclick='() => Toggle("settings")'>
@@ -77,6 +88,7 @@
                 </button>
                 @if (!IsCollapsed("settings"))
                 {
+                    <NavLink href="/admin/settings/general">General</NavLink>
                     <NavLink href="/admin/settings/vat-rates">VAT rates</NavLink>
                 }
             </nav>
@@ -104,7 +116,10 @@
     <main class="admin-content">
         @Body
     </main>
+    <ToastHost />
 </div>
+@* hosts the dialogs of radzen components, eg the link dialog of the html editor *@
+<RadzenComponents />
 
 @code {
     // id shared by the burger btn (aria-controls) and the menu it opens

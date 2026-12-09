@@ -1,13 +1,20 @@
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Admins;
 using Rise.Domain.Bookings;
+using Rise.Domain.Contact;
+using Rise.Domain.Content;
 using Rise.Domain.ExtraServices;
 using Rise.Domain.Guests;
+using Rise.Domain.Legal;
+using Rise.Domain.Media;
 using Rise.Domain.Promotions;
+using Rise.Domain.Reviews;
 using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
+using Rise.Domain.SocialLinks;
 
 namespace Rise.Persistence;
 
@@ -20,7 +27,7 @@ namespace Rise.Persistence;
 /// See https://enterprisecraftsmanship.com/posts/should-you-abstract-database/
 /// </summary>
 /// <param name="opts"></param>
-public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> opts) : IdentityDbContext<IdentityUser>(opts)
+public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> opts) : IdentityDbContext<IdentityUser>(opts), IDataProtectionKeyContext
 {
     public DbSet<Admin> Admins => Set<Admin>();
     public DbSet<Guest> Guests => Set<Guest>();
@@ -39,7 +46,20 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> opts) :
     public DbSet<VatRate> VatRates => Set<VatRate>();
     public DbSet<ExtraService> ExtraServices => Set<ExtraService>();
     public DbSet<PromotionCode> PromotionCodes => Set<PromotionCode>();
+    public DbSet<ContentEntry> ContentEntries => Set<ContentEntry>();
+    public DbSet<MediaFile> MediaFiles => Set<MediaFile>();
+    public DbSet<SocialLink> SocialLinks => Set<SocialLink>();
+    public DbSet<LegalDocument> LegalDocuments => Set<LegalDocument>();
+    public DbSet<ContactRequest> ContactRequests => Set<ContactRequest>();
+    public DbSet<Review> Reviews => Set<Review>();
+    public DbSet<PlaceRating> PlaceRatings => Set<PlaceRating>();
     public DbSet<Rise.Domain.Email.EmailTemplate> EmailTemplates => Set<Rise.Domain.Email.EmailTemplate>();
+
+    /// <summary>
+    /// keys that encrypt and sign the admin auth cookie, shared by every pod so a cookie works on all of them
+    /// and survives a deploy (see docs/AUTHENTICATION.md)
+    /// </summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

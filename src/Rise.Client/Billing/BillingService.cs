@@ -75,13 +75,21 @@ public class BillingService(HttpClient httpClient) : IBillingService
         return result;
     }
 
+    public async Task<Result<BillingDto.Bill>> SendPaymentLinkAsync(BillingRequest.SendPaymentLink request, CancellationToken ctx = default)
+    {
+        var response = await httpClient.PostAsJsonAsync(
+            $"/api/bookings/{request.BookingId}/bill/payments/{request.PaymentId}/send-link", request, ctx);
+        return await ReadAsync(response, ctx);
+    }
+
     /// <summary>
     /// same rules as BookingService.CancelAsync, only these codes hold a Result body, a 401 or a 503 has none
     /// </summary>
     private static async Task<Result<BillingDto.Bill>> ReadAsync(HttpResponseMessage response, CancellationToken ctx)
     {
+        // 422 is a Result.Error of the service, eg the payment link e-mail that could not be sent
         var result = response.StatusCode is HttpStatusCode.OK or HttpStatusCode.BadRequest
-            or HttpStatusCode.NotFound or HttpStatusCode.Conflict
+            or HttpStatusCode.NotFound or HttpStatusCode.Conflict or HttpStatusCode.UnprocessableEntity
             ? await response.Content.ReadFromJsonAsync<Result<BillingDto.Bill>>(cancellationToken: ctx)
             : null;
 

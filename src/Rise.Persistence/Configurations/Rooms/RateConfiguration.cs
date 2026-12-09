@@ -29,5 +29,17 @@ internal class RateConfiguration : EntityConfiguration<Rate>
         builder.HasMany(x => x.IncludedServices)
             .WithMany()
             .UsingEntity("RateIncludedServices");
+
+        // name and conditions per language, one row per language, removed together with the rate
+        builder.OwnsMany(x => x.Translations, translation =>
+        {
+            translation.ToTable("RateTranslation");
+            translation.WithOwner().HasForeignKey("RateId");
+            translation.HasKey("RateId", nameof(RateTranslation.Language));
+            translation.Property(x => x.Language).HasMaxLength(2);
+            translation.Property(x => x.Name).HasMaxLength(100);
+            translation.Property(x => x.Description).HasMaxLength(500);
+        });
+        builder.Navigation(x => x.Translations).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

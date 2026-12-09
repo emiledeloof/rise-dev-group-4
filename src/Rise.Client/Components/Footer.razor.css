@@ -1,0 +1,168 @@
+/* footer styles, scoped to Footer.razor by blazor css isolation */
+
+/* dark bar at the bottom, links on the left and right */
+.site-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-md);
+    padding: var(--space-md) var(--space-lg);
+    background-color: var(--color-footer);
+    color: var(--color-surface);
+    font-size: 0.8125rem;
+}
+
+/* groups of links, spaced evenly */
+.site-footer-left,
+.site-footer-right {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-md);
+}
+
+/* transparent wrappers on desktop so spacing and alignment stay identical */
+.site-footer-socials,
+.site-footer-meta {
+    display: contents;
+}
+
+.site-footer-cin {
+    color: color-mix(in srgb, var(--color-surface) 65%, transparent);
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
+}
+
+.site-footer-cin strong {
+    color: inherit;
+    font-weight: 500;
+}
+
+/* admin login link, kept small and faint so guests barely notice it */
+.site-footer-admin {
+    font-size: 0.6875rem;
+    opacity: 0.35;
+    text-decoration: none;
+    color: inherit;
+}
+
+.site-footer-admin:hover,
+.site-footer-admin:focus-visible {
+    opacity: 0.8;
+}
+
+/* dedicated mobile layout (320px - 768px): stacked sections with >=44px tap targets */
+@media (max-width: 768px) {
+    .site-footer {
+        flex-direction: column;
+        align-items: stretch;
+        gap: var(--space-md);
+        padding: var(--space-lg) var(--space-md);
+    }
+
+    .site-footer-left,
+    .site-footer-right {
+        flex-direction: column;
+        align-items: stretch;
+        gap: var(--space-sm);
+    }
+
+    .site-footer-right {
+        padding-top: var(--space-md);
+        border-top: 1px solid color-mix(in srgb, var(--color-surface) 14%, transparent);
+        gap: var(--space-md);
+    }
+
+    .site-footer-socials {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-xs) var(--space-md);
+    }
+
+    .site-footer-left a,
+    .site-footer-socials a {
+        display: inline-flex;
+        align-items: center;
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    .site-footer-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-sm);
+        padding-top: var(--space-sm);
+        border-top: 1px solid color-mix(in srgb, var(--color-surface) 14%, transparent);
+    }
+
+    .site-footer-admin {
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-end;
+        min-width: 44px;
+        min-height: 44px;
+        padding-inline: var(--space-xs);
+        opacity: 0.45;
+    }
+}
+
+/* the logos sit as one quiet group, centred on the line of the language links */
+@media (min-width: 769px) {
+    .site-footer-socials {
+        display: inline-flex;
+        align-items: center;
+        align-self: center;
+        gap: var(--space-sm);
+        /* optical nudge: next to the text the logos read a hair too low */
+        position: relative;
+        top: -1px;
+    }
+}
+
+/* a social media link is its logo only: 24px to click with a mouse, 44px to tap on a phone */
+.site-footer-social {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    min-height: 24px;
+    border-radius: 4px;
+    opacity: 0.85;
+    transition: opacity 0.25s ease;
+}
+
+.site-footer-social:hover,
+.site-footer-social:focus-visible {
+    opacity: 1;
+}
+
+/* any logo the admin uploads keeps its shape inside the same small square */
+.site-footer-social-logo {
+    display: block;
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+    object-fit: contain;
+}
+
+@media (max-width: 768px) {
+    .site-footer-social {
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    .site-footer-social-logo {
+        width: 1.125rem;
+        height: 1.125rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .site-footer-social {
+        transition: none;
+    }
+}

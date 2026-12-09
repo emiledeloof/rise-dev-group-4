@@ -1,13 +1,21 @@
 using Destructurama;
 using FastEndpoints.Swagger;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Rise.Persistence;
+using Rise.Persistence.DataProtection;
+using Rise.Persistence.HealthChecks;
 using Rise.Persistence.Triggers;
+using Rise.Server.Health;
 using Rise.Server.Identity;
+using Rise.Server.Payments;
 using Rise.Server.Processors;
+using Rise.Server.Reviews;
+using Rise.Server.Telemetry;
 using Rise.Services;
 using Rise.Services.Common;
 using Rise.Services.Identity;
@@ -73,6 +81,11 @@ try
         .AddScoped<ILanguageProvider, AcceptLanguageProvider>() // Language of the guest from the Accept-Language header.
         .AddScoped<ISessionContextProvider, HttpContextSessionProvider>() // Current user for the services (e.g. admin-only manual bookings).
         .AddApplicationServices(builder.Configuration) // You'll need to add your own services in this function call.
+        .AddHostedService<ReviewSyncWorker>() // Copies the Google reviews into the db, off without GooglePlaces:PlaceId and ApiKey.
+        .AddHostedService<PaymentLinkExpiryWorker>() // Ends the e-mailed payment links after 15 minutes, frees the rooms of unpaid online bookings.
+        .AddHostedService<ReviewRequestWorker>() // Sends the review e-mail the day after a settled stay, off with ReviewRequests:Enabled false.
+        .AddTelemetry(builder.Configuration, builder.Environment) // Traces and metrics over OTLP, off without OTEL_EXPORTER_OTLP_ENDPOINT.
+        .AddRiseHealthChecks() // /health/live and /health/ready for the Kubernetes probes, ready also checks the database.
         .AddAuthorization(o => o.AddPolicy(AppPolicies.AdministratorsOnly, p => p.RequireRole(AppRoles.Administrator)))
         .AddFastEndpoints(o =>
         {
@@ -87,6 +100,15 @@ try
         o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
         o.AddPolicy("login", ctx => PerIp(ctx, 5));
         o.AddPolicy("anonymous-write", ctx => PerIp(ctx, 40));
+        // an unpaid booking holds its rooms 30 minutes, so 10 per 30 minutes keeps one IP from blocking the house
+        // failed attempts count too (eg a 409 when a room was just taken), so a guest who retries isn't locked out
+        // admins enter phone and e-mail bookings in a row, they are not limited; RateLimiting:BookingsPerIp lets tests raise it
+        var bookingsPerIp = builder.Configuration.GetValue("RateLimiting:BookingsPerIp", 10);
+        o.AddPolicy("booking-create", ctx => ctx.User.IsInRole(AppRoles.Administrator)
+            ? RateLimitPartition.GetNoLimiter("admin")
+            : RateLimitPartition.GetFixedWindowLimiter(
+                ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = bookingsPerIp, Window = TimeSpan.FromMinutes(30) }));
     });
 
     static RateLimitPartition<string> PerIp(HttpContext ctx, int permitsPerMinute) =>
@@ -106,6 +128,9 @@ try
         });
     }
 
+    // Keys of the auth cookie in the database, shared by every pod and kept across deploys, encrypted with DataProtection:Certificate when set (docs/AUTHENTICATION.md).
+    builder.Services.AddSharedDataProtection(builder.Configuration);
+
     // Auth cookie: made explicit instead of relying on the Identity defaults (SameSite=Lax, 14 days, SameAsRequest).
     builder.Services.ConfigureApplicationCookie(o =>
     {
@@ -114,7 +139,19 @@ try
         o.Cookie.SameSite = SameSiteMode.Strict; // client and API share one origin; defence-in-depth, Lax already blocks cross-site POST
         o.ExpireTimeSpan = TimeSpan.FromHours(8); // idle timeout, renewed on activity
         o.SlidingExpiration = true;
+        // The API answers 401/403 instead of redirecting to /Account/Login, which would fall back to index.html with a 200.
+        o.Events.OnRedirectToLogin = context => RefuseApiOrRedirect(context, StatusCodes.Status401Unauthorized);
+        o.Events.OnRedirectToAccessDenied = context => RefuseApiOrRedirect(context, StatusCodes.Status403Forbidden);
     });
+
+    static Task RefuseApiOrRedirect(RedirectContext<CookieAuthenticationOptions> context, int statusCode)
+    {
+        if (context.Request.Path.StartsWithSegments("/api"))
+            context.Response.StatusCode = statusCode;
+        else
+            context.Response.Redirect(context.RedirectUri);
+        return Task.CompletedTask;
+    }
 
     var app = builder.Build();
     // Kubernetes migration Job: migrate (and optionally seed), then exit without serving.
@@ -171,9 +208,10 @@ try
     var contentSecurityPolicy = string.Join("; ",
         "default-src 'self'",
         "script-src 'self' 'wasm-unsafe-eval'", // Blazor WASM needs to compile WebAssembly
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com", // inline styles, Google Fonts, Bulma + Font Awesome (imported by app.css)
-        "font-src https://fonts.gstatic.com https://cdnjs.cloudflare.com", // Google Fonts + Font Awesome webfonts
-        "img-src 'self' data:", // data: icons in app.css
+        "style-src 'self' 'unsafe-inline'", // inline styles; fonts, Bulma and Font Awesome are self-hosted (no visitor IP sent to a CDN)
+        "font-src 'self'", // self-hosted site fonts + Font Awesome webfonts (wwwroot/lib)
+        "img-src 'self' data:", // data: icons in app.css; no Google review photos, they would send the visitor IP to Google
+        "frame-src 'self' https://maps.google.com https://www.google.com", // Google Maps embed on /contact (loaded only after visitor clicks "Show map")
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'self'",
@@ -210,10 +248,11 @@ try
         });
     if (app.Environment.IsDevelopment())
         app.UseSwaggerGen();
+    app.MapHealthEndpoints(); // /health/live and /health/ready for the Kubernetes probes.
     app.MapFallbackToFile("index.html"); // Serves the Blazor app from the API, when no routes match.
     app.Run();
 }
-catch (Exception ex)
+catch (Exception ex) when (ex is not HostAbortedException) // WebApplicationFactory stops the app with it in the tests
 {
     Log.Fatal(ex, "An unhandled exception occured during bootstrapping");
     Environment.ExitCode = 1;

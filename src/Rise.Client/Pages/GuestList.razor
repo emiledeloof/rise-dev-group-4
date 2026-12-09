@@ -3,8 +3,10 @@
 @attribute [Authorize(Policy = AppPolicies.AdministratorsOnly)]
 @using Rise.Client.Common
 @using Rise.Shared.Identity
+@using Rise.Shared.Bookings
+@using Rise.Shared.Guests
 
-<PageTitle>Guests</PageTitle>
+<AppPageTitle Admin="true" Title="Guests" />
 
 <div class="page">
     <h1 class="title">Guests</h1>
@@ -13,10 +15,42 @@
     <form class="guest-search" role="search" @onsubmit="SearchAsync">
         <label class="guest-search-field">
             <span>Search</span>
-            <input type="search" id="guest-search" placeholder="Name, email or phone" maxlength="100" @bind="_searchInput" />
+            <input type="search" id="guest-search" placeholder="Name, email or phone" maxlength="@GuestRequest.Index.MaxSearchLength" @bind="_searchInput" />
         </label>
-        <Button Type="submit" Class="guest-search-btn">Search</Button>
+        <Button Icon="fa-magnifying-glass" Type="submit" Class="guest-search-btn">Search</Button>
+        @* every guest of the search, not only this page, the pdf opens in a new tab to print it *@
+        <Button Icon="fa-print" Variant="ButtonVariant.Secondary" Href="@PrintUrl" target="_blank" IsDisabled="@(_guests is not { Count: > 0 })" Class="guest-print">
+            Print guest list
+        </Button>
+        @* a link, the login cookie goes with it and the server names the file, every guest of the search, not only this page *@
+        <Button Icon="fa-file-excel" Variant="ButtonVariant.Secondary" Href="@ExcelUrl" IsDisabled="@(_guests is not { Count: > 0 })" Class="guest-export" download>
+            Export Excel
+        </Button>
     </form>
+
+    @if (_guestToErase is { } guestToErase)
+    {
+        <AdminDialog LabelledBy="guest-erase-heading" OnClose="CancelErase">
+            <section class="guest-erase-panel" aria-labelledby="guest-erase-heading">
+                <h3 id="guest-erase-heading">Delete the personal data of @guestToErase.Name?</h3>
+                <p>The name, email, phone and address of this guest are erased for good. This can't be undone.</p>
+                <ul class="guest-erase-keeps">
+                    <li>The bookings stay, shown as "@DeletedGuestName", without the remarks the guest wrote.</li>
+                    <li>The bills and payments keep the name and address, the law asks to keep them 10 years.</li>
+                    <li>A promotion code kept for this guest can't be used anymore.</li>
+                </ul>
+
+                <InlineAlert Message="@_eraseError" />
+
+                <div class="guest-erase-actions">
+                    <Button Icon="fa-xmark" Variant="ButtonVariant.Secondary" OnClick="CancelErase">Cancel</Button>
+                    <Button Icon="fa-trash-can" Variant="ButtonVariant.Danger" OnClick="EraseAsync" IsLoading="_isErasing" Class="guest-erase-confirm">
+                        Delete for good
+                    </Button>
+                </div>
+            </section>
+        </AdminDialog>
+    }
 
     @if (_guests is null)
     {
@@ -26,11 +60,9 @@
     {
         @* same card style as the booking list, styles in GuestList.razor.css *@
         <div class="box guest-list">
-            <h2 class="guest-list-title">@(string.IsNullOrWhiteSpace(_searchTerm) ? "All guests" : $"Guests matching \"{_searchTerm}\"")</h2>
-
             @if (_errorMessage is not null)
             {
-                <p class="notification is-danger is-light">@_errorMessage</p>
+                <InlineAlert Message="@_errorMessage" />
             }
             else if (_guests.Count == 0)
             {
@@ -38,36 +70,66 @@
             }
             else
             {
-                <ul>
-                    @foreach (var guest in _guests)
-                    {
-                        <li @key="guest.Id" class="guest-row">
-                            <div class="guest-info">
-                                <p class="guest-name">
-                                    @guest.Name
+                @* a table on bigger screens, a card per guest on phones, data-label names the cell there, see the css *@
+                <table class="guest-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Name</th>
+                            <th scope="col">E-mail</th>
+                            <th scope="col">Phone</th>
+                            <th scope="col" class="guest-col-stays">Stays</th>
+                            <th scope="col">Last stay</th>
+                            <th scope="col">Pay on site</th>
+                            <th scope="col"><span class="is-sr-only">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var guest in _guests)
+                        {
+                            <tr @key="guest.Id" class="guest-row">
+                                <td class="guest-name">
+                                    @* a click, not a hover, so it works the same on a phone *@
+                                    <button type="button" class="guest-open" aria-haspopup="dialog" @onclick="() => OpenHistoryAsync(guest)">@guest.Name</button>
                                     @if (guest.IsStaying)
                                     {
                                         <span class="tag is-primary is-light guest-staying">Staying now</span>
                                     }
-                                </p>
+                                </td>
                                 @* links so the admin can write or call the guest in one click *@
-                                <p class="guest-muted guest-contact">
-                                    <a class="guest-email" href="mailto:@guest.Email">@guest.Email</a>
-                                    <span aria-hidden="true">·</span>
-                                    <a class="guest-phone" href="tel:@guest.Phone">@guest.Phone</a>
-                                </p>
-                                <p class="guest-muted guest-stays">
-                                    <span class="guest-booking-count">@guest.BookingCount booking@(guest.BookingCount == 1 ? "" : "s")</span>
+                                <td data-label="E-mail" class="guest-contact"><a class="guest-email" href="mailto:@guest.Email">@guest.Email</a></td>
+                                <td data-label="Phone" class="guest-contact"><a class="guest-phone" href="tel:@guest.Phone">@guest.Phone</a></td>
+                                <td data-label="Stays" class="guest-col-stays"><span class="guest-stay-count">@guest.StayCount</span></td>
+                                <td data-label="Last stay">
                                     @if (guest.LastCheckIn is not null && guest.LastCheckOut is not null)
                                     {
-                                        <span aria-hidden="true">·</span>
-                                        <span class="guest-last-stay">@StayLabel(guest) @Format.Date(guest.LastCheckIn.Value) – @Format.Date(guest.LastCheckOut.Value)</span>
+                                        <span class="guest-last-stay">
+                                            <span class="guest-muted guest-stay-label">@guest.StayLabel(Today)</span>
+                                            @Format.Date(guest.LastCheckIn.Value) – @Format.Date(guest.LastCheckOut.Value)
+                                        </span>
                                     }
-                                </p>
-                            </div>
-                        </li>
-                    }
-                </ul>
+                                    else
+                                    {
+                                        <span class="guest-muted">–</span>
+                                    }
+                                </td>
+                                @* same switch as the extra services, the guest may then pick pay on site at checkout *@
+                                <td data-label="Pay on site">
+                                    <ToggleSwitch Checked="@guest.CanPayOnSite"
+                                                  CheckedChanged="v => SetOnSitePaymentAsync(guest, v)"
+                                                  Label="@($"Allow {guest.Name} to pay on site")"
+                                                  Class="guest-on-site" />
+                                </td>
+                                @* GDPR art. 17, only once the guest has no stay now or later, the server checks it again *@
+                                <td class="guest-actions">
+                                    <Button Variant="ButtonVariant.Danger" Icon="fa-user-slash" Class="is-small guest-erase"
+                                            IsDisabled="HasStayToCome(guest)"
+                                            title="@(HasStayToCome(guest) ? "This guest has a stay now or later" : null)"
+                                            OnClick="() => AskErase(guest)">Delete personal data</Button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
 
                 @if (TotalPages > 1)
                 {
@@ -103,5 +165,51 @@
                 </p>
             }
         </div>
+    }
+
+    @if (_selectedGuest is not null)
+    {
+        <AdminDialog LabelledBy="guest-history-title" OnClose="CloseHistory">
+            <section class="guest-history">
+                <div class="guest-history-head">
+                    <h2 id="guest-history-title">@_selectedGuest.Name</h2>
+                    <button type="button" class="delete is-medium guest-history-close" aria-label="Close" @onclick="CloseHistory"></button>
+                </div>
+                <p class="guest-muted">@_selectedGuest.StayCount completed stay@(_selectedGuest.StayCount == 1 ? "" : "s")</p>
+
+                @if (_history is null)
+                {
+                    <p class="guest-muted guest-history-state"><em>Loading...</em></p>
+                }
+                else if (_historyError is not null)
+                {
+                    <div class="guest-history-state"><InlineAlert Message="@_historyError" /></div>
+                }
+                else if (_history.Count == 0)
+                {
+                    <p class="guest-muted guest-history-state">No bookings yet.</p>
+                }
+                else
+                {
+                    <ul class="guest-history-list">
+                        @foreach (var booking in _history)
+                        {
+                            <li @key="booking.Id">
+                                <a class="guest-history-booking" href="admin/bookings/@booking.Id">
+                                    <span class="guest-history-main">
+                                        <span class="guest-history-number">@booking.BookingNumber</span>
+                                        <span class="guest-muted">
+                                            @Format.Date(booking.CheckIn) – @Format.Date(booking.CheckOut)
+                                            · Room@(booking.RoomNumbers.Count == 1 ? "" : "s") @string.Join(", ", booking.RoomNumbers)
+                                        </span>
+                                    </span>
+                                    <BookingStatusTag Status="@booking.Status" />
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+        </AdminDialog>
     }
 </div>

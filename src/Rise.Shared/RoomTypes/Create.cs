@@ -47,6 +47,11 @@ public static partial class RoomTypeRequest
         /// beds per language code, eg 2 single beds, an empty text means no translation
         /// </summary>
         public Dictionary<string, string?> BedConfigurations { get; set; } = [];
+
+        /// <summary>
+        /// name, description, view and policies per language code other than english, empty texts mean no translation
+        /// </summary>
+        public Dictionary<string, RoomTypeDto.Texts> Translations { get; set; } = [];
     }
 
     /// <summary>
@@ -101,7 +106,16 @@ public static partial class RoomTypeRequest
                 .WithMessage("Only the languages of the site can be used.")
                 .Must(beds => beds.Values.All(bed => bed is null || bed.Trim().Length <= 100))
                 .WithMessage("A bed configuration cannot exceed 100 characters.");
+
+            // same limits as the english texts above
+            RuleFor(x => x.Translations)
+                .Must(texts => texts.Keys.All(language => Languages.IsSupported(language) && language != Languages.Default))
+                .WithMessage("Only the other languages of the site can be translated.")
+                .Must(texts => texts.Values.All(t => Fits(t.Name, 100) && Fits(t.Description, 1000) && Fits(t.View, 100) && Fits(t.Policies, 4000)))
+                .WithMessage("A translation is too long: name and view 100, description 1000, policies 4000 characters at most.");
         }
+
+        private static bool Fits(string? text, int max) => text is null || text.Trim().Length <= max;
     }
 
     /// <summary>

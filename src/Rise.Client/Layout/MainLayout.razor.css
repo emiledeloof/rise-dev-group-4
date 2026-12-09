@@ -11,3 +11,17 @@
 .site-main {
     flex: 1;
 }
+
+/* reserve space above the fixed mobile bottom nav so footer links remain reachable */
+@media (max-width: 1023px) {
+    .site-layout {
+        padding-bottom: calc(var(--mobile-bottom-nav-height) + env(safe-area-inset-bottom));
+    }
+}
+
+/* phones, the toasts sit above the fixed mobile bottom nav instead of over it */
+@media (max-width: 768px) {
+    .site-layout ::deep .toast-stack {
+        bottom: calc(var(--mobile-bottom-nav-height) + 16px + env(safe-area-inset-bottom));
+    }
+}

@@ -1,5 +1,6 @@
 using Ardalis.Result;
 using Microsoft.AspNetCore.Components;
+using Radzen;
 using Rise.Client.Common;
 using Rise.Client.Search;
 using Rise.Shared.Amenities;
@@ -25,6 +26,9 @@ public class DetailPageShould : BunitContext
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton<IRoomService>(_roomService);
+        // the photo carousel is a radzen component, it opens the large photos in a radzen dialog
+        Services.AddRadzenComponents();
+        JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
     // bunit fake NavigationManager, its Uri is the current page
@@ -132,16 +136,18 @@ public class DetailPageShould : BunitContext
     }
 
     /// <summary>
-    /// opened without dates, the back btn goes to the search form
+    /// opened without dates, eg from the home or the rooms overview, the back btn goes to the rooms
     /// </summary>
     [Fact]
-    public void GoToTheSearchWithoutDates()
+    public void GoBackToTheRoomsWithoutDates()
     {
         // arrange and act
         var cut = RenderPage();
 
         // assert
-        cut.Find(".back-btn").GetAttribute("href").ShouldBe("search");
+        var back = cut.Find(".back-btn");
+        back.GetAttribute("href").ShouldBe("rooms");
+        back.TextContent.Trim().ShouldBe("Back to rooms");
     }
 
     /// <summary>

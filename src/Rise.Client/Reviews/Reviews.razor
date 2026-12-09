@@ -1,0 +1,78 @@
+@page "/reviews"
+@inherits LocalizedComponentBase
+@using System.Globalization
+
+<AppPageTitle Title="@Text["Reviews"]" />
+
+<section class="reviews-page" aria-labelledby="reviews-title">
+    <header class="reviews-header">
+        <span class="eyebrow">@Text["ReviewsEyebrow"]</span>
+        <h1 id="reviews-title">@Text["WhatOurGuestsSay"]</h1>
+
+        @* overall Google rating, only when Google has ratings, never a 0.0 *@
+        @if (_response?.Rating is { } rating && _response.RatingCount is { } ratingCount)
+        {
+            <div class="reviews-rating">
+                <span class="reviews-rating-value">@rating.ToString("0.0", CultureInfo.InvariantCulture)</span>
+                <span class="reviews-rating-stars" role="img" aria-label="@StarsLabel(rating)">
+                    @for (var i = 1; i <= 5; i++)
+                    {
+                        <span class="@(i <= Math.Round(rating, MidpointRounding.AwayFromZero) ? "is-filled" : null)" aria-hidden="true">★</span>
+                    }
+                </span>
+                <span class="reviews-rating-count">@RatingCountLabel(ratingCount)</span>
+            </div>
+        }
+    </header>
+
+    @* nothing while loading so no placeholder data flashes *@
+    @if (_isLoading)
+    {
+    }
+    else if (_errorMessage is not null)
+    {
+        <div class="reviews-state">
+            <p class="reviews-state-message">@_errorMessage</p>
+            <Button Icon="fa-arrow-left" Variant="ButtonVariant.Secondary" Href="/">@Text["BackToHome"]</Button>
+        </div>
+    }
+    else if (_reviews.Count == 0)
+    {
+        @* no published reviews, a clear msg and never made up ones *@
+        <div class="reviews-state reviews-empty">
+            <p class="reviews-state-message">@Text["NoReviewsYet"]</p>
+            <Button Icon="fa-arrow-left" Variant="ButtonVariant.Secondary" Href="/">@Text["BackToHome"]</Button>
+        </div>
+    }
+    else
+    {
+        @* Google asks to say how the reviews are sorted *@
+        <p class="reviews-sort">@Text["ReviewsNewestFirst"]</p>
+
+        <div class="reviews-grid">
+            @foreach (var review in _reviews)
+            {
+                <ReviewCard @key="review.Id" Review="review" />
+            }
+        </div>
+
+        <div class="reviews-actions">
+            @if (HasMore)
+            {
+                <Button Icon="fa-chevron-down" Variant="ButtonVariant.Secondary" IsLoading="_isLoadingMore" OnClick="LoadMoreAsync">@Text["LoadMoreReviews"]</Button>
+            }
+
+            @if (_response?.GoogleMapsUrl is { } mapsUrl)
+            {
+                <a class="reviews-google-link" href="@mapsUrl" target="_blank" rel="noopener noreferrer">
+                    @Text["ReadAllReviewsOnGoogle"] <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                </a>
+            }
+        </div>
+
+        @if (_loadMoreFailed)
+        {
+            <p class="reviews-state-message" role="alert">@Text["ReviewsCouldNotBeLoaded"]</p>
+        }
+    }
+</section>

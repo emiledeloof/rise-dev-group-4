@@ -8,12 +8,20 @@ public static partial class BookingRequest
     /// <summary>
     /// Requests a Stripe Checkout Session for an existing booking.
     /// </summary>
-    public sealed class CreateCheckoutSession
+    // ! the link token and the email prove the caller is the guest, like every anonymous access to a booking (docs/GDPR.md),
+    // a booking id can be guessed (1, 2, 3...); the same request and rules as GuestDetail so the two never drift apart
+    public sealed class CreateCheckoutSession : GuestDetail
     {
         /// <summary>
-        /// Gets or sets the booking identifier.
+        /// token and email are checked the same way as when the guest opens the booking, the service answers NotFound when they don't match
         /// </summary>
-        public int BookingId { get; set; }
+        public new class Validator : AbstractValidator<CreateCheckoutSession>
+        {
+            public Validator()
+            {
+                Include(new GuestDetail.Validator());
+            }
+        }
     }
 }
 

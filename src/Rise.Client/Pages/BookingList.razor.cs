@@ -50,11 +50,17 @@ public partial class BookingList
         _ => $"No {FilterLabel(_statusFilter).ToLowerInvariant()} bookings.",
     };
 
-    [Inject] public required IBookingService BookingService { get; set; }
+    [Inject] public required IBookingAdminService BookingAdminService { get; set; }
     [Inject] public required NavigationManager Navigation { get; set; }
     [Inject] private IServiceProvider ServiceProvider { get; set; } = default!;
 
     private BookingDraft Draft => ServiceProvider.GetService<BookingDraft>() ?? _fallbackDraft;
+
+    private void StartSimulation()
+    {
+        ServiceProvider.GetService<BookingDraft>()?.StartSimulation();
+        Navigation.NavigateTo("/search");
+    }
 
     private void OpenManualBookingDialog()
     {
@@ -99,7 +105,7 @@ public partial class BookingList
             Status = _statusFilter,
         };
 
-        var result = await BookingService.GetIndexAsync(request);
+        var result = await BookingAdminService.GetIndexAsync(request);
 
         // the filter stays usable while loading, an older answer must not replace a newer one
         if (version != _loadVersion)
@@ -126,6 +132,7 @@ public partial class BookingList
         BookingStatusFilters.Paid => "Paid",
         BookingStatusFilters.PartiallyCancelled => "Partially cancelled",
         BookingStatusFilters.Cancelled => "Cancelled",
+        BookingStatusFilters.RefundToDecide => "Refund to decide",
         BookingStatusFilters.RefundPending => "Refund pending",
         BookingStatusFilters.Refunded => "Refunded",
         _ => "All bookings",

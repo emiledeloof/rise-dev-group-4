@@ -1,6 +1,6 @@
 @page "/login"
 
-<PageTitle>Login</PageTitle>
+<AppPageTitle Admin="true" Title="Login" />
 
 <AuthorizeView>
     <Authorized Context="authContext">
@@ -23,7 +23,7 @@
         <div class="container login-page">
             @foreach (var error in _result.Errors)
             {
-                <div class="notification is-danger">@error</div>
+                <InlineAlert Message="@error" />
             }
             <div class="columns is-centered is-vcentered login-row">
                 <section class="column is-one-third">

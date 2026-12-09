@@ -1,0 +1,109 @@
+@using Rise.Shared.Common
+@using Rise.Shared.Legal
+@* legal part of the content manager, one card per legal text, styles in LegalDocumentsManager.razor.css *@
+
+<div class="legal-manager">
+    <p class="legal-intro">
+        The PDFs guests read on the privacy and terms pages. The main version is shown in every language without its own translation.
+        Fields marked with <span class="legal-required">*</span> are required.
+    </p>
+
+    @if (_versions is null)
+    {
+        <p class="legal-muted">Loading the documents...</p>
+    }
+    else if (_loadFailed)
+    {
+        <InlineAlert Message="The legal documents could not be loaded, please try again later." />
+    }
+    else
+    {
+        @foreach (var document in Documents)
+        {
+            var main = Find(document.Kind, null);
+            <section class="legal-doc" aria-labelledby="@HeadingId(document.Kind)" @key="document.Kind">
+                <header class="legal-doc-head">
+                    <h3 id="@HeadingId(document.Kind)">@document.Title</h3>
+                    <span class="legal-doc-route">@document.Route</span>
+                    @if (main is null && HasTranslation(document.Kind))
+                    {
+                        @* ! guests of the other languages still find nothing *@
+                        <span class="tag is-warning is-light legal-status">Main version missing</span>
+                    }
+                    else if (main is null)
+                    {
+                        <span class="tag is-warning is-light legal-status">Not published</span>
+                    }
+                    else
+                    {
+                        <span class="tag is-success is-light legal-status">Published</span>
+                    }
+                </header>
+
+                <div class="legal-slot is-main">
+                    <div class="legal-slot-label">
+                        <span class="legal-slot-name">Main version <span class="legal-required" aria-hidden="true">*</span></span>
+                        <span class="legal-slot-hint">Shown in every language without a translation</span>
+                    </div>
+                    @SlotBody(document.Kind, null, main)
+                </div>
+
+                <h4 class="legal-translations-title">Translations <span class="legal-optional">optional</span></h4>
+                <ul class="legal-translations">
+                    @foreach (var language in Languages.Supported)
+                    {
+                        var translation = Find(document.Kind, language);
+                        <li class="legal-slot" @key="language">
+                            <div class="legal-slot-label">
+                                <span class="legal-slot-name">@Languages.Names[language]</span>
+                                @if (translation is null)
+                                {
+                                    <span class="legal-slot-hint">@(main is null ? "No PDF yet" : "Uses the main version")</span>
+                                }
+                            </div>
+                            @SlotBody(document.Kind, language, translation)
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+    }
+</div>
+
+@code {
+    // the file, its btns and its error, the same for the main version and a translation
+    private RenderFragment SlotBody(LegalDocumentKind kind, string? language, LegalDocumentDto.Version? version) => __builder =>
+    {
+        var slot = SlotKey(kind, language);
+        var inputId = $"legal-file-{slot}";
+        var busy = _busySlot == slot;
+        var label = $"{TitleOf(kind)}, {(language is null ? "main version" : Languages.Names[language])}";
+
+        <div class="legal-slot-body">
+            @if (version is not null)
+            {
+                <a class="legal-file" href="@version.Url" target="_blank" rel="noopener" title="Open @version.FileName in a new tab">
+                    <i class="fas fa-file-pdf" aria-hidden="true"></i>
+                    <span class="legal-file-name">@version.FileName</span>
+                    <span class="legal-file-meta">@SizeOf(version.SizeInBytes) · @version.UploadedAt.ToLocalTime().ToString("d MMM yyyy")</span>
+                </a>
+            }
+
+            <div class="legal-slot-actions">
+                @* ! a new key after each try, else picking the same file again after an error fires no change *@
+                <InputFile @key="@($"{slot}-{_attempts}")" id="@inputId" class="legal-file-input" accept="@LegalDocumentRequest.AcceptedExtensions"
+                           disabled="@(_busySlot is not null)" OnChange="e => UploadAsync(kind, language, e)"
+                           aria-label="@($"Upload the PDF of {label}")" />
+                <label for="@inputId" class="button @(version is null && language is null ? "is-primary" : null) legal-upload @(busy ? "is-loading" : null) @(_busySlot is not null && !busy ? "is-disabled" : null)">
+                    <i class="fas @(version is null ? "fa-upload" : "fa-arrow-rotate-right")" aria-hidden="true"></i>
+                    <span>@(version is null ? "Upload PDF" : "Replace")</span>
+                </label>
+                @if (version is not null && language is not null)
+                {
+                    <RowActions Name="@label" OnDelete="() => DeleteAsync(version)" IsBusy="@(_busySlot is not null)" />
+                }
+            </div>
+        </div>
+        <InlineAlert Message="@ErrorOf(slot)" />
+    };
+}

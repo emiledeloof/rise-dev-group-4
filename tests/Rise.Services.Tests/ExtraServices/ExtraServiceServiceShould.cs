@@ -2,6 +2,7 @@ using Ardalis.Result;
 using Microsoft.EntityFrameworkCore;
 using Rise.Persistence;
 using Rise.Services.ExtraServices;
+using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.ExtraServices;
 using Shouldly;
 using Xunit;
@@ -11,23 +12,21 @@ using Rise.Services.Tests.Fakers;
 
 namespace Rise.Services.Tests.ExtraServices;
 
-public class ExtraServiceServiceShould
+[Collection(DatabaseCollection.Name)]
+public class ExtraServiceServiceShould(PostgresFixture database) : IAsyncLifetime
 {
-    private static ApplicationDbContext NewDbContext(string name)
-    {
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(name)
-            .Options;
-        return new ApplicationDbContext(options);
-    }
+    public Task InitializeAsync() => database.ResetAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
 
     [Fact]
     public async Task CreateExtraServiceSuccessfully()
     {
-        await using var dbContext = NewDbContext(nameof(CreateExtraServiceSuccessfully));
+        await using var dbContext = database.CreateDbContext();
         dbContext.AddItalianVatRates();
         await dbContext.SaveChangesAsync();
-        var service = new ExtraServiceService(dbContext);
+        dbContext.ChangeTracker.Clear();
+        var service = new ExtraServiceService(dbContext, new FakeLanguageProvider());
 
         var result = await service.CreateAsync(new ExtraServiceRequest.Create
         {
@@ -55,11 +54,12 @@ public class ExtraServiceServiceShould
     [Fact]
     public async Task RefuseAVatRateThatIsNotManaged()
     {
-        await using var dbContext = NewDbContext(nameof(RefuseAVatRateThatIsNotManaged));
+        await using var dbContext = database.CreateDbContext();
         dbContext.AddItalianVatRates();
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
-        var result = await new ExtraServiceService(dbContext).CreateAsync(new ExtraServiceRequest.Create
+        var result = await new ExtraServiceService(dbContext, new FakeLanguageProvider()).CreateAsync(new ExtraServiceRequest.Create
         {
             Name = "Massage",
             Price = 60m,
@@ -74,11 +74,12 @@ public class ExtraServiceServiceShould
     [Fact]
     public async Task RefuseDuplicateServiceNameRegardlessOfCase()
     {
-        await using var dbContext = NewDbContext(nameof(RefuseDuplicateServiceNameRegardlessOfCase));
+        await using var dbContext = database.CreateDbContext();
         dbContext.ExtraServices.Add(new DomainExtraService("Breakfast", 15m));
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
-        var service = new ExtraServiceService(dbContext);
+        var service = new ExtraServiceService(dbContext, new FakeLanguageProvider());
 
         var result = await service.CreateAsync(new ExtraServiceRequest.Create
         {
@@ -93,14 +94,15 @@ public class ExtraServiceServiceShould
     [Fact]
     public async Task GetIndexReturnsAllServicesOrderedByName()
     {
-        await using var dbContext = NewDbContext(nameof(GetIndexReturnsAllServicesOrderedByName));
+        await using var dbContext = database.CreateDbContext();
         dbContext.ExtraServices.AddRange(
             new DomainExtraService("Parking", 10m, DomainCadence.PerNight, false),
             new DomainExtraService("Breakfast", 15m, DomainCadence.PerNight, true),
             new DomainExtraService("Cleaning", 40m, DomainCadence.Once, false));
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
-        var service = new ExtraServiceService(dbContext);
+        var service = new ExtraServiceService(dbContext, new FakeLanguageProvider());
         var result = await service.GetIndexAsync();
 
         result.IsSuccess.ShouldBeTrue();
@@ -111,15 +113,16 @@ public class ExtraServiceServiceShould
     [Fact]
     public async Task FilterOnlyActiveServices()
     {
-        await using var dbContext = NewDbContext(nameof(FilterOnlyActiveServices));
+        await using var dbContext = database.CreateDbContext();
         var activeService = new DomainExtraService("Active Service", 10m);
         var inactiveService = new DomainExtraService("Inactive Service", 10m);
         inactiveService.Deactivate();
 
         dbContext.ExtraServices.AddRange(activeService, inactiveService);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
-        var service = new ExtraServiceService(dbContext);
+        var service = new ExtraServiceService(dbContext, new FakeLanguageProvider());
         var result = await service.GetIndexAsync(onlyActive: true);
 
         result.IsSuccess.ShouldBeTrue();
@@ -130,13 +133,14 @@ public class ExtraServiceServiceShould
     [Fact]
     public async Task EditExtraServiceSuccessfully()
     {
-        await using var dbContext = NewDbContext(nameof(EditExtraServiceSuccessfully));
+        await using var dbContext = database.CreateDbContext();
         var entity = new DomainExtraService("Bicycle", 10m, DomainCadence.PerNight, true);
         dbContext.ExtraServices.Add(entity);
         dbContext.AddItalianVatRates();
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
-        var service = new ExtraServiceService(dbContext);
+        var service = new ExtraServiceService(dbContext, new FakeLanguageProvider());
 
         var result = await service.EditAsync(new ExtraServiceRequest.Edit
         {
@@ -164,12 +168,13 @@ public class ExtraServiceServiceShould
     [Fact]
     public async Task ActivateAndDeactivateService()
     {
-        await using var dbContext = NewDbContext(nameof(ActivateAndDeactivateService));
+        await using var dbContext = database.CreateDbContext();
         var entity = new DomainExtraService("Airport Shuttle", 50m);
         dbContext.ExtraServices.Add(entity);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
-        var service = new ExtraServiceService(dbContext);
+        var service = new ExtraServiceService(dbContext, new FakeLanguageProvider());
 
         // Active -> Inactive
         var result1 = await service.DeactivateAsync(entity.Id);
@@ -189,14 +194,15 @@ public class ExtraServiceServiceShould
     [Fact]
     public async Task OnlyOfferActiveExtrasToGuestsWithVat()
     {
-        await using var dbContext = NewDbContext(nameof(OnlyOfferActiveExtrasToGuestsWithVat));
+        await using var dbContext = database.CreateDbContext();
         dbContext.GeneralSettings.Add(new Rise.Domain.Settings.GeneralSettings(true, 10m));
         var spa = new DomainExtraService("Spa", 30m);
         spa.Deactivate();
         dbContext.ExtraServices.AddRange(new DomainExtraService("Breakfast", 15m, DomainCadence.PerNight, isPerPerson: true, vatPercentage: 10m), spa);
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
-        var result = await new ExtraServiceService(dbContext).GetAvailableAsync();
+        var result = await new ExtraServiceService(dbContext, new FakeLanguageProvider()).GetAvailableAsync();
 
         result.IsSuccess.ShouldBeTrue();
         var extra = result.Value.Services.ShouldHaveSingleItem();
@@ -207,14 +213,15 @@ public class ExtraServiceServiceShould
     [Fact]
     public async Task ShowEachExtraToGuestsWithItsOwnVat()
     {
-        await using var dbContext = NewDbContext(nameof(ShowEachExtraToGuestsWithItsOwnVat));
+        await using var dbContext = database.CreateDbContext();
         dbContext.GeneralSettings.Add(new Rise.Domain.Settings.GeneralSettings(true, 10m));
         dbContext.ExtraServices.AddRange(
             new DomainExtraService("Breakfast", 10m, vatPercentage: 10m),
             new DomainExtraService("Excursion", 100m, vatPercentage: 22m));
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
-        var result = await new ExtraServiceService(dbContext).GetAvailableAsync();
+        var result = await new ExtraServiceService(dbContext, new FakeLanguageProvider()).GetAvailableAsync();
 
         result.Value.Services.Single(x => x.Name == "Breakfast").Price.ShouldBe(11m);
         result.Value.Services.Single(x => x.Name == "Excursion").Price.ShouldBe(122m);
@@ -223,13 +230,65 @@ public class ExtraServiceServiceShould
     [Fact]
     public async Task ShowAnEmptyListWhenNoExtraIsActive()
     {
-        await using var dbContext = NewDbContext(nameof(ShowAnEmptyListWhenNoExtraIsActive));
+        await using var dbContext = database.CreateDbContext();
         dbContext.GeneralSettings.Add(new Rise.Domain.Settings.GeneralSettings(false, 0m));
         await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
 
-        var result = await new ExtraServiceService(dbContext).GetAvailableAsync();
+        var result = await new ExtraServiceService(dbContext, new FakeLanguageProvider()).GetAvailableAsync();
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.Services.ShouldBeEmpty();
+    }
+    [Fact]
+    public async Task ShowTheExtraTextsInTheGuestLanguageWithEnglishAsFallback()
+    {
+        await using var dbContext = database.CreateDbContext();
+        dbContext.GeneralSettings.Add(new Rise.Domain.Settings.GeneralSettings(false, 0m));
+        var breakfast = new DomainExtraService("Breakfast", 15m, description: "Served on the terrace.");
+        breakfast.SetTranslation("nl", "Ontbijt", null);
+        dbContext.ExtraServices.Add(breakfast);
+        await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
+
+        var result = await new ExtraServiceService(dbContext, new FakeLanguageProvider("nl")).GetAvailableAsync();
+
+        var extra = result.Value.Services.ShouldHaveSingleItem();
+        extra.Name.ShouldBe("Ontbijt");
+        extra.Description.ShouldBe("Served on the terrace.");
+        extra.Translations.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task SaveTheTranslationsAndKeepThemWhenAnEditSendsNone()
+    {
+        await using var arrange = database.CreateDbContext();
+        arrange.AddItalianVatRates();
+        await arrange.SaveChangesAsync();
+
+        await using (var create = database.CreateDbContext())
+        {
+            var created = await new ExtraServiceService(create, new FakeLanguageProvider()).CreateAsync(new ExtraServiceRequest.Create
+            {
+                Name = "Breakfast",
+                Price = 15m,
+                VatPercentage = 22m,
+                Translations = new() { ["fr"] = new ExtraServiceDto.Texts { Name = "Petit-déjeuner" } },
+            });
+            created.IsSuccess.ShouldBeTrue();
+
+            var edited = await new ExtraServiceService(create, new FakeLanguageProvider()).EditAsync(new ExtraServiceRequest.Edit
+            {
+                Id = created.Value.Id,
+                Name = "Breakfast buffet",
+                Price = 15m,
+                VatPercentage = 22m,
+            });
+            edited.IsSuccess.ShouldBeTrue();
+        }
+
+        await using var assert = database.CreateDbContext();
+        var index = await new ExtraServiceService(assert, new FakeLanguageProvider()).GetIndexAsync();
+        index.Value.Services.ShouldHaveSingleItem().Translations["fr"].Name.ShouldBe("Petit-déjeuner");
     }
 }

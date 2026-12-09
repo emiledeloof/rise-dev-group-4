@@ -1,5 +1,6 @@
 using Ardalis.Result;
 using NSubstitute;
+using Rise.Client.Common;
 using Rise.Shared.Identity;
 using Rise.Shared.Rooms;
 using Rise.Shared.RoomTypes;
@@ -15,12 +16,14 @@ public class ManageRoomsShould : BunitContext
 {
     private readonly IRoomAdminService _roomAdminService = Substitute.For<IRoomAdminService>();
     private readonly IRoomTypeService _roomTypeService = Substitute.For<IRoomTypeService>();
+    private readonly ToastService _toasts = new();
 
     public ManageRoomsShould(ITestOutputHelper outputHelper)
     {
         Services.AddXunitLogger(outputHelper);
         Services.AddSingleton(_roomAdminService);
         Services.AddSingleton(_roomTypeService);
+        Services.AddSingleton(_toasts);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
 
         // default answers, a test overrides them when it needs something else
@@ -74,7 +77,7 @@ public class ManageRoomsShould : BunitContext
 
         var cut = Render<ManageRooms>();
 
-        cut.Find(".room-muted").TextContent.ShouldBe("No rooms yet.");
+        cut.Find(".admin-muted").TextContent.ShouldBe("No rooms yet.");
     }
 
     [Fact]
@@ -85,8 +88,8 @@ public class ManageRoomsShould : BunitContext
 
         var cut = Render<ManageRooms>();
 
-        cut.Find(".room-form-error").TextContent.ShouldBe("The rooms could not be loaded.");
-        cut.FindAll(".room-muted").ShouldBeEmpty();
+        cut.Find(".inline-alert-message").TextContent.ShouldBe("The rooms could not be loaded.");
+        cut.FindAll(".admin-muted").ShouldBeEmpty();
         cut.FindAll(".room-heading button").ShouldBeEmpty();
     }
 
@@ -98,7 +101,7 @@ public class ManageRoomsShould : BunitContext
 
         var cut = Render<ManageRooms>();
 
-        cut.Find(".room-form-error").TextContent.ShouldBe("The room types could not be loaded.");
+        cut.Find(".inline-alert-message").TextContent.ShouldBe("The room types could not be loaded.");
         cut.FindAll(".room-heading button").ShouldBeEmpty();
     }
 
@@ -129,7 +132,7 @@ public class ManageRoomsShould : BunitContext
         _roomAdminService.Received(1).CreateAsync(
             Arg.Is<RoomRequest.Create>(r => r.RoomNumber == " 104 " && r.RoomTypeId == 3),
             Arg.Any<CancellationToken>());
-        cut.Find(".room-success").TextContent.ShouldBe("Room 104 created.");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldBe("Room 104 created.");
         cut.Find(".room-row-created").TextContent.ShouldContain("104");
         cut.FindAll(".room-panel").ShouldBeEmpty();
     }
@@ -145,7 +148,7 @@ public class ManageRoomsShould : BunitContext
         cut.Find(".room-panel form").Submit();
 
         // ! the form stays open so the admin can change the number
-        cut.Find(".room-panel .room-form-error").TextContent.ShouldBe("Room 101 already exists.");
+        cut.Find(".room-panel .inline-alert-message").TextContent.ShouldBe("Room 101 already exists.");
         cut.Find(".room-row-conflict").TextContent.ShouldContain("101");
     }
 
@@ -160,7 +163,7 @@ public class ManageRoomsShould : BunitContext
 
         cut.Find("#room-number").Change("105");
 
-        cut.FindAll(".room-panel .room-form-error").ShouldBeEmpty();
+        cut.FindAll(".room-panel .inline-alert").ShouldBeEmpty();
         cut.FindAll(".room-row-conflict").ShouldBeEmpty();
     }
 }

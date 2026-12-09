@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Rise.Domain.Rooms;
 using Rise.Domain.Settings;
 using Rise.Persistence;
+using Rise.Shared.Common;
 using Rise.Shared.RatePricing;
 using Rise.Shared.Settings;
 using Rise.Services.VatRates;
@@ -27,12 +28,16 @@ public class RatePricingService(ApplicationDbContext dbContext) : IRatePricingSe
         GeneralSettingsRequest.Update request,
         CancellationToken ctx = default)
     {
-        if (await VatRateGuard.EnsureManagedAsync(dbContext, request.VatPercentage, nameof(request.VatPercentage), ctx) is { } invalidVat)
+        // * a disabled VAT can keep a rate that was deleted since, its dropdown is locked on the page
+        if (request.IsVatEnabled &&
+            await VatRateGuard.EnsureManagedAsync(dbContext, request.VatPercentage, nameof(request.VatPercentage), ctx) is { } invalidVat)
             return invalidVat;
 
         var settings = await dbContext.GeneralSettings
             .SingleAsync(item => item.Id == GeneralSettings.SingletonId, ctx);
         settings.Update(request.IsVatEnabled, request.VatPercentage);
+        settings.ChangeMaxBookingNights(request.MaxBookingNights);
+        settings.ChangeBookingWindowMonths(request.BookingWindowMonths);
         await dbContext.SaveChangesAsync(ctx);
 
         return Result.Success(ToDto(settings));
@@ -62,6 +67,16 @@ public class RatePricingService(ApplicationDbContext dbContext) : IRatePricingSe
         rate.MinNights = request.MinNights;
         rate.StartDate = request.StartDate;
         rate.EndDate = request.EndDate;
+
+        // ! before the rename below, a rate renamed after its new policy drops the translations of its old name
+        if (request.Translations is not null)
+        {
+            foreach (var language in Languages.Supported.Where(l => l != Languages.Default))
+            {
+                var texts = request.Translations.GetValueOrDefault(language);
+                rate.SetTranslation(language, texts?.Name, texts?.Description);
+            }
+        }
 
         // * bool from the page back to the domain enum
         var newPolicy = request.IsRefundable ? CancellationPolicy.Refundable : CancellationPolicy.NonRefundable;
@@ -135,6 +150,7 @@ public class RatePricingService(ApplicationDbContext dbContext) : IRatePricingSe
         if (newPolicy == CancellationPolicy.Refundable && rate.Name == NonRefundableName)
         {
             rate.Name = RefundableName;
+            rate.ClearTranslations();
             // * no refund after booking is wrong now, the guest sees the refund rules instead
             if (rate.Description == NonRefundableConditions)
                 rate.Description = null;
@@ -142,6 +158,7 @@ public class RatePricingService(ApplicationDbContext dbContext) : IRatePricingSe
         else if (newPolicy == CancellationPolicy.NonRefundable && rate.Name == RefundableName)
         {
             rate.Name = NonRefundableName;
+            rate.ClearTranslations();
             rate.Description ??= NonRefundableConditions;
         }
     }
@@ -150,5 +167,7 @@ public class RatePricingService(ApplicationDbContext dbContext) : IRatePricingSe
     {
         IsVatEnabled = settings.IsVatEnabled,
         VatPercentage = settings.VatPercentage,
+        MaxBookingNights = settings.MaxBookingNights,
+        BookingWindowMonths = settings.BookingWindowMonths,
     };
 }

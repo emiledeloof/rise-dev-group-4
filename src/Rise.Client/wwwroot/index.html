@@ -3,13 +3,16 @@
 
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Stazzu La Vigna di Maria</title>
     <base href="/" />
+    <!-- fonts and css libraries are served from our own origin, a CDN would get every visitor's IP address (GDPR) -->
     <!-- site fonts, cormorant garamond for titles and inter for body text -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="lib/fonts/fonts.css" />
+    <link rel="stylesheet" href="lib/bulma/css/bulma.min.css" />
+    <link rel="stylesheet" href="lib/fontawesome/css/all.min.css" />
+    <!-- radzen comes with its nuget package, the base theme only styles rz-* classes -->
+    <link rel="stylesheet" href="_content/Radzen.Blazor/css/standard-base.css" />
     <link rel="stylesheet" href="css/app.css" />
     <!-- shared theme, must stay after app.css to override bulma -->
     <link rel="stylesheet" href="css/theme.css" />
@@ -29,11 +32,20 @@
 
 <body>
     <div id="app">
-        <svg class="loading-progress">
-            <circle r="40%" cx="50%" cy="50%" />
-            <circle r="40%" cx="50%" cy="50%" />
-        </svg>
-        <div class="loading-progress-text"></div>
+        <!-- boot screen while blazor loads, replaced as soon as the app mounts in #app -->
+        <div class="app-loader" role="status" aria-live="polite">
+            <div class="app-loader-ring">
+                <!-- thin gold ring, the arc follows the real download progress of blazor -->
+                <svg viewBox="0 0 100 100" aria-hidden="true">
+                    <circle class="app-loader-track" r="48" cx="50" cy="50" />
+                    <circle class="app-loader-progress" r="48" cx="50" cy="50" />
+                </svg>
+                <img class="app-loader-emblem" src="images/logo/emblem.png" alt="" />
+            </div>
+            <p class="app-loader-name">Stazzu La Vigna di Maria</p>
+            <span class="app-loader-divider" aria-hidden="true"></span>
+            <p class="app-loader-text"></p>
+        </div>
     </div>
 
     <div id="blazor-error-ui" data-nosnippet>
@@ -41,6 +53,9 @@
         <a href="" class="reload">Reload</a>
         <a class="dismiss">🗙</a>
     </div>
+    <script src="_content/Radzen.Blazor/Radzen.Blazor.js"></script>
+    <script src="js/anchor.js"></script>
+    <script src="js/outside-click.js"></script>
     <script src="_framework/blazor.webassembly.js"></script>
     <script src="service-worker-register.js"></script>
 </body>

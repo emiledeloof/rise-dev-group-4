@@ -1,5 +1,6 @@
 using Ardalis.Result;
 using NSubstitute;
+using Rise.Client.Common;
 using Rise.Client.PromotionCodes;
 using Rise.Shared.Identity;
 using Rise.Shared.PromotionCodes;
@@ -11,6 +12,7 @@ namespace Rise.Client.Tests.PromotionCodes;
 public class PromotionCodesPageShould : BunitContext
 {
     private readonly IPromotionCodeService _promotionCodeService = Substitute.For<IPromotionCodeService>();
+    private readonly ToastService _toasts = new();
 
     public PromotionCodesPageShould(ITestOutputHelper outputHelper)
     {
@@ -21,6 +23,7 @@ public class PromotionCodesPageShould : BunitContext
                 PromotionCodes = []
             })));
         Services.AddSingleton(_promotionCodeService);
+        Services.AddSingleton(_toasts);
         this.AddAuthorization().SetAuthorized("TEST ADMIN").SetPolicies(AppPolicies.AdministratorsOnly);
     }
 
@@ -74,7 +77,7 @@ public class PromotionCodesPageShould : BunitContext
             Arg.Any<CancellationToken>());
 
         // Check success message is displayed and form is closed
-        cut.Find(".notification.is-success").TextContent.ShouldContain("Promotion code 'AUTUMN2026' created successfully.");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldContain("Promotion code 'AUTUMN2026' created successfully.");
         cut.FindAll(".promotion-code-form").ShouldBeEmpty();
     }
 
@@ -99,8 +102,8 @@ public class PromotionCodesPageShould : BunitContext
         // Submit form
         cut.Find("form").Submit();
 
-        // Check red notification box contains the error message and is not empty
-        var errorBox = cut.Find(".notification.is-danger");
+        // Check the red alert in the form contains the error message and is not empty
+        var errorBox = cut.Find(".inline-alert.is-error");
         errorBox.TextContent.ShouldContain("Code is invalid on the server.");
     }
 
@@ -119,7 +122,7 @@ public class PromotionCodesPageShould : BunitContext
     {
         var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
 
-        cut.Find(".promotion-codes-empty").TextContent.ShouldBe("No promotion codes yet.");
+        cut.Find(".admin-muted").TextContent.ShouldBe("No promotion codes yet.");
     }
 
     [Fact]
@@ -186,7 +189,7 @@ public class PromotionCodesPageShould : BunitContext
 
         var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
 
-        cut.Find(".notification.is-danger").TextContent.ShouldContain("The promotion codes could not be loaded.");
+        cut.Find(".inline-alert.is-error").TextContent.ShouldContain("The promotion codes could not be loaded.");
     }
 
     [Fact]
@@ -235,7 +238,7 @@ public class PromotionCodesPageShould : BunitContext
         var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
 
         // Click edit button on the row
-        cut.Find(".promotion-code-edit-btn").Click();
+        cut.FindButton("Edit").Click();
 
         // Check dialog opened with prefilled values
         var dialog = cut.Find(".admin-dialog .promotion-code-form");
@@ -276,7 +279,7 @@ public class PromotionCodesPageShould : BunitContext
         var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
 
         // Click edit
-        cut.Find(".promotion-code-edit-btn").Click();
+        cut.FindButton("Edit").Click();
 
         // Change Code and Value
         cut.Find("#promotion-code").Change("MODIFIED");
@@ -291,7 +294,7 @@ public class PromotionCodesPageShould : BunitContext
             Arg.Any<CancellationToken>());
 
         // Check success message and form is closed
-        cut.Find(".notification.is-success").TextContent.ShouldContain("Promotion code 'MODIFIED' updated successfully.");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldContain("Promotion code 'MODIFIED' updated successfully.");
         cut.FindAll(".promotion-code-form").ShouldBeEmpty();
     }
 
@@ -338,10 +341,10 @@ public class PromotionCodesPageShould : BunitContext
 
         var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
 
-        cut.Find(".promotion-code-switch input").Change(true);
+        cut.Find(".toggle-switch input").Change(true);
 
         _promotionCodeService.Received(1).ActivateAsync(1, Arg.Any<CancellationToken>());
-        cut.Find(".notification.is-success").TextContent.ShouldContain("Promotion code 'WINTER26' activated.");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldContain("Promotion code 'WINTER26' activated.");
     }
 
     [Fact]
@@ -370,10 +373,10 @@ public class PromotionCodesPageShould : BunitContext
 
         var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
 
-        cut.Find(".promotion-code-switch input").Change(false);
+        cut.Find(".toggle-switch input").Change(false);
 
         _promotionCodeService.Received(1).DeactivateAsync(1, Arg.Any<CancellationToken>());
-        cut.Find(".notification.is-success").TextContent.ShouldContain("Promotion code 'SUMMER26' deactivated.");
+        _toasts.Items.ShouldHaveSingleItem().Message.ShouldContain("Promotion code 'SUMMER26' deactivated.");
     }
 
     [Fact]
@@ -402,10 +405,12 @@ public class PromotionCodesPageShould : BunitContext
 
         var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
 
-        cut.Find(".promotion-code-switch input").Change(true);
+        cut.Find(".toggle-switch input").Change(true);
 
-        cut.Find(".notification.is-danger").TextContent.ShouldContain("Promotion code with ID '1' was not found.");
-        cut.Find(".promotion-code-switch input").HasAttribute("checked").ShouldBeFalse();
+        var toast = _toasts.Items.ShouldHaveSingleItem();
+        toast.Kind.ShouldBe(FeedbackKind.Error);
+        toast.Message.ShouldContain("Promotion code with ID '1' was not found.");
+        cut.Find(".toggle-switch input").HasAttribute("checked").ShouldBeFalse();
     }
 
     [Fact]
@@ -432,7 +437,7 @@ public class PromotionCodesPageShould : BunitContext
         var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
 
         // 1. Table list has a toggle switch (role="switch")
-        var listSwitch = cut.Find(".promotion-code-switch input[role='switch']");
+        var listSwitch = cut.Find(".toggle-switch input[role='switch']");
         listSwitch.ShouldNotBeNull();
         listSwitch.HasAttribute("checked").ShouldBeTrue();
 
@@ -446,7 +451,7 @@ public class PromotionCodesPageShould : BunitContext
         cut.FindAll(".promotion-code-actions button").First(b => b.TextContent.Trim() == "Cancel").Click();
 
         // 3. Open Edit Form -> has a standard checkbox without role="switch"
-        cut.Find(".promotion-code-edit-btn").Click();
+        cut.FindButton("Edit").Click();
         var editCheckbox = cut.Find(".promotion-code-form #promotion-code-active");
         editCheckbox.GetAttribute("type").ShouldBe("checkbox");
         editCheckbox.HasAttribute("role").ShouldBeFalse();
@@ -479,10 +484,10 @@ public class PromotionCodesPageShould : BunitContext
         var cut = Render<Rise.Client.PromotionCodes.PromotionCodes>();
 
         // Open edit form
-        cut.Find(".promotion-code-edit-btn").Click();
+        cut.FindButton("Edit").Click();
 
         // Switch is disabled while row is being edited
-        var switchInput = cut.Find(".promotion-code-switch input");
+        var switchInput = cut.Find(".toggle-switch input");
         switchInput.HasAttribute("disabled").ShouldBeTrue();
 
         // Checkbox in form starts checked

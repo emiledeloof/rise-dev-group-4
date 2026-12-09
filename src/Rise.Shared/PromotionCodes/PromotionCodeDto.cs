@@ -1,3 +1,4 @@
+using Destructurama.Attributed;
 namespace Rise.Shared.PromotionCodes;
 
 /// <summary>
@@ -16,6 +17,7 @@ public static class PromotionCodeDto
         public required decimal Value { get; set; }
         public required DateOnly ValidFrom { get; set; }
         public required DateOnly ValidTo { get; set; }
+        [LogMasked]
         public string? EmailRestriction { get; set; }
         public required PromotionCodeAppliesTo AppliesTo { get; set; }
         public required bool IsActive { get; set; }

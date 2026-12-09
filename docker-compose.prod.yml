@@ -29,6 +29,10 @@ services:
       Email__SmtpHost: ${SMTP_HOST:-} # empty = email disabled (no-op service)
       Email__Password: ${SMTP_PASSWORD:-} # Resend API key
       Email__FromAddress: ${EMAIL_FROM_ADDRESS:-onboarding@resend.dev}
+      GooglePlaces__PlaceId: ${GOOGLE_PLACES_PLACE_ID:-} # empty = Google review sync off
+      GooglePlaces__ApiKey: ${GOOGLE_PLACES_API_KEY:-} # key restricted to the Places API (New)
+      Translator__ApiKey: ${TRANSLATOR_API_KEY:-} # empty = translation off
+      Translator__Region: ${TRANSLATOR_REGION:-} # region of the Azure Translator resource, eg westeurope
     ports:
       - "80:8080"
     volumes:

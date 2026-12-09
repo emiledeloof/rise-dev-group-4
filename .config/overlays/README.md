@@ -28,7 +28,6 @@ kubectl kustomize .config/overlays/production
 | --- | --- |
 | `kustomization.yaml` | sets `namespace: staging` on every resource, includes the base and the ingress patch, pins the image |
 | `namespace.yaml` | creates the `staging` Namespace |
-| `patch-ingress.yaml` | replaces the ingress rules with host `staging.bnb1-gent01.vichogent.be` and adds the middleware `staging-maintenance` |
 
 The image is pinned to the build of a commit on `main`:
 
@@ -58,7 +57,6 @@ every merge.
 | --- | --- |
 | `kustomization.yaml` | sets `namespace: production`, includes the base and the ingress patch, pins the image tag |
 | `namespace.yaml` | creates the `production` Namespace |
-| `patch-ingress.yaml` | replaces the ingress rules with host `bnb1-gent01.vichogent.be` and adds the middleware `production-maintenance` |
 
 The image tag is pinned:
 
@@ -119,21 +117,21 @@ rolls back to the previous image.
 
 ## Patches: how they work
 
-Both `patch-ingress.yaml` files are strategic-merge patches. A patch is matched to its target
-by `apiVersion`, `kind` and `metadata.name`, so the name must be exactly `rise-server-ingress`
-(or `rise-server` for the Deployment). Lists are handled differently:
+Each overlay's `kustomization.yaml` has an inline JSON patch for the Ingress `rise-server-ingress`:
+it replaces the host of the first rule and sets the annotation
+`traefik.ingress.kubernetes.io/router.middlewares: <namespace>-maintenance@kubernetescrd`.
+The backend stays in `base/ingress.yaml` only.
 
-- `containers` is merged **by name**: a patch only needs `name: rise-server` and the fields it
-  changes.
-- Ingress `rules` has no merge key, so the patch **replaces the whole list**. That's why
-  `patch-ingress.yaml` repeats the complete rule including the backend, not only the host.
+- A JSON patch addresses list items by index (`/spec/rules/0/host`), so it needs no merge key.
+  A strategic-merge patch would replace the whole `rules` list, because it has none.
+- `add /metadata/annotations` replaces all annotations of the Ingress; base has none.
 
 ## Adding an environment
 
 For example a `uat` environment:
 
 1. Copy `staging/` to `uat/` and change `namespace:` in `kustomization.yaml`, the Namespace
-   name in `namespace.yaml`, and in `patch-ingress.yaml` the host and the middleware
+   name in `namespace.yaml`, and in the Ingress patch in `kustomization.yaml` the host and the middleware
    (`uat-maintenance@kubernetescrd`, it starts with the namespace).
 2. Set the image tag with `images:`, and a pipeline that updates it if needed.
 3. Add a DNS record for the host pointing to the cluster.

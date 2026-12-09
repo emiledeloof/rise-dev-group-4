@@ -1,6 +1,7 @@
 using Ardalis.Result;
 using Microsoft.AspNetCore.Components;
 using Rise.Client.Bookings;
+using Rise.Client.Common;
 using Rise.Shared.Bookings;
 using Shouldly;
 
@@ -18,6 +19,7 @@ public class CancelShould : BunitContext
     {
         Services.AddSingleton<IBookingService>(_bookingService);
         Services.AddSingleton(_draft);
+        Services.AddSingleton(new ToastService());
     }
 
     private NavigationManager Navigation => Services.GetRequiredService<NavigationManager>();
@@ -97,7 +99,9 @@ public class CancelShould : BunitContext
         cut.Find("button.btn-retry").Click();
 
         // assert
-        _bookingService.CheckoutRequests.ShouldHaveSingleItem().BookingId.ShouldBe(42);
+        var retry = _bookingService.CheckoutRequests.ShouldHaveSingleItem();
+        retry.Token.ShouldBe("0123456789abcdef0123456789abcdef");
+        retry.Email.ShouldBe("alice@example.com");
         Navigation.Uri.ShouldBe("https://checkout.stripe.com/pay/cs_retry_999");
     }
 }

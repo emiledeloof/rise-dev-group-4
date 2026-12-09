@@ -21,11 +21,42 @@ public class SearchPageShould : BunitContext
     {
         // sends the app logs to the test output, handy when a test fails
         Services.AddXunitLogger(outputHelper);
+        // the calendar listens for clicks outside it through outside-click.js
+        JSInterop.SetupOutsideClick();
     }
 
     // finds a day btn of the calendar by its aria label, same helper as in DateRangePickerShould
     private static string DaySelector(DateOnly day) =>
         $"[aria-label='{day.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)}']";
+
+    /// <summary>
+    /// the page loads its texts, so the guest reads real words and not the translation keys
+    /// </summary>
+    [Fact]
+    public void ShowTranslatedTexts()
+    {
+        // arrange + act, render the search page
+        var cut = Render<Index>();
+
+        // assert, the english texts of AppText.en.json are shown
+        cut.Find(".eyebrow").TextContent.ShouldBe("Book a room");
+        cut.Find("h1").TextContent.ShouldBe("Find your stay");
+        cut.Find(".subtitle").TextContent.ShouldBe("Choose your arrival and departure dates to see the available rooms.");
+    }
+
+    /// <summary>
+    /// the 3 steps of a booking are shown in order under the search bar
+    /// </summary>
+    [Fact]
+    public void ShowTheThreeBookingSteps()
+    {
+        // arrange + act, render the search page
+        var cut = Render<Index>();
+
+        // assert, 3 steps with their english titles, in the order of the booking
+        var titles = cut.FindAll(".how-it-works-step h3").Select(title => title.TextContent).ToList();
+        titles.ShouldBe(["Choose your dates", "Pick your room", "Confirm your stay"]);
+    }
 
     /// <summary>
     /// sending the form without dates shows both error messages

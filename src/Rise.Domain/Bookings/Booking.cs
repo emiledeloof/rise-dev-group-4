@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Rise.Domain.Guests;
 using Rise.Domain.Promotions;
 using Rise.Domain.Rooms;
@@ -141,6 +142,58 @@ public class Booking : Entity
 
     public bool IsSettled => SettledAt is not null;
 
+    // who booked, as typed on the form of this booking (see RecordBooker), and the customer on its bill:
+    // an invoice must show the full name and address of the customer of that sale (VAT directive 2006/112/EC art. 226(5))
+    // ! the guest found by the email is never changed by the anonymous form, so what was typed lives here, not on the guest
+    // a bill must be kept 10 years even after the guest asked to be erased, so the erasure keeps the name and address
+    // null on a booking made before these fields were filled at booking time, it then falls back to the guest
+
+    /// <summary>name typed for this booking, the customer on its bill</summary>
+    public string? BilledName { get; private set; }
+
+    /// <summary>street typed for this booking, on its bill</summary>
+    public string? BilledAddressLine1 { get; private set; }
+
+    public string? BilledAddressLine2 { get; private set; }
+
+    public string? BilledCountry { get; private set; }
+
+    /// <summary>
+    /// phone typed for this booking, to reach the person who booked it. Not on the bill, so the erasure always clears it.
+    /// </summary>
+    public string? ContactPhone { get; private set; }
+
+    // what the admin screens and e-mails show for who booked: what was typed for this booking, else the guest
+    // (a booking made before it was kept on the booking). ! once the guest is erased they show the erased guest:
+    // the copy kept for the bill may only be used for the bill (GDPR art. 17(3)(b), kept for that purpose only)
+    //
+    // * the rule for the name and the phone is written once, as an expression: a query runs it in SQL (sort, list,
+    //   matrix, through QueryRule.Inline in the services) and ContactName/ContactPhoneOrGuest run the compiled copy,
+    //   so the screens, the sort and the e-mails can never disagree on who booked
+
+    /// <summary>name of the person who booked, as an expression so a query can sort and project on it in SQL</summary>
+    public static readonly Expression<Func<Booking, string>> ContactNameExpression =
+        b => b.Guest.AnonymizedAt == null && b.BilledName != null ? b.BilledName : b.Guest.Name;
+
+    /// <summary>phone of the person who booked, as an expression so a query can project it in SQL</summary>
+    public static readonly Expression<Func<Booking, string>> ContactPhoneExpression =
+        b => b.Guest.AnonymizedAt == null && b.ContactPhone != null ? b.ContactPhone : b.Guest.Phone;
+
+    // ! declared after the expressions, static fields are set in the order they are written
+    private static readonly Func<Booking, string> ContactNameOf = ContactNameExpression.Compile();
+    private static readonly Func<Booking, string> ContactPhoneOf = ContactPhoneExpression.Compile();
+
+    /// <summary>name of the person who booked, for the admin screens and e-mails</summary>
+    public string ContactName => ContactNameOf(this);
+
+    /// <summary>phone of the person who booked, for the admin screens</summary>
+    public string ContactPhoneOrGuest => ContactPhoneOf(this);
+
+    /// <summary>address of the person who booked, for the admin screens</summary>
+    public GuestAddress ContactAddress => Guest.IsAnonymized || BilledAddressLine1 is null || BilledCountry is null
+        ? Guest.Address
+        : new GuestAddress(BilledAddressLine1, BilledAddressLine2, BilledCountry);
+
     /// <summary>
     /// Sum of the settled payments, the most that can be refunded.
     /// </summary>
@@ -150,6 +203,71 @@ public class Booking : Entity
     /// The part of <see cref="PaidAmount"/> the admin recorded on site, eg cash for the minibar.
     /// </summary>
     public decimal OnSitePaidAmount => _payments.Where(x => x.IsPaid && !x.IsDeleted && x.IsOnSite).Sum(x => x.Amount);
+
+    /// <summary>
+    /// True when what was paid, minus the refunds, covers the rooms still booked and the bill lines,
+    /// the same balance as the final bill, the rooms, the payments and the bill lines must be loaded.
+    /// A cancelled booking is never fully paid, there is no stay to pay for.
+    /// </summary>
+    public bool IsFullyPaid => !IsCancelled && PaidAmount - RefundedAmount >= AmountDue;
+
+    /// <summary>
+    /// The guest can review the stay from the check-out day on (estate time), once it is fully paid and not cancelled.
+    /// One review per booking is checked by the caller, the review is not part of the booking.
+    /// The rooms, the payments and the bill lines must be loaded.
+    /// </summary>
+    public bool CanBeReviewed(DateOnly today) => !IsDeleted && today >= CheckOut && IsFullyPaid;
+
+    /// <summary>
+    /// Nb of days after the check-out, or after the settlement when the bill was settled later,
+    /// the review e-mail can still go out, so a day the job didn't run is caught up.
+    /// </summary>
+    public const int ReviewRequestDays = 7;
+
+    /// <summary>
+    /// When the e-mail asking the guest for a review was sent, null while it wasn't. It goes out once per booking.
+    /// </summary>
+    public DateTime? ReviewRequestSentAt { get; private set; }
+
+    /// <summary>
+    /// True when the guest should get the review e-mail today: only once the bill is settled, from the day after
+    /// the check-out (estate time) up to <see cref="ReviewRequestDays"/> days after the check-out or the settlement,
+    /// whichever is later, so a bill settled late still sends it, while a stay settled long ago never does.
+    /// Never twice, never to an erased guest and only for a stay that can be reviewed.
+    /// Whether the stay already has a review is checked by the caller.
+    /// The guest, the rooms, the payments and the bill lines must be loaded.
+    /// </summary>
+    public bool IsDueForReviewRequest(DateOnly today)
+        => ReviewRequestSentAt is null
+           && SettledAt is { } settledAt
+           && today > CheckOut
+           && today.DayNumber - ReviewRequestFrom(settledAt).DayNumber <= ReviewRequestDays
+           && !Guest.IsAnonymized
+           && CanBeReviewed(today);
+
+    // * the UTC date of the settlement, a day off at most around midnight, which only moves the end of the window
+    private DateOnly ReviewRequestFrom(DateTime settledAt)
+    {
+        var settledOn = DateOnly.FromDateTime(settledAt);
+        return settledOn > CheckOut ? settledOn : CheckOut;
+    }
+
+    /// <summary>
+    /// Records that the review e-mail was sent.
+    /// </summary>
+    /// <param name="sentAt">UTC moment it was sent</param>
+    public void MarkReviewRequestSent(DateTime sentAt)
+    {
+        if (ReviewRequestSentAt is not null)
+            throw new InvalidOperationException("The review e-mail of this booking was already sent.");
+
+        ReviewRequestSentAt = sentAt;
+    }
+
+    /// <summary>
+    /// The review e-mail could not be sent after all, so the next run tries again.
+    /// </summary>
+    public void UndoReviewRequestSent() => ReviewRequestSentAt = null;
 
     /// <summary>
     /// Entity Framework Core Constructor
@@ -192,6 +310,46 @@ public class Booking : Entity
         CheckOut = checkOut;
     }
 
+    /// <summary>
+    /// keeps on the booking the name, phone and address typed for it, the guest itself stays as it is.
+    /// <para>
+    /// Why: the booking form is anonymous and proves nobody owns the email, so it may not change an existing guest
+    /// (GDPR art. 5(1)(d), art. 32). But what was typed is still needed: the bill must name the customer of this
+    /// booking (VAT directive art. 226(5)), and the admin must be able to reach the person who booked. A record of what
+    /// was given at booking time stays accurate even if the person moves later, it is a record of that booking.
+    /// </para>
+    /// </summary>
+    public void RecordBooker(string name, string phone, GuestAddress address)
+    {
+        // ! a settled bill was issued, what it shows can't change anymore
+        if (IsSettled)
+            throw new InvalidOperationException("The bill is settled, the booker can't change anymore.");
+
+        Guard.Against.Null(address);
+        BilledName = Guard.Against.NullOrWhiteSpace(name).Trim();
+        ContactPhone = Guard.Against.NullOrWhiteSpace(phone).Trim();
+        BilledAddressLine1 = address.AddressLine1;
+        BilledAddressLine2 = address.AddressLine2;
+        BilledCountry = address.Country;
+    }
+
+    /// <summary>
+    /// erases what was typed for this booking when the guest asks to be erased (GDPR art. 17).
+    /// The phone always goes, it is not on a bill. The name and address stay when the bill must be kept 10 years
+    /// (art. 17(3)(b), a legal obligation), the caller decides that with <see cref="NeedsGuestForBilling"/>.
+    /// </summary>
+    public void ForgetBooker(bool keepForBilling)
+    {
+        ContactPhone = null;
+        if (keepForBilling)
+            return;
+
+        BilledName = null;
+        BilledAddressLine1 = null;
+        BilledAddressLine2 = null;
+        BilledCountry = null;
+    }
+
     public void SetRemarks(string? remarks)
     {
         var trimmed = string.IsNullOrWhiteSpace(remarks) ? null : remarks.Trim();
@@ -222,7 +380,7 @@ public class Booking : Entity
     }
 
     /// <summary>
-    /// Cancels one or more rooms and records the refund of each, cancelling all rooms cancels the booking.
+    /// Cancels one or more rooms and records the refund of each when it is decided, cancelling all rooms cancels the booking.
     /// Everything is checked first, so a refused cancellation changes nothing.
     /// The rooms with their <see cref="Room"/> and the payments must be loaded.
     /// BookingService.CancelAsync checks the same rules first to return a Result, keep both in sync.
@@ -255,13 +413,17 @@ public class Booking : Entity
             if (room.IsCancelled)
                 throw new InvalidOperationException("The room is already cancelled.");
 
-            Guard.Against.Negative(refund);
+            // null, the admin decides later with DecideRefund
+            if (refund is not { } amount)
+                continue;
 
-            if (refund > room.DiscountedTotal)
+            Guard.Against.Negative(amount);
+
+            if (amount > room.DiscountedTotal)
                 throw new ArgumentException("The refund can't be more than the price of the room.", nameof(rooms));
         }
 
-        if (RefundedAmount + rooms.Sum(x => x.RefundAmount) > PaidAmount)
+        if (RefundedAmount + rooms.Sum(x => x.RefundAmount ?? 0m) > PaidAmount)
             throw new ArgumentException("The refunds can't be more than the amount paid.", nameof(rooms));
 
         var remaining = ActiveRooms.Where(x => rooms.All(c => c.Room != x)).ToList();
@@ -298,6 +460,35 @@ public class Booking : Entity
         return !room.IsCancelled && !IsSettled && today < CheckIn;
     }
 
+    /// <summary>
+    /// Decides the refund of a cancelled room that still waits for it, eg one the guest cancelled online.
+    /// The policy only gives a recommendation, the admin can choose any amount the guest paid and that isn't refunded yet.
+    /// The rooms and the payments must be loaded.
+    /// BookingService.DecideRefundAsync checks the same rules first to return a Result, keep both in sync.
+    /// </summary>
+    /// <param name="room">cancelled room of this booking without a decided refund</param>
+    /// <param name="amount">refund the admin decided on, 0 means no refund</param>
+    public void DecideRefund(BookingRoom room, decimal amount)
+    {
+        Guard.Against.Null(room);
+
+        if (!_rooms.Contains(room) || room.IsDeleted)
+            throw new ArgumentException("The room is not part of this booking.", nameof(room));
+
+        if (!room.NeedsRefundDecision)
+            throw new InvalidOperationException("This room has no refund to decide.");
+
+        Guard.Against.Negative(amount);
+
+        if (amount > room.DiscountedTotal)
+            throw new ArgumentException("The refund can't be more than the price of the room.", nameof(amount));
+
+        if (RefundedAmount + amount > PaidAmount)
+            throw new ArgumentException("The refunds can't be more than the amount paid.", nameof(amount));
+
+        room.SetRefund(amount);
+    }
+
     /// <summary>closes the bill, it can be settled before everything is paid and payments stay recorded by the admin</summary>
     public void Settle(DateTime settledAt)
     {
@@ -308,10 +499,49 @@ public class Booking : Entity
         if (IsSettled)
             throw new InvalidOperationException("The booking is already settled.");
 
+        // ! the decision changes what the guest pays for the cancelled room, so it comes before the bill is closed
+        if (_rooms.Any(x => !x.IsDeleted && x.NeedsRefundDecision))
+            throw new InvalidOperationException("The refund of a cancelled room still has to be decided.");
+
         SettledAt = settledAt;
+
+        // ! an erased guest has nothing left to copy, the copy made before (settle or erasure) stays
+        if (!Guest.IsAnonymized)
+            KeepGuestForBilling();
     }
 
-    /// <summary>reopens a settled bill so a mistake can be corrected, it can be settled again afterwards</summary>
+    /// <summary>
+    /// true when the booking carries a bill or money, so the law asks to keep who it was for 10 years:
+    /// a paid payment (e.g. the deposit of a cancelled booking), or rooms that are not all cancelled (the bill of the stay)
+    /// a booking cancelled without any payment keeps nothing
+    /// ! the rooms and the payments must be loaded
+    /// </summary>
+    public bool NeedsGuestForBilling => PaidAmount > 0 || !IsCancelled;
+
+    /// <summary>
+    /// copies the name and address of the guest on the booking, settling does it and so does erasing the guest,
+    /// so a bill still open or a payment of a cancelled booking keeps them after the erasure.
+    /// ! only when the booking has no copy yet: a booking keeps what was typed for it (<see cref="RecordBooker"/>),
+    /// copying the guest over it would put the first booker of that email on someone else's bill
+    /// </summary>
+    public void KeepGuestForBilling()
+    {
+        if (BilledName is not null)
+            return;
+
+        if (Guest.IsAnonymized)
+            throw new InvalidOperationException("The guest is erased, there is nothing left to copy.");
+
+        BilledName = Guest.Name;
+        BilledAddressLine1 = Guest.Address.AddressLine1;
+        BilledAddressLine2 = Guest.Address.AddressLine2;
+        BilledCountry = Guest.Address.Country;
+    }
+
+    /// <summary>
+    /// reopens a settled bill so a mistake can be corrected, it can be settled again afterwards,
+    /// the copy of the guest stays, it is the only one left once the guest is erased
+    /// </summary>
     public void UndoSettlement()
     {
         if (!IsSettled)
@@ -395,6 +625,91 @@ public class Booking : Entity
         var payment = new Payment(this, amount, stripeCheckoutSession, stripeCheckoutUrl);
         _payments.Add(payment);
         return payment;
+    }
+
+    /// <summary>
+    /// Reason stored on the rooms given back by <see cref="ExpirePaymentLink"/>.
+    /// </summary>
+    public const string PaymentLinkExpiredReason = "The payment link expired without payment.";
+
+    /// <summary>
+    /// The e-mailed link of <paramref name="payment"/> ran out without being paid.
+    /// When the link held the rooms (see <see cref="LinkHoldsRooms"/>) they are cancelled without refund and free again.
+    /// Any other booking keeps its rooms, only the link stops.
+    /// Removing the payment and expiring the Stripe session is the caller's job.
+    /// The rooms and the payments must be loaded.
+    /// </summary>
+    /// <returns>true when the rooms were given back</returns>
+    public bool ExpirePaymentLink(Payment payment, DateTime now)
+    {
+        Guard.Against.Null(payment);
+
+        if (!_payments.Contains(payment) || payment.IsDeleted)
+            throw new ArgumentException("The payment is not part of this booking.", nameof(payment));
+
+        if (payment.IsPaid)
+            throw new InvalidOperationException("A paid link doesn't expire.");
+
+        if (payment.LinkExpiresAt is not { } expiresAt || expiresAt > now)
+            throw new InvalidOperationException("The link is still valid.");
+
+        if (!LinkHoldsRooms(now))
+            return false;
+
+        CancelRooms(ActiveRooms.Select(x => new RoomCancellation(x, 0m)).ToList(), now, PaymentLinkExpiredReason);
+        return true;
+    }
+
+    /// <summary>
+    /// True when the rooms only stay booked if an e-mailed payment link gets paid: an online booking (Stripe)
+    /// with nothing paid yet, whose stay hasn't started. The rooms are then freed when the link runs out.
+    /// A pay on site or not yet paid booking keeps its rooms, eg a link for an extra must not cancel the stay,
+    /// a single euro paid means the guest committed, and a started stay is never ended by a link.
+    /// The rooms and the payments must be loaded.
+    /// </summary>
+    public bool LinkHoldsRooms(DateTime now)
+        => PaymentOption == BookingPaymentOption.Stripe
+            && !IsCancelled
+            && !IsSettled
+            && PaidAmount == 0
+            && ActiveRooms.Count > 0
+            && CheckIn > DateOnly.FromDateTime(now);
+
+    /// <summary>
+    /// How long the rooms of an unpaid website booking stay held, see <see cref="ReleaseUnpaidHold"/>.
+    /// Without it anyone could block every room by booking without paying.
+    /// </summary>
+    public static readonly TimeSpan UnpaidHold = TimeSpan.FromMinutes(30);
+
+    /// <summary>
+    /// Reason stored on the rooms given back by <see cref="ReleaseUnpaidHold"/>.
+    /// </summary>
+    public const string UnpaidHoldExpiredReason = "The booking was not paid in time.";
+
+    /// <summary>
+    /// True when a website booking (no <see cref="Source"/>) is still unpaid <see cref="UnpaidHold"/> after it was made.
+    /// A booking with an e-mailed payment link waits for that link instead, see <see cref="ExpirePaymentLink"/>.
+    /// The rooms and the payments must be loaded.
+    /// </summary>
+    // ponytail: a booking that checks in today is never released (LinkHoldsRooms needs CheckIn > today),
+    // so an unpaid same-day booking keeps its rooms all day; release it too if that gets abused
+    public bool UnpaidHoldExpired(DateTime now)
+        => Source is null
+            && CreatedAt + UnpaidHold <= now
+            && LinkHoldsRooms(now)
+            && !_payments.Any(x => !x.IsDeleted && x.LinkExpiresAt is not null);
+
+    /// <summary>
+    /// Cancels the rooms of a website booking that wasn't paid in time, without refund, so they are free again.
+    /// Expiring its Stripe sessions and removing the unpaid payments is the caller's job.
+    /// The rooms and the payments must be loaded.
+    /// </summary>
+    public void ReleaseUnpaidHold(DateTime now)
+    {
+        if (!UnpaidHoldExpired(now))
+            throw new InvalidOperationException("The booking is not an expired unpaid hold.");
+
+        CancelRooms(ActiveRooms.Select(x => new RoomCancellation(x, 0m)).ToList(), now, UnpaidHoldExpiredReason);
     }
 
     /// <summary>

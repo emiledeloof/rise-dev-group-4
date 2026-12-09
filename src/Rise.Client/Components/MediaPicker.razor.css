@@ -1,0 +1,208 @@
+/*
+  * mobile first, the image on top and a full width column of btns under it,
+  from tablets on the image on the left and the btns in a column centered on its right
+*/
+.media-picker {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-md);
+}
+
+@media (min-width: 641px) {
+    .media-picker {
+        grid-template-columns: 12rem minmax(0, 1fr);
+        align-items: center;
+    }
+}
+
+/* 4:3 frame like the photos of the rooms, so the admin sees the crop of the site, the whole frame is the upload zone */
+.media-picker-preview {
+    position: relative;
+    display: flex;
+    overflow: hidden;
+    flex-shrink: 0;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-bg);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.media-picker-preview.is-empty {
+    border: 1px dashed var(--color-gold);
+}
+
+.media-picker-preview:hover,
+.media-picker-preview:focus-within {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 20%, transparent);
+}
+
+.media-picker-preview.is-busy {
+    opacity: 0.7;
+}
+
+.media-picker-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* ! invisible but on top of the frame, so a click or a drop reaches it */
+.media-picker-preview ::deep .media-picker-input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.media-picker-empty {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    align-items: center;
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+    text-align: center;
+}
+
+.media-picker-empty .fas {
+    color: var(--color-gold);
+    font-size: 1.5rem;
+}
+
+/* small label in the corner, always visible because a phone has no hover */
+.media-picker-badge {
+    position: absolute;
+    right: var(--space-sm);
+    bottom: var(--space-sm);
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    background: rgba(36, 36, 40, 0.75);
+    color: #fff;
+    font-size: 0.75rem;
+    pointer-events: none;
+}
+
+/* the btns and the hint, a block of the same width centered in the space right of the image */
+.media-picker-side {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    width: 100%;
+    min-width: 0;
+}
+
+@media (min-width: 641px) {
+    .media-picker-side {
+        justify-self: center;
+        max-width: 17rem;
+        text-align: center;
+    }
+}
+
+/* ! every btn the same width and height, so the column looks like one block */
+.media-picker-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-sm);
+    width: 100%;
+}
+
+.media-picker-actions ::deep .button {
+    width: 100%;
+    height: auto;
+    min-height: 2.5rem;
+    white-space: normal;
+    justify-content: center;
+    margin: 0;
+}
+
+.media-picker-actions ::deep .button .fas {
+    width: 1rem;
+    text-align: center;
+}
+
+.media-picker-hint {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+}
+
+.media-picker-error:empty {
+    display: none;
+}
+
+.media-picker-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+}
+.media-picker-panel {
+    padding: var(--space-md);
+}
+
+/* the inline alert of the library, nothing takes room while there is no message */
+.media-picker-message {
+    margin-top: var(--space-md);
+}
+
+.media-picker-message:empty {
+    display: none;
+}
+
+.media-picker-library {
+    margin: var(--space-md) 0;
+}
+
+/* ! the btns stay visible at the bottom of a long library */
+.media-picker-dialog-actions {
+    position: sticky;
+    bottom: 0;
+    padding: var(--space-sm) 0;
+    border-top: 1px solid var(--color-border);
+    background: var(--color-surface);
+}
+
+/* ---------- compact: a square slot for a logo, the btns side by side under it ---------- */
+.media-picker.is-compact {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-sm);
+    justify-items: center;
+}
+
+/* a logo is shown whole, never cropped */
+.media-picker.is-compact .media-picker-preview {
+    max-width: 10rem;
+    aspect-ratio: 1 / 1;
+}
+
+.media-picker.is-compact .media-picker-preview img {
+    padding: var(--space-md);
+    object-fit: contain;
+}
+
+.media-picker.is-compact .media-picker-side {
+    max-width: 10rem;
+    gap: var(--space-xs);
+    text-align: center;
+}
+
+.media-picker.is-compact .media-picker-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-xs);
+}
+
+.media-picker.is-compact .media-picker-actions ::deep .button {
+    min-height: 2.25rem;
+    padding-inline: 0.5rem;
+    font-size: 0.8rem;
+}
+
+.media-picker.is-compact .media-picker-hint {
+    font-size: 0.7rem;
+}

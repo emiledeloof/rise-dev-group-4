@@ -26,7 +26,7 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
-    animation: room-hero-zoom 1.6s ease-out;
+    animation: room-hero-zoom 1.6s var(--ease-soft);
 }
 
 @keyframes room-hero-zoom {
@@ -75,6 +75,7 @@
     background-color: color-mix(in srgb, var(--color-surface) 18%, transparent);
     border: 1px solid color-mix(in srgb, var(--color-surface) 35%, transparent);
     backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     color: var(--color-surface);
     font-size: 0.875rem;
     text-decoration: none;
@@ -264,9 +265,13 @@
         padding: 4.5rem var(--space-md) var(--space-md);
     }
 
+    /* no blur on phones, redrawing it over the zooming photo costs frames, a darker glass keeps the text readable */
     .room-hero-back {
         top: var(--space-md);
         left: var(--space-md);
+        background-color: color-mix(in srgb, var(--color-footer) 35%, transparent);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
     }
 
     /* characteristics and amenities in 2 columns, one under the other made the list too long */

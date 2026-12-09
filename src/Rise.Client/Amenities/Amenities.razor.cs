@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Components;
+using Rise.Client.Common;
 using Rise.Client.Components;
 using Rise.Shared.Amenities;
 using Rise.Shared.Common;
@@ -7,7 +8,7 @@ using Rise.Shared.Common;
 namespace Rise.Client.Amenities;
 
 /// <summary>
-/// admin page to create, edit, activate and deactivate the amenities
+/// admin page to create, edit, activate, deactivate and delete the amenities
 /// </summary>
 public partial class Amenities : ComponentBase
 {
@@ -15,21 +16,11 @@ public partial class Amenities : ComponentBase
     private IReadOnlyList<AmenityDto.Admin>? _amenities;
     private bool _loadFailed;
 
-    // feedback above the table, after a save or a status change
-    private string? _message;
-    private bool _messageIsError;
-
     // create or edit model, null when the form is closed
     private AmenityRequest.Form? _formModel;
     private string? _formSnapshot;
     private string? _formError;
     private bool _isSaving;
-
-    // amenities whose switch waits for the server, a second click is ignored meanwhile
-    private readonly HashSet<int> _pendingStatusChanges = [];
-
-    // raised when the server refuses a change, the switches render again with the saved state
-    private int _switchVersion;
 
     private UnsavedChangesGuard _guard = default!;
 
@@ -37,6 +28,11 @@ public partial class Amenities : ComponentBase
     /// reads and saves the amenities through the api
     /// </summary>
     [Inject] public required IAmenityService AmenityService { get; set; }
+
+    /// <summary>
+    /// feedback after a save or a status change
+    /// </summary>
+    [Inject] public required ToastService Toasts { get; set; }
 
     // the form differs from what it was when it opened
     private bool IsDirty => _formModel is not null && Snapshot(_formModel) != _formSnapshot;
@@ -53,7 +49,6 @@ public partial class Amenities : ComponentBase
 
         if (_loadFailed)
         {
-            ShowMessage("The amenities could not be loaded.", isError: true);
             _amenities = [];
             return;
         }
@@ -122,13 +117,13 @@ public partial class Amenities : ComponentBase
             // form stays open so the admin can fix the name, for example a duplicate
             if (result.Status != ResultStatus.Ok)
             {
-                _formError = FirstError(result, "The amenity could not be saved.");
+                _formError = result.FirstError("The amenity could not be saved.");
                 return;
             }
 
             var name = _formModel!.Names[Languages.Default]!.Trim();
             CloseForm();
-            ShowMessage($"Amenity '{name}' saved.", isError: false);
+            Toasts.Success($"Amenity '{name}' saved.");
             await LoadAsync();
         }
         finally
@@ -137,39 +132,38 @@ public partial class Amenities : ComponentBase
         }
     }
 
-    private async Task SetActiveAsync(AmenityDto.Admin amenity, ChangeEventArgs args)
+    private async Task SetActiveAsync(AmenityDto.Admin amenity, bool isActive)
     {
-        if (args.Value is not bool isActive || isActive == amenity.IsActive || !_pendingStatusChanges.Add(amenity.Id))
-            return;
+        var result = isActive
+            ? await AmenityService.ActivateAsync(amenity.Id)
+            : await AmenityService.DeactivateAsync(amenity.Id);
 
-        try
-        {
-            var result = isActive
-                ? await AmenityService.ActivateAsync(amenity.Id)
-                : await AmenityService.DeactivateAsync(amenity.Id);
+        var success = isActive
+            ? $"'{EnglishName(amenity)}' is shown to guests again."
+            : $"'{EnglishName(amenity)}' is hidden from guests. It stays ticked on its room types.";
 
-            if (!result.IsSuccess)
-            {
-                _switchVersion++;
-                ShowMessage(FirstError(result, "The amenity could not be changed."), isError: true);
-                return;
-            }
-
-            ShowMessage(isActive
-                ? $"'{EnglishName(amenity)}' is shown to guests again."
-                : $"'{EnglishName(amenity)}' is hidden from guests. It stays ticked on its room types.", isError: false);
+        // * the ToggleSwitch goes back by itself when the change is refused
+        if (Toasts.FromResult(result, success, "The amenity could not be changed."))
             await LoadAsync();
-        }
-        finally
-        {
-            _pendingStatusChanges.Remove(amenity.Id);
-        }
     }
 
-    private void ShowMessage(string message, bool isError)
+    // first click on delete, unsaved changes in the form are confirmed first
+    private async Task<bool> AskDeleteAsync()
     {
-        _message = message;
-        _messageIsError = isError;
+        if (!await _guard.ConfirmDiscardAsync())
+            return false;
+
+        CloseForm();
+        return true;
+    }
+
+    private async Task DeleteAsync(AmenityDto.Admin amenity)
+    {
+        var result = await AmenityService.DeleteAsync(amenity.Id);
+
+        // for example still offered by a room type
+        if (Toasts.FromResult(result, $"Amenity '{EnglishName(amenity)}' deleted.", "The amenity could not be deleted."))
+            await LoadAsync();
     }
 
     private static string EnglishName(AmenityDto.Admin amenity)
@@ -184,10 +178,4 @@ public partial class Amenities : ComponentBase
 
     // json of the form, compared to know if the admin changed something
     private static string Snapshot(AmenityRequest.Form form) => JsonSerializer.Serialize(form, form.GetType());
-
-    /// <summary>
-    /// message of the server, for example the name already exists, or the fallback when there is none
-    /// </summary>
-    private static string FirstError(Ardalis.Result.IResult result, string fallback)
-        => result.Errors.FirstOrDefault(error => !string.IsNullOrWhiteSpace(error)) ?? fallback;
 }

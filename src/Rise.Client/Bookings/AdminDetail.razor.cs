@@ -15,7 +15,12 @@ public partial class AdminDetail
     /// </summary>
     [Parameter] public int BookingId { get; set; }
 
-    [Inject] public required IBookingService BookingService { get; set; }
+    [Inject] public required IBookingAdminService BookingAdminService { get; set; }
+
+    /// <summary>
+    /// feedback once rooms are cancelled or a refund changed
+    /// </summary>
+    [Inject] public required ToastService Toasts { get; set; }
 
     // booking from the api, null while loading or when it could not be loaded
     private BookingDto.AdminDetail? _booking;
@@ -33,11 +38,11 @@ public partial class AdminDetail
     // why the cancellation was refused, shown in the dialog
     private string? _cancelError;
 
-    // shown above the booking once rooms are cancelled or a refund payment changed
-    private string? _successMessage;
-
     // shown under the success msg when the admin asked to email the guest but it could not be sent
     private string? _emailWarning;
+
+    // form to decide the refund of 1 room the guest cancelled, open under that room while it is set
+    private BookingRequest.DecideRefund? _decisionForm;
 
     // form to record the refund payment of 1 cancelled room, open under that room while it is set
     private BookingRequest.RecordRefund? _refundForm;
@@ -94,9 +99,9 @@ public partial class AdminDetail
         _isLoading = true;
         _booking = null;
         _errorMessage = null;
-        _successMessage = null;
         _emailWarning = null;
         _cancelForm = null;
+        _decisionForm = null;
         _refundForm = null;
         _undoRoomId = null;
 
@@ -107,7 +112,7 @@ public partial class AdminDetail
 
     private async Task LoadAsync()
     {
-        var result = await BookingService.GetDetailAsync(BookingId);
+        var result = await BookingAdminService.GetDetailAsync(BookingId);
 
         if (result.IsSuccess)
             _booking = result.Value;
@@ -198,20 +203,18 @@ public partial class AdminDetail
         _isCancelling = true;
         _cancelError = null;
 
-        var result = await BookingService.CancelAsync(_cancelForm!);
+        var result = await BookingAdminService.CancelAsync(_cancelForm!);
 
         _isCancelling = false;
 
         if (!result.IsSuccess)
         {
             // the server checks again, eg already cancelled in another tab or a refund above the amount paid
-            _cancelError = result.ValidationErrors.Select(x => x.ErrorMessage)
-                .Concat(result.Errors)
-                .FirstOrDefault() ?? "Sorry, the cancellation failed. Please try again later.";
+            _cancelError = result.FirstError("Sorry, the cancellation failed. Please try again later.");
             return;
         }
 
-        _successMessage = SuccessMessage(result.Value);
+        Toasts.Success(SuccessMessage(result.Value));
         // the cancellation is saved anyway, the admin can still tell the guest another way
         _emailWarning = _cancelForm!.NotifyGuest && !result.Value.GuestNotified
             ? $"The e-mail to the guest could not be sent, please let {_booking!.Guest.Email} know yourself."
@@ -235,19 +238,96 @@ public partial class AdminDetail
         return cancelled.GuestNotified ? $"{message} The guest was informed by e-mail." : message;
     }
 
+    private static string RefundText(BookingDto.AdminRoomCancellationDto cancellation) => cancellation.RefundAmount switch
+    {
+        null => "To be decided",
+        > 0 => Format.Amount(cancellation.RefundAmount.Value),
+        _ => "No refund",
+    };
+
+    // the server checks both limits again
+    private decimal MaxRefund(BookingDto.AdminRoomDto room)
+        => Math.Min(room.Total - room.DiscountAmount, _booking!.RefundableAmount);
+
+    private decimal RecommendedRefund(BookingDto.AdminRoomDto room)
+        => Math.Min(room.RefundAmount, MaxRefund(room));
+
+    private string RecommendationReason(BookingDto.AdminRoomDto room)
+    {
+        if (!room.IsRefundable)
+            return "Non-refundable rate, you can still decide to refund.";
+
+        var reason = $"{room.RefundPercent}% by the policy on {Format.Date(room.RefundReferenceDate)}";
+        return RecommendedRefund(room) < room.RefundAmount
+            ? $"{reason}, limited to what can still be refunded."
+            : $"{reason}, you can decide another amount.";
+    }
+
+    /// <summary>
+    /// opens the form under the room, prefilled with the refund the policy recommends, the admin can change it
+    /// </summary>
+    private void OpenDecisionForm(BookingDto.AdminRoomDto room)
+    {
+        _refundError = null;
+        _refundForm = null;
+        _undoRoomId = null;
+        _decisionForm = new BookingRequest.DecideRefund
+        {
+            BookingId = BookingId,
+            BookingRoomId = room.BookingRoomId,
+            RefundAmount = RecommendedRefund(room),
+        };
+    }
+
+    private void CloseDecisionForm()
+    {
+        if (!_isSavingRefund)
+            _decisionForm = null;
+    }
+
+    private async Task DecideRefundAsync()
+    {
+        var form = _decisionForm!;
+        var roomNumber = RoomNumberOf(form.BookingRoomId);
+        _isSavingRefund = true;
+        _refundError = null;
+
+        var result = await BookingAdminService.DecideRefundAsync(form);
+
+        _isSavingRefund = false;
+
+        if (!result.IsSuccess)
+        {
+            _refundError = result.FirstError("Sorry, the refund decision could not be saved. Please try again later.");
+            return;
+        }
+
+        var decided = form.RefundAmount > 0
+            ? $"The refund of {Format.Amount(form.RefundAmount)} for room {roomNumber} is decided, remember to pay it back yourself."
+            : $"Room {roomNumber} gets no refund.";
+        Toasts.Success(result.Value.GuestNotified ? $"{decided} The guest was informed by e-mail." : decided);
+        // the decision is saved anyway, the admin can still tell the guest another way
+        _emailWarning = form.NotifyGuest && !result.Value.GuestNotified
+            ? $"The e-mail to the guest could not be sent, please let {_booking!.Guest.Email} know yourself."
+            : null;
+        _decisionForm = null;
+        await LoadAsync();
+    }
+
     /// <summary>
     /// opens the form under the room, prefilled with today and the decided refund, the admin can change both
     /// </summary>
     private void OpenRefundForm(BookingDto.AdminRoomDto room)
     {
         _refundError = null;
+        _decisionForm = null;
         _undoRoomId = null;
         _refundForm = new BookingRequest.RecordRefund
         {
             BookingId = BookingId,
             BookingRoomId = room.BookingRoomId,
             PaidOn = Today,
-            Amount = room.Cancellation!.RefundAmount,
+            Amount = room.Cancellation!.RefundAmount ?? 0m,
         };
     }
 
@@ -264,25 +344,26 @@ public partial class AdminDetail
         _isSavingRefund = true;
         _refundError = null;
 
-        var result = await BookingService.RecordRefundAsync(form);
+        var result = await BookingAdminService.RecordRefundAsync(form);
 
         _isSavingRefund = false;
 
         if (!result.IsSuccess)
         {
-            _refundError = ErrorOf(result) ?? "Sorry, the refund payment could not be saved. Please try again later.";
+            _refundError = result.FirstError("Sorry, the refund payment could not be saved. Please try again later.");
             return;
         }
 
         _refundForm = null;
         _emailWarning = null;
-        _successMessage = $"The refund of {Format.Amount(form.Amount)} for room {roomNumber} is recorded as paid.";
+        Toasts.Success($"The refund of {Format.Amount(form.Amount)} for room {roomNumber} is recorded as paid.");
         await LoadAsync();
     }
 
     private void AskUndoRefund(BookingDto.AdminRoomDto room)
     {
         _refundError = null;
+        _decisionForm = null;
         _refundForm = null;
         _undoRoomId = room.BookingRoomId;
     }
@@ -292,7 +373,7 @@ public partial class AdminDetail
         _isSavingRefund = true;
         _refundError = null;
 
-        var result = await BookingService.UndoRefundAsync(new BookingRequest.UndoRefund
+        var result = await BookingAdminService.UndoRefundAsync(new BookingRequest.UndoRefund
         {
             BookingId = BookingId,
             BookingRoomId = room.BookingRoomId,
@@ -303,22 +384,18 @@ public partial class AdminDetail
         if (!result.IsSuccess)
         {
             // stays under the confirmation of this room
-            _refundError = ErrorOf(result) ?? "Sorry, the refund payment could not be undone. Please try again later.";
+            _refundError = result.FirstError("Sorry, the refund payment could not be undone. Please try again later.");
             return;
         }
 
         _undoRoomId = null;
         _emailWarning = null;
-        _successMessage = $"The refund of room {room.RoomNumber} is open again.";
+        Toasts.Success($"The refund of room {room.RoomNumber} is open again.");
         await LoadAsync();
     }
 
     private string RoomNumberOf(int bookingRoomId)
         => _booking!.Rooms.Single(x => x.BookingRoomId == bookingRoomId).RoomNumber;
-
-    // first msg of a refused Result, the server checks again, eg already paid in another tab
-    private static string? ErrorOf<T>(Result<T> result)
-        => result.ValidationErrors.Select(x => x.ErrorMessage).Concat(result.Errors).FirstOrDefault();
 
     /// <summary>
     /// step of the refund timeline the reference date of the room falls in, 0 full refund, 1 partial refund, 2 no refund
