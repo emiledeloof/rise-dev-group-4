@@ -691,6 +691,8 @@ public class Booking : Entity
     /// A booking with an e-mailed payment link waits for that link instead, see <see cref="ExpirePaymentLink"/>.
     /// The rooms and the payments must be loaded.
     /// </summary>
+    // ponytail: a booking that checks in today is never released (LinkHoldsRooms needs CheckIn > today),
+    // so an unpaid same-day booking keeps its rooms all day; release it too if that gets abused
     public bool UnpaidHoldExpired(DateTime now)
         => Source is null
             && CreatedAt + UnpaidHold <= now
