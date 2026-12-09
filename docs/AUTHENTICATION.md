@@ -225,6 +225,7 @@ The CSP allows only what the app really uses:
 - `style-src 'self' 'unsafe-inline'`: our CSS and inline `style` attributes. `font-src 'self'`: the site fonts and the Font Awesome webfonts. The fonts (Cormorant Garamond, Inter), Bulma and Font Awesome are self-hosted in `src/Rise.Client/wwwroot/lib/` (with their licenses), so no visitor IP address is sent to Google Fonts or a CDN (GDPR).
 - `img-src 'self' data:`: our own images and small inline icons (`data:` URLs in `app.css`).
 - `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`: no framing, no plugins, and no changed base URL or form targets. `frame-ancestors`, `base-uri` and `form-action` do not fall back to `default-src`, so they have to be listed.
+- One exception: the legal PDFs (`GET /api/legal-documents/{id}/pdf`, `Endpoints/Legal/Pdf.cs`) send `frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`, so the `/privacy` and `/terms` pages can show them in an `<iframe>`. Only a page of our own origin may frame them; every other response still refuses all frames.
 
 In Development, a `connect-src` rule additionally allows `ws:`/`wss:` for the `dotnet watch` hot reload, and `/swagger` gets no CSP because the Swagger UI uses inline scripts. Stripe needs no entry, because we redirect to Stripe Checkout and do not load Stripe.js. If we add a new external source later (a CDN, Stripe.js, analytics), it has to be added to the CSP in `Program.cs`, or the browser blocks it. Look for CSP errors in the browser console.
 
