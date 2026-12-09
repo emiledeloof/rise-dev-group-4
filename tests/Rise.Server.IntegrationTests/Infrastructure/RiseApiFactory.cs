@@ -31,6 +31,8 @@ public class RiseApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Database:Admin:Password", AdminPassword);
         // only needed to start, the tests never call Stripe
         builder.UseSetting("Stripe:SecretKey", "sk_test_not_configured");
+        // all tests book as anonymous guests from the same IP
+        builder.UseSetting("RateLimiting:BookingsPerIp", "1000");
     }
 
     /// <summary>A client that keeps cookies, https because the auth cookie is Secure.</summary>

@@ -102,12 +102,13 @@ try
         o.AddPolicy("anonymous-write", ctx => PerIp(ctx, 40));
         // an unpaid booking holds its rooms 30 minutes, so 10 per 30 minutes keeps one IP from blocking the house
         // failed attempts count too (eg a 409 when a room was just taken), so a guest who retries isn't locked out
-        // admins enter phone and e-mail bookings in a row, they are not limited
+        // admins enter phone and e-mail bookings in a row, they are not limited; RateLimiting:BookingsPerIp lets tests raise it
+        var bookingsPerIp = builder.Configuration.GetValue("RateLimiting:BookingsPerIp", 10);
         o.AddPolicy("booking-create", ctx => ctx.User.IsInRole(AppRoles.Administrator)
             ? RateLimitPartition.GetNoLimiter("admin")
             : RateLimitPartition.GetFixedWindowLimiter(
                 ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(30) }));
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = bookingsPerIp, Window = TimeSpan.FromMinutes(30) }));
     });
 
     static RateLimitPartition<string> PerIp(HttpContext ctx, int permitsPerMinute) =>
