@@ -35,6 +35,13 @@ public class BookingServiceCancelRoomsShould(PostgresFixture database) : IAsyncL
 
     private sealed record Seed(ApplicationDbContext DbContext, BookingAdminService Service, BookingService GuestService, int BookingId, int FlexibleId, int SaverId, IEmailService Email);
 
+    // the guest starts the payment with the link token and the email of the booking, as the booking pages do
+    private static async Task<BookingRequest.CreateCheckoutSession> CheckoutRequestAsync(Seed seed) => new()
+    {
+        Token = await seed.DbContext.Bookings.Where(x => x.Id == seed.BookingId).Select(x => x.AccessToken).SingleAsync(),
+        Email = await seed.DbContext.Bookings.Where(x => x.Id == seed.BookingId).Select(x => x.Guest.Email).SingleAsync(),
+    };
+
     private async Task<Seed> SeedAsync(
         int daysUntilCheckIn = 60,
         decimal paid = 300m,
@@ -550,7 +557,7 @@ public class BookingServiceCancelRoomsShould(PostgresFixture database) : IAsyncL
         await seed.Service.CancelAsync(Request(seed.BookingId, adults: 2, (seed.SaverId, 0m)));
 
         // act
-        var result = await seed.GuestService.CreateCheckoutSessionAsync(new BookingRequest.CreateCheckoutSession { BookingId = seed.BookingId });
+        var result = await seed.GuestService.CreateCheckoutSessionAsync(await CheckoutRequestAsync(seed));
 
         // assert
         result.IsSuccess.ShouldBeTrue();
@@ -575,7 +582,7 @@ public class BookingServiceCancelRoomsShould(PostgresFixture database) : IAsyncL
         await seed.Service.CancelAsync(Request(seed.BookingId, adults: 2, (seed.SaverId, 0m)));
 
         // act
-        await seed.GuestService.CreateCheckoutSessionAsync(new BookingRequest.CreateCheckoutSession { BookingId = seed.BookingId });
+        await seed.GuestService.CreateCheckoutSessionAsync(await CheckoutRequestAsync(seed));
 
         // assert
         var payment = await seed.DbContext.Payments.SingleAsync();
@@ -592,7 +599,7 @@ public class BookingServiceCancelRoomsShould(PostgresFixture database) : IAsyncL
         await seed.Service.CancelAsync(Request(seed.BookingId, null, (seed.FlexibleId, 0m), (seed.SaverId, 0m)));
 
         // act
-        var result = await seed.GuestService.CreateCheckoutSessionAsync(new BookingRequest.CreateCheckoutSession { BookingId = seed.BookingId });
+        var result = await seed.GuestService.CreateCheckoutSessionAsync(await CheckoutRequestAsync(seed));
 
         // assert
         result.Status.ShouldBe(ResultStatus.Conflict);

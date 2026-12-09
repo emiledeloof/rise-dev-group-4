@@ -212,7 +212,7 @@ public static partial class BookingResponse
         public string BookingNumber { get; set; } = string.Empty;
 
         /// <summary>
-        /// link token of a pay on site booking, the guest goes to the confirmation with it, null for Stripe
+        /// link token of the booking: a pay on site booking goes to the confirmation with it, a Stripe one starts its payment with it
         /// </summary>
         public string? AccessToken { get; set; }
 

@@ -172,7 +172,7 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
 
         // act
         var result = await service.CreateCheckoutSessionAsync(
-            new BookingRequest.CreateCheckoutSession { BookingId = created.Value.BookingId });
+            new BookingRequest.CreateCheckoutSession { Token = created.Value.AccessToken!, Email = "marie@example.com" });
 
         // assert
         result.IsSuccess.ShouldBeTrue();
@@ -1234,14 +1234,59 @@ public class BookingServiceShould(PostgresFixture database) : IAsyncLifetime
     {
         // arrange
         await using var dbContext = await CreateSeededDbContextAsync(booking => CancelAll(booking, "Guest is ill"));
-        var bookingId = (await dbContext.Bookings.SingleAsync()).Id;
+        var booking = await dbContext.Bookings.Include(x => x.Guest).SingleAsync();
 
         // act
         var result = await CreateService(dbContext).CreateCheckoutSessionAsync(
-            new BookingRequest.CreateCheckoutSession { BookingId = bookingId });
+            new BookingRequest.CreateCheckoutSession { Token = booking.AccessToken, Email = booking.Guest.Email });
 
         // assert
         result.Status.ShouldBe(ResultStatus.Conflict);
+    }
+
+    /// <summary>
+    /// ! the booking ids follow each other, only the guest (link token and email) may start a payment and reveal the session
+    /// </summary>
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task RefuseACheckoutSessionWithoutTheTokenAndTheEmailOfTheGuest(bool rightToken, bool rightEmail)
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync();
+        var booking = await dbContext.Bookings.Include(x => x.Guest).SingleAsync();
+        var stripe = Substitute.For<IStripePaymentGateway>();
+        var service = new BookingService(dbContext, stripe, Substitute.For<IConfiguration>(), new FakeLanguageProvider("en"));
+        var paymentsBefore = await dbContext.Payments.CountAsync();
+
+        // act
+        var result = await service.CreateCheckoutSessionAsync(new BookingRequest.CreateCheckoutSession
+        {
+            Token = rightToken ? booking.AccessToken : "0123456789abcdef0123456789abcdef",
+            Email = rightEmail ? booking.Guest.Email : "someone.else@example.com",
+        });
+
+        // assert, nothing tells the booking exists and nothing is charged
+        result.Status.ShouldBe(ResultStatus.NotFound);
+        (await dbContext.Payments.CountAsync()).ShouldBe(paymentsBefore);
+        await stripe.DidNotReceiveWithAnyArgs().CreateCheckoutSessionAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task GiveTheGuestOfAStripeBookingItsLinkToken()
+    {
+        // arrange
+        await using var dbContext = await CreateSeededDbContextAsync();
+        var single = await RoomAndRateAsync(dbContext, "Single Room", "Standard");
+
+        // act
+        var result = await CreateService(dbContext).CreateAsync(Request(20, 23, "marie@example.com", single));
+
+        // assert, the guest needs it to start the payment
+        result.Status.ShouldBe(ResultStatus.Created);
+        var booking = await dbContext.Bookings.AsNoTracking().SingleAsync(x => x.Id == result.Value.BookingId);
+        booking.PaymentOption.ShouldBe(BookingPaymentOption.Stripe);
+        result.Value.AccessToken.ShouldBe(booking.AccessToken);
     }
 
     /// <summary>

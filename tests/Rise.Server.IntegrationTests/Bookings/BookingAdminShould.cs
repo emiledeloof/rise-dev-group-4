@@ -93,7 +93,7 @@ public class BookingAdminShould(RiseApiFactory factory)
         var room = await admin.CreateRoomWithRateAsync(pricePerNight: 100m, refundPolicyId: policy.Id);
         var email = AdminApi.UniqueEmail();
 
-        // * only a pay on site booking gets its access token back right away, a stripe one gets it after the payment
+        // * the guest gets the access token of the booking back right away and opens the booking with it
         var guestId = await (await admin.PostAsJsonAsync("/api/guests", AdminApi.GuestFor(email)))
             .ReadValueAsync<GuestResponse.Create>();
         (await admin.PutAsJsonAsync($"/api/guests/{guestId.GuestId}/on-site-payment", new GuestRequest.SetOnSitePayment
