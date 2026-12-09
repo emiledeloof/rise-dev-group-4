@@ -123,6 +123,50 @@ public static partial class DefaultEmailTemplates
 </body>
 </html>";
 
+
+    public const string PaymentLinkKey = "PaymentLink";
+    public const string PaymentLinkName = "Payment Link";
+    public const string PaymentLinkSubject = "Your payment link – {BookingNumber}";
+    public const string PaymentLinkDescription = "Sent when the admin e-mails a Stripe payment link from the bill, the rooms are held while the link is valid.";
+
+    public const string PaymentLinkBody = @"<!DOCTYPE html>
+<html lang=""en"">
+<head><meta charset=""UTF-8""></head>
+<body style=""font-family: sans-serif; color: #333;"">
+  <h2>Your payment link – {BookingNumber}</h2>
+  <p>Dear {GuestName},</p>
+  <p>For your stay from {CheckIn} to {CheckOut}, an amount of <strong>{Amount}</strong> is still open.</p>
+  <p>You can pay it securely online with the link below.</p>
+
+  {PaymentLink}
+
+  <p>The link is valid for {ValidMinutes} minutes, afterwards it can no longer be used. {RoomsHeld}</p>
+  <p>Kind regards,<br/><strong>La Vigna di Maria</strong></p>
+</body>
+</html>";
+
+    public const string ReviewRequestKey = "ReviewRequest";
+    public const string ReviewRequestName = "Review Request";
+    public const string ReviewRequestSubject = "How was your stay? – {BookingNumber}";
+    public const string ReviewRequestDescription = "Sent automatically to guests the day after their stay, once the bill is settled, with a link to review it.";
+
+    // ! keep {ReviewLink}, saving the template without it is refused, it is the only way to the review form
+    public const string ReviewRequestBody = @"<!DOCTYPE html>
+<html lang=""en"">
+<head><meta charset=""UTF-8""></head>
+<body style=""font-family: sans-serif; color: #333;"">
+  <h2>Thank you for staying with us</h2>
+  <p>Dear {GuestName},</p>
+  <p>Thank you for being our guest from {CheckIn} to {CheckOut}. We hope you are taking home wonderful memories of your days with us.</p>
+  <p>Your experience means a great deal to us. Would you take a few minutes to share it? You can write your review directly on the page of your booking {BookingNumber}.</p>
+
+  {ReviewLink}
+
+  <p>To open the page, enter the email address you booked with. This link is personal, please don't share it.</p>
+  <p>Kind regards,<br/><strong>La Vigna di Maria</strong></p>
+</body>
+</html>";
+
     /// <summary>
     /// Every template of the app in every language, new ones are added here so the seeder picks them up.
     /// </summary>
@@ -152,6 +196,18 @@ public static partial class DefaultEmailTemplates
             ("de", BookingCancellationSubjectDe, BookingCancellationBodyDe),
             ("it", BookingCancellationSubjectIt, BookingCancellationBodyIt),
             ("pl", BookingCancellationSubjectPl, BookingCancellationBodyPl)),
+        Template(PaymentLinkKey, PaymentLinkName, PaymentLinkSubject, PaymentLinkBody, PaymentLinkDescription,
+            ("nl", PaymentLinkSubjectNl, PaymentLinkBodyNl),
+            ("fr", PaymentLinkSubjectFr, PaymentLinkBodyFr),
+            ("de", PaymentLinkSubjectDe, PaymentLinkBodyDe),
+            ("it", PaymentLinkSubjectIt, PaymentLinkBodyIt),
+            ("pl", PaymentLinkSubjectPl, PaymentLinkBodyPl)),
+        Template(ReviewRequestKey, ReviewRequestName, ReviewRequestSubject, ReviewRequestBody, ReviewRequestDescription,
+            ("nl", ReviewRequestSubjectNl, ReviewRequestBodyNl),
+            ("fr", ReviewRequestSubjectFr, ReviewRequestBodyFr),
+            ("de", ReviewRequestSubjectDe, ReviewRequestBodyDe),
+            ("it", ReviewRequestSubjectIt, ReviewRequestBodyIt),
+            ("pl", ReviewRequestSubjectPl, ReviewRequestBodyPl)),
     ];
 
     private static EmailTemplate Template(

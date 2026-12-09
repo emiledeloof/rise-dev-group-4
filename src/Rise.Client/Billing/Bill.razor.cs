@@ -110,6 +110,12 @@ public partial class Bill
 
     private string? _createdPaymentLinkUrl;
 
+    // payment of the link just created in the sheet, to send it by e-mail from there
+    private int? _createdPaymentId;
+
+    // payment whose link is being e-mailed, its buttons wait meanwhile
+    private int? _sendingPaymentId;
+
     private bool _copiedLink;
 
     private int? _copiedPaymentId;
@@ -381,6 +387,7 @@ public partial class Bill
     {
         _paymentLinkError = null;
         _createdPaymentLinkUrl = null;
+        _createdPaymentId = null;
         _copiedLink = false;
         _paymentLinkForm = new BillingRequest.CreatePaymentLink
         {
@@ -391,11 +398,12 @@ public partial class Bill
 
     private void ClosePaymentLinkSheet()
     {
-        if (!_isCreatingPaymentLink)
+        if (!_isCreatingPaymentLink && _sendingPaymentId is null)
         {
             _paymentLinkForm = null;
             _paymentLinkError = null;
             _createdPaymentLinkUrl = null;
+            _createdPaymentId = null;
             _copiedLink = false;
         }
     }
@@ -421,7 +429,62 @@ public partial class Bill
         }
 
         _createdPaymentLinkUrl = result.Value.PaymentLinkUrl;
+        _createdPaymentId = result.Value.PaymentId;
         _bill = result.Value.Bill;
+    }
+
+    /// <summary>
+    /// the link of the payment, sent now and not sent again, or still valid from an earlier e-mail
+    /// </summary>
+    private bool IsLinkSent(BillingDto.Payment payment) => payment.LinkExpiresAt > DateTime.UtcNow;
+
+    /// <summary>
+    /// "rooms held" only when the server says the link holds them (online booking, nothing paid, stay not started),
+    /// any other booking keeps its rooms when the link runs out
+    /// </summary>
+    private string HeldText(BillingDto.Payment payment)
+    {
+        var until = payment.LinkExpiresAt!.Value.ToLocalTime().ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+        return _bill!.LinkHoldsRooms ? $"rooms held until {until}" : $"valid until {until}";
+    }
+
+    private async Task SendPaymentLinkAsync(int paymentId)
+    {
+        if (_sendingPaymentId is not null)
+            return;
+
+        _sendingPaymentId = paymentId;
+        Result<BillingDto.Bill> result;
+        try
+        {
+            result = await BillingService.SendPaymentLinkAsync(new BillingRequest.SendPaymentLink
+            {
+                BookingId = BookingId,
+                PaymentId = paymentId,
+            });
+        }
+        catch (HttpRequestException)
+        {
+            // the server can't be reached, the admin tries again
+            result = Result.Error();
+        }
+        finally
+        {
+            // ! also when the call throws, otherwise every send button stays disabled
+            _sendingPaymentId = null;
+        }
+
+        if (!result.IsSuccess)
+        {
+            Toasts.Error(result.FirstError("Sorry, the payment link could not be sent. Please try again later."));
+            return;
+        }
+
+        _bill = result.Value;
+        var payment = _bill.Payments.SingleOrDefault(x => x.Id == paymentId);
+        Toasts.Success(payment?.LinkExpiresAt is not null
+            ? $"Payment link sent to the guest, {HeldText(payment)}."
+            : "Payment link sent to the guest.");
     }
 
     private async Task CopyToClipboardAsync(string? url, int? paymentId = null)

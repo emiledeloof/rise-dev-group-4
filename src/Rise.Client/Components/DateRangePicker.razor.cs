@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
 using Rise.Client.Common;
 using Rise.Client.I18nText;
 
@@ -13,8 +14,9 @@ namespace Rise.Client.Components;
 /// &lt;DateRangePicker @bind-CheckIn="_stay.CheckIn" @bind-CheckOut="_stay.CheckOut" /&gt;
 /// </code>
 /// </example>
-public partial class DateRangePicker : LocalizedComponentBase
+public partial class DateRangePicker : LocalizedComponentBase, IAsyncDisposable
 {
+    [Inject] public required IJSRuntime JS { get; set; }
 
     private static CultureInfo Culture =>
         OperatingSystem.IsBrowser() ? CultureInfo.CurrentCulture : CultureInfo.InvariantCulture;
@@ -84,6 +86,14 @@ public partial class DateRangePicker : LocalizedComponentBase
     private DateOnly _firstVisibleMonth;
     private DateOnly? _hoverDate;
 
+    // wrapper and field of the picker, the wrapper is what counts as inside for a click
+    private ElementReference _root;
+    private ElementReference _field;
+
+    // listeners of outside-click.js, only alive while the calendar is open
+    private IJSObjectReference? _outsideClick;
+    private DotNetObjectReference<DateRangePicker>? _selfRef;
+
     private DateOnly FirstAllowedDate => MinDate ?? (AllowPastDates ? DateOnly.MinValue : DateOnly.FromDateTime(DateTime.Today));
 
     /// <summary>
@@ -119,6 +129,79 @@ public partial class DateRangePicker : LocalizedComponentBase
             await IsOpenChanged.InvokeAsync(newState);
     }
 
+    private async Task CloseAsync()
+    {
+        _internalIsOpen = false;
+        _hoverDate = null;
+        if (IsOpenChanged.HasDelegate)
+            await IsOpenChanged.InvokeAsync(false);
+    }
+
+    // ---------- closing from outside ----------
+
+    /// <summary>
+    /// called by outside-click.js when the user clicks or taps outside the picker or presses escape
+    /// </summary>
+    /// <param name="escapePressed">true for escape, the focus then goes back to the field for keyboard users</param>
+    [JSInvokable]
+    public async Task CloseFromOutsideAsync(bool escapePressed)
+    {
+        if (!IsOpenValue)
+            return;
+
+        await CloseAsync();
+        StateHasChanged();
+
+        if (escapePressed)
+            await _field.FocusAsync();
+    }
+
+    /// <summary>
+    /// listens for clicks outside the picker while the calendar is open and stops when it closes,
+    /// the open state can also change from the parent (eg the search bar opening the guest picker)
+    /// </summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (IsOpenValue && _outsideClick is null)
+        {
+            _selfRef ??= DotNetObjectReference.Create(this);
+            _outsideClick = await JS.InvokeAsync<IJSObjectReference>(
+                "outsideClick.register", _root, _selfRef, nameof(CloseFromOutsideAsync));
+        }
+        else if (!IsOpenValue && _outsideClick is not null)
+        {
+            await StopListeningAsync();
+        }
+    }
+
+    private async Task StopListeningAsync()
+    {
+        if (_outsideClick is null)
+            return;
+
+        var listener = _outsideClick;
+        _outsideClick = null;
+        try
+        {
+            await listener.InvokeVoidAsync("dispose");
+            await listener.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // page is gone, so are the listeners
+        }
+    }
+
+    /// <summary>
+    /// removes the listeners when the picker leaves the page while the calendar is open
+    /// </summary>
+    public async ValueTask DisposeAsync()
+    {
+        await StopListeningAsync();
+        _selfRef?.Dispose();
+        GC.SuppressFinalize(this);
+    }
+
     // ---------- selection ----------
 
     /// <summary>
@@ -145,10 +228,7 @@ public partial class DateRangePicker : LocalizedComponentBase
         await CheckOutChanged.InvokeAsync(CheckOut);
 
         // range is complete so the calendar can close
-        _internalIsOpen = false;
-        if (IsOpenChanged.HasDelegate)
-            await IsOpenChanged.InvokeAsync(false);
-        _hoverDate = null;
+        await CloseAsync();
     }
 
     private void Hover(DateOnly day) => _hoverDate = day;

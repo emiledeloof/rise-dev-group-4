@@ -54,6 +54,8 @@ public class EmailTemplateService(
             EmailTemplateKeys.BookingConfirmation or EmailTemplateKeys.BookingConfirmationPayOnSite => BookingConfirmationPlaceholders.All.ToList(),
             EmailTemplateKeys.RefundDecision => RefundDecisionPlaceholders.All.ToList(),
             EmailTemplateKeys.BookingCancellation => BookingCancellationPlaceholders.All.ToList(),
+            EmailTemplateKeys.PaymentLink => PaymentLinkPlaceholders.All.ToList(),
+            EmailTemplateKeys.ReviewRequest => ReviewRequestPlaceholders.All.ToList(),
             _ => new List<EmailPlaceholderDto>()
         };
 
@@ -83,6 +85,11 @@ public class EmailTemplateService(
 
         if (template is null)
             return Result.NotFound($"Email template with id {request.Id} was not found.");
+
+        // ! the button is the only way from the review e-mail to the review form, the e-mail is useless without it
+        if (template.Key == EmailTemplateKeys.ReviewRequest && !request.Body.Contains(ReviewRequestPlaceholders.ReviewLink, StringComparison.Ordinal))
+            return Result.Invalid(new ValidationError(nameof(request.Body),
+                $"Keep the placeholder {ReviewRequestPlaceholders.ReviewLink} in the email, it is the link to the review form."));
 
         template.SetTranslation(request.Language, request.Subject, request.Body);
         await dbContext.SaveChangesAsync(ct);
@@ -117,6 +124,7 @@ public class EmailTemplateService(
             .AsNoTracking()
             .Include(b => b.Guest)
             .Include(b => b.BillLines)
+            .Include(b => b.Payments)
             .Include(b => b.Rooms)
                 .ThenInclude(br => br.Room)
                     .ThenInclude(r => r.RoomType)

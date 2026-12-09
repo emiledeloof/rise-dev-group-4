@@ -10,10 +10,13 @@ namespace Rise.Client.Content;
 public partial class ContentManager
 {
     // * pages whose public page already reads its images from the content, the others follow in their own stories
-    private static readonly HashSet<string> PagesWithImageSlots = new(StringComparer.OrdinalIgnoreCase) { "home", "estate" };
+    private static readonly HashSet<string> PagesWithImageSlots = new(StringComparer.OrdinalIgnoreCase) { "home", "estate", "rooms" };
 
     // * pages whose public page already reads its texts from the content
-    private static readonly HashSet<string> PagesWithTextFields = new(StringComparer.OrdinalIgnoreCase) { "estate" };
+    private static readonly HashSet<string> PagesWithTextFields = new(StringComparer.OrdinalIgnoreCase) { "home", "estate", "rooms" };
+
+    // key of the social media tab, not a page of the content: the links of the footer
+    private const string SocialTabKey = "social";
 
     // white logo of the hero, shown on a dark preview so the admin can see it
     private const string LogoField = "hero.logo";
@@ -59,6 +62,8 @@ public partial class ContentManager
     private bool HasTextFields => PagesWithTextFields.Contains(_selectedPageKey);
 
     private bool HasContent => HasImageSlots || HasTextFields;
+
+    private bool IsSocialTab => _selectedPageKey == SocialTabKey;
 
     private IEnumerable<ContentDto.Entry> ImageEntries
         => _content?.Entries.Where(e => e.Type == ContentDto.ImageType) ?? [];
@@ -227,8 +232,12 @@ public partial class ContentManager
 
     private static string TextId(TextField field) => $"cm-text-{field.Entry.FieldKey.Replace('.', '-')}";
 
-    // the paragraphs get a textarea, titles and eyebrows a single line
-    private static bool IsLongText(TextField field) => field.Entry.FieldKey.Split('.')[^1].StartsWith("text", StringComparison.Ordinal);
+    // the paragraphs get a textarea, eg story.text1, estate.body or hero.intro, titles and eyebrows a single line
+    private static bool IsLongText(TextField field)
+    {
+        var name = field.Entry.FieldKey.Split('.')[^1];
+        return name is "body" or "intro" || name.StartsWith("text", StringComparison.Ordinal);
+    }
 
     private bool HasError(TextField field) => _textContext?.GetValidationMessages(() => field.Value).Any() == true;
 

@@ -46,13 +46,13 @@ public class AdminLayoutShould : BunitContext
     }
 
     [Fact]
-    public void LinkToTheReviewsInTheWebsiteGroup()
+    public void LinkToTheContentManagerAndTheReviewsInTheWebsiteGroup()
     {
         var cut = RenderLayout();
 
         cut.FindAll(".admin-nav-title").Single(x => x.TextContent.Trim() == "Website").Click();
 
-        cut.FindAll(".admin-sidebar nav a").Select(x => x.GetAttribute("href")).ShouldBe(["/admin/reviews"]);
+        cut.FindAll(".admin-sidebar nav a").Select(x => x.GetAttribute("href")).ShouldBe(["/admin/content", "/admin/reviews"]);
     }
 
     [Fact]
@@ -111,6 +111,8 @@ public class AdminLayoutShould : BunitContext
 
         settingsLinks.ShouldContain("/admin/settings/general");
         settingsLinks.ShouldContain("/admin/settings/vat-rates");
+        // the content manager is a part of the website, not a setting
+        settingsLinks.ShouldNotContain("/admin/content");
     }
 
     [Fact]

@@ -263,6 +263,19 @@
                                                                 aria-label="@(_copiedPaymentId == payment.Id ? "Copied!" : "Copy payment link")">
                                                             <i class="fas @(_copiedPaymentId == payment.Id ? "fa-check" : "fa-copy")" aria-hidden="true"></i>
                                                         </button>
+                                                        @if (!_bill.IsClosed)
+                                                        {
+                                                            <button type="button" class="bill-icon-btn bill-send-link" @onclick="() => SendPaymentLinkAsync(payment.Id)"
+                                                                    disabled="@(_sendingPaymentId is not null)"
+                                                                    title="Send the link to the guest by e-mail"
+                                                                    aria-label="Send the payment link of @Format.Amount(payment.Amount) to the guest by e-mail">
+                                                                <i class="fas @(_sendingPaymentId == payment.Id ? "fa-spinner fa-spin" : "fa-envelope")" aria-hidden="true"></i>
+                                                            </button>
+                                                        }
+                                                        @if (IsLinkSent(payment))
+                                                        {
+                                                            <span class="bill-link-sent">E-mailed · @HeldText(payment)</span>
+                                                        }
                                                     }
                                                 }
                                             </p>
@@ -695,7 +708,27 @@
                                 <div class="buttons mt-2">
                                     <Button Icon="fa-copy" Class="is-small bill-copy-link-btn" OnClick="() => CopyToClipboardAsync(_createdPaymentLinkUrl)">@(_copiedLink ? "Copied!" : "Copy link")</Button>
                                     <Button Variant="ButtonVariant.Secondary" Icon="fa-arrow-up-right-from-square" Href="@_createdPaymentLinkUrl" target="_blank" rel="noopener" Class="is-small bill-open-link-btn">Open in Stripe</Button>
+                                    @if (_createdPaymentId is { } createdId)
+                                    {
+                                        var created = _bill!.Payments.SingleOrDefault(x => x.Id == createdId);
+                                        if (created is not null && IsLinkSent(created))
+                                        {
+                                            <span class="button is-small is-static bill-sheet-link-sent">
+                                                <i class="fas fa-check mr-1" aria-hidden="true"></i> E-mailed · @HeldText(created)
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <Button Variant="ButtonVariant.Secondary" Icon="fa-envelope" Class="is-small bill-sheet-send-link-btn"
+                                                    IsLoading="_sendingPaymentId == createdId" IsDisabled="_sendingPaymentId is not null"
+                                                    OnClick="() => SendPaymentLinkAsync(createdId)">Send by e-mail</Button>
+                                        }
+                                    }
                                 </div>
+                                <p class="is-size-7 mt-2">
+                                    Once e-mailed, the link is valid for 15 minutes.
+                                    @(_bill!.LinkHoldsRooms ? "If it isn't paid by then, the rooms of this booking are released." : "If it isn't paid by then, only the link stops, the booking keeps its rooms.")
+                                </p>
                             </div>
                         }
 

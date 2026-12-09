@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Components;
 using Rise.Client.Common;
-using Rise.Shared.Content;
 using Rise.Shared.Reviews;
 using Rise.Shared.Rooms;
 using Rise.Client.I18nText;
@@ -10,7 +9,7 @@ namespace Rise.Client.Pages;
 /// <summary>
 /// landing page, the rooms and reviews come from the api, the photos of the hero and the estate from the content manager
 /// </summary>
-public partial class Index : LocalizedComponentBase
+public partial class Index : ContentPageBase
 {
 
     // photos of the hero slideshow, in order, the css keyframes are made for 5 photos of 6 s each
@@ -22,8 +21,7 @@ public partial class Index : LocalizedComponentBase
     // max nb of review cards, one row of the card grid on big screens
     private const int FeaturedReviewsCount = 3;
 
-    // key of the page in the content manager, its images can be changed per language
-    private const string ContentPage = "home";
+    protected override string ContentPage => "home";
 
     // shown until the content answers and when it cannot be loaded, the same as the defaults of the content manager
     private static readonly string[] DefaultHeroPhotos =
@@ -47,16 +45,13 @@ public partial class Index : LocalizedComponentBase
 
     private const string DefaultHeroLogo = "images/home/logo-white.png";
 
-    // client ContentService, the images of the hero and the estate in the language of the guest
-    [Inject] public required IContentService ContentService { get; set; }
-
     // photos of the hero slideshow, in order, the css keyframes are made for 5 photos of 6 s each
-    private string[] _heroPhotos = DefaultHeroPhotos;
+    private string[] HeroPhotos => Slots("hero.image", DefaultHeroPhotos);
 
     // photos of the estate section
-    private string[] _estatePhotos = DefaultEstatePhotos;
+    private string[] EstatePhotos => Slots("estate.image", DefaultEstatePhotos);
 
-    private string _heroLogo = DefaultHeroLogo;
+    private string HeroLogo => Value("hero.logo", DefaultHeroLogo);
 
     // client RoomService registered in Program.cs, calls the room list endpoint
     [Inject] public required IRoomService RoomService { get; set; }
@@ -88,24 +83,23 @@ public partial class Index : LocalizedComponentBase
     private bool HasMoreRooms => _totalCount > _rooms.Count;
 
     /// <summary>
-    /// runs when the page opens, loads the first rooms
+    /// runs when the page opens, loads the texts and photos of the page, the first rooms and the newest reviews
     /// </summary>
     protected override async Task OnInitializedAsync()
     {
-        await LoadTextAsync();
-        TextProvider.LanguageChanged += ReloadImagesOnLanguageChange;
+        // rooms and reviews are asked first, the page waits for the slowest call only
+        var roomsTask = RoomService.GetListAsync(new RoomRequest.List { Take = FeaturedRoomsCount });
+        var reviewsTask = ReviewService.GetListAsync(new ReviewRequest.List { Take = FeaturedReviewsCount });
 
-        // images, rooms and reviews at the same time, the page waits for the slowest one only
-        var imagesTask = LoadImagesAsync();
+        // texts of the site and of the content manager, the msgs below are in the language of the guest
+        await base.OnInitializedAsync();
 
-        var reviewsTask = LoadReviewsAsync();
-        var result = await RoomService.GetListAsync(new RoomRequest.List { Take = FeaturedRoomsCount });
-
-        if (result.IsSuccess)
+        var rooms = await roomsTask;
+        if (rooms.IsSuccess)
         {
-            _rooms = result.Value.Rooms.ToList();
-            _totalCount = result.Value.TotalCount;
-            _totalCapacity = result.Value.TotalCapacity;
+            _rooms = rooms.Value.Rooms.ToList();
+            _totalCount = rooms.Value.TotalCount;
+            _totalCapacity = rooms.Value.TotalCapacity;
         }
 
         // an empty list gets the same msg as an error, the section never stays blank
@@ -114,57 +108,17 @@ public partial class Index : LocalizedComponentBase
 
         _isLoading = false;
 
-        await reviewsTask;
-        await imagesTask;
-    }
-
-    /// <summary>
-    /// loads the newest reviews, an error and an empty list each get their own msg
-    /// </summary>
-    private async Task LoadReviewsAsync()
-    {
-        var result = await ReviewService.GetListAsync(new ReviewRequest.List { Take = FeaturedReviewsCount });
-
-        if (result.IsSuccess)
-            _reviews = result.Value.Reviews;
+        // an error and an empty list each get their own msg, the empty list in the razor
+        var reviews = await reviewsTask;
+        if (reviews.IsSuccess)
+            _reviews = reviews.Value.Reviews;
         else
             _reviewsErrorMessage = Text["ReviewsCouldNotBeLoaded"];
 
         _reviewsLoading = false;
     }
 
-    /// <summary>
-    /// images of the content manager in the language of the guest, an empty slot keeps the default photo
-    /// </summary>
-    private async Task LoadImagesAsync()
-    {
-        var language = await TextProvider.GetCurrentLanguageAsync();
-        var result = await ContentService.GetPageAsync(ContentPage, language);
-
-        // ! the defaults stay when the content cannot be loaded, the hero never shows broken images
-        if (!result.IsSuccess)
-            return;
-
-        var page = result.Value;
-        _heroLogo = page.Get("hero.logo", DefaultHeroLogo);
-        _heroPhotos = Slots(page, "hero.image", DefaultHeroPhotos);
-        _estatePhotos = Slots(page, "estate.image", DefaultEstatePhotos);
-    }
-
-    // hero.image.1 to hero.image.5, each slot falls back on its own default
-    private static string[] Slots(ContentDto.PageContent page, string prefix, string[] defaults)
-        => defaults
-            .Select((fallback, i) => page.Get($"{prefix}.{i + 1}", fallback))
-            .Select((url, i) => string.IsNullOrWhiteSpace(url) ? defaults[i] : url)
-            .ToArray();
-
-    // the guest picked an other language, each language can have its own photos
-    private void ReloadImagesOnLanguageChange(object? sender, EventArgs e)
-        => _ = InvokeAsync(async () =>
-        {
-            await LoadImagesAsync();
-            StateHasChanged();
-        });
-
-    public void Dispose() => TextProvider.LanguageChanged -= ReloadImagesOnLanguageChange;
+    // hero.image.1 to hero.image.5, each slot falls back on its own default, the hero never shows broken images
+    private string[] Slots(string prefix, string[] defaults)
+        => defaults.Select((fallback, i) => Value($"{prefix}.{i + 1}", fallback)).ToArray();
 }

@@ -2,9 +2,11 @@ using Rise.Client.Common;
 using Rise.Client.Contact;
 using Rise.Client.I18nText;
 using Rise.Client.Settings;
+using Rise.Client.SocialLinks;
 using Rise.Client.VatRates;
 using Rise.Shared.Contact;
 using Rise.Shared.Settings;
+using Rise.Shared.SocialLinks;
 using Rise.Shared.VatRates;
 using System.Reflection;
 using System.Text.Json;
@@ -23,6 +25,8 @@ public abstract class BunitContext : global::Bunit.BunitContext
         var siteSettings = new FakeSiteSettingsService();
         Services.AddSingleton<ISiteSettingsService>(siteSettings);
         Services.AddSingleton<ISiteSettingsAdminService>(siteSettings);
+        // the footer of every layout reads the social links
+        Services.AddSingleton<ISocialLinkService>(new FakeSocialLinkService());
     }
 }
 

@@ -212,4 +212,18 @@ public static partial class BillingRequest
             }
         }
     }
+
+    /// <summary>
+    /// E-mails the link of an open Stripe payment to the guest, in the language of the booking.
+    /// The link is then valid for 15 minutes, an unpaid booking holds its rooms that long.
+    /// </summary>
+    public class SendPaymentLink
+    {
+        /// <summary>
+        /// From the route, /api/bookings/{BookingId}/bill/payments/{PaymentId}/send-link
+        /// </summary>
+        public int BookingId { get; set; }
+
+        public int PaymentId { get; set; }
+    }
 }

@@ -54,7 +54,7 @@ public class EmailTemplateServiceShould(PostgresFixture database) : IAsyncLifeti
             db,
             new StoredEmailTemplateRenderer(db),
             _emailSender,
-            [new BookingConfirmationTestValues(Substitute.For<IConfiguration>()), new RefundDecisionTestValues(), new BookingCancellationTestValues()],
+            [new BookingConfirmationTestValues(Substitute.For<IConfiguration>()), new RefundDecisionTestValues(), new BookingCancellationTestValues(), new ReviewRequestTestValues(Substitute.For<IConfiguration>())],
             Options.Create(new EmailOptions { SmtpHost = smtpHost }));
 
     private static async Task AddBookingAsync(ApplicationDbContext db, string bookingNumber = BookingNumber)
@@ -192,6 +192,66 @@ public class EmailTemplateServiceShould(PostgresFixture database) : IAsyncLifeti
         result.Status.ShouldBe(Ardalis.Result.ResultStatus.Invalid);
     }
 
+    private static async Task<EmailTemplate> AddReviewRequestTemplateAsync(ApplicationDbContext db)
+    {
+        var template = new EmailTemplate(EmailTemplateKeys.ReviewRequest, "Review Request",
+            "How was your stay?", "<p>Dear {GuestName}</p>{ReviewLink}", "Sent the day after the stay.");
+        db.EmailTemplates.Add(template);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        return template;
+    }
+
+    [Fact]
+    public async Task RefuseAReviewRequestWithoutTheReviewLink()
+    {
+        await using var db = await CreateDbContextAsync();
+        var template = await AddReviewRequestTemplateAsync(db);
+        var service = CreateService(db);
+
+        var result = await service.EditAsync(new EmailTemplateRequest.Edit
+        {
+            Id = template.Id,
+            Language = "nl",
+            Subject = "Hoe was uw verblijf?",
+            Body = "<p>Beste {GuestName}, laat een beoordeling achter.</p>"
+        });
+
+        result.Status.ShouldBe(Ardalis.Result.ResultStatus.Invalid);
+        result.ValidationErrors.ShouldHaveSingleItem().ErrorMessage.ShouldContain(ReviewRequestPlaceholders.ReviewLink);
+        await using var check = database.CreateDbContext();
+        (await check.EmailTemplates.SingleAsync(t => t.Id == template.Id)).HasTranslation("nl").ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task SaveAReviewRequestThatKeepsTheReviewLink()
+    {
+        await using var db = await CreateDbContextAsync();
+        var template = await AddReviewRequestTemplateAsync(db);
+        var service = CreateService(db);
+
+        var result = await service.EditAsync(new EmailTemplateRequest.Edit
+        {
+            Id = template.Id,
+            Subject = "We would love your opinion",
+            Body = "<p>Dear {GuestName}, tell us about your stay.</p><p>{ReviewLink}</p>"
+        });
+
+        result.IsSuccess.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ReturnReviewRequestPlaceholders()
+    {
+        await using var db = await CreateDbContextAsync();
+        await AddReviewRequestTemplateAsync(db);
+        var service = CreateService(db);
+
+        var result = await service.GetByKeyAsync(EmailTemplateKeys.ReviewRequest, "en");
+
+        result.Value.Placeholders.Select(p => p.Tag).ShouldBe(ReviewRequestPlaceholders.All.Select(p => p.Tag));
+    }
+
     [Fact]
     public async Task ReturnRefundDecisionPlaceholders()
     {
@@ -211,9 +271,10 @@ public class EmailTemplateServiceShould(PostgresFixture database) : IAsyncLifeti
     [InlineData(EmailTemplateKeys.BookingConfirmation)]
     [InlineData(EmailTemplateKeys.RefundDecision)]
     [InlineData(EmailTemplateKeys.BookingCancellation)]
+    [InlineData(EmailTemplateKeys.ReviewRequest)]
     public async Task SendTestEmailToRecipientNotGuest(string key)
     {
-        // only the confirmation is in the database, the other two fall back to their default text
+        // only the confirmation is in the database, the others fall back to their default text
         await using var db = await CreateDbContextAsync();
         await AddBookingAsync(db);
         var service = CreateService(db);

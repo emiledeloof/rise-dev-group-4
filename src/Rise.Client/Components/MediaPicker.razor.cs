@@ -50,6 +50,9 @@ public partial class MediaPicker
     /// <summary>text of the remove btn, eg Use the English image when the slot falls back on an other one</summary>
     [Parameter] public string ClearText { get; set; } = "Remove";
 
+    /// <summary>a small square slot for a logo or an icon: the whole image in the frame, short btns under it</summary>
+    [Parameter] public bool Compact { get; set; }
+
     /// <summary>extra btns next to upload and choose, eg remove the photo from a list</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
 

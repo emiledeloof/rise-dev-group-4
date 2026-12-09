@@ -113,6 +113,9 @@ public static class DefaultContentEntries
         new("rooms", "gallery.title", ContentType.Text, "Gallery title", "A glimpse inside"),
         new("rooms", "all.eyebrow", ContentType.Text, "All rooms eyebrow", "All rooms"),
         new("rooms", "all.title", ContentType.Text, "All rooms title", "Find your room"),
+        new("rooms", "closing.eyebrow", ContentType.Text, "Closing eyebrow", "Your stay"),
+        new("rooms", "closing.title", ContentType.Text, "Closing title", "Ready for slow days among the vines?"),
+        new("rooms", "closing.text", ContentType.Text, "Closing description", "Choose your stay dates"),
 
         // Legal (/privacy & /terms)
         new("legal", "privacy.eyebrow", ContentType.Text, "Privacy eyebrow", "Information"),

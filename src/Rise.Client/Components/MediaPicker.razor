@@ -1,6 +1,6 @@
 @using Rise.Shared.Media
 @* an image slot of an admin form: tap or drop a file on the image to replace it, or pick one already in the library *@
-<div class="media-picker" id="@Id">
+<div class="media-picker @(Compact ? "is-compact" : null)" id="@Id">
     <div class="media-picker-preview @(_isUploading ? "is-busy" : null) @(HasValue ? null : "is-empty")">
         @if (HasValue)
         {
@@ -34,10 +34,10 @@
             @* the label opens the same file input as the preview, a real btn for who does not think of tapping the image *@
             <label for="@InputId" class="button is-primary media-picker-upload @(_isUploading ? "is-loading" : null)">
                 <i class="fas fa-upload" aria-hidden="true"></i>
-                <span>Upload image</span>
+                <span>@(Compact ? "Upload" : "Upload image")</span>
             </label>
             <Button Icon="fa-images" Variant="ButtonVariant.Secondary" OnClick="OpenAsync" Class="media-picker-choose"
-                    aria-label="@($"Choose {Label} from the library")">Choose from library</Button>
+                    aria-label="@($"Choose {Label} from the library")">@(Compact ? "Library" : "Choose from library")</Button>
             @if (AllowClear && HasValue)
             {
                 <Button Icon="fa-rotate-left" Variant="ButtonVariant.Secondary" OnClick="ClearAsync" Class="media-picker-clear"

@@ -112,7 +112,8 @@
   "Language_FR": "Français",
   "Language_IT": "Italiano",
   "Language": "Język",
-  "ManorFarmTitle": "Dworek pośród trzech małych winnic",
+  "ManorFarmTitle": "Dworek pośród dwóch małych winnic",
+  "HomeEstateText": "Stazzu La Vigna di Maria zajmuje 2,4 hektara ogrodów, dwie małe winnice i las z granitowymi skałami i jaskiniami. W jednej z tych jaskiń znaleźliśmy małą figurkę Maryi, która dała posiadłości jej nazwę.",
   "For": "dla",
   "Selected": "Wybrano",
   "SelectCombination": "Wybierz kombinację",
@@ -346,6 +347,15 @@
   "NoReviewsYet": "Nie opublikowano jeszcze żadnych opinii gości.",
   "ReviewsCouldNotBeLoaded": "Nie udało się teraz wczytać opinii naszych gości.",
   "RoomsCouldNotBeLoaded": "Nie udało się teraz wczytać naszych pokoi.",
+  "RoomsBeingPrepared": "Nasze pokoje są w przygotowaniu, wróć wkrótce.",
+  "RoomsStayGardensTitle": "Ogrody i winnice",
+  "RoomsStayGardensText": "2,4 hektara ogrodów i dwie małe winnice tuż za drzwiami.",
+  "RoomsStayWoodTitle": "Granitowy lasek",
+  "RoomsStayWoodText": "Lasek z granitowymi skałami i grotami, w którym znaleziono figurkę Maryi.",
+  "RoomsStayBreakfastTitle": "Śniadanie na tarasie",
+  "RoomsStayBreakfastText": "Zacznij dzień spokojnie na tarasie, wśród winorośli.",
+  "RoomsStayCoastTitle": "Blisko wybrzeża",
+  "RoomsStayCoastText": "Plaże i wybrzeże są w niewielkiej odległości samochodem.",
   "StarsOutOfFive": "{0} na 5 gwiazdek",
   "LoadMoreReviews": "Wczytaj więcej opinii",
   "ReviewsOnGoogle": "{0} opinii w Google",
@@ -408,5 +418,6 @@
   "SendReview": "Wyślij opinię",
   "ReviewAfterYourStay": "Od {0}, po pobycie, możesz tutaj podzielić się wrażeniami.",
   "ReviewNotPossible": "Tego pobytu nie można już ocenić. Być może ma już opinię.",
-  "ReviewError": "Nie udało się wysłać opinii. Spróbuj ponownie."
+  "ReviewError": "Nie udało się wysłać opinii. Spróbuj ponownie.",
+  "OpensInNewTab": "otwiera się w nowej karcie"
 }

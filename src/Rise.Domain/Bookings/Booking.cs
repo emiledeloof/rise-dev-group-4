@@ -219,6 +219,57 @@ public class Booking : Entity
     public bool CanBeReviewed(DateOnly today) => !IsDeleted && today >= CheckOut && IsFullyPaid;
 
     /// <summary>
+    /// Nb of days after the check-out, or after the settlement when the bill was settled later,
+    /// the review e-mail can still go out, so a day the job didn't run is caught up.
+    /// </summary>
+    public const int ReviewRequestDays = 7;
+
+    /// <summary>
+    /// When the e-mail asking the guest for a review was sent, null while it wasn't. It goes out once per booking.
+    /// </summary>
+    public DateTime? ReviewRequestSentAt { get; private set; }
+
+    /// <summary>
+    /// True when the guest should get the review e-mail today: only once the bill is settled, from the day after
+    /// the check-out (estate time) up to <see cref="ReviewRequestDays"/> days after the check-out or the settlement,
+    /// whichever is later, so a bill settled late still sends it, while a stay settled long ago never does.
+    /// Never twice, never to an erased guest and only for a stay that can be reviewed.
+    /// Whether the stay already has a review is checked by the caller.
+    /// The guest, the rooms, the payments and the bill lines must be loaded.
+    /// </summary>
+    public bool IsDueForReviewRequest(DateOnly today)
+        => ReviewRequestSentAt is null
+           && SettledAt is { } settledAt
+           && today > CheckOut
+           && today.DayNumber - ReviewRequestFrom(settledAt).DayNumber <= ReviewRequestDays
+           && !Guest.IsAnonymized
+           && CanBeReviewed(today);
+
+    // * the UTC date of the settlement, a day off at most around midnight, which only moves the end of the window
+    private DateOnly ReviewRequestFrom(DateTime settledAt)
+    {
+        var settledOn = DateOnly.FromDateTime(settledAt);
+        return settledOn > CheckOut ? settledOn : CheckOut;
+    }
+
+    /// <summary>
+    /// Records that the review e-mail was sent.
+    /// </summary>
+    /// <param name="sentAt">UTC moment it was sent</param>
+    public void MarkReviewRequestSent(DateTime sentAt)
+    {
+        if (ReviewRequestSentAt is not null)
+            throw new InvalidOperationException("The review e-mail of this booking was already sent.");
+
+        ReviewRequestSentAt = sentAt;
+    }
+
+    /// <summary>
+    /// The review e-mail could not be sent after all, so the next run tries again.
+    /// </summary>
+    public void UndoReviewRequestSent() => ReviewRequestSentAt = null;
+
+    /// <summary>
     /// Entity Framework Core Constructor
     /// </summary>
     private Booking()
@@ -575,6 +626,54 @@ public class Booking : Entity
         _payments.Add(payment);
         return payment;
     }
+
+    /// <summary>
+    /// Reason stored on the rooms given back by <see cref="ExpirePaymentLink"/>.
+    /// </summary>
+    public const string PaymentLinkExpiredReason = "The payment link expired without payment.";
+
+    /// <summary>
+    /// The e-mailed link of <paramref name="payment"/> ran out without being paid.
+    /// When the link held the rooms (see <see cref="LinkHoldsRooms"/>) they are cancelled without refund and free again.
+    /// Any other booking keeps its rooms, only the link stops.
+    /// Removing the payment and expiring the Stripe session is the caller's job.
+    /// The rooms and the payments must be loaded.
+    /// </summary>
+    /// <returns>true when the rooms were given back</returns>
+    public bool ExpirePaymentLink(Payment payment, DateTime now)
+    {
+        Guard.Against.Null(payment);
+
+        if (!_payments.Contains(payment) || payment.IsDeleted)
+            throw new ArgumentException("The payment is not part of this booking.", nameof(payment));
+
+        if (payment.IsPaid)
+            throw new InvalidOperationException("A paid link doesn't expire.");
+
+        if (payment.LinkExpiresAt is not { } expiresAt || expiresAt > now)
+            throw new InvalidOperationException("The link is still valid.");
+
+        if (!LinkHoldsRooms(now))
+            return false;
+
+        CancelRooms(ActiveRooms.Select(x => new RoomCancellation(x, 0m)).ToList(), now, PaymentLinkExpiredReason);
+        return true;
+    }
+
+    /// <summary>
+    /// True when the rooms only stay booked if an e-mailed payment link gets paid: an online booking (Stripe)
+    /// with nothing paid yet, whose stay hasn't started. The rooms are then freed when the link runs out.
+    /// A pay on site or not yet paid booking keeps its rooms, eg a link for an extra must not cancel the stay,
+    /// a single euro paid means the guest committed, and a started stay is never ended by a link.
+    /// The rooms and the payments must be loaded.
+    /// </summary>
+    public bool LinkHoldsRooms(DateTime now)
+        => PaymentOption == BookingPaymentOption.Stripe
+            && !IsCancelled
+            && !IsSettled
+            && PaidAmount == 0
+            && ActiveRooms.Count > 0
+            && CheckIn > DateOnly.FromDateTime(now);
 
     /// <summary>
     /// Records a payment the guest made on site, eg cash at the desk, it counts as paid right away.
