@@ -87,7 +87,7 @@ public class RowActionsShould : BunitContext
     }
 
     [Fact]
-    public void BlockConfirmWhileDeleting()
+    public async Task BlockConfirmWhileDeleting()
     {
         var deleting = new TaskCompletionSource();
         var calls = 0;
@@ -105,7 +105,8 @@ public class RowActionsShould : BunitContext
 
         deleting.SetResult();
 
-        cut.WaitForAssertion(() => ButtonTexts(cut).ShouldBe(["Edit", "Delete"]));
+        // async wait: the sync one blocks a thread pool thread and timed out on a busy CI runner
+        await cut.WaitForAssertionAsync(() => ButtonTexts(cut).ShouldBe(["Edit", "Delete"]));
         calls.ShouldBe(1);
     }
 
