@@ -91,7 +91,7 @@ public class RoomType : Entity
     private readonly List<RoomTypeTranslation> _translations = [];
 
     /// <summary>
-    /// texts per language, a language without row has no bed configuration
+    /// texts per language, a language without row shows the english texts and has no bed configuration
     /// </summary>
     public IReadOnlyList<RoomTypeTranslation> Translations => _translations.AsReadOnly();
 
@@ -189,22 +189,40 @@ public class RoomType : Entity
     /// sets the beds in one language, an empty text removes it
     /// </summary>
     public void SetBedConfiguration(string language, string? bedConfiguration)
+        => Translate(language, t => t.BedConfiguration = Clean(bedConfiguration));
+
+    /// <summary>
+    /// sets the name, description, view and policies in one language, an empty text shows the english one to the guest
+    /// </summary>
+    public void SetTexts(string language, string? name, string? description, string? view, string? policies)
+        => Translate(language, t =>
+        {
+            t.Name = Clean(name);
+            t.Description = Clean(description);
+            t.View = Clean(view);
+            t.Policies = Clean(policies);
+        });
+
+    /// <summary>
+    /// changes the row of the language, a row without any text left is removed
+    /// </summary>
+    private void Translate(string language, Action<RoomTypeTranslation> change)
     {
         var code = Language.EnsureSupported(language);
-        var existing = _translations.SingleOrDefault(t => t.Language == code);
-
-        if (string.IsNullOrWhiteSpace(bedConfiguration))
+        var translation = _translations.SingleOrDefault(t => t.Language == code);
+        if (translation is null)
         {
-            if (existing is not null)
-                _translations.Remove(existing);
-            return;
+            translation = new RoomTypeTranslation(code);
+            _translations.Add(translation);
         }
 
-        if (existing is null)
-            _translations.Add(new RoomTypeTranslation(code, bedConfiguration));
-        else
-            existing.BedConfiguration = bedConfiguration;
+        change(translation);
+
+        if (translation.IsEmpty)
+            _translations.Remove(translation);
     }
+
+    private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
     /// <summary>
     /// beds in the asked language, the default language when it has no translation, null when the type has none

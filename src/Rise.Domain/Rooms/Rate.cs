@@ -95,6 +95,45 @@ public class Rate : Entity
         CancellationPolicy = CancellationPolicy.NonRefundable;
     }
 
+    private readonly List<RateTranslation> _translations = [];
+
+    /// <summary>
+    /// name and conditions per language, a language without row shows the english ones
+    /// </summary>
+    public IReadOnlyList<RateTranslation> Translations => _translations.AsReadOnly();
+
+    /// <summary>
+    /// sets the name and conditions in one language, empty texts remove the translation
+    /// </summary>
+    public void SetTranslation(string language, string? name, string? description)
+    {
+        var code = Common.Language.EnsureSupported(language);
+        name = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+        description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+
+        // ! the existing row is changed, not replaced, so entity framework updates it instead of deleting and inserting the same key
+        var existing = _translations.SingleOrDefault(t => t.Language == code);
+        if (name is null && description is null)
+        {
+            if (existing is not null)
+                _translations.Remove(existing);
+        }
+        else if (existing is null)
+        {
+            _translations.Add(new RateTranslation(code, name, description));
+        }
+        else
+        {
+            existing.Name = name;
+            existing.Description = description;
+        }
+    }
+
+    /// <summary>
+    /// removes the translations, eg when the english name follows a new policy and the old translations would lie
+    /// </summary>
+    public void ClearTranslations() => _translations.Clear();
+
     /// <summary>
     /// Associates an extra service as included in this rate package.
     /// </summary>
