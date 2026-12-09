@@ -313,7 +313,7 @@ public async Task SeedAsync(bool includeDemoData)
 
 ### Where the seed data lives
 
-Default data the seeder adds lives in `src/Rise.Persistence/Seeding/` (namespace `Rise.Persistence.Seeding`), **never in `Rise.Domain`**. The domain only holds entities and their invariants; texts and default rows are not business rules.
+Default data the seeder adds lives in `src/Rise.Persistence/Seeding/` (namespace `Rise.Persistence.Seeding`, the email templates in `Rise.Persistence.Seeding.EmailTemplates`), **never in `Rise.Domain`**. The domain only holds entities and their invariants; texts and default rows are not business rules.
 
 | File | Content | Also used by |
 | --- | --- | --- |

@@ -10,6 +10,7 @@ using Rise.Domain.Guests;
 using Rise.Domain.Reviews;
 using Rise.Domain.Rooms;
 using Rise.Persistence.Seeding;
+using Rise.Persistence.Seeding.EmailTemplates;
 
 namespace Rise.Persistence;
 /// <summary>

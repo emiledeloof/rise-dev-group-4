@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Rise.Domain.Content;
 using Rise.Persistence;
 using Rise.Persistence.Seeding;
+using Rise.Persistence.Seeding.EmailTemplates;
 using Rise.Services.Tests.Infrastructure;
 
 namespace Rise.Services.Tests.Seeding;

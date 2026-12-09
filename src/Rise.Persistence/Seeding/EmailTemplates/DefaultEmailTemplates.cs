@@ -1,6 +1,6 @@
 using Rise.Domain.Email;
 
-namespace Rise.Persistence.Seeding;
+namespace Rise.Persistence.Seeding.EmailTemplates;
 
 /// <summary>
 /// Seed data: the default email templates the DbSeeder adds, and the fallback when a template is missing in the database.

@@ -8,7 +8,7 @@ using Rise.Domain.Email;
 using Rise.Domain.Guests;
 using Rise.Domain.Rooms;
 using Rise.Persistence;
-using Rise.Persistence.Seeding;
+using Rise.Persistence.Seeding.EmailTemplates;
 using Rise.Services.Email;
 using Rise.Services.Tests.Infrastructure;
 using Rise.Shared.Email;
