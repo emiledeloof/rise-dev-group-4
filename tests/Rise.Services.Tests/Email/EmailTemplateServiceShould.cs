@@ -37,11 +37,14 @@ public class EmailTemplateServiceShould(PostgresFixture database) : IAsyncLifeti
     private static ITextTranslator CreateTranslator()
     {
         var translator = Substitute.For<ITextTranslator>();
-        translator.TranslateHtmlAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(call => Result.Success<IReadOnlyList<string>>(
-                call.ArgAt<IReadOnlyList<string>>(0).Select(t => $"[{call.ArgAt<string>(2)}] {t}").ToList()));
+        translator.TranslateHtmlAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>(), Arg.Any<CancellationToken>())
+            .Returns(call => Prefixed(call.ArgAt<IReadOnlyList<string>>(0), call.ArgAt<IReadOnlyList<string>>(2)));
         return translator;
     }
+
+    private static Result<IReadOnlyDictionary<string, IReadOnlyList<string>>> Prefixed(IReadOnlyList<string> texts, IReadOnlyList<string> targets)
+        => Result.Success<IReadOnlyDictionary<string, IReadOnlyList<string>>>(targets.ToDictionary(
+            target => target, IReadOnlyList<string> (target) => texts.Select(t => $"[{target}] {t}").ToList()));
 
     private async Task<ApplicationDbContext> CreateDbContextAsync()
     {
@@ -437,7 +440,8 @@ public class EmailTemplateServiceShould(PostgresFixture database) : IAsyncLifeti
         var template = await LoadTemplateAsync();
         template.TranslationIn("en").Subject.ShouldBe("[en] Réservation {BookingNumber}");
         template.TranslationIn("fr").Subject.ShouldBe("Réservation {BookingNumber}");
-        await _translator.Received().TranslateHtmlAsync(Arg.Any<IReadOnlyList<string>>(), "fr", "en", Arg.Any<CancellationToken>());
+        await _translator.Received(1).TranslateHtmlAsync(
+            Arg.Any<IReadOnlyList<string>>(), "fr", Arg.Is<IReadOnlyList<string>>(to => to.Contains("en") && !to.Contains("fr")), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -445,8 +449,8 @@ public class EmailTemplateServiceShould(PostgresFixture database) : IAsyncLifeti
     {
         await using var db = await CreateDbContextAsync();
         var id = (await db.EmailTemplates.AsNoTracking().SingleAsync()).Id;
-        // the first languages succeed, the last one fails: nothing may be saved
-        _translator.TranslateHtmlAsync(Arg.Any<IReadOnlyList<string>>(), "en", "pl", Arg.Any<CancellationToken>())
+        // the translation fails: nothing may be saved
+        _translator.TranslateHtmlAsync(Arg.Any<IReadOnlyList<string>>(), "en", Arg.Any<IReadOnlyList<string>>(), Arg.Any<CancellationToken>())
             .Returns(Result.Error());
 
         var result = await CreateService(db).TranslateAsync(new EmailTemplateRequest.Translate { Id = id, Language = "en" });
@@ -460,8 +464,17 @@ public class EmailTemplateServiceShould(PostgresFixture database) : IAsyncLifeti
     {
         await using var db = await CreateDbContextAsync();
         var id = (await db.EmailTemplates.AsNoTracking().SingleAsync()).Id;
-        _translator.TranslateHtmlAsync(Arg.Any<IReadOnlyList<string>>(), "en", "de", Arg.Any<CancellationToken>())
-            .Returns(Result.Success<IReadOnlyList<string>>(["Buchung {Buchungsnummer}", "Liebe {GuestName}"]));
+        // German loses {BookingNumber}, the other languages are fine
+        _translator.TranslateHtmlAsync(Arg.Any<IReadOnlyList<string>>(), "en", Arg.Any<IReadOnlyList<string>>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var translations = new Dictionary<string, IReadOnlyList<string>>(
+                    Prefixed(call.ArgAt<IReadOnlyList<string>>(0), call.ArgAt<IReadOnlyList<string>>(2)).Value)
+                {
+                    ["de"] = ["Buchung {Buchungsnummer}", "Liebe {GuestName}"],
+                };
+                return Result.Success<IReadOnlyDictionary<string, IReadOnlyList<string>>>(translations);
+            });
 
         var result = await CreateService(db).TranslateAsync(new EmailTemplateRequest.Translate { Id = id, Language = "en" });
 

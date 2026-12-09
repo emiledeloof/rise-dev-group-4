@@ -23,11 +23,14 @@ public class ContentServiceShould(PostgresFixture database) : IAsyncLifetime
     private static ITextTranslator CreateTranslator()
     {
         var translator = Substitute.For<ITextTranslator>();
-        translator.TranslateHtmlAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(call => Result.Success<IReadOnlyList<string>>(
-                call.ArgAt<IReadOnlyList<string>>(0).Select(t => $"[{call.ArgAt<string>(2)}] {t}").ToList()));
+        translator.TranslateHtmlAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<string>(), Arg.Any<IReadOnlyList<string>>(), Arg.Any<CancellationToken>())
+            .Returns(call => Prefixed(call.ArgAt<IReadOnlyList<string>>(0), call.ArgAt<IReadOnlyList<string>>(2)));
         return translator;
     }
+
+    private static Result<IReadOnlyDictionary<string, IReadOnlyList<string>>> Prefixed(IReadOnlyList<string> texts, IReadOnlyList<string> targets)
+        => Result.Success<IReadOnlyDictionary<string, IReadOnlyList<string>>>(targets.ToDictionary(
+            target => target, IReadOnlyList<string> (target) => texts.Select(t => $"[{target}] {t}").ToList()));
 
     [Fact]
     public async Task ReturnAllEditablePages()
@@ -472,7 +475,7 @@ public class ContentServiceShould(PostgresFixture database) : IAsyncLifetime
     [Fact]
     public async Task SaveNothingWhenTheTranslatorFails()
     {
-        _translator.TranslateHtmlAsync(Arg.Any<IReadOnlyList<string>>(), "en", "pl", Arg.Any<CancellationToken>())
+        _translator.TranslateHtmlAsync(Arg.Any<IReadOnlyList<string>>(), "en", Arg.Any<IReadOnlyList<string>>(), Arg.Any<CancellationToken>())
             .Returns(Result.Error());
 
         await using (var db = database.CreateDbContext())

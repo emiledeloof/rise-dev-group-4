@@ -18,6 +18,8 @@ public class AzureTextTranslatorShould
         ]
         """;
 
+    private static readonly string[] Dutch = ["nl"];
+
     private static readonly string[] Texts = ["Booking confirmed", "<p>Dear <span class=\"notranslate\">{GuestName}</span></p>"];
 
     private sealed class FakeHandler(HttpStatusCode status, string body) : HttpMessageHandler
@@ -50,7 +52,7 @@ public class AzureTextTranslatorShould
     {
         var (translator, handler) = Create();
 
-        await translator.TranslateHtmlAsync(Texts, "en", "nl");
+        await translator.TranslateHtmlAsync(Texts, "en", Dutch);
 
         handler.Request!.Method.ShouldBe(HttpMethod.Post);
         handler.Request.RequestUri!.ToString().ShouldBe(
@@ -67,7 +69,7 @@ public class AzureTextTranslatorShould
     {
         var (translator, handler) = Create(region: null);
 
-        await translator.TranslateHtmlAsync(Texts, "en", "nl");
+        await translator.TranslateHtmlAsync(Texts, "en", Dutch);
 
         handler.Request!.Headers.Contains("Ocp-Apim-Subscription-Region").ShouldBeFalse();
     }
@@ -77,10 +79,39 @@ public class AzureTextTranslatorShould
     {
         var (translator, _) = Create();
 
-        var result = await translator.TranslateHtmlAsync(Texts, "en", "nl");
+        var result = await translator.TranslateHtmlAsync(Texts, "en", Dutch);
 
         result.IsSuccess.ShouldBeTrue();
-        result.Value.ShouldBe(["Boeking bevestigd", "<p>Beste <span class=\"notranslate\">{GuestName}</span></p>"]);
+        result.Value.Keys.ShouldBe(["nl"]);
+        result.Value["nl"].ShouldBe(["Boeking bevestigd", "<p>Beste <span class=\"notranslate\">{GuestName}</span></p>"]);
+    }
+
+    [Fact]
+    public async Task TranslateIntoAllLanguagesWithOneRequest()
+    {
+        var (translator, handler) = Create(body: """
+            [
+              { "translations": [ { "text": "Boeking bevestigd", "to": "nl" }, { "text": "Réservation confirmée", "to": "fr" } ] },
+              { "translations": [ { "text": "Beste", "to": "nl" }, { "text": "Cher", "to": "fr" } ] }
+            ]
+            """);
+
+        var result = await translator.TranslateHtmlAsync(Texts, "en", ["nl", "fr"]);
+
+        handler.Request!.RequestUri!.Query.ShouldBe("?api-version=3.0&from=en&to=nl&to=fr&textType=html");
+        result.IsSuccess.ShouldBeTrue();
+        result.Value["nl"].ShouldBe(["Boeking bevestigd", "Beste"]);
+        result.Value["fr"].ShouldBe(["Réservation confirmée", "Cher"]);
+    }
+
+    [Fact]
+    public async Task ReturnAnErrorWhenAnswerMissesALanguage()
+    {
+        var (translator, _) = Create();
+
+        var result = await translator.TranslateHtmlAsync(Texts, "en", ["nl", "fr"]);
+
+        result.Status.ShouldBe(ResultStatus.Error);
     }
 
     [Fact]
@@ -88,7 +119,7 @@ public class AzureTextTranslatorShould
     {
         var (translator, handler) = Create(apiKey: " ");
 
-        var result = await translator.TranslateHtmlAsync(Texts, "en", "nl");
+        var result = await translator.TranslateHtmlAsync(Texts, "en", Dutch);
 
         result.Status.ShouldBe(ResultStatus.Error);
         handler.Request.ShouldBeNull();
@@ -100,7 +131,7 @@ public class AzureTextTranslatorShould
         var (translator, _) = Create(HttpStatusCode.Unauthorized,
             """{ "error": { "code": 401000, "message": "The request is not authorized." } }""");
 
-        var result = await translator.TranslateHtmlAsync(Texts, "en", "nl");
+        var result = await translator.TranslateHtmlAsync(Texts, "en", Dutch);
 
         result.Status.ShouldBe(ResultStatus.Error);
     }
@@ -108,9 +139,9 @@ public class AzureTextTranslatorShould
     [Fact]
     public async Task ReturnAnErrorWhenAnswerMissesATranslation()
     {
-        var (translator, _) = Create(body: """[ { "translations": [ { "text": "Boeking bevestigd" } ] } ]""");
+        var (translator, _) = Create(body: """[ { "translations": [ { "text": "Boeking bevestigd", "to": "nl" } ] } ]""");
 
-        var result = await translator.TranslateHtmlAsync(Texts, "en", "nl");
+        var result = await translator.TranslateHtmlAsync(Texts, "en", Dutch);
 
         result.Status.ShouldBe(ResultStatus.Error);
     }
@@ -120,7 +151,7 @@ public class AzureTextTranslatorShould
     {
         var (translator, _) = Create(body: "<html>gateway</html>");
 
-        var result = await translator.TranslateHtmlAsync(Texts, "en", "nl");
+        var result = await translator.TranslateHtmlAsync(Texts, "en", Dutch);
 
         result.Status.ShouldBe(ResultStatus.Error);
     }

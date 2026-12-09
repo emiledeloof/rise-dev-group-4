@@ -13,16 +13,11 @@ public static class TextTranslatorExtensions
     public static async Task<Result<IReadOnlyDictionary<string, IReadOnlyList<string>>>> TranslateIntoOtherLanguagesAsync(
         this ITextTranslator translator, IReadOnlyList<string> texts, string source, CancellationToken ct = default)
     {
-        var translations = new Dictionary<string, IReadOnlyList<string>>();
-        foreach (var target in Language.Supported.Where(l => l != source))
-        {
-            var result = await translator.TranslateHtmlAsync(texts, source, target, ct);
-            if (!result.IsSuccess)
-                return Result.Error(UnavailableMessage);
+        var targets = Language.Supported.Where(l => l != source).ToList();
+        var result = await translator.TranslateHtmlAsync(texts, source, targets, ct);
+        if (!result.IsSuccess)
+            return Result.Error(UnavailableMessage);
 
-            translations[target] = result.Value;
-        }
-
-        return Result.Success<IReadOnlyDictionary<string, IReadOnlyList<string>>>(translations);
+        return result;
     }
 }

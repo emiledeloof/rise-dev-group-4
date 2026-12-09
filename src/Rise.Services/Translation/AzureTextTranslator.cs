@@ -11,11 +11,12 @@ namespace Rise.Services.Translation;
 public interface ITextTranslator
 {
     /// <summary>
-    /// the html texts translated from one language into another, in the same order, an error when the service can't be reached
+    /// the html texts translated from one language into every target language in one go (target language → texts in the same order),
+    /// an error when the service can't be reached or misses a translation
     /// markup and elements with class="notranslate" stay as they are
     /// </summary>
-    Task<Result<IReadOnlyList<string>>> TranslateHtmlAsync(
-        IReadOnlyList<string> texts, string from, string to, CancellationToken ct = default);
+    Task<Result<IReadOnlyDictionary<string, IReadOnlyList<string>>>> TranslateHtmlAsync(
+        IReadOnlyList<string> texts, string from, IReadOnlyList<string> to, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -23,16 +24,18 @@ public interface ITextTranslator
 /// </summary>
 public class AzureTextTranslator(HttpClient httpClient, IOptions<AzureTranslatorOptions> options) : ITextTranslator
 {
-    public async Task<Result<IReadOnlyList<string>>> TranslateHtmlAsync(
-        IReadOnlyList<string> texts, string from, string to, CancellationToken ct = default)
+    public async Task<Result<IReadOnlyDictionary<string, IReadOnlyList<string>>>> TranslateHtmlAsync(
+        IReadOnlyList<string> texts, string from, IReadOnlyList<string> to, CancellationToken ct = default)
     {
         var settings = options.Value;
         if (!settings.IsConfigured)
             return Result.Error("The translation service is not configured.");
 
+        // * one request for all languages: Azure takes the to parameter several times
         // * the key goes in a header and not in the url, so it never ends up in a log of the url
+        var targets = string.Concat(to.Select(t => $"&to={Uri.EscapeDataString(t)}"));
         using var request = new HttpRequestMessage(HttpMethod.Post,
-            $"translate?api-version=3.0&from={Uri.EscapeDataString(from)}&to={Uri.EscapeDataString(to)}&textType=html")
+            $"translate?api-version=3.0&from={Uri.EscapeDataString(from)}{targets}&textType=html")
         {
             Content = JsonContent.Create(texts.Select(t => new TranslateText(t)).ToList()),
         };
@@ -47,20 +50,33 @@ public class AzureTextTranslator(HttpClient httpClient, IOptions<AzureTranslator
             {
                 // Azure says why in the body, eg 401000 "The request is not authorized", never the key itself
                 Log.Warning("Azure Translator answered {StatusCode} for {From} to {To}: {TranslatorError}",
-                    (int)response.StatusCode, from, to, await ReadErrorMessageAsync(response, ct));
+                    (int)response.StatusCode, from, string.Join(",", to), await ReadErrorMessageAsync(response, ct));
                 return Result.Error($"The translation service answered {(int)response.StatusCode}.");
             }
 
             var items = await response.Content.ReadFromJsonAsync<List<TranslateResult>>(ct);
-            if (items is null || items.Count != texts.Count || items.Any(i => i.Translations is not [_, ..]))
+            if (items is null || items.Count != texts.Count)
                 return Result.Error("The translation service sent an incomplete answer.");
 
-            return Result.Success<IReadOnlyList<string>>(items.Select(i => i.Translations![0].Text ?? string.Empty).ToList());
+            // every text has one translation per target language, found by its to field
+            var translations = new Dictionary<string, IReadOnlyList<string>>();
+            foreach (var language in to)
+            {
+                var translated = items
+                    .Select(i => i.Translations?.FirstOrDefault(t => t.To == language))
+                    .ToList();
+                if (translated.Any(t => t is null))
+                    return Result.Error("The translation service sent an incomplete answer.");
+
+                translations[language] = translated.Select(t => t!.Text ?? string.Empty).ToList();
+            }
+
+            return Result.Success<IReadOnlyDictionary<string, IReadOnlyList<string>>>(translations);
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException
                                        || (ex is TaskCanceledException && !ct.IsCancellationRequested))
         {
-            Log.Warning(ex, "Could not translate from {From} to {To} with Azure Translator", from, to);
+            Log.Warning(ex, "Could not translate from {From} to {To} with Azure Translator", from, string.Join(",", to));
             return Result.Error("The translation service could not be reached.");
         }
     }
@@ -95,5 +111,8 @@ public class AzureTextTranslator(HttpClient httpClient, IOptions<AzureTranslator
     {
         [JsonPropertyName("text")]
         public string? Text { get; init; }
+
+        [JsonPropertyName("to")]
+        public string? To { get; init; }
     }
 }
