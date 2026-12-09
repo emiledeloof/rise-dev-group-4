@@ -18,6 +18,9 @@ public partial class ContentManager
     // key of the social media tab, not a page of the content: the links of the footer
     private const string SocialTabKey = "social";
 
+    // key of the legal page, its tab manages the pdfs of the privacy statement and the general terms
+    private const string LegalPageKey = "legal";
+
     // white logo of the hero, shown on a dark preview so the admin can see it
     private const string LogoField = "hero.logo";
 
@@ -64,6 +67,8 @@ public partial class ContentManager
     private bool HasContent => HasImageSlots || HasTextFields;
 
     private bool IsSocialTab => _selectedPageKey == SocialTabKey;
+
+    private bool IsLegalTab => string.Equals(_selectedPageKey, LegalPageKey, StringComparison.OrdinalIgnoreCase);
 
     private IEnumerable<ContentDto.Entry> ImageEntries
         => _content?.Entries.Where(e => e.Type == ContentDto.ImageType) ?? [];

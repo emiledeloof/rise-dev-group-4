@@ -4,6 +4,7 @@
 @using Rise.Shared.Common
 @using Rise.Shared.Content
 @using Rise.Shared.Identity
+@using Rise.Client.Legal
 @using Rise.Client.SocialLinks
 
 <AppPageTitle Admin="true" Title="Content Manager" />
@@ -21,7 +22,7 @@
         {
             <LanguageSwitcher Selected="@_selectedLanguage" OnSelect="SelectLanguage" />
         }
-        else
+        else if (!IsLegalTab)
         {
             <span class="tag is-light cm-shared-tag">Shared across all languages</span>
         }
@@ -65,6 +66,12 @@
             {
                 <h2 class="cm-tab-title">Social media — All languages</h2>
                 <SocialLinksManager />
+            }
+            else if (IsLegalTab)
+            {
+                @* one pdf per language, the manager shows the languages itself *@
+                <h2 class="cm-tab-title">Legal documents</h2>
+                <LegalDocumentsManager />
             }
             else if (SelectedPage is { } activePage)
             {
