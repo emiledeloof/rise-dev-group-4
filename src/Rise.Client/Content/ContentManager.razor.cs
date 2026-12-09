@@ -54,6 +54,9 @@ public partial class ContentManager
     private string? _textError;
     private bool _isSavingTexts;
 
+    // save & translate runs, its btn shows the spinner, the save btn not
+    private bool _isTranslatingTexts;
+
     // the translate dialog is open
     private bool _confirmTranslate;
 
@@ -285,8 +288,13 @@ public partial class ContentManager
         _textError = null;
     }
 
-    // * saves the changed texts of the selected language only, an empty text is refused before anything is sent
-    private async Task SaveTextsAsync()
+    private Task SaveTextsAsync() => SaveTextsCoreAsync(translate: false);
+
+    private Task SaveAndTranslateTextsAsync() => SaveTextsCoreAsync(translate: true);
+
+    // * saves the changed texts of the selected language only, an empty text is refused before anything is sent,
+    // with translate the saved texts then go into the other languages too
+    private async Task SaveTextsCoreAsync(bool translate)
     {
         if (_textContext is null || _textErrors is null || _isSavingTexts)
             return;
@@ -313,6 +321,7 @@ public partial class ContentManager
         var pageKey = _selectedPageKey;
         var language = _selectedLanguage;
         _isSavingTexts = true;
+        _isTranslatingTexts = translate;
         try
         {
             var result = await ContentService.UpdatePageAsync(new ContentRequest.UpdatePage
@@ -324,12 +333,16 @@ public partial class ContentManager
 
             if (result.IsSuccess)
             {
-                Toasts.Success($"{SelectedPage?.Title} texts saved for {Languages.Names[language]}.");
                 if (pageKey == _selectedPageKey && language == _selectedLanguage)
                 {
                     _content = result.Value;
                     BuildTextForm();
                 }
+
+                if (translate)
+                    await TranslateSavedTextsAsync(pageKey, language, changed.Select(t => t.Entry.FieldKey).ToList());
+                else
+                    Toasts.Success($"{SelectedPage?.Title} texts saved for {Languages.Names[language]}.");
                 return;
             }
 
@@ -346,7 +359,25 @@ public partial class ContentManager
         finally
         {
             _isSavingTexts = false;
+            _isTranslatingTexts = false;
         }
+    }
+
+    // ! the texts are saved already, a failed translation only leaves the other languages as they were
+    private async Task TranslateSavedTextsAsync(string pageKey, string language, List<string> fieldKeys)
+    {
+        var saved = $"{SelectedPage?.Title} texts saved for {Languages.Names[language]}";
+        var result = await ContentService.TranslatePageAsync(new ContentRequest.Translate
+        {
+            PageKey = pageKey,
+            Language = language,
+            FieldKeys = fieldKeys,
+        });
+
+        if (result.IsSuccess)
+            Toasts.Success($"{saved} and translated into {LanguageNames(result.Value)}.");
+        else
+            Toasts.Error($"{saved}, but the translation failed, the other languages are unchanged.");
     }
 
     // one text of the form, Value is what the admin typed, Entry what the guests see

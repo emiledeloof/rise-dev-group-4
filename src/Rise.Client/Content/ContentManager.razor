@@ -189,8 +189,15 @@
                             <div class="cm-save-bar">
                                 <span class="cm-save-state">@(HasUnsavedTexts ? "You have unsaved changes." : "Every text is published.")</span>
                                 <div class="cm-save-actions">
+                                    @if (activePage.IsLocalized)
+                                    {
+                                        <Button Icon="fa-language" Variant="ButtonVariant.Secondary" OnClick="SaveAndTranslateTextsAsync"
+                                                IsDisabled="@(!HasUnsavedTexts || _isSavingTexts)" IsLoading="@_isTranslatingTexts" Class="cm-save-translate">
+                                            Save &amp; translate
+                                        </Button>
+                                    }
                                     <Button Variant="ButtonVariant.Secondary" OnClick="DiscardTexts" IsDisabled="@(!HasUnsavedTexts || _isSavingTexts)" Class="cm-discard">Discard</Button>
-                                    <Button Type="submit" IsDisabled="@(!HasUnsavedTexts)" IsLoading="@_isSavingTexts" Class="cm-save">Save texts</Button>
+                                    <Button Type="submit" IsDisabled="@(!HasUnsavedTexts || _isTranslatingTexts)" IsLoading="@(_isSavingTexts && !_isTranslatingTexts)" Class="cm-save">Save texts</Button>
                                 </div>
                             </div>
                         </EditForm>

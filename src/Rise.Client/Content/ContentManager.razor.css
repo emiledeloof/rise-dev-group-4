@@ -210,12 +210,18 @@
 
 .cm-save-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--space-sm);
 }
 
 /* full width btns on phones, easy to tap */
 .cm-save-actions ::deep .button {
     flex: 1;
+}
+
+/* own row on phones, above discard and save */
+.cm-save-actions ::deep .cm-save-translate {
+    flex-basis: 100%;
 }
 
 @media (min-width: 769px) {
@@ -228,6 +234,10 @@
     .cm-save-actions ::deep .button {
         flex: 0 0 auto;
         min-width: 8rem;
+    }
+
+    .cm-save-actions {
+        flex-wrap: nowrap;
     }
 }
 
