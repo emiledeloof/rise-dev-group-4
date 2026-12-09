@@ -225,6 +225,15 @@ public class RoomType : Entity
     private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
     /// <summary>
+    /// name in the asked language, the english <see cref="Name"/> when it has no translation
+    /// </summary>
+    public string NameIn(string language)
+    {
+        var code = language?.Trim().ToLowerInvariant();
+        return _translations.FirstOrDefault(t => t.Language == code)?.Name ?? Name;
+    }
+
+    /// <summary>
     /// beds in the asked language, the default language when it has no translation, null when the type has none
     /// </summary>
     public string? BedConfigurationIn(string language)
