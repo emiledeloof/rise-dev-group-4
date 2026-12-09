@@ -118,6 +118,40 @@ public class ExtraService : Entity
         VatPercentage = vatPercentage;
     }
 
+    private readonly List<ExtraServiceTranslation> _translations = [];
+
+    /// <summary>
+    /// name and description per language, a language without row shows the english ones
+    /// </summary>
+    public IReadOnlyList<ExtraServiceTranslation> Translations => _translations.AsReadOnly();
+
+    /// <summary>
+    /// sets the name and description in one language, empty texts remove the translation
+    /// </summary>
+    public void SetTranslation(string language, string? name, string? description)
+    {
+        var code = Common.Language.EnsureSupported(language);
+        name = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+        description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+
+        // ! the existing row is changed, not replaced, so entity framework updates it instead of deleting and inserting the same key
+        var existing = _translations.SingleOrDefault(t => t.Language == code);
+        if (name is null && description is null)
+        {
+            if (existing is not null)
+                _translations.Remove(existing);
+        }
+        else if (existing is null)
+        {
+            _translations.Add(new ExtraServiceTranslation(code, name, description));
+        }
+        else
+        {
+            existing.Name = name;
+            existing.Description = description;
+        }
+    }
+
     public void Deactivate() => IsActive = false;
     public void Activate() => IsActive = true;
 }
