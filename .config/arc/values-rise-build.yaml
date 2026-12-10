@@ -40,7 +40,7 @@ template:
       # Copies the runner's externals (node, etc.) to a volume the dind sidecar can see,
       # so container actions started through Docker can use them.
       - name: init-dind-externals
-        image: ghcr.io/emiledeloof/rise-runner:2.338.2
+        image: ghcr.io/emiledeloof/rise-runner:2.339.0
         imagePullPolicy: Always
         command: ["cp", "-r", "/home/runner/externals/.", "/home/runner/tmpDir/"]
         volumeMounts:
@@ -90,7 +90,7 @@ template:
             mountPath: /var/lib/docker
     containers:
       - name: runner
-        image: ghcr.io/emiledeloof/rise-runner:2.338.2
+        image: ghcr.io/emiledeloof/rise-runner:2.339.0
         imagePullPolicy: Always
         command: ["/home/runner/run.sh"]
         env:
