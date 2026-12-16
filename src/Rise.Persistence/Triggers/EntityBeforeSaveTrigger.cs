@@ -11,7 +11,7 @@ namespace Rise.Persistence.Triggers;
 /// </summary>
 public class EntityBeforeSaveTrigger(ApplicationDbContext dbContext) : IBeforeSaveTrigger<Entity>
 {
-    public Task BeforeSave(ITriggerContext<Entity> context, CancellationToken cancellationToken)
+    public void BeforeSave(ITriggerContext<Entity> context)
     {
         var entity = context.Entity;
         var currentTime = DateTime.UtcNow;
@@ -31,6 +31,5 @@ public class EntityBeforeSaveTrigger(ApplicationDbContext dbContext) : IBeforeSa
                 dbContext.Entry(entity).State = EntityState.Modified;
                 break;
         }
-        return Task.CompletedTask;
     }
 }
