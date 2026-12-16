@@ -159,7 +159,7 @@
                             @foreach (var section in TextSections)
                             {
                                 <fieldset class="cm-text-section" @key="@($"{_selectedLanguage}:{section.Title}")">
-                                    <legend class="cm-text-section-title">@section.Title</legend>
+                                    <legend class="cm-text-section-title">@(section.Title)</legend>
                                     @foreach (var field in section.Fields)
                                     {
                                         var current = field;
