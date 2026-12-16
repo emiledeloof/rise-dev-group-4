@@ -33,7 +33,7 @@
     <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.16" />
     <PackageReference Include="Serilog.Sinks.Grafana.Loki" Version="9.0.2" />
-    <PackageReference Include="Stripe.net" Version="53.2.0" />
+    <PackageReference Include="Stripe.net" Version="53.2.1" />
   </ItemGroup>
 
   <!-- shortcut: security pins of transitive packages (GHSA-jhxf-6qff-p2jg, GHSA-mr7c-36pq-2g89), remove once
