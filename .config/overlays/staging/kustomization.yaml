@@ -18,6 +18,6 @@ patches:
 # then rolls it out. Roll back by reverting that commit. Don't use `latest` here.
 images:
 - name: emiledeloofhg/devops
-  newTag: "src-cfb9d30c5ff4"
+  newTag: "src-2c0adc173700"
 
 # replicas: [{name: rise-server, count: 0}]
