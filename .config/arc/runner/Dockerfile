@@ -6,7 +6,7 @@
 # Built and pushed by .github/workflows/runner-image.yaml. Bump RUNNER_VERSION when a
 # new actions/runner release comes out (GitHub stops accepting very old runners), then
 # update the image tag in .config/arc/values-rise-build.yaml.
-ARG RUNNER_VERSION=2.339.0
+ARG RUNNER_VERSION=2.339.1
 FROM ghcr.io/actions/actions-runner:${RUNNER_VERSION}
 
 USER root
