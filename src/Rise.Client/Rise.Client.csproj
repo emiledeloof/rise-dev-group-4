@@ -20,7 +20,7 @@
         <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.16" />
         <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.16" PrivateAssets="all" />
         <PackageReference Include="Radzen.Blazor" Version="13.8.0" />
-        <PackageReference Include="Serilog.Sinks.BrowserConsole" Version="8.0.0" />
+        <PackageReference Include="Serilog.Sinks.BrowserConsole" Version="11.0.0" />
         <PackageReference Include="Toolbelt.Blazor.I18nText" Version="14.1.1" />
     </ItemGroup>
 
